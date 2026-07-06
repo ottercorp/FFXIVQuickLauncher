@@ -33,10 +33,11 @@ namespace XIVLauncher.Accounts
          * 盛趣账密     LoginAccount Password
          * 叨鱼扫码     LoginAccount AutoLoginSessionKey
          * 叨鱼滑动     LoginAccount AutoLoginSessionKey
-         * WeGame抓包   LoginAccount Password(token) / TestSID(使用SID模式)
+         * WeGame       LoginAccount + Password(token) + TestSID(SID) 同时保存
          *
          * XivAccountType:Sdo    LoginAccount (AutoLoginSessionKey Password)
-         * XivAccountType:WeGame LoginAccount + Password(token) 或 TestSID(SID); TestSID 有值即"使用SID"登录 (IsSidLogin)
+         * XivAccountType:WeGame LoginAccount + Password(token) 与 TestSID(SID) 同时保存;
+         *                       走 SID 还是 token 由全局设置 App.Settings.UseWeGameSid 决定, 与账号无关。
          */
 
         [Unique]
@@ -108,7 +109,8 @@ namespace XIVLauncher.Accounts
         [Ignore]
         public bool IsWeGame => (this.AccountType != XivAccountType.Sdo);
 
-        // TestSID 有值即"使用SID"登录: 直接复用已换出的 SID (走 LoginBySid); 否则用 Password 里的 token 换票。
+        // 该 WeGame 账号是否存有可复用的 SID(供 LoginBySid)。仅作信息用途:
+        // 实际走 SID 还是 token 由全局设置 App.Settings.UseWeGameSid 决定。
         [Ignore]
         public bool IsSidLogin => this.AccountType == XivAccountType.WeGame && !string.IsNullOrEmpty(this.TestSID);
         [Ignore]

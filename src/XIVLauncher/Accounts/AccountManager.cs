@@ -57,7 +57,8 @@ namespace XIVLauncher.Accounts
         /// <summary>
         /// 旧版本的 WeGameSid 账号类型 (XivAccountType = 2) 已合并入 WeGame。
         /// 把这些历史记录就地迁移为 WeGame: 回填 LoginAccount、重算 Id、更新 CurrentAccountId。
-        /// TestSID 保持不变, 迁移后即 IsSidLogin。
+        /// 旧 SID 来自进程读取, 多已过期且无法刷新(LoginBySid 不校验会导致进游戏才失败), 直接清空;
+        /// 升级后首次登录会重新抓包换票, 并按新逻辑同时补存 token 与新的 SID。
         /// </summary>
         private void MigrateLegacyWeGameSidAccounts()
         {
@@ -73,6 +74,7 @@ namespace XIVLauncher.Accounts
                 account.AccountType = XivAccountType.WeGame;
                 if (string.IsNullOrEmpty(account.LoginAccount))
                     account.LoginAccount = account.SndaId;
+                account.TestSID = null;
                 account.GenerateId();
 
                 if (_setting.CurrentAccountId == oldId)

@@ -389,10 +389,11 @@ namespace XIVLauncher.Windows.ViewModel
             if (!doingAutoLogin) App.Settings.AutologinEnabled = IsAutoLogin;
             App.Settings.FastLogin = IsFastLogin;
             App.Settings.EnableDcTravel = IsDcTravelEnabled;
+            App.Settings.UseWeGameSid = IsUseSid;
 
-            // 使用SID: 手动登录看"使用SID"复选框; 自动登录传入 WeGameSid 表示复用已存 SID。
-            // 与"启用跨域传送"互斥, 用于决定登录后保存/复用的是 SID 还是 token。
-            var useSid = (loginType == LoginType.WeGameSid) || (loginType == LoginType.WeGameToken && IsUseSid);
+            // 登录入口统一为 WeGameToken; 是否用 SID 完全取决于"使用SID"复选框(持久化在 App.Settings.UseWeGameSid)。
+            // 与"启用跨域传送"互斥, 决定复用/保存时优先用 SID(LoginBySid) 还是 token(LoginByWeGameToken)。
+            var useSid = IsUseSid;
 
             if (action == AfterLoginAction.Start && App.Settings.EnableDcTravel && !App.Settings.InGameAddonEnabled && !useSid)
             {
@@ -419,9 +420,11 @@ namespace XIVLauncher.Windows.ViewModel
                 LoginType.SdoStatic or LoginType.SdoSlide or LoginType.SdoQrCode => XivAccountType.Sdo
             };
 
+            XivAccount savedAccount = null;
+
             try
             {
-                var savedAccount = AccountManager.Accounts.FirstOrDefault(x => x.UserName == username && x.AccountType == accountType);
+                savedAccount = AccountManager.Accounts.FirstOrDefault(x => x.UserName == username && x.AccountType == accountType);
                 switch (loginType)
                 {
                     case LoginType.SdoStatic:
@@ -472,9 +475,11 @@ namespace XIVLauncher.Windows.ViewModel
                             App.Settings.HasAgreeWeGameUsage = true;
                         }
 
-                        // 1) 自动登录复用已存 SID: 直接 LoginBySid, 不抓包也不联网换票。
-                        //    SID 帐号以真实 SndaId 作为标识(LoginBySid 需要 SndaId)。
-                        if (loginType == LoginType.WeGameSid && savedAccount != null && !string.IsNullOrEmpty(savedAccount.TestSID))
+                        // 入口统一为 WeGameToken; 是否用 SID 取决于"使用SID"(useSid, 持久化在 App.Settings.UseWeGameSid)。
+                        // 复用仅在命中已存账号时发生: 自动登录传入 UserName 能命中; 手动登录用户名留空命中不到 -> 走抓包。
+
+                        // 1) 使用SID 且已存 SID: 直接 LoginBySid 复用, 不抓包也不联网换票(LoginBySid 需要真实 SndaId)。
+                        if (useSid && savedAccount != null && !string.IsNullOrEmpty(savedAccount.TestSID))
                         {
                             serect = await AccountManager.Decrypt(savedAccount.TestSID);
                             if (!string.IsNullOrEmpty(serect))
@@ -485,9 +490,10 @@ namespace XIVLauncher.Windows.ViewModel
                             }
                         }
 
-                        // 2) 抓包模式复用已存 token: 用 token 重新走 LoginByWeGameToken 刷新出新的 session id。
+                        // 2) 已存 token: 用 token 重新走 LoginByWeGameToken 刷新出新的 session id。
+                        //    抓包模式走这里; "使用SID"但没有已存 SID 时也回退到这里(换票后会补存新 SID)。
                         //    注意: AutoLoginSessionKey 对 WeGame 登录方式无效, 不要回退到它。
-                        if (!useSid && savedAccount?.Password != null)
+                        if (savedAccount?.Password != null)
                         {
                             serect = await AccountManager.Decrypt(savedAccount.Password);
                             if (!string.IsNullOrEmpty(serect))
@@ -500,7 +506,7 @@ namespace XIVLauncher.Windows.ViewModel
                         }
 
                         // 3) 抓包: 从命名管道抓 token, 一律走 LoginByWeGameToken 换票登录。
-                        //    使用SID模式也走这里换票, 成功后把换出的 SID 落盘(见保存块)。
+                        //    使用SID模式也走这里换票, 成功后把换出的 SID 与 token 一起落盘(见保存块)。
                         var sdologinDir = await EnsureWeGameLauncherPathAsync().ConfigureAwait(false);
                         if (sdologinDir == null) return;
 
@@ -662,8 +668,9 @@ namespace XIVLauncher.Windows.ViewModel
                     var accountToSave = new XivAccount()
                     {
                         AutoLogin = doingAutoLogin,
-                        // SID 帐号用真实 SndaId 作标识(LoginBySid 复用时需要); token 帐号用抓包得到的 thridUserId。
-                        LoginAccount = useSid ? loginResult.OauthLogin.SndaId : (loginResult.OauthLogin.InputUserId ?? username),
+                        // 标识优先用抓包/换票得到的 thridUserId(InputUserId); LoginBySid 复用时它为空, 沿用已存的
+                        // LoginAccount 以保持账号标识稳定(SndaId 兜底)。LoginBySid 需要的真实 SndaId 单独存 SndaId。
+                        LoginAccount = loginResult.OauthLogin.InputUserId ?? savedAccount?.LoginAccount ?? username,
                         SndaId = loginResult.OauthLogin.SndaId,
                     };
 
@@ -702,22 +709,29 @@ namespace XIVLauncher.Windows.ViewModel
                             accountToSave.Password = await AccountManager.Encrypt(serect);
                         }
                     }
-                    // 使用SID模式: "保存密码"勾选才把换出的 SID 落盘, 下次自动登录用 LoginBySid 直接复用。
-                    // 保存的是换出的 SessionId(即 SID); 复用时该 SessionId 与 serect 相同。
-                    if (useSid && doingAutoLogin)
+                    // WeGame 帐号: "保存密码"(doingAutoLogin) 勾选时同时保存 SID 与 token,
+                    // 让"使用SID"开关可随时切换而无需重新抓包(复用判定见 Login 开头)。
+                    if (accountToSave.AccountType == XivAccountType.WeGame && doingAutoLogin)
                     {
+                        // 本次登录换出的 SessionId 即为可复用的 SID(LoginBySid / LoginByWeGameToken 均会给出)。
                         accountToSave.TestSID = await AccountManager.Encrypt(loginResult.OauthLogin.SessionId);
-                    }
-                    // 抓包模式: 跟 SdoStatic 一样, "保存密码"(doingAutoLogin) 勾选才把抓到的 token 落盘,
-                    // 下次免抓包直接走 LoginByWeGameToken 复用。
-                    if (!useSid && accountToSave.AccountType == XivAccountType.WeGame && doingAutoLogin)
-                    {
-                        accountToSave.Password = await AccountManager.Encrypt(serect);
 
-                        // 游戏内 DcTravel 续期: 复用本次的 token 重新走 LoginByWeGameToken
-                        // 拉一份新的 tgt+session, 等价于 Sdo 的 LoginBySessionKey 续期。
-                        // 把 token 复制到独立局部, 避免被本方法末尾的 serect=null 清掉。
-                        if (this.dcTravelListener != null)
+                        if (finalLoginType == LoginType.WeGameSid)
+                        {
+                            // 复用已存 SID 登录, 本次没有抓到新 token, 保留原先保存的 token(可能为空)。
+                            accountToSave.Password = savedAccount?.Password;
+                        }
+                        else
+                        {
+                            // 抓包 / 复用 token 登录: serect 即为 token。
+                            accountToSave.Password = await AccountManager.Encrypt(serect);
+                        }
+
+                        // 游戏内 DcTravel 续期只在 token 模式(与"使用SID"互斥)下需要:
+                        // 复用本次的 token 重新走 LoginByWeGameToken 拉一份新的 tgt+session,
+                        // 等价于 Sdo 的 LoginBySessionKey 续期。把 token 复制到独立局部,
+                        // 避免被本方法末尾的 serect=null 清掉。
+                        if (!useSid && finalLoginType != LoginType.WeGameSid && this.dcTravelListener != null)
                         {
                             var savedToken = serect;
                             this.dcTravelListener.DcTraveler.RefreshGameSessionIdByAutoLoginFunc = async () =>

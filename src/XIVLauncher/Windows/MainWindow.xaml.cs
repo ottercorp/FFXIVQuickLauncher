@@ -310,6 +310,7 @@ namespace XIVLauncher.Windows
 
             Model.IsFastLogin = App.Settings.FastLogin;
             Model.IsDcTravelEnabled = App.Settings.EnableDcTravel;
+            Model.IsUseSid = App.Settings.UseWeGameSid ?? false;
             //LoginPassword.IsEnabled = LoginPassword.IsVisible;
             //Model.EnableInjector = App.Settings.EnableInjector;
 
@@ -335,10 +336,10 @@ namespace XIVLauncher.Windows
                 Log.Information("Engaging Autologin...");
                 if (savedAccount.AccountType == XivAccountType.WeGame)
                 {
-                    // WeGame 不能复用 AutoLoginSessionKey。IsSidLogin(TestSID 有值)走 LoginBySid 直接复用 SID;
-                    // 否则用保存的 token 重新走 LoginByWeGameToken。用 UserName 作标识以便 Login 内部命中已存账号。
+                    // 入口统一为 WeGameToken; 是否复用已存 SID 由 Login 内部按"使用SID"(App.Settings.UseWeGameSid)判定。
+                    // 用 UserName 作标识以便 Login 内部命中已存账号, 复用已保存的 SID 或 token。
                     Model.TryLogin(
-                        savedAccount.IsSidLogin ? LoginType.WeGameSid : LoginType.WeGameToken,
+                        LoginType.WeGameToken,
                         savedAccount.UserName,
                         null,
                         true,
@@ -624,8 +625,7 @@ namespace XIVLauncher.Windows
                     break;
                 case XivAccountType.WeGame:
                     LoginTypeSelection.SelectedValue = LoginType.WeGameToken;
-                    // TestSID 有值 = 使用SID登录; 恢复复选框状态(与启用跨域传送互斥)。
-                    Model.IsUseSid = account.IsSidLogin;
+                    // "使用SID"是全局设置(App.Settings.UseWeGameSid), 切换账号不改变它。
                     if (account.Password is not null)
                     {
                         LoginPassword.Password = MainWindowViewModel.PresudoPassword;
