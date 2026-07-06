@@ -268,6 +268,31 @@ namespace XIVLauncher.Accounts
             }
         }
 
+        /// <summary>
+        /// 抓包换票以 thridUserId 作账号标识新建记录; 而迁移遗留的旧 WeGameSid 账号以 SndaId 作标识、
+        /// 且凭据已被清空(空壳)。二者 SndaId 相同但标识不同, 会并存成重复条目。
+        /// 这里在成功保存/更新账号后, 删除与之同 SndaId、无任何凭据(Password/TestSID 皆空)的其它 WeGame 空壳账号。
+        /// </summary>
+        public void RemoveEmptyWeGameShells(XivAccount keptAccount)
+        {
+            if (keptAccount == null || keptAccount.AccountType != XivAccountType.WeGame || string.IsNullOrEmpty(keptAccount.SndaId))
+                return;
+
+            var shells = Accounts
+                         .Where(a => a.AccountType == XivAccountType.WeGame
+                                     && a.Id != keptAccount.Id
+                                     && a.SndaId == keptAccount.SndaId
+                                     && string.IsNullOrEmpty(a.Password)
+                                     && string.IsNullOrEmpty(a.TestSID))
+                         .ToList();
+
+            foreach (var shell in shells)
+            {
+                Log.Information("清理同 SndaId 空壳 WeGame 账号 {Id}", shell.Id);
+                RemoveAccount(shell);
+            }
+        }
+
         public void RemoveAccount(XivAccount account)
         {
             account.Password = string.Empty;

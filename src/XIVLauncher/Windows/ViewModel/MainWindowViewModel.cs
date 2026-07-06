@@ -744,6 +744,8 @@ namespace XIVLauncher.Windows.ViewModel
                     accountToSave.GenerateId();
                     AccountManager.AddAccount(accountToSave);
                     AccountManager.CurrentAccount = accountToSave;
+                    // 抓包换票会以 thridUserId 新建账号, 清掉同 SndaId 的旧空壳(如迁移遗留的旧 WeGameSid)避免重复条目。
+                    AccountManager.RemoveEmptyWeGameShells(accountToSave);
                     AccountManager.Save();
                 }
             }
