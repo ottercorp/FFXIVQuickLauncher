@@ -761,14 +761,14 @@ namespace XIVLauncher.Windows.ViewModel
                         //accountToSave.NSessionId = nSessionId;
 
                         accountToSave.AutoLoginSessionKey = await AccountManager.Encrypt(loginResult.OauthLogin.AutoLoginSessionKey);
-                        if (this.dcTravelListener != null)
-                        {
-                            this.dcTravelListener.DcTraveler.RefreshGameSessionIdByAutoLoginFunc = async () =>
-                            {
-                                var newLoginResult = await this.Launcher.LoginBySessionKey(username, loginResult.OauthLogin.AutoLoginSessionKey, this.dcTravelListener.DcTraveler).ConfigureAwait(false);
-                                return newLoginResult.OauthLogin.SessionId;
-                            };
-                        }
+                        //if (this.dcTravelListener != null)
+                        //{
+                        //    this.dcTravelListener.DcTraveler.RefreshGameSessionIdByAutoLoginFunc = async () =>
+                        //    {
+                        //        var newLoginResult = await this.Launcher.LoginBySessionKey(username, loginResult.OauthLogin.AutoLoginSessionKey, this.dcTravelListener.DcTraveler).ConfigureAwait(false);
+                        //        return newLoginResult.OauthLogin.SessionId;
+                        //    };
+                        //}
                         if (finalLoginType == LoginType.SdoStatic)
                         {
                             accountToSave.Password = await AccountManager.Encrypt(serect);
@@ -788,15 +788,15 @@ namespace XIVLauncher.Windows.ViewModel
                         // 游戏内 DcTravel 续期: 复用本次的 token 重新走 LoginByWeGameToken
                         // 拉一份新的 tgt+session, 等价于 Sdo 的 LoginBySessionKey 续期。
                         // 把 token 复制到独立局部, 避免被本方法末尾的 serect=null 清掉。
-                        if (this.dcTravelListener != null)
-                        {
-                            var savedToken = serect;
-                            this.dcTravelListener.DcTraveler.RefreshGameSessionIdByAutoLoginFunc = async () =>
-                            {
-                                var newLoginResult = await this.Launcher.LoginByWeGameToken(username, savedToken, false, this.dcTravelListener.DcTraveler).ConfigureAwait(false);
-                                return newLoginResult.OauthLogin.SessionId;
-                            };
-                        }
+                        //if (this.dcTravelListener != null)
+                        //{
+                        //    var savedToken = serect;
+                        //    this.dcTravelListener.DcTraveler.RefreshGameSessionIdByAutoLoginFunc = async () =>
+                        //    {
+                        //        var newLoginResult = await this.Launcher.LoginByWeGameToken(username, savedToken, false, this.dcTravelListener.DcTraveler).ConfigureAwait(false);
+                        //        return newLoginResult.OauthLogin.SessionId;
+                        //    };
+                        //}
                     }
                     accountToSave.GenerateId();
                     AccountManager.AddAccount(accountToSave);
@@ -818,14 +818,14 @@ namespace XIVLauncher.Windows.ViewModel
             }
             finally
             {
-                try
-                {
-                    this.dcTravelListener?.Stop();
-                }
-                catch (Exception ex)
-                {
-                    Log.Error(ex, "Could not shut down DcTraveler");
-                }
+                //try
+                //{
+                //    this.dcTravelListener?.Stop();
+                //}
+                //catch (Exception ex)
+                //{
+                //    Log.Error(ex, "Could not shut down DcTraveler");
+                //}
             }
 
             if (shouldExitLauncher && (App.Settings.ExitLauncherAfterGameExit ?? true))
