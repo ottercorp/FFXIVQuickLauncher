@@ -1,9 +1,9 @@
-<Project Sdk="Microsoft.NET.Sdk">
+﻿<Project Sdk="Microsoft.NET.Sdk">
     <PropertyGroup>
         <Product>XIVLauncherCN</Product>
         <AssemblyTitle>XIVLauncherCN</AssemblyTitle>
         <Description>Custom launcher for the most critically acclaimed MMO's CN server.</Description>
-        <VersionPrefix>6.8.1-3</VersionPrefix>
+        <VersionPrefix>6.8.1-4</VersionPrefix>
     </PropertyGroup>
 
     <PropertyGroup>
