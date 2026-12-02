@@ -387,7 +387,7 @@ namespace XIVLauncher.Windows.ViewModel
             });
         }
 
-        public DcTravelListener dcTravelListener { get; private set; } = null;
+        //public DcTravelListener dcTravelListener { get; private set; } = null;
         public const string PresudoPassword = "********假的密码********";
         private async Task Login(LoginType loginType, string username, string inputPassword, bool doingAutoLogin, bool readWeGameInfo, AfterLoginAction action)
         {
@@ -687,6 +687,7 @@ namespace XIVLauncher.Windows.ViewModel
                 if (loginResult.State == Launcher.LoginState.Ok)
                 //if (true)
                 {
+                    App.Settings.EnableDcTravel = false;
                     if (App.Settings.EnableDcTravel && App.Settings.InGameAddonEnabled && loginType != LoginType.WeGameSid)
                     {
                         if (!App.Settings.HasAgreeDcTravelUsage.GetValueOrDefault(false))
@@ -721,19 +722,19 @@ namespace XIVLauncher.Windows.ViewModel
                         }
                         if (App.Settings.HasAgreeDcTravelUsage.GetValueOrDefault(false))
                         {
-                            Log.Information($"[DcTravel] 正在开启......");
-                            await dcTraveler.GetValidCookie();
-                            dcTraveler.KeepCookieAlive();
+                            //Log.Information($"[DcTravel] 正在开启......");
+                            //await dcTraveler.GetValidCookie();
+                            //dcTraveler.KeepCookieAlive();
                             //var nSessionId = dcTraveler.GetNSessionIdFromCookie();
 #if !DEBUG
                             var encrypt = false;
 #else
                             var encrypt = false;
 #endif
-                            loginResult.DcTravelPort = ApiHelpers.GetAvailablePort();
-                            this.dcTravelListener = new DcTravelListener(dcTraveler, loginResult.DcTravelPort, encrypt);
-                            Log.Information($"[DcTravel] use port:{loginResult.DcTravelPort}");
-                            this.dcTravelListener.StartAsync();
+                            //loginResult.DcTravelPort = ApiHelpers.GetAvailablePort();
+                            //this.dcTravelListener = new DcTravelListener(dcTraveler, loginResult.DcTravelPort, encrypt);
+                            //Log.Information($"[DcTravel] use port:{loginResult.DcTravelPort}");
+                            //this.dcTravelListener.StartAsync();
                         }
                     }
 
