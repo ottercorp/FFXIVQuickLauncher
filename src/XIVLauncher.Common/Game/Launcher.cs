@@ -8,6 +8,7 @@ using System.IO;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
+using System.Runtime.CompilerServices;
 
 #if NET6_0_OR_GREATER && !WIN32
 using System.Net.Security;
@@ -38,6 +39,15 @@ public partial class Launcher
     private readonly CookieContainer loginCookies;
     private readonly string frontierUrlTemplate;
 
+    #pragma warning disable CA2255 // Select the macOS TLS backend before login or update starts.
+    [ModuleInitializer]
+    #pragma warning restore CA2255
+    internal static void EnableMacOsTls13()
+    {
+        if (OperatingSystem.IsMacOS())
+            AppContext.SetSwitch("System.Net.Security.UseNetworkFramework", true);
+    }
+
     public Launcher(ISteam? steam, IUniqueIdCache uniqueIdCache, ISettings settings, string frontierUrl)
     {
         this.steam = steam;
@@ -49,10 +59,14 @@ public partial class Launcher
         ServicePointManager.Expect100Continue = false;
 
 #if NET6_0_OR_GREATER && !WIN32
-        var sslOptions = new SslClientAuthenticationOptions()
+        var sslOptions = new SslClientAuthenticationOptions();
+        if (OperatingSystem.IsLinux())
         {
-            CipherSuitesPolicy = new CipherSuitesPolicy(new[]
+            sslOptions.CipherSuitesPolicy = new CipherSuitesPolicy(new[]
             {
+                TlsCipherSuite.TLS_AES_128_GCM_SHA256,
+                TlsCipherSuite.TLS_AES_256_GCM_SHA384,
+                TlsCipherSuite.TLS_CHACHA20_POLY1305_SHA256,
                 TlsCipherSuite.TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256,
                 TlsCipherSuite.TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256,
                 TlsCipherSuite.TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384,
@@ -63,8 +77,8 @@ public partial class Launcher
                 TlsCipherSuite.TLS_RSA_WITH_AES_128_CCM_8,
                 TlsCipherSuite.TLS_RSA_WITH_AES_128_CCM,
                 TlsCipherSuite.TLS_DHE_RSA_WITH_AES_256_GCM_SHA384
-            })
-        };
+            });
+        }
 
         var handler = new SocketsHttpHandler
         {

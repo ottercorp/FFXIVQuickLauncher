@@ -219,9 +219,6 @@ namespace XIVLauncher.Common.Dalamud
         {
             var settings = DalamudSettings.GetSettings(this.configDirectory);
 
-            // GitHub requires TLS 1.2, we need to hardcode this for Windows 7
-            ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;
-
             var (remoteVersionInfo, track) = await GetVersionInfo(settings).ConfigureAwait(false);
 
             if (DalamudSettings.IsStagingChannel(track))

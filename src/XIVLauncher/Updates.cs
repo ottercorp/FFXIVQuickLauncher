@@ -1,6 +1,5 @@
 using System;
 using System.Diagnostics.CodeAnalysis;
-using System.Net;
 using System.Net.Http;
 using System.Text.Json.Serialization;
 using System.Threading.Tasks;
@@ -209,9 +208,6 @@ namespace XIVLauncher
             OnUpdateCheckFinished?.Invoke(true);
             return;
 #endif
-            // GitHub requires TLS 1.2, we need to hardcode this for Windows 7
-            ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;
-
             try
             {
                 var updateOptions = App.Settings.EnableBeta is true
@@ -395,9 +391,6 @@ namespace XIVLauncher
 
                 Environment.Exit(1);
             }
-
-            // Reset security protocol after updating
-            ServicePointManager.SecurityProtocol = SecurityProtocolType.SystemDefault;
         }
     }
 }
