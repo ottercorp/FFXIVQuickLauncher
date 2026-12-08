@@ -15,9 +15,6 @@
     TextElement.FontWeight="Medium"
 
     Topmost="True">
-    <Window.Resources>
-        <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
-    </Window.Resources>
     <StackPanel>
         <StackPanel>
             <StackPanel
@@ -28,7 +25,7 @@
                         Margin="10,10,10,0"
                         TextWrapping="Wrap"
                         Text="{Binding UpdateNoticeText}"
-                        Visibility="{Binding IsUpdateNoticeVisible, Converter={StaticResource BooleanToVisibilityConverter}}"
+                        Visibility="{Binding IsUpdateNoticeVisible, Converter={StaticResource BoolToVisibilityConverter}}"
                         Foreground="{DynamicResource MaterialDesignBody}">
                     </TextBlock>
                     <TextBlock Margin="10" MaxWidth="650" Height="Auto" x:Name="ChangeLogText" Text="{Binding ChangelogText}" TextWrapping="Wrap"></TextBlock>

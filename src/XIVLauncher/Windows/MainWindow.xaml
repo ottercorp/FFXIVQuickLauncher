@@ -27,7 +27,6 @@
         <system:Double x:Key="BannerCardHeight">213</system:Double>
         <converters:WorldStatusToBrushConverter x:Key="WorldStatusToBrushConverter" />
         <converters:RawByteArrayToImageSourceConverter x:Key="RawByteArrayToImageSourceConverter" />
-        <converters:BooleanToHiddenVisibilityConverter x:Key="BooleanToHiddenVisibilityConverter" />
         <BitmapImage x:Key="PlaceholderNewsImage" UriSource="pack://application:,,,/Resources/placeholder-news.png" />
     </Window.Resources>
 
@@ -123,35 +122,9 @@
                                     <ListView.ItemTemplate>
                                         <DataTemplate DataType="game:News">
                                             <StackPanel Orientation="Horizontal" Height="15">
-                                                <materialDesign:PackIcon
-                                                                         Height="Auto" Width="Auto">
-                                                    <materialDesign:PackIcon.Style>
-                                                        <Style TargetType="materialDesign:PackIcon">
-                                                            <Setter Property="Kind" Value="Newspaper" />
-                                                            <Style.Triggers>
-                                                                <DataTrigger
-                                                                             Binding="{Binding Tag}" Value="Important">
-                                                                    <Setter Property="Kind"
-                                                                            Value="AlertCircle" />
-                                                                    <Setter Property="Foreground"
-                                                                            Value="Red" />
-                                                                </DataTrigger>
-                                                                <DataTrigger
-                                                                             Binding="{Binding Tag}" Value="Follow-up">
-                                                                    <Setter Property="Kind"
-                                                                            Value="InformationOutline" />
-                                                                    <Setter Property="Foreground"
-                                                                            Value="#FFFFB900" />
-                                                                </DataTrigger>
-                                                                <DataTrigger
-                                                                             Binding="{Binding Tag}" Value="DlError">
-                                                                    <Setter Property="Kind"
-                                                                            Value="LanDisconnect" />
-                                                                </DataTrigger>
-                                                            </Style.Triggers>
-                                                        </Style>
-                                                    </materialDesign:PackIcon.Style>
-                                                </materialDesign:PackIcon>
+                                                <materialDesign:PackIcon Height="Auto" Width="Auto"
+                                                                         Kind="{Binding Tag, Converter={StaticResource NewsTagToIconKindConverter}}"
+                                                                         Foreground="{Binding Tag, Converter={StaticResource NewsTagToBrushConverter}}" />
                                                 <TextBlock Text="{Binding Title}"
                                                            VerticalAlignment="Center" Margin="12,0,0,0" />
                                             </StackPanel>
@@ -175,18 +148,8 @@
                                     Command="{Binding Path=InjectModeSwitchCommand}" Cursor="Hand">
                                     <StackPanel Orientation="Vertical"
                                                 HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
-                                        <materialDesign:PackIcon Height="Auto" Width="Auto">
-                                            <materialDesign:PackIcon.Style>
-                                                <Style TargetType="materialDesign:PackIcon">
-                                                    <Setter Property="Kind" Value="Injection" />
-                                                    <Style.Triggers>
-                                                        <DataTrigger Binding="{Binding IsInjectMode}" Value="True">
-                                                            <Setter Property="Kind" Value="Login" />
-                                                        </DataTrigger>
-                                                    </Style.Triggers>
-                                                </Style>
-                                            </materialDesign:PackIcon.Style>
-                                        </materialDesign:PackIcon>
+                                        <materialDesign:PackIcon Height="Auto" Width="Auto"
+                                                                 Kind="{Binding IsInjectMode, Converter={StaticResource BoolToPackIconKindConverter}, ConverterParameter=Login|Injection}" />
                                     </StackPanel>
                                 </Button>
 
@@ -314,14 +277,14 @@
                                                 Height="24"
                                                 Margin="0,8,0,0"
                                                 VerticalAlignment="Top"
-                                                Visibility="{Binding IsPasswordVisible, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                                Visibility="{Binding IsPasswordVisible, Converter={StaticResource BoolToVisibilityConverter}}"
                                                 behaviors:PasswordBoxBindingBehavior.BindPassword="True"
                                                 behaviors:PasswordBoxBindingBehavior.Password="{Binding Password, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                                 materialDesign:HintAssist.Hint="{Binding PasswordHint}"
                                                 Cursor="IBeam" />
 
                                             <CheckBox
-                                                Visibility="{Binding IsFastLoginVisible, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                                Visibility="{Binding IsFastLoginVisible, Converter={StaticResource BoolToVisibilityConverter}}"
                                                 DockPanel.Dock="Top"
                                                 Content="{Binding FastLoginLabel}"
                                                 HorizontalAlignment="Stretch"
@@ -331,7 +294,7 @@
                                                 IsChecked="{Binding IsFastLogin}" />
 
                                             <CheckBox
-                                                Visibility="{Binding IsReadWeGameVisible, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                                Visibility="{Binding IsReadWeGameVisible, Converter={StaticResource BoolToVisibilityConverter}}"
                                                 DockPanel.Dock="Top"
                                                 Content="{Binding ReadWeGameLabel}"
                                                 HorizontalAlignment="Stretch"
@@ -366,7 +329,7 @@
                                                                       Command="{Binding Path=LoginNoStartCommand}" />
                                                             <MenuItem Header="Fake start"
                                                                       Command="{Binding Path=FakeStartCommand}"
-                                                                      Visibility="{Binding IsDebugBuild, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                                                      Visibility="{Binding IsDebugBuild, Converter={StaticResource BoolToVisibilityConverter}}" />
                                                         </ContextMenu>
                                                     </Button.ContextMenu>
 
@@ -500,7 +463,7 @@
                                                             <materialDesign:PackIcon
                                                                 Kind="Forbid"
                                                                 Height="16" Width="16"
-                                                                Visibility="{Binding HasInjected, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                                                                Visibility="{Binding HasInjected, Converter={StaticResource BoolToVisibilityConverter}}"/>
                                                             <TextBlock Text="{Binding DisplayName}" Margin="0,0,5,0"/>
                                                         </StackPanel>
                                                     </DataTemplate>
@@ -548,7 +511,7 @@
                                             Margin="0 8 0 0"
                                             Command="{Binding CancelQueueCommand}"
                                             Content="{Binding CancelWithShortcutLoc}"
-                                            Visibility="{Binding IsLoadingDialogCancelVisible, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                                            Visibility="{Binding IsLoadingDialogCancelVisible, Converter={StaticResource BoolToVisibilityConverter}}"/>
                                     </StackPanel>
                                 </StackPanel>
                             </materialDesign:DialogHost.DialogContent>

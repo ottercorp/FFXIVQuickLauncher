@@ -72,41 +72,15 @@
                       <StackPanel Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center">
                           <materialDesign:PackIcon Height="20" Width="20"
                                                    Margin="0,0,0,0" HorizontalAlignment="Right"
-                                                   VerticalAlignment="Center">
-                              <materialDesign:PackIcon.Style>
-                                  <Style TargetType="materialDesign:PackIcon">
-                                      <Style.Triggers>
-                                          <DataTrigger
-                                                       Binding="{Binding Account.IsWeGame}" Value="true">
-                                              <Setter Property="Kind" Value="Qqchat" />
-                                          </DataTrigger>
-                                          <DataTrigger
-                                                       Binding="{Binding Account.IsWeGame}" Value="false">
-                                              <Setter Property="Visibility" Value="Collapsed" />
-                                          </DataTrigger>
-                                      </Style.Triggers>
-                                  </Style>
-                              </materialDesign:PackIcon.Style>
-                          </materialDesign:PackIcon>
+                                                   VerticalAlignment="Center"
+                                                   Kind="Qqchat"
+                                                   Visibility="{Binding Account.IsWeGame, Converter={StaticResource BoolToVisibilityConverter}}" />
 
                           <materialDesign:PackIcon Height="20" Width="20"
                                                    Margin="0,0,0,0" HorizontalAlignment="Right"
-                                                   VerticalAlignment="Center">
-                              <materialDesign:PackIcon.Style>
-                                  <Style TargetType="materialDesign:PackIcon">
-                                      <Style.Triggers>
-                                          <DataTrigger
-                                              Binding="{Binding Account.AutoLogin}" Value="True">
-                                              <Setter Property="Kind" Value="AccountKeyOutline" />
-                                          </DataTrigger>
-                                          <DataTrigger
-                                              Binding="{Binding Account.AutoLogin}" Value="False">
-                                              <Setter Property="Visibility" Value="Collapsed" />
-                                          </DataTrigger>
-                                      </Style.Triggers>
-                                  </Style>
-                              </materialDesign:PackIcon.Style>
-                          </materialDesign:PackIcon>
+                                                   VerticalAlignment="Center"
+                                                   Kind="AccountKeyOutline"
+                                                   Visibility="{Binding Account.AutoLogin, Converter={StaticResource BoolToVisibilityConverter}}" />
                       </StackPanel>
                   </Grid>
 

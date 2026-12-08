@@ -16,42 +16,21 @@
         WindowStyle="None" Height="186.088" Width="270"
         d:DataContext="{d:DesignInstance viewModel:DalamudLoadingOverlayViewModel}"
         Loaded="DalamudLoadingOverlay_OnLoaded">
-    <Window.Resources>
-        <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
-
-        <Style x:Key="UpdateHeaderStyle" TargetType="TextBlock">
-            <Setter Property="Visibility" Value="Visible" />
-            <Style.Triggers>
-                <DataTrigger Binding="{Binding OverlayState}" Value="{x:Static viewModel:DalamudOverlayState.Unavailable}">
-                    <Setter Property="Visibility" Value="Collapsed" />
-                </DataTrigger>
-            </Style.Triggers>
-        </Style>
-
-        <Style x:Key="OverlayInfoIconStyle" TargetType="{x:Type materialDesign:PackIcon}">
-            <Setter Property="Kind" Value="About" />
-            <Setter Property="Visibility" Value="Collapsed" />
-            <Style.Triggers>
-                <DataTrigger Binding="{Binding OverlayState}" Value="{x:Static viewModel:DalamudOverlayState.Unavailable}">
-                    <Setter Property="Visibility" Value="Visible" />
-                </DataTrigger>
-            </Style.Triggers>
-        </Style>
-    </Window.Resources>
     <Grid Margin="0,0,0,0">
         <materialDesign:Card Background="{DynamicResource MaterialDesignPaper}" Height="124" Margin="0,0,56,0">
             <StackPanel Margin="16,16,16,0">
                 <TextBlock Foreground="{DynamicResource MaterialDesignBody}" HorizontalAlignment="Center"
                            Text="{Binding DalamudUpdateLoc}"
-                           Style="{StaticResource UpdateHeaderStyle}" />
+                           Visibility="{Binding OverlayState, Converter={StaticResource DalamudOverlayStateToVisibilityConverter}, ConverterParameter=Invert}" />
 
                 <materialDesign:PackIcon HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
                                          Width="30" Height="30" Foreground="White" Margin="0,8,0,0"
-                                         Style="{StaticResource OverlayInfoIconStyle}" />
+                                         Kind="About"
+                                         Visibility="{Binding OverlayState, Converter={StaticResource DalamudOverlayStateToVisibilityConverter}}" />
 
                 <ProgressBar Value="{Binding ProgressValue}"
                              IsIndeterminate="{Binding IsIndeterminate}"
-                             Visibility="{Binding IsProgressVisible, Converter={StaticResource BooleanToVisibilityConverter}}"
+                             Visibility="{Binding IsProgressVisible, Converter={StaticResource BoolToVisibilityConverter}}"
                              Margin="0,20,0,0" />
 
                 <TextBlock Foreground="DarkGray" Margin="0,16,0,0" TextAlignment="Center" Text="{Binding ProgressText}" />

@@ -13,9 +13,6 @@
              Background="{DynamicResource MaterialDesignPaper}"
              TextElement.FontWeight="Medium"
              d:DataContext="{d:DesignInstance viewModel:SettingsControlViewModel}">
-    <UserControl.Resources>
-        <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
-    </UserControl.Resources>
     <Grid>
         <TabControl x:Name="SetupTabControl">
             <TabItem Header="{Binding SettingsGameLoc}">
@@ -35,7 +32,7 @@
 
                     <TextBlock HorizontalAlignment="Left" VerticalAlignment="Top"
                                Foreground="Red" Text="{Binding GamePathSafeguardText}"
-                               Visibility="{Binding IsGamePathSafeguardVisible, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                               Visibility="{Binding IsGamePathSafeguardVisible, Converter={StaticResource BoolToVisibilityConverter}}"/>
 
                     <StackPanel Orientation="Horizontal" Margin="0,15,0,0" Visibility="Collapsed">
                         <CheckBox Foreground="{DynamicResource MaterialDesignBody}"
@@ -116,7 +113,7 @@
                             <MouseBinding MouseAction="LeftClick" Command="{Binding OpenI18nCommand}" />
                         </TextBlock.InputBindings>
                     </TextBlock>
-                    <TextBlock Visibility="{Binding IsLanguageNoticeVisible, Converter={StaticResource BooleanToVisibilityConverter}}"
+                    <TextBlock Visibility="{Binding IsLanguageNoticeVisible, Converter={StaticResource BoolToVisibilityConverter}}"
                                HorizontalAlignment="Left" VerticalAlignment="Top" Foreground="OrangeRed"
                                Margin="0,0,0,0" Text="{Binding LauncherLanguageNoticeLoc}" />
 
@@ -220,7 +217,7 @@
                                 </StackPanel>
 
                                 <StackPanel Margin="0,8,0,0"
-                                            Visibility="{Binding IsStagingKeyVisible, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                            Visibility="{Binding IsStagingKeyVisible, Converter={StaticResource BoolToVisibilityConverter}}">
                                     <TextBox Width="320" HorizontalAlignment="Left"
                                              Foreground="{DynamicResource MaterialDesignBody}"
                                              Text="{Binding DalamudBetaKey, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"

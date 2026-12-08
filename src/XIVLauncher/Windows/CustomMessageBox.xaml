@@ -6,7 +6,6 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:materialDesign="http://materialdesigninxaml.net/winfx/xaml/themes"
     xmlns:behaviors="clr-namespace:XIVLauncher.Xaml.Behaviors"
-    xmlns:services="clr-namespace:XIVLauncher.Services"
     mc:Ignorable="d"
     behaviors:WindowDragBehavior.EnableDrag="True"
     Title="{Binding Caption}" Height="Auto" Width="Auto" WindowStartupLocation="CenterScreen"
@@ -15,45 +14,15 @@
     Background="{DynamicResource MaterialDesignPaper}"
     TextElement.FontWeight="Medium"
     SizeToContent="WidthAndHeight">
-    <Window.Resources>
-        <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
-    </Window.Resources>
 
     <Grid>
         <StackPanel
             Orientation="Horizontal" Margin="10 10 10 50">
             <materialDesign:PackIcon HorizontalAlignment="Stretch" VerticalAlignment="Top" Width="30"
-                                     Height="30" Margin="0,0,10,0" x:Name="ErrorPackIcon">
-                <materialDesign:PackIcon.Style>
-                    <Style TargetType="{x:Type materialDesign:PackIcon}">
-                        <Setter Property="Visibility" Value="Collapsed" />
-                        <Setter Property="Kind" Value="AlertOctagon" />
-                        <Setter Property="Foreground" Value="Red" />
-                        <Style.Triggers>
-                            <DataTrigger Binding="{Binding Icon}" Value="{x:Static services:DialogIcon.Error}">
-                                <Setter Property="Visibility" Value="Visible" />
-                                <Setter Property="Kind" Value="Error" />
-                                <Setter Property="Foreground" Value="Red" />
-                            </DataTrigger>
-                            <DataTrigger Binding="{Binding Icon}" Value="{x:Static services:DialogIcon.Question}">
-                                <Setter Property="Visibility" Value="Visible" />
-                                <Setter Property="Kind" Value="QuestionMarkCircle" />
-                                <Setter Property="Foreground" Value="DodgerBlue" />
-                            </DataTrigger>
-                            <DataTrigger Binding="{Binding Icon}" Value="{x:Static services:DialogIcon.Warning}">
-                                <Setter Property="Visibility" Value="Visible" />
-                                <Setter Property="Kind" Value="Warning" />
-                                <Setter Property="Foreground" Value="Yellow" />
-                            </DataTrigger>
-                            <DataTrigger Binding="{Binding Icon}" Value="{x:Static services:DialogIcon.Information}">
-                                <Setter Property="Visibility" Value="Visible" />
-                                <Setter Property="Kind" Value="Information" />
-                                <Setter Property="Foreground" Value="DodgerBlue" />
-                            </DataTrigger>
-                        </Style.Triggers>
-                    </Style>
-                </materialDesign:PackIcon.Style>
-            </materialDesign:PackIcon>
+                                     Height="30" Margin="0,0,10,0" x:Name="ErrorPackIcon"
+                                     Visibility="{Binding Icon, Converter={StaticResource DialogIconToVisibilityConverter}}"
+                                     Kind="{Binding Icon, Converter={StaticResource DialogIconToIconKindConverter}}"
+                                     Foreground="{Binding Icon, Converter={StaticResource DialogIconToBrushConverter}}" />
             <StackPanel Orientation="Vertical" Width="540" MinHeight="100">
                 <Grid MinHeight="30">
                     <TextBlock TextWrapping="Wrap" x:Name="MessageTextBlock" VerticalAlignment="Center"
@@ -62,7 +31,7 @@
                 <TextBox Margin="0,10,0,0"
                          Padding="4"
                          Text="{Binding DescriptionText, Mode=OneWay}"
-                         Visibility="{Binding HasDescription, Converter={StaticResource BooleanToVisibilityConverter}}"
+                         Visibility="{Binding HasDescription, Converter={StaticResource BoolToVisibilityConverter}}"
                          AcceptsReturn="True"
                          TextWrapping="Wrap"
                          IsReadOnly="True"
@@ -83,7 +52,7 @@
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0 0 10 10">
             <Button Style="{DynamicResource MaterialDesignFlatButton}" HorizontalAlignment="Left"
                     x:Name="OfficialLauncherButton" Margin="5,0,0,0"
-                    Visibility="{Binding ShowOfficialLauncher, Converter={StaticResource BooleanToVisibilityConverter}}"
+                    Visibility="{Binding ShowOfficialLauncher, Converter={StaticResource BoolToVisibilityConverter}}"
                     Command="{Binding StartOfficialLauncherCommand}">
                 <StackPanel Orientation="Horizontal">
                     <materialDesign:PackIcon Kind="Launch" />
@@ -92,7 +61,7 @@
             </Button>
             <Button Style="{DynamicResource MaterialDesignFlatButton}" HorizontalAlignment="Left"
                     x:Name="DiscordButton" Margin="5,0,0,0"
-                    Visibility="{Binding ShowDiscordLink, Converter={StaticResource BooleanToVisibilityConverter}}"
+                    Visibility="{Binding ShowDiscordLink, Converter={StaticResource BoolToVisibilityConverter}}"
                     Command="{Binding OpenQQChannelCommand}">
                 <StackPanel Orientation="Horizontal">
                     <materialDesign:PackIcon Kind="Qqchat" />
@@ -101,7 +70,7 @@
             </Button>
             <Button Style="{DynamicResource MaterialDesignFlatButton}" HorizontalAlignment="Left"
                     x:Name="FaqButton" Margin="5,0,0,0"
-                    Visibility="{Binding ShowHelpLinks, Converter={StaticResource BooleanToVisibilityConverter}}"
+                    Visibility="{Binding ShowHelpLinks, Converter={StaticResource BoolToVisibilityConverter}}"
                     Command="{Binding OpenFaqCommand}">
                 <StackPanel Orientation="Horizontal">
                     <materialDesign:PackIcon Kind="Information" />
@@ -110,7 +79,7 @@
             </Button>
             <Button Style="{DynamicResource MaterialDesignFlatButton}" HorizontalAlignment="Left"
                     x:Name="IntegrityReportButton" Margin="5,0,0,0"
-                    Visibility="{Binding ShowReportLinks, Converter={StaticResource BooleanToVisibilityConverter}}"
+                    Visibility="{Binding ShowReportLinks, Converter={StaticResource BoolToVisibilityConverter}}"
                     Command="{Binding OpenIntegrityReportCommand}">
                 <StackPanel Orientation="Horizontal">
                     <materialDesign:PackIcon Kind="FileDocument" />
@@ -119,7 +88,7 @@
             </Button>
             <Button Style="{DynamicResource MaterialDesignFlatButton}" HorizontalAlignment="Left"
                     x:Name="NewGitHubIssueButton" Margin="5,0,0,0"
-                    Visibility="{Binding ShowNewGitHubIssue, Converter={StaticResource BooleanToVisibilityConverter}}"
+                    Visibility="{Binding ShowNewGitHubIssue, Converter={StaticResource BoolToVisibilityConverter}}"
                     Command="{Binding OpenGitHubIssueCommand}">
                 <StackPanel Orientation="Horizontal">
                     <materialDesign:PackIcon Kind="Github" />
@@ -128,7 +97,7 @@
             </Button>
             <Button Style="{DynamicResource MaterialDesignFlatButton}" HorizontalAlignment="Left"
                     x:Name="PackTroubleshooting" Margin="5,0,0,0"
-                    Visibility="{Binding ShowPackTroubleshooting, Converter={StaticResource BooleanToVisibilityConverter}}"
+                    Visibility="{Binding ShowPackTroubleshooting, Converter={StaticResource BoolToVisibilityConverter}}"
                     Command="{Binding PackTroubleshootingCommand}">
                 <StackPanel Orientation="Horizontal">
                     <materialDesign:PackIcon Kind="Bug" />
@@ -137,18 +106,18 @@
             </Button>
             <Button x:Name="Button1" Margin="5,0,0,0" HorizontalAlignment="Right" MinWidth="80"
                     Content="{Binding Button1Text}"
-                    Visibility="{Binding IsButton1Visible, Converter={StaticResource BooleanToVisibilityConverter}}"
+                    Visibility="{Binding IsButton1Visible, Converter={StaticResource BoolToVisibilityConverter}}"
                     IsEnabled="{Binding IsButton1Enabled}"
                     IsDefault="{Binding IsButton1Default}"
                     Command="{Binding Button1Command}"/>
             <Button x:Name="Button2" Margin="5,0,0,0" HorizontalAlignment="Right" MinWidth="80"
                     Content="{Binding Button2Text}"
-                    Visibility="{Binding IsButton2Visible, Converter={StaticResource BooleanToVisibilityConverter}}"
+                    Visibility="{Binding IsButton2Visible, Converter={StaticResource BoolToVisibilityConverter}}"
                     IsDefault="{Binding IsButton2Default}"
                     Command="{Binding Button2Command}"/>
             <Button x:Name="Button3" Margin="5,0,0,0" HorizontalAlignment="Right" MinWidth="80"
                     Content="{Binding Button3Text}"
-                    Visibility="{Binding IsButton3Visible, Converter={StaticResource BooleanToVisibilityConverter}}"
+                    Visibility="{Binding IsButton3Visible, Converter={StaticResource BoolToVisibilityConverter}}"
                     IsDefault="{Binding IsButton3Default}"
                     Command="{Binding Button3Command}"/>
         </StackPanel>
