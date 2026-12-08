@@ -61,7 +61,6 @@ namespace XIVLauncher.Services
         public bool ShowOfficialLauncher { get; set; }
         public bool ShowNewGitHubIssue { get; set; }
         public float YesCountDownSeconds { get; set; }
-        public bool ShowInNewThread { get; set; }
     }
 
     public sealed class DialogBuilder
@@ -216,12 +215,6 @@ namespace XIVLauncher.Services
         public DialogBuilder WithYesCountdown(float countDownSeconds)
         {
             _request.YesCountDownSeconds = countDownSeconds;
-            return this;
-        }
-
-        public DialogBuilder WithShowInNewThread(bool showInNewThread = true)
-        {
-            _request.ShowInNewThread = showInNewThread;
             return this;
         }
 

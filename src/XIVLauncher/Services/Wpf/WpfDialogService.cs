@@ -24,17 +24,13 @@ namespace XIVLauncher.Services.Wpf
                 throw new ArgumentNullException(nameof(request));
 
             var builder = BuildCustomMessageBox(request);
-            var wpfResult = request.ShowInNewThread ? builder.ShowInNewThread() : builder.Show();
-            return MapResult(wpfResult);
+            return MapResult(builder.Show());
         }
 
         public Task<DialogResult> ShowAsync(DialogRequest request)
         {
             if (request == null)
                 throw new ArgumentNullException(nameof(request));
-
-            if (request.ShowInNewThread)
-                return Task.Run(() => Show(request));
 
             if (_dispatcher.CheckAccess())
                 return Task.FromResult(Show(request));
