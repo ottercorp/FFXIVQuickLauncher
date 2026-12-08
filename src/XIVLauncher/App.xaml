@@ -14,6 +14,10 @@
                 <ResourceDictionary Source="pack://application:,,,/MaterialDesignThemes.Wpf;component/Themes/MaterialDesignTheme.Dark.xaml" />
             </ResourceDictionary.MergedDictionaries>
 
+            <LinearGradientBrush x:Key="UaBrush" StartPoint="0,0" EndPoint="1,0.012">
+                <GradientStop Color="#FF0057B7" Offset="0.5" />
+                <GradientStop Color="#FFFFD700" Offset="0.5" />
+            </LinearGradientBrush>
         </ResourceDictionary>
     </Application.Resources>
 

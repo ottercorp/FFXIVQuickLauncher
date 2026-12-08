@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Input;
 using System.Windows.Interop;
 using XIVLauncher.Common.PlatformAbstractions;
+using XIVLauncher.Services;
 using XIVLauncher.Windows.ViewModel;
 using XIVLauncher.Xaml;
 
@@ -14,6 +15,7 @@ namespace XIVLauncher.Windows
     public partial class DalamudLoadingOverlay : Window, IDalamudLoadingOverlay
     {
         private readonly DalamudLoadingOverlayViewModel _viewModel;
+        private volatile bool _isClosed;
 
         public DalamudLoadingOverlay()
         {
@@ -29,63 +31,70 @@ namespace XIVLauncher.Windows
             interop.EnsureHandle();
         }
 
-        public bool IsClosed { get; private set; }
+        public bool IsClosed => _isClosed;
 
         public void SetStep(IDalamudLoadingOverlay.DalamudUpdateStep progress)
         {
-            InvokeOnOverlayDispatcher(() => _viewModel.SetStep(progress));
+            PostToUiThread(() => _viewModel.SetStep(progress));
         }
 
         public void SetVisible()
         {
-            InvokeOnOverlayDispatcher(() => _viewModel.SetVisible());
+            PostToUiThread(() => _viewModel.SetVisible());
         }
 
         public void SetInvisible()
         {
-            InvokeOnOverlayDispatcher(() => _viewModel.SetInvisible());
+            PostToUiThread(() => _viewModel.SetInvisible());
         }
 
         public void ReportProgress(long? size, long downloaded, double? progress)
         {
-            InvokeOnOverlayDispatcher(() => _viewModel.ReportProgress(size, downloaded, progress));
+            PostToUiThread(() => _viewModel.ReportProgress(size, downloaded, progress));
         }
 
         private void ViewModelOnRequestShow(object sender, EventArgs e)
         {
-            BeginInvokeOnOverlayDispatcher(Show);
+            PostToUiThread(Show);
         }
 
         private void ViewModelOnRequestHide(object sender, EventArgs e)
         {
-            BeginInvokeOnOverlayDispatcher(Hide);
+            PostToUiThread(Hide);
         }
 
         private void ViewModelOnRequestClose(object sender, EventArgs e)
         {
-            BeginInvokeOnOverlayDispatcher(Close);
+            PostToUiThread(Close);
         }
 
-        private void InvokeOnOverlayDispatcher(Action action)
+        private void PostToUiThread(Action action)
         {
-            if (IsClosed || Dispatcher.HasShutdownStarted || Dispatcher.HasShutdownFinished)
+            if (_isClosed || Dispatcher.HasShutdownStarted || Dispatcher.HasShutdownFinished)
                 return;
 
-            if (Dispatcher.CheckAccess())
-                action();
-            else
-                Dispatcher.Invoke(action);
-        }
+            void ExecuteIfOpen()
+            {
+                if (_isClosed || Dispatcher.HasShutdownStarted || Dispatcher.HasShutdownFinished)
+                    return;
 
-        private void BeginInvokeOnOverlayDispatcher(Action action)
-        {
-            if (IsClosed || Dispatcher.HasShutdownStarted || Dispatcher.HasShutdownFinished)
-                return;
-
-            if (Dispatcher.CheckAccess())
                 action();
+            }
+
+            if (AppServices.IsInitialized)
+            {
+                if (AppServices.Dispatcher.CheckAccess())
+                    ExecuteIfOpen();
+                else
+                    AppServices.Dispatcher.Post(ExecuteIfOpen);
+            }
             else
-                Dispatcher.BeginInvoke(action);
+            {
+                if (Dispatcher.CheckAccess())
+                    ExecuteIfOpen();
+                else
+                    Dispatcher.BeginInvoke((Action)ExecuteIfOpen);
+            }
         }
 
         private void DalamudLoadingOverlay_OnLoaded(object sender, RoutedEventArgs e)
@@ -96,7 +105,7 @@ namespace XIVLauncher.Windows
         protected override void OnClosed(EventArgs e)
         {
             base.OnClosed(e);
-            IsClosed = true;
+            _isClosed = true;
             _viewModel.RequestShow -= ViewModelOnRequestShow;
             _viewModel.RequestHide -= ViewModelOnRequestHide;
             _viewModel.RequestClose -= ViewModelOnRequestClose;

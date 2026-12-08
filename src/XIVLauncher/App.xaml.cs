@@ -3,11 +3,8 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Net.Http;
-using System.Runtime.CompilerServices;
-using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
-using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using CheapLoc;
@@ -100,17 +97,12 @@ namespace XIVLauncher
 
         private FileInfo _dalamudRunnerOverride = null;
         private MainWindow _mainWindow;
+        private DalamudLoadingOverlay _dalamudOverlay;
 
         public static bool GlobalIsDisableAutologin { get; private set; }
         public static bool InjectMode { get; private set; }
         public static byte[] GlobalSteamTicket { get; private set; }
         public static DalamudUpdater DalamudUpdater { get; private set; }
-
-        public static Brush UaBrush = new LinearGradientBrush(new GradientStopCollection()
-        {
-            new(Color.FromArgb(0xFF, 0x00, 0x57, 0xB7), 0.5f),
-            new(Color.FromArgb(0xFF, 0xFF, 0xd7, 0x00), 0.5f),
-        }, 0.7f);
 
         public App()
         {
@@ -184,7 +176,7 @@ namespace XIVLauncher
 
         private void OnUpdateCheckFinished(bool finishUp)
         {
-            Dispatcher.Invoke(() =>
+            AppServices.Dispatcher.Invoke(() =>
             {
                 _useFullExceptionHandler = true;
 
@@ -197,6 +189,18 @@ namespace XIVLauncher
                     return;
 
                 _mainWindow = new MainWindow();
+                this.MainWindow = _mainWindow;
+                this.ShutdownMode = ShutdownMode.OnMainWindowClose;
+                _mainWindow.Closed += (_, _) => CloseDalamudOverlay();
+
+#if !XL_NOAUTOUPDATE
+                if (_updateWindow != null)
+                {
+                    _updateWindow.Close();
+                    _updateWindow = null;
+                }
+#endif
+
                 WpfServiceRegistry.SetMainWindowProvider(() => _mainWindow);
                 _mainWindow.Initialize();
 
@@ -216,13 +220,9 @@ namespace XIVLauncher
 
                     Settings.DalamudRolloutBucket = DalamudUpdater.RolloutBucket;
 
-                    var dalamudWindowThread = new Thread(DalamudOverlayThreadStart);
-                    dalamudWindowThread.SetApartmentState(ApartmentState.STA);
-                    dalamudWindowThread.IsBackground = true;
-                    dalamudWindowThread.Start();
-
-                    while (DalamudUpdater.Overlay == null)
-                        Thread.Yield();
+                    _dalamudOverlay = new DalamudLoadingOverlay();
+                    _dalamudOverlay.Hide();
+                    DalamudUpdater.Overlay = _dalamudOverlay;
 
                     DalamudUpdater.Run(Updates.HaveFeatureFlag(Updates.LeaseFeatureFlags.ForceProxyDalamudAndAssets));
                 }
@@ -237,15 +237,54 @@ namespace XIVLauncher
             });
         }
 
-        // We need this because the main dispatcher is blocked by the main window/login task.
-        private static void DalamudOverlayThreadStart()
+        private void CloseDalamudOverlay()
         {
-            var overlay = new DalamudLoadingOverlay();
-            overlay.Hide();
+            var overlay = _dalamudOverlay;
+            _dalamudOverlay = null;
 
-            DalamudUpdater.Overlay = overlay;
+            if (overlay != null && !overlay.IsClosed)
+            {
+                overlay.Close();
+            }
+        }
 
-            System.Windows.Threading.Dispatcher.Run();
+        protected override void OnExit(ExitEventArgs e)
+        {
+            CloseDalamudOverlay();
+            base.OnExit(e);
+        }
+
+        private static void ShowDialogOrFallback(string text, string caption, DialogIcon icon = DialogIcon.None)
+        {
+            if (AppServices.IsInitialized)
+            {
+                try
+                {
+                    AppServices.Dialog.Show(
+                        text,
+                        caption,
+                        DialogButtons.OK,
+                        icon,
+                        showHelpLinks: false,
+                        showDiscordLink: false);
+                    return;
+                }
+                catch
+                {
+                    // Fall back to native MessageBox if custom dialog cannot be shown during early boot
+                }
+            }
+
+            var image = icon switch
+            {
+                DialogIcon.Error => MessageBoxImage.Error,
+                DialogIcon.Warning => MessageBoxImage.Warning,
+                DialogIcon.Information => MessageBoxImage.Information,
+                DialogIcon.Question => MessageBoxImage.Question,
+                _ => MessageBoxImage.None,
+            };
+
+            MessageBox.Show(text, caption, MessageBoxButton.OK, image);
         }
 
         private static void GenerateIntegrity(string path)
@@ -255,7 +294,7 @@ namespace XIVLauncher
 
             File.WriteAllText(saveIntegrityPath, JsonConvert.SerializeObject(result));
 
-            MessageBox.Show($"Successfully hashed {result.Hashes.Count} files to {path}.", "Hello Franz", MessageBoxButton.OK, MessageBoxImage.Asterisk);
+            ShowDialogOrFallback($"Successfully hashed {result.Hashes.Count} files to {path}.", "Hello Franz", DialogIcon.Information);
             Environment.Exit(0);
         }
 
@@ -267,7 +306,7 @@ namespace XIVLauncher
             }
             catch (Exception ex)
             {
-                MessageBox.Show(ex.ToString());
+                ShowDialogOrFallback(ex.ToString(), "XIVLauncherCN", DialogIcon.Error);
             }
 
             Environment.Exit(0);
@@ -285,20 +324,31 @@ namespace XIVLauncher
         {
             this.Dispatcher.Invoke(() =>
             {
-                Log.Error((Exception)e.ExceptionObject, "Unhandled exception");
+                var exception = e.ExceptionObject as Exception;
+                Log.Error(exception, "Unhandled exception");
 
-                if (_useFullExceptionHandler)
+                if (_useFullExceptionHandler && exception != null && AppServices.IsInitialized)
                 {
-                    CustomMessageBox.Builder
-                                    .NewFrom((Exception)e.ExceptionObject, "Unhandled", CustomMessageBox.ExitOnCloseModes.ExitOnClose)
-                                    .WithAppendText("\n\nError during early initialization. Please report this error.\n\n" + e.ExceptionObject)
-                                    .Show();
+                    try
+                    {
+                        DialogBuilder
+                            .NewFrom(exception, "Unhandled", DialogExitOnCloseMode.ExitOnClose)
+                            .WithAppendText("\n\nError during early initialization. Please report this error.\n\n" + e.ExceptionObject)
+                            .Show();
+                    }
+                    catch
+                    {
+                        MessageBox.Show(
+                            "Error during early initialization. Please report this error.\n\n" + e.ExceptionObject,
+                            "XIVLauncher Error", MessageBoxButton.OK, MessageBoxImage.Error);
+                    }
                 }
                 else
                 {
-                    MessageBox.Show(
+                    ShowDialogOrFallback(
                         "Error during early initialization. Please report this error.\n\n" + e.ExceptionObject,
-                        "XIVLauncher Error", MessageBoxButton.OK, MessageBoxImage.Error);
+                        "XIVLauncher Error",
+                        DialogIcon.Error);
                 }
 
                 Environment.Exit(-1);
@@ -341,7 +391,7 @@ namespace XIVLauncher
             }
             catch (Exception ex)
             {
-                MessageBox.Show("Could not set up logging. Please report this error.\n\n" + ex.Message, "XIVLauncherCN", MessageBoxButton.OK, MessageBoxImage.Error);
+                ShowDialogOrFallback("Could not set up logging. Please report this error.\n\n" + ex.Message, "XIVLauncherCN", DialogIcon.Error);
             }
 
             try
@@ -356,7 +406,7 @@ namespace XIVLauncher
 
                 if (result.Errors.Any())
                 {
-                    MessageBox.Show(helpWriter.ToString(), "Help");
+                    ShowDialogOrFallback(helpWriter.ToString(), "Help", DialogIcon.None);
                 }
 
                 CommandLine = result.Value ?? new CmdLineOptions();
@@ -392,7 +442,7 @@ namespace XIVLauncher
             }
             catch (Exception ex)
             {
-                MessageBox.Show("Could not parse command line arguments. Please report this error.\n\n" + ex.Message, "XIVLauncherCN", MessageBoxButton.OK, MessageBoxImage.Error);
+                ShowDialogOrFallback("Could not parse command line arguments. Please report this error.\n\n" + ex.Message, "XIVLauncherCN", DialogIcon.Error);
             }
 
             try
@@ -470,16 +520,19 @@ namespace XIVLauncher
 
                     if (ex is HttpRequestException httpRequestException && httpRequestException.StatusCode.HasValue && (int)httpRequestException.StatusCode is 403 or 444 or 522)
                     {
-                        MessageBox.Show(
+                        ShowDialogOrFallback(
                             "错误: " + $"服务器返回了错误代码 {httpRequestException.StatusCode}.\n你的IP可能被WAF封禁, 请前往频道进行上报." + Environment.NewLine +
                             "XIVLauncher could not check for updates. Please check your internet connection or try again.\n\n" + ex,
-                            "XIVLauncher Error", MessageBoxButton.OK, MessageBoxImage.Error);
+                            "XIVLauncher Error",
+                            DialogIcon.Error);
                     }
                     else
                     {
-                        MessageBox.Show("错误: " + ex.Message + Environment.NewLine +
-                                        "XIVLauncher could not check for updates. Please check your internet connection or try again.\n\n" + ex,
-                                        "XIVLauncher Error", MessageBoxButton.OK, MessageBoxImage.Error);
+                        ShowDialogOrFallback(
+                            "错误: " + ex.Message + Environment.NewLine +
+                            "XIVLauncher could not check for updates. Please check your internet connection or try again.\n\n" + ex,
+                            "XIVLauncher Error",
+                            DialogIcon.Error);
                     }
 
                     Environment.Exit(0);
@@ -490,18 +543,12 @@ namespace XIVLauncher
 
             try
             {
-                if (App.Settings.LauncherLanguage == LauncherLanguage.Russian)
+                if (App.Settings.LauncherLanguage == LauncherLanguage.Russian &&
+                    this.Resources["UaBrush"] is Brush uaBrush)
                 {
-                    var dict = new ResourceDictionary
-                    {
-                        { "PrimaryHueLightBrush", UaBrush },
-                        //{"PrimaryHueLightForegroundBrush", uaBrush},
-                        { "PrimaryHueMidBrush", UaBrush },
-                        //{"PrimaryHueMidForegroundBrush", uaBrush},
-                        { "PrimaryHueDarkBrush", UaBrush },
-                        //{"PrimaryHueDarkForegroundBrush", uaBrush},
-                    };
-                    this.Resources.MergedDictionaries.Add(dict);
+                    this.Resources["PrimaryHueLightBrush"] = uaBrush;
+                    this.Resources["PrimaryHueMidBrush"] = uaBrush;
+                    this.Resources["PrimaryHueDarkBrush"] = uaBrush;
                 }
             }
             catch

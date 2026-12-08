@@ -20,7 +20,7 @@ namespace XIVLauncher.Windows.ViewModel
         private readonly object _timerLock = new();
         private Timer _autoCloseTimer;
         private IDalamudLoadingOverlay.DalamudUpdateStep _currentStep;
-        private bool _disposed;
+        private volatile bool _disposed;
 
         private string _progressText = string.Empty;
         private string _percentageText = string.Empty;
