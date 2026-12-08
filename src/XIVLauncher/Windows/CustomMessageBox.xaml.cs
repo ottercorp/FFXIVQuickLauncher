@@ -1,24 +1,16 @@
 using System;
 using System.Diagnostics;
-using System.IO;
 using System.Linq;
 using System.Media;
 using System.Text;
 using System.Threading;
-using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Input;
-using System.Windows.Media;
 using CheapLoc;
-using CommunityToolkit.Mvvm.Input;
-using MaterialDesignThemes.Wpf;
 using Serilog;
-using XIVLauncher.Common;
 using XIVLauncher.Common.Util;
-using XIVLauncher.Support;
+using XIVLauncher.Services;
 using XIVLauncher.Windows.ViewModel;
-using XIVLauncher.Xaml;
-using Constants = XIVLauncher.Common.Constants;
 
 namespace XIVLauncher.Windows
 {
@@ -27,156 +19,48 @@ namespace XIVLauncher.Windows
     /// </summary>
     public partial class CustomMessageBox : Window
     {
-        private readonly Builder _builder;
-        private MessageBoxResult _result;
+        private readonly CustomMessageBoxViewModel _viewModel;
 
-        private CustomMessageBoxViewModel ViewModel => DataContext as CustomMessageBoxViewModel;
+        public CustomMessageBoxViewModel ViewModel => _viewModel;
 
         public static string ErrorExplanation = Loc.Localize("ErrorExplanation",
             "An error in XIVLauncher occurred. Please consult the FAQ. If this issue persists, please report\r\nit on GitHub by clicking the button below, describing the issue and copying the text in the box.");
 
-        private CustomMessageBox(Builder builder)
+        public CustomMessageBox(CustomMessageBoxViewModel viewModel)
         {
-            _builder = builder;
-            _result = _builder.CancelResult;
+            _viewModel = viewModel ?? throw new ArgumentNullException(nameof(viewModel));
 
             InitializeComponent();
 
-            DataContext = new CustomMessageBoxViewModel();
+            DataContext = _viewModel;
+            _viewModel.RequestClose += OnViewModelRequestClose;
+            Loaded += OnLoaded;
 
-            ViewModel.CopyMessageTextCommand = new RelayCommand(() => Clipboard.SetText(_builder.Text));
+            PlayIconSound(_viewModel.Icon);
+        }
 
-            if (builder.ParentWindow?.IsVisible ?? false)
-            {
-                Owner = builder.ParentWindow;
-                ShowInTaskbar = false;
-            }
-            else
-            {
-                ShowInTaskbar = true;
-            }
+        private void OnLoaded(object sender, RoutedEventArgs e)
+        {
+            if (_viewModel.IsButton1Default && _viewModel.IsButton1Visible)
+                Button1.Focus();
+            else if (_viewModel.IsButton2Default && _viewModel.IsButton2Visible)
+                Button2.Focus();
+            else if (_viewModel.IsButton3Default && _viewModel.IsButton3Visible)
+                Button3.Focus();
+        }
 
-            Title = builder.Caption;
-            MessageTextBlock.Text = builder.Text;
-            if (string.IsNullOrWhiteSpace(builder.Description))
-                DescriptionTextBox.Visibility = Visibility.Collapsed;
-            else
-            {
-                DescriptionTextBox.Document.Blocks.Clear();
-                DescriptionTextBox.Document.Blocks.Add(new System.Windows.Documents.Paragraph(new System.Windows.Documents.Run(builder.Description)));
-            }
-            switch (builder.Buttons)
-            {
-                case MessageBoxButton.OK:
-                    Button1.Content = builder.OkButtonText ?? ViewModel.OkLoc;
-                    Button2.Visibility = Visibility.Collapsed;
-                    Button3.Visibility = Visibility.Collapsed;
-                    (builder.DefaultResult switch
-                    {
-                        MessageBoxResult.OK => Button1,
-                        _ => throw new ArgumentOutOfRangeException(nameof(builder.DefaultResult), builder.DefaultResult, null),
-                    }).Focus();
-                    break;
-                case MessageBoxButton.OKCancel:
-                    Button1.Content = builder.OkButtonText ?? ViewModel.OkLoc;
-                    Button2.Content = builder.CancelButtonText ?? ViewModel.CancelWithShortcutLoc;
-                    Button3.Visibility = Visibility.Collapsed;
-                    (builder.DefaultResult switch
-                    {
-                        MessageBoxResult.OK => Button1,
-                        MessageBoxResult.Cancel => Button2,
-                        _ => throw new ArgumentOutOfRangeException(nameof(builder.DefaultResult), builder.DefaultResult, null),
-                    }).Focus();
-                    break;
-                case MessageBoxButton.YesNoCancel:
-                    Button1.Content = builder.YesButtonText ?? ViewModel.YesWithShortcutLoc;
-                    Button2.Content = builder.NoButtonText ?? ViewModel.NoWithShortcutLoc;
-                    Button3.Content = builder.CancelButtonText ?? ViewModel.CancelWithShortcutLoc;
-                    (builder.DefaultResult switch
-                    {
-                        MessageBoxResult.Yes => Button1,
-                        MessageBoxResult.No => Button2,
-                        MessageBoxResult.Cancel => Button3,
-                        _ => throw new ArgumentOutOfRangeException(nameof(builder.DefaultResult), builder.DefaultResult, null),
-                    }).Focus();
-                    break;
-                case MessageBoxButton.YesNo:
-                    Button1.Content = builder.YesButtonText ?? ViewModel.YesWithShortcutLoc;
-                    Button2.Content = builder.NoButtonText ?? ViewModel.NoWithShortcutLoc;
-                    Button3.Visibility = Visibility.Collapsed;
-                    (builder.DefaultResult switch
-                    {
-                        MessageBoxResult.Yes => Button1,
-                        MessageBoxResult.No => Button2,
-                        _ => throw new ArgumentOutOfRangeException(nameof(builder.DefaultResult), builder.DefaultResult, null),
-                    }).Focus();
-                    if (builder.YesCountDownSeconds > 0)
-                    {
-                        Button1.IsEnabled = false;
-                        var countdown = builder.YesCountDownSeconds;
-                        Task.Run(async () =>
-                        {
-                            while (countdown > 0)
-                            {
-                                await Task.Delay(1000);
-                                countdown -= 1;
-                                if (countdown <= 0)
-                                    break;
-                                Dispatcher.Invoke(() => Button1.Content = $"{builder.YesButtonText ?? ViewModel.YesWithShortcutLoc} ({countdown})");
-                            }
-                            Dispatcher.Invoke(() =>
-                            {
-                                Button1.IsEnabled = true;
-                                Button1.Content = builder.YesButtonText ?? ViewModel.YesWithShortcutLoc;
-                            }
-                            );
-                        });
-                    }
-                    break;
-                default:
-                    throw new ArgumentOutOfRangeException(nameof(builder.Buttons), builder.Buttons, null);
-            }
+        private void OnViewModelRequestClose(object sender, EventArgs e)
+        {
+            Close();
+        }
 
-            switch (builder.Image)
-            {
-                case MessageBoxImage.None:
-                    ErrorPackIcon.Visibility = Visibility.Collapsed;
-                    break;
-                case MessageBoxImage.Hand:
-                    ErrorPackIcon.Visibility = Visibility.Visible;
-                    ErrorPackIcon.Kind = PackIconKind.Error;
-                    ErrorPackIcon.Foreground = Brushes.Red;
-                    SystemSounds.Hand.Play();
-                    break;
-                case MessageBoxImage.Question:
-                    ErrorPackIcon.Visibility = Visibility.Visible;
-                    ErrorPackIcon.Kind = PackIconKind.QuestionMarkCircle;
-                    ErrorPackIcon.Foreground = Brushes.DodgerBlue;
-                    SystemSounds.Question.Play();
-                    break;
-                case MessageBoxImage.Exclamation:
-                    ErrorPackIcon.Visibility = Visibility.Visible;
-                    ErrorPackIcon.Kind = PackIconKind.Warning;
-                    ErrorPackIcon.Foreground = Brushes.Yellow;
-                    SystemSounds.Exclamation.Play();
-                    break;
-                case MessageBoxImage.Asterisk:
-                    ErrorPackIcon.Visibility = Visibility.Visible;
-                    ErrorPackIcon.Kind = PackIconKind.Information;
-                    ErrorPackIcon.Foreground = Brushes.DodgerBlue;
-                    SystemSounds.Asterisk.Play();
-                    break;
-                default:
-                    throw new ArgumentOutOfRangeException(nameof(builder.Image), builder.Image, null);
-            }
+        protected override void OnClosed(EventArgs e)
+        {
+            Loaded -= OnLoaded;
+            _viewModel.RequestClose -= OnViewModelRequestClose;
+            _viewModel.Dispose();
 
-            OfficialLauncherButton.Visibility = builder.ShowOfficialLauncher ? Visibility.Visible : Visibility.Collapsed;
-            DiscordButton.Visibility = builder.ShowDiscordLink ? Visibility.Visible : Visibility.Collapsed;
-            FaqButton.Visibility = builder.ShowHelpLinks ? Visibility.Visible : Visibility.Collapsed;
-            IntegrityReportButton.Visibility = builder.ShowIntegrityReportLinks ? Visibility.Visible : Visibility.Collapsed;
-            NewGitHubIssueButton.Visibility = builder.ShowNewGitHubIssue ? Visibility.Visible : Visibility.Collapsed;
-
-            Topmost = builder.OverrideTopMostFromParentWindow ? builder.ParentWindow?.Topmost ?? builder.TopMost : builder.TopMost;
+            base.OnClosed(e);
         }
 
         protected override void OnKeyDown(KeyEventArgs e)
@@ -193,124 +77,29 @@ namespace XIVLauncher.Windows
                 DragMove();
         }
 
-        private void Button1_Click(object sender, RoutedEventArgs e)
+        private static void PlayIconSound(DialogIcon icon)
         {
-            _result = _builder.Buttons switch
+            switch (icon)
             {
-                MessageBoxButton.OK => MessageBoxResult.OK,
-                MessageBoxButton.OKCancel => MessageBoxResult.OK,
-                MessageBoxButton.YesNoCancel => MessageBoxResult.Yes,
-                MessageBoxButton.YesNo => MessageBoxResult.Yes,
-                _ => throw new NotImplementedException(),
-            };
-            Close();
-        }
-
-        private void Button2_Click(object sender, RoutedEventArgs e)
-        {
-            _result = _builder.Buttons switch
-            {
-                MessageBoxButton.OKCancel => MessageBoxResult.Cancel,
-                MessageBoxButton.YesNoCancel => MessageBoxResult.No,
-                MessageBoxButton.YesNo => MessageBoxResult.No,
-                _ => throw new NotImplementedException(),
-            };
-            Close();
-        }
-
-        private void Button3_Click(object sender, RoutedEventArgs e)
-        {
-            _result = _builder.Buttons switch
-            {
-                MessageBoxButton.YesNoCancel => MessageBoxResult.Cancel,
-                _ => throw new NotImplementedException(),
-            };
-            Close();
-        }
-
-        private void OfficialLauncherButton_Click(object sender, RoutedEventArgs e)
-        {
-            if (App.Settings.GamePath == null || !GameHelpers.GetOfficialLauncherPath(App.Settings.GamePath).Exists)
-            {
-                CustomMessageBox.Show(Loc.Localize("RunOfficialLauncherNotPresentError", "You don't have a game installation set up. XIVLauncher can't start the official launcher."), "Error", MessageBoxButton.OK, MessageBoxImage.Error, parentWindow: this);
-                return;
-            }
-
-            switch (Builder
-                    .NewFrom(Loc.Localize("RunOfficialLauncherConfirmSteam", "Do you have your game account associated with a Steam account? If so, Steam must be installed to continue."))
-                    .WithImage(MessageBoxImage.Question)
-                    .WithButtons(MessageBoxButton.YesNoCancel)
-                    .WithParentWindow(this)
-                    .Show())
-            {
-                case MessageBoxResult.Yes:
-                    var steam = App.Steam;
-
-                    try
-                    {
-                        if (!steam.IsValid)
-                        {
-                            steam.Initialize(App.Settings.IsFt.GetValueOrDefault(false) ? Constants.STEAM_FT_APP_ID : Constants.STEAM_APP_ID);
-                        }
-
-                        Thread.Sleep(5000);
-
-                        GameHelpers.StartOfficialLauncher(App.Settings.GamePath, true, App.Settings.IsFt.GetValueOrDefault(false));
-                    }
-                    catch (Exception)
-                    {
-                        CustomMessageBox.Show(Loc.Localize("RunOfficialLauncherSteamError", "Steam couldn't be loaded. Please start the game directly via Steam."), "Error", MessageBoxButton.OK, MessageBoxImage.Error, parentWindow: this);
-                        return;
-                    }
-
+                case DialogIcon.None:
                     break;
-
-                case MessageBoxResult.No:
-                    GameHelpers.StartOfficialLauncher(App.Settings.GamePath, false, App.Settings.IsFt.GetValueOrDefault(false));
+                case DialogIcon.Error:
+                    SystemSounds.Hand.Play();
                     break;
-
-                case MessageBoxResult.Cancel:
-                    return;
-            }
-
-            Environment.Exit(0);
-        }
-
-        private void DiscordButton_Click(object sender, RoutedEventArgs e)
-        {
-            SupportLinks.OpenDiscord();
-        }
-
-        private void QQButton_Click(object sender, RoutedEventArgs e)
-        {
-            SupportLinks.OpenQQChannel();
-        }
-
-        private void FaqButton_Click(object sender, RoutedEventArgs e)
-        {
-            SupportLinks.OpenFaq();
-        }
-
-        private void IntegrityReportButton_Click(object sender, RoutedEventArgs e)
-        {
-            Process.Start(Path.Combine(Paths.RoamingPath, "integrityreport.txt"));
-        }
-
-        private void NewGitHubIssueButton_OnClick(object sender, RoutedEventArgs e)
-        {
-            Process.Start(new ProcessStartInfo($"{App.REPO_URL}/issues/new?assignees=octocat&labels=bug%2Ctriage&template=bugreport.yml") { UseShellExecute = true });
-        }
-        private async void PackTroubleshooting_OnClick(object sender, RoutedEventArgs e)
-        {
-            try
-            {
-                await PackGenerator.PackAndShowMessageAsync();
-            }
-            catch (Exception ex)
-            {
-                Log.Error(ex, "Failed to pack troubleshooting data");
+                case DialogIcon.Question:
+                    SystemSounds.Question.Play();
+                    break;
+                case DialogIcon.Warning:
+                    SystemSounds.Exclamation.Play();
+                    break;
+                case DialogIcon.Information:
+                    SystemSounds.Asterisk.Play();
+                    break;
+                default:
+                    throw new ArgumentOutOfRangeException(nameof(icon), icon, null);
             }
         }
+
         public enum ExitOnCloseModes
         {
             DontExitOnClose,
@@ -418,7 +207,7 @@ namespace XIVLauncher.Windows
                         .WithNoButtonText(Loc.Localize("Exit", "_Exit"));
                 }
 
-                // When this happens we probably don't want them to run into it again, in case it's an issue with a moved game for example
+                // Disable autologin on exception dialogs to prevent repeated crash loops on startup.
                 if (App.Settings != null)
                     App.Settings.AutologinEnabled = false;
 
@@ -437,29 +226,54 @@ namespace XIVLauncher.Windows
                         "Please report this error."));
             }
 
+            public DialogRequest ToDialogRequest()
+            {
+                return new DialogRequest
+                {
+                    Text = Text ?? string.Empty,
+                    Caption = Caption ?? "XIVLauncherCN",
+                    Description = Description,
+                    Buttons = MapButtons(Buttons),
+                    DefaultResult = MapResult(DefaultResult),
+                    CancelResult = MapResult(CancelResult),
+                    Icon = MapImage(Image),
+                    OkButtonText = OkButtonText,
+                    CancelButtonText = CancelButtonText,
+                    YesButtonText = YesButtonText,
+                    NoButtonText = NoButtonText,
+                    TopMost = TopMost,
+                    OverrideTopMostFromParentWindow = OverrideTopMostFromParentWindow,
+                    ExitOnCloseMode = ExitOnCloseMode == ExitOnCloseModes.ExitOnClose
+                        ? DialogExitOnCloseMode.ExitOnClose
+                        : DialogExitOnCloseMode.DontExitOnClose,
+                    ShowHelpLinks = ShowHelpLinks,
+                    ShowDiscordLink = ShowDiscordLink,
+                    ShowIntegrityReportLinks = ShowIntegrityReportLinks,
+                    ShowOfficialLauncher = ShowOfficialLauncher,
+                    ShowNewGitHubIssue = ShowNewGitHubIssue,
+                    YesCountDownSeconds = YesCountDownSeconds,
+                };
+            }
+
             public MessageBoxResult ShowAssumingDispatcherThread()
             {
-                DefaultResult = DefaultResult != MessageBoxResult.None ? DefaultResult : Buttons switch
-                {
-                    MessageBoxButton.OK => MessageBoxResult.OK,
-                    MessageBoxButton.OKCancel => MessageBoxResult.OK,
-                    MessageBoxButton.YesNoCancel => MessageBoxResult.Yes,
-                    MessageBoxButton.YesNo => MessageBoxResult.Yes,
-                    _ => throw new NotImplementedException(),
-                };
+                var viewModel = new CustomMessageBoxViewModel(ToDialogRequest());
+                var window = new CustomMessageBox(viewModel);
 
-                CancelResult = CancelResult != MessageBoxResult.None ? CancelResult : Buttons switch
+                if (ParentWindow?.IsVisible ?? false)
                 {
-                    MessageBoxButton.OK => MessageBoxResult.OK,
-                    MessageBoxButton.OKCancel => MessageBoxResult.Cancel,
-                    MessageBoxButton.YesNoCancel => MessageBoxResult.Cancel,
-                    MessageBoxButton.YesNo => MessageBoxResult.No,
-                    _ => throw new NotImplementedException(),
-                };
+                    window.Owner = ParentWindow;
+                    window.ShowInTaskbar = false;
+                }
+                else
+                {
+                    window.ShowInTaskbar = true;
+                }
 
-                var res = new CustomMessageBox(this);
-                res.ShowDialog();
-                return res._result;
+                window.Topmost = OverrideTopMostFromParentWindow ? ParentWindow?.Topmost ?? TopMost : TopMost;
+
+                window.ShowDialog();
+                return MapResult(viewModel.Result);
             }
 
             public MessageBoxResult Show()
@@ -482,10 +296,24 @@ namespace XIVLauncher.Windows
 
                 if (ExitOnCloseMode == ExitOnCloseModes.ExitOnClose)
                 {
-                    Log.CloseAndFlush();
                     if (result == MessageBoxResult.Yes)
-                        Process.Start(Process.GetCurrentProcess().MainModule.FileName, string.Join(" ", Environment.GetCommandLineArgs().Skip(1).Select(x => EncodeParameterArgument(x))));
-                    Environment.Exit(-1);
+                    {
+                        var executablePath = Environment.ProcessPath ?? Process.GetCurrentProcess().MainModule?.FileName;
+                        if (!string.IsNullOrEmpty(executablePath))
+                        {
+                            Process.Start(executablePath, string.Join(" ", Environment.GetCommandLineArgs().Skip(1).Select(x => EncodeParameterArgument(x))));
+                        }
+                    }
+
+                    if (AppServices.IsInitialized)
+                    {
+                        AppServices.Lifetime.Exit(-1);
+                    }
+                    else
+                    {
+                        Log.CloseAndFlush();
+                        Environment.Exit(-1);
+                    }
                 }
 
                 return result;
@@ -528,6 +356,45 @@ namespace XIVLauncher.Windows
 
             return true;
         }
+
+        private static DialogButtons MapButtons(MessageBoxButton buttons) => buttons switch
+        {
+            MessageBoxButton.OK => DialogButtons.OK,
+            MessageBoxButton.OKCancel => DialogButtons.OKCancel,
+            MessageBoxButton.YesNoCancel => DialogButtons.YesNoCancel,
+            MessageBoxButton.YesNo => DialogButtons.YesNo,
+            _ => throw new ArgumentOutOfRangeException(nameof(buttons), buttons, null),
+        };
+
+        private static DialogIcon MapImage(MessageBoxImage image) => image switch
+        {
+            MessageBoxImage.None => DialogIcon.None,
+            MessageBoxImage.Hand => DialogIcon.Error,
+            MessageBoxImage.Question => DialogIcon.Question,
+            MessageBoxImage.Exclamation => DialogIcon.Warning,
+            MessageBoxImage.Asterisk => DialogIcon.Information,
+            _ => throw new ArgumentOutOfRangeException(nameof(image), image, null),
+        };
+
+        private static Services.DialogResult MapResult(MessageBoxResult result) => result switch
+        {
+            MessageBoxResult.None => Services.DialogResult.None,
+            MessageBoxResult.OK => Services.DialogResult.OK,
+            MessageBoxResult.Cancel => Services.DialogResult.Cancel,
+            MessageBoxResult.Yes => Services.DialogResult.Yes,
+            MessageBoxResult.No => Services.DialogResult.No,
+            _ => throw new ArgumentOutOfRangeException(nameof(result), result, null),
+        };
+
+        private static MessageBoxResult MapResult(Services.DialogResult result) => result switch
+        {
+            Services.DialogResult.None => MessageBoxResult.None,
+            Services.DialogResult.OK => MessageBoxResult.OK,
+            Services.DialogResult.Cancel => MessageBoxResult.Cancel,
+            Services.DialogResult.Yes => MessageBoxResult.Yes,
+            Services.DialogResult.No => MessageBoxResult.No,
+            _ => MessageBoxResult.None,
+        };
 
         // https://docs.microsoft.com/en-us/archive/blogs/twistylittlepassagesallalike/everyone-quotes-command-line-arguments-the-wrong-way
         private static string EncodeParameterArgument(string argument, bool force = false)
