@@ -9,9 +9,20 @@ using XIVLauncher.Common;
 
 namespace XIVLauncher.Accounts
 {
-    class AccountSwitcherEntry : ObservableObject
+    public class AccountSwitcherEntry : ObservableObject
     {
         private static readonly HttpClient HttpClient = new();
+        private readonly Action<AccountSwitcherEntry>? _onSaveRequested;
+
+        public AccountSwitcherEntry()
+        {
+        }
+
+        public AccountSwitcherEntry(XivAccount account, Action<AccountSwitcherEntry>? onSaveRequested = null)
+        {
+            Account = account ?? throw new ArgumentNullException(nameof(account));
+            _onSaveRequested = onSaveRequested;
+        }
 
         public XivAccount Account { get; set; } = null!;
 
@@ -20,6 +31,23 @@ namespace XIVLauncher.Accounts
         {
             get => _profileImageBytes;
             set => SetProperty(ref _profileImageBytes, value);
+        }
+
+        public bool DontSavePassword
+        {
+            get => Account != null && !Account.AutoLogin;
+            set
+            {
+                if (Account == null || DontSavePassword == value)
+                    return;
+
+                Account.AutoLogin = !value;
+                if (value)
+                    Account.Password = string.Empty;
+
+                OnPropertyChanged();
+                _onSaveRequested?.Invoke(this);
+            }
         }
 
         public async Task UpdateProfileImageAsync()

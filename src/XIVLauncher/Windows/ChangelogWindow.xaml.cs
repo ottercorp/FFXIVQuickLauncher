@@ -1,65 +1,23 @@
-﻿using System;
-using System.Diagnostics;
-using System.Media;
-using System.Net.Http;
-using System.Threading.Tasks;
+﻿using System.Media;
 using System.Windows;
-using Microsoft.Win32;
-using Newtonsoft.Json;
-using Serilog;
-using XIVLauncher.Common;
-using XIVLauncher.Common.Util;
-using XIVLauncher.Support;
 using XIVLauncher.Windows.ViewModel;
-using HttpUtility = System.Web.HttpUtility;
 
 namespace XIVLauncher.Windows
 {
     /// <summary>
-    /// Interaction logic for ErrorWindow.xaml
+    /// Interaction logic for ChangelogWindow.xaml
     /// </summary>
     public partial class ChangelogWindow : Window
     {
-        private readonly bool _prerelease;
-        private const string META_URL = ServerAddress.MainAddress + "/Proxy/Meta";
+        public ChangeLogWindowViewModel ViewModel { get; }
 
-        public class VersionMeta
+        public ChangelogWindow(bool isUpdateNotice)
         {
-            [JsonProperty("version")]
-            public string Version { get; set; }
-
-            [JsonProperty("url")]
-            public string Url { get; set; }
-
-            [JsonProperty("changelog")]
-            public string Changelog { get; set; }
-
-            [JsonProperty("when")]
-            public DateTime When { get; set; }
-        }
-
-        public class ReleaseMeta
-        {
-            [JsonProperty("releaseVersion")]
-            public VersionMeta ReleaseVersion { get; set; }
-
-            [JsonProperty("prereleaseVersion")]
-            public VersionMeta PrereleaseVersion { get; set; }
-        }
-
-        private ChangeLogWindowViewModel Model => this.DataContext as ChangeLogWindowViewModel;
-
-        public ChangelogWindow(bool prerelease)
-        {
-            _prerelease = prerelease;
             InitializeComponent();
 
-            QqButton.Click += (_, _) => SupportLinks.OpenQQChannel();
-
-            var vm = new ChangeLogWindowViewModel();
-            DataContext = vm;
-
-            this.ChangeLogText.Text = vm.ChangelogLoadingLoc;
+            ViewModel = new ChangeLogWindowViewModel();
+            ViewModel.RequestClose += (_, _) => Close();
+            DataContext = ViewModel;
 
             Activate();
             Topmost = true;
@@ -69,51 +27,19 @@ namespace XIVLauncher.Windows
 
         public void UpdateVersion(string version)
         {
-            UpdateNotice.Text = string.Format(Model.UpdateNoticeLoc, version);
-        }
-
-        private void CloseButton_Click(object sender, RoutedEventArgs e)
-        {
-            Close();
+            ViewModel.UpdateVersion(version);
         }
 
         public new void Show()
         {
             SystemSounds.Asterisk.Play();
             base.Show();
-            //
-            // LoadChangelog();
         }
 
-        public new void ShowDialog()
+        public new bool? ShowDialog()
         {
-            // base.ShowDialog();
-            //
-            // LoadChangelog();
-        }
-
-        private void EmailButton_OnClick(object sender, RoutedEventArgs e)
-        {
-            // Try getting the Windows 10 "build", e.g. 1909
-            var releaseId = "???";
-            try
-            {
-                releaseId = Registry.GetValue(@"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows NT\CurrentVersion",
-                    "ReleaseId", "").ToString();
-            }
-            catch
-            {
-                // ignored
-            }
-
-            var os = HttpUtility.HtmlEncode($"{Environment.OSVersion} - {releaseId} ({Environment.Version})");
-            var lang = HttpUtility.HtmlEncode(App.Settings.LauncherLanguage.GetValueOrDefault(LauncherLanguage.English)
-                .ToString());
-            var wine = EnvironmentSettings.IsWine ? "Yes" : "No";
-
-            Process.Start(string.Format(
-                "mailto:ottercorp@proton.me?subject=XIVLauncher%20Feedback&body=This%20is%20my%20XIVLauncher%20Feedback.%0A%0AMy%20OS%3A%0D{0}%0ALauncher%20Language%3A%0D{1}%0ARunning%20on%20Wine%3A%0D{2}",
-                os, lang, wine));
+            SystemSounds.Asterisk.Play();
+            return base.ShowDialog();
         }
     }
 }

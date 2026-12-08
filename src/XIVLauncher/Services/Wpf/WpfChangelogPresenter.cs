@@ -24,10 +24,12 @@ namespace XIVLauncher.Services.Wpf
             _dispatcher.Invoke(() =>
             {
                 var window = new ChangelogWindow(EnvironmentSettings.IsPreRelease);
-                window.UpdateVersion(AppUtil.GetAssemblyVersion());
+                window.ViewModel.UpdateVersion(AppUtil.GetAssemblyVersion());
 
                 if (changelogText != null)
-                    window.ChangeLogText.Text = changelogText;
+                    window.ViewModel.SetChangelog(changelogText, isUpdateNotice);
+                else
+                    window.ViewModel.IsUpdateNoticeVisible = isUpdateNotice;
 
                 var owner = _mainWindowProvider();
                 if (!isUpdateNotice && owner != null && owner.IsVisible)
@@ -45,10 +47,10 @@ namespace XIVLauncher.Services.Wpf
             _dispatcher.Invoke(() =>
             {
                 var window = new ChangelogWindow(EnvironmentSettings.IsPreRelease);
-                window.UpdateVersion(version);
+                window.ViewModel.UpdateVersion(version);
 
                 if (changelogText != null)
-                    window.ChangeLogText.Text = changelogText;
+                    window.ViewModel.SetChangelog(changelogText, isUpdateNotice: true);
 
                 if (onClosed != null)
                     window.Closed += (_, _) => onClosed();

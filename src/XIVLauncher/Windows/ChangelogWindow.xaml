@@ -5,7 +5,9 @@
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:materialDesign="http://materialdesigninxaml.net/winfx/xaml/themes"
+    xmlns:viewModel="clr-namespace:XIVLauncher.Windows.ViewModel"
     mc:Ignorable="d"
+    d:DataContext="{d:DesignInstance viewModel:ChangeLogWindowViewModel}"
     Title="XIVLauncher Update" Height="Auto" MaxWidth="800" WindowStartupLocation="CenterScreen"
     Icon="pack://application:,,,/Resources/dalamud_icon.ico" ResizeMode="NoResize" SizeToContent="WidthAndHeight"
     TextElement.Foreground="{DynamicResource MaterialDesignBody}"
@@ -13,6 +15,9 @@
     TextElement.FontWeight="Medium"
 
     Topmost="True">
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
+    </Window.Resources>
     <StackPanel>
         <StackPanel>
             <StackPanel
@@ -22,9 +27,11 @@
                         x:Name="UpdateNotice"
                         Margin="10,10,10,0"
                         TextWrapping="Wrap"
+                        Text="{Binding UpdateNoticeText}"
+                        Visibility="{Binding IsUpdateNoticeVisible, Converter={StaticResource BooleanToVisibilityConverter}}"
                         Foreground="{DynamicResource MaterialDesignBody}">
                     </TextBlock>
-                    <TextBlock Margin="10" MaxWidth="650" Height="Auto" x:Name="ChangeLogText" TextWrapping="Wrap"></TextBlock>
+                    <TextBlock Margin="10" MaxWidth="650" Height="Auto" x:Name="ChangeLogText" Text="{Binding ChangelogText}" TextWrapping="Wrap"></TextBlock>
                 </StackPanel>
 
                 <materialDesign:PackIcon Kind="Globe" HorizontalAlignment="Stretch" Foreground="DodgerBlue"
@@ -37,7 +44,7 @@
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right"
                     VerticalAlignment="Bottom" Margin="0 15 10 10">
             <Button Style="{DynamicResource MaterialDesignFlatButton}" HorizontalAlignment="Left"
-                    Margin="0,0,5,0" Click="EmailButton_OnClick" Visibility="Collapsed">
+                    Margin="0,0,5,0" Command="{Binding OpenEmailCommand}" Visibility="Collapsed">
                 <StackPanel Orientation="Horizontal">
                     <materialDesign:PackIcon Kind="Email" />
                     <TextBlock Margin="8 0 0 0" VerticalAlignment="Center"
@@ -54,7 +61,7 @@
                 </StackPanel>
             </Button>-->
             <Button Style="{DynamicResource MaterialDesignFlatButton}" HorizontalAlignment="Left"
-                    x:Name="QqButton" Margin="0,0,5,0">
+                    x:Name="QqButton" Margin="0,0,5,0" Command="{Binding OpenQQChannelCommand}">
                 <StackPanel Orientation="Horizontal">
                     <materialDesign:PackIcon Kind="Qqchat" />
                     <TextBlock Margin="8 0 0 0" VerticalAlignment="Center"
@@ -62,7 +69,7 @@
                 </StackPanel>
             </Button>
 
-            <Button Margin="0,0,0,0" HorizontalAlignment="Right" Click="CloseButton_Click" Content="{Binding OkLoc}"/>
+            <Button Margin="0,0,0,0" HorizontalAlignment="Right" Command="{Binding CloseCommand}" Content="{Binding OkLoc}"/>
         </StackPanel>
     </StackPanel>
 </Window>

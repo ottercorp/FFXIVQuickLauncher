@@ -6,7 +6,9 @@
         xmlns:materialDesign="http://materialdesigninxaml.net/winfx/xaml/themes"
         xmlns:accounts="clr-namespace:XIVLauncher.Accounts"
         xmlns:converters="clr-namespace:XIVLauncher.Xaml.Converters"
+        xmlns:viewModel="clr-namespace:XIVLauncher.Windows.ViewModel"
         mc:Ignorable="d"
+        d:DataContext="{d:DesignInstance viewModel:AccountSwitcherViewModel}"
         Title="Account Switcher" WindowStartupLocation="CenterScreen"
         Icon="pack://application:,,,/Resources/dalamud_icon.ico" ResizeMode="NoResize"
         TextElement.Foreground="{DynamicResource MaterialDesignBody}"
@@ -24,15 +26,28 @@
                 <ListView x:Name="AccountListView"
                           MaxHeight="370"
                           AllowDrop="True"
+                          ItemsSource="{Binding Accounts}"
+                          SelectedItem="{Binding SelectedAccount, Mode=TwoWay}"
                           MouseUp="AccountListView_OnMouseUp" 
                           PreviewMouseLeftButtonDown="AccountListView_OnPreviewMouseLeftButtonDown"
                           PreviewMouseMove="AccountListView_OnPreviewMouseMove"
                           Drop="AccountListView_OnDrop">
                     <ListView.ContextMenu>
-                        <ContextMenu Opened="AccountListViewContext_Opened" StaysOpen="true">
-                            <MenuItem Header="{Binding AccountSwitcherCreateShortcutLoc}" Click="CreateDesktopShortcut_OnClick" Foreground="{DynamicResource MaterialDesignBody}"/>
-                            <MenuItem Header="{Binding RemoveLoc}" Click="RemoveAccount_OnClick" Foreground="{DynamicResource MaterialDesignBody}"/>
-                            <MenuItem x:Name="AccountEntrySavePasswordCheck" Visibility="Collapsed" IsCheckable="true" Header="{Binding AccountSwitcherDontSavePasswordLoc}" Checked="DontSavePassword_OnChecked" Unchecked="DontSavePassword_OnUnchecked" Foreground="{DynamicResource MaterialDesignBody}"/>
+                        <ContextMenu StaysOpen="true">
+                            <MenuItem Header="{Binding AccountSwitcherCreateShortcutLoc}"
+                                      Command="{Binding CreateDesktopShortcutCommand}"
+                                      CommandParameter="{Binding SelectedAccount}"
+                                      Foreground="{DynamicResource MaterialDesignBody}"/>
+                            <MenuItem Header="{Binding RemoveLoc}"
+                                      Command="{Binding RemoveAccountCommand}"
+                                      CommandParameter="{Binding SelectedAccount}"
+                                      Foreground="{DynamicResource MaterialDesignBody}"/>
+                            <MenuItem x:Name="AccountEntrySavePasswordCheck"
+                                      Visibility="Collapsed"
+                                      IsCheckable="true"
+                                      IsChecked="{Binding SelectedAccount.DontSavePassword, Mode=TwoWay}"
+                                      Header="{Binding AccountSwitcherDontSavePasswordLoc}"
+                                      Foreground="{DynamicResource MaterialDesignBody}"/>
                         </ContextMenu>
                     </ListView.ContextMenu>
 
