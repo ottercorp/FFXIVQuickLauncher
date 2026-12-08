@@ -14,6 +14,9 @@
              Background="{DynamicResource MaterialDesignPaper}"
              TextElement.FontWeight="Medium"
              d:DataContext="{d:DesignInstance viewModel:SettingsControlViewModel}">
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
+    </UserControl.Resources>
     <Grid>
         <dragablz:TabablzControl IsEnabled="True" FixedHeaderCount="7" x:Name="SetupTabControl"
                                  Style="{StaticResource MaterialDesignTabablzControlStyle}">
@@ -25,22 +28,23 @@
                         <components:FolderEntry
                             Text="{Binding GamePath, UpdateSourceTrigger=PropertyChanged}"
                             Description="Select a folder" Width="500" VerticalAlignment="Center"
-                            HorizontalAlignment="Left" TextChanged="GamePathEntry_OnTextChanged"
+                            HorizontalAlignment="Left"
                             Foreground="{DynamicResource MaterialDesignBody}" Margin="0,5,0,0" />
-                        <Button HorizontalAlignment="Left" Click="RunIntegrityCheck_OnClick"
-                                IsEnabled="{Binding IsRunIntegrityCheckPossible}"
+                        <Button HorizontalAlignment="Left" Command="{Binding RunIntegrityCheckCommand}"
                                 ToolTip="{Binding RunIntegrityCheckTooltipLoc}" Margin="10,5,0,0"
                                 Content="{Binding RunIntegrityCheckLoc}" />
                     </StackPanel>
 
                     <TextBlock HorizontalAlignment="Left" VerticalAlignment="Top"
-                               Foreground="Red" Text="{Binding GamePathSafeguardLoc}" x:Name="GamePathSafeguardText" Visibility="Collapsed"/>
+                               Foreground="Red" Text="{Binding GamePathSafeguardText}"
+                               Visibility="{Binding IsGamePathSafeguardVisible, Converter={StaticResource BooleanToVisibilityConverter}}"/>
 
                     <StackPanel Orientation="Horizontal" Margin="0,15,0,0" Visibility="Collapsed">
                         <CheckBox Foreground="{DynamicResource MaterialDesignBody}"
-                                  x:Name="OtpServerCheckBox" Content="{Binding OtpServerCheckBoxLoc}" ToolTip="{Binding OtpServerTooltipLoc}"/>
+                                  IsChecked="{Binding OtpServerEnabled, Mode=TwoWay}"
+                                  Content="{Binding OtpServerCheckBoxLoc}" ToolTip="{Binding OtpServerTooltipLoc}"/>
                         <Button Style="{DynamicResource MaterialDesignFlatButton}"
-                                HorizontalAlignment="Left" Click="LearnMoreButton_OnClick" Margin="5 0 0 0">
+                                HorizontalAlignment="Left" Command="{Binding OpenOtpLearnMoreCommand}" Margin="5 0 0 0">
                             <Button.ToolTip>
                                 <TextBlock Text="{Binding OtpLearnMoreTooltipLoc}" />
                             </Button.ToolTip>
@@ -52,16 +56,19 @@
                     </StackPanel>
 
                     <CheckBox Foreground="{DynamicResource MaterialDesignBody}" Visibility="Collapsed"
-                              x:Name="AutoStartSteamCheckBox" Margin="0,15,0,0" Content="{Binding AutoStartSteamLoc}" ToolTip="{Binding AutoStartSteamTooltipLoc}" />
-                    
+                              IsChecked="{Binding AutoStartSteam, Mode=TwoWay}"
+                              Margin="0,15,0,0" Content="{Binding AutoStartSteamLoc}" ToolTip="{Binding AutoStartSteamTooltipLoc}" />
+
                     <TextBox Width="500" VerticalAlignment="Center"
                              HorizontalAlignment="Left" Foreground="{DynamicResource MaterialDesignBody}"
-                             Margin="0,10,0,0" x:Name="LaunchArgsTextBox" materialDesign:HintAssist.Hint="{Binding AdditionalArgumentsLoc}" materialDesign:HintAssist.IsFloating="True"/>
+                             Margin="0,10,0,0"
+                             Text="{Binding AdditionalLaunchArgs, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                             materialDesign:HintAssist.Hint="{Binding AdditionalArgumentsLoc}" materialDesign:HintAssist.IsFloating="True"/>
 
                     <TextBlock HorizontalAlignment="Left" VerticalAlignment="Top" Margin="0, 20, 0, 0"
                                Foreground="{DynamicResource MaterialDesignBody}" Text="{Binding ChooseDpiAwarenessLoc}" />
-                    <ComboBox SelectedIndex="1" Margin="0, 5, 0, 0" Width="500" x:Name="DpiAwarenessComboBox"
-                              HorizontalAlignment="Left"  Foreground="{DynamicResource MaterialDesignBody}">
+                    <ComboBox SelectedIndex="{Binding SelectedDpiAwarenessIndex, Mode=TwoWay}" Margin="0, 5, 0, 0" Width="500"
+                              HorizontalAlignment="Left" Foreground="{DynamicResource MaterialDesignBody}">
                         <ComboBoxItem Content="{Binding DpiAwarenessAwareLoc}"/>
                         <ComboBoxItem Content="{Binding DpiAwarenessUnawareLoc}"/>
                     </ComboBox>
@@ -71,13 +78,13 @@
             </TabItem>
             <TabItem Header="{Binding SettingsGameSettingsLoc}">
                 <StackPanel Margin="10,10,0,0">
-                    <CheckBox x:Name="IsFreeTrialCheckbox" Click="IsFreeTrialCheckbox_OnClick" Visibility="Collapsed"
+                    <CheckBox IsChecked="{Binding IsFreeTrial, Mode=TwoWay}" Visibility="Collapsed"
                               Content="{Binding IsFreeTrialLoc}" Foreground="{DynamicResource MaterialDesignBody}"
                               HorizontalAlignment="Left" Margin="0,0,0,15" />
-                    
+
                     <TextBlock HorizontalAlignment="Left" VerticalAlignment="Top"
                                Foreground="{DynamicResource MaterialDesignBody}" Text="{Binding ChooseLanguageLoc}" />
-                    <ComboBox SelectedIndex="1" Margin="0, 3, 0, 0" x:Name="LanguageComboBox" IsEnabled="False"
+                    <ComboBox SelectedIndex="{Binding SelectedClientLanguageIndex, Mode=TwoWay}" Margin="0, 3, 0, 0" IsEnabled="False"
                               Foreground="{DynamicResource MaterialDesignBody}">
                         <ComboBoxItem>日本語</ComboBoxItem>
                         <ComboBoxItem>English</ComboBoxItem>
@@ -88,8 +95,8 @@
 
                     <TextBlock HorizontalAlignment="Left" VerticalAlignment="Top" Margin="0, 20, 0, 0"
                                Foreground="{DynamicResource MaterialDesignBody}" Text="{Binding ChooseLauncherLanguageLoc}" />
-                    <ComboBox SelectedIndex="1" Margin="0, 3, 0, 0" x:Name="LauncherLanguageComboBox"
-                              Foreground="{DynamicResource MaterialDesignBody}" SelectionChanged="LauncherLanguageCombo_SelectionChanged" Cursor="">
+                    <ComboBox SelectedIndex="{Binding SelectedLauncherLanguageIndex, Mode=TwoWay}" Margin="0, 3, 0, 0"
+                              Foreground="{DynamicResource MaterialDesignBody}">
                         <ComboBoxItem>日本語</ComboBoxItem>
                         <ComboBoxItem>English</ComboBoxItem>
                         <ComboBoxItem>Deutsch</ComboBoxItem>
@@ -105,14 +112,19 @@
                         <ComboBoxItem>svenska</ComboBoxItem>
                     </ComboBox>
                     <TextBlock HorizontalAlignment="Left" VerticalAlignment="Top" Margin="0, 20, 0, 0"
-                               Foreground="{DynamicResource MaterialDesignBody}" Text="{Binding LauncherLanguageHelpCtaLoc}" TextDecorations="Underline" MouseLeftButtonUp="OpenI18nLabel_OnClick" Cursor="Hand"/>
-                    <TextBlock x:Name="LauncherLanguageNoticeTextBlock" Visibility="Hidden"
+                               Foreground="{DynamicResource MaterialDesignBody}" Text="{Binding LauncherLanguageHelpCtaLoc}"
+                               TextDecorations="Underline" Cursor="Hand">
+                        <TextBlock.InputBindings>
+                            <MouseBinding MouseAction="LeftClick" Command="{Binding OpenI18nCommand}" />
+                        </TextBlock.InputBindings>
+                    </TextBlock>
+                    <TextBlock Visibility="{Binding IsLanguageNoticeVisible, Converter={StaticResource BooleanToVisibilityConverter}}"
                                HorizontalAlignment="Left" VerticalAlignment="Top" Foreground="OrangeRed"
                                Margin="0,0,0,0" Text="{Binding LauncherLanguageNoticeLoc}" />
 
                     <TextBlock HorizontalAlignment="Left" VerticalAlignment="Top"
                                Foreground="{DynamicResource MaterialDesignBody}" Text="请选择自动登录密码的加密方式" />
-                    <ComboBox SelectedIndex="1" Margin="0, 3, 0, 0" x:Name="AccountStorageEncryptCombox"
+                    <ComboBox SelectedIndex="{Binding SelectedCredTypeIndex, Mode=TwoWay}" Margin="0, 3, 0, 0"
                               Foreground="{DynamicResource MaterialDesignBody}">
                         <ComboBoxItem>无 (不建议)</ComboBoxItem>
                         <ComboBoxItem>系统凭据管理器</ComboBoxItem>
@@ -128,12 +140,13 @@
 
                         <!-- BUG(goat): There seems to be an issue with material design wherein this has an unintended margin on? Need to go negative to restore the original look. -->
                         <materialDesign:Card Margin="0,-25,0,0" Height="220">
-                            <ListView x:Name="AddonListView" Height="220"
-                                      MouseUp="AddonListView_OnMouseUp">
+                            <ListView Height="220"
+                                      ItemsSource="{Binding AddonList}"
+                                      SelectedItem="{Binding SelectedAddon, Mode=TwoWay}">
                                 <ListView.ContextMenu>
                                     <ContextMenu StaysOpen="true">
                                         <MenuItem Header="{Binding RemoveLoc}"
-                                                  Click="RemoveAddonEntry_OnClick"
+                                                  Command="{Binding RemoveAddonCommand}"
                                                   Foreground="{DynamicResource MaterialDesignBody}" />
                                     </ContextMenu>
                                 </ListView.ContextMenu>
@@ -141,12 +154,19 @@
                                 <ListBox.ItemTemplate>
                                     <DataTemplate DataType="{x:Type addon:AddonEntry}">
                                         <StackPanel Orientation="Horizontal">
-                                            <CheckBox IsChecked="{Binding IsEnabled}"
-                                                      Checked="ToggleButton_OnChecked"
+                                            <CheckBox IsChecked="{Binding IsEnabled, Mode=TwoWay}"
+                                                      Command="{Binding DataContext.SaveAddonListCommand, RelativeSource={RelativeSource AncestorType=ListView}}"
                                                       Foreground="{DynamicResource MaterialDesignBody}" />
                                             <TextBlock Text="{Binding Addon.Name}"
                                                        Margin="10,0,0,0"
-                                                       Foreground="{DynamicResource MaterialDesignBody}" />
+                                                       Foreground="{DynamicResource MaterialDesignBody}"
+                                                       Cursor="Hand">
+                                                <TextBlock.InputBindings>
+                                                    <MouseBinding MouseAction="LeftClick"
+                                                                  Command="{Binding DataContext.EditAddonCommand, RelativeSource={RelativeSource AncestorType=ListView}}"
+                                                                  CommandParameter="{Binding}" />
+                                                </TextBlock.InputBindings>
+                                            </TextBlock>
                                         </StackPanel>
                                     </DataTemplate>
                                 </ListBox.ItemTemplate>
@@ -154,7 +174,7 @@
                         </materialDesign:Card>
 
                         <Button Margin="0,0,0,7" HorizontalAlignment="Center"
-                                VerticalAlignment="Bottom" Click="AddAddon_OnClick"
+                                VerticalAlignment="Bottom" Command="{Binding AddAddonCommand}"
                                 ToolTip="{Binding AutoLaunchAddNewToolTipLoc}" Content="{Binding AddNewLoc}" />
                     </Grid>
                 </Grid>
@@ -171,7 +191,7 @@
                             <Separator Margin="0, 5, 0, 0"/>
 
                             <StackPanel Orientation="Horizontal" Margin="0,5,0,5">
-                                <CheckBox x:Name="EnableHooksCheckBox"
+                                <CheckBox IsChecked="{Binding EnableDalamud, Mode=TwoWay}"
                                           Content="{Binding InGameAddonEnabledCheckBoxLoc}"
                                           HorizontalAlignment="Left" VerticalAlignment="Center"
                                           Foreground="{DynamicResource MaterialDesignBody}" />
@@ -181,29 +201,31 @@
                             </StackPanel>
 
                             <StackPanel Margin="22,0,0,0"
-                                        IsEnabled="{Binding ElementName=EnableHooksCheckBox, Path=IsChecked}">
+                                        IsEnabled="{Binding EnableDalamud}">
 
                                 <TextBlock HorizontalAlignment="Left" VerticalAlignment="Top" Foreground="{DynamicResource MaterialDesignBody}" Margin="0,0,0,5"
                                        Text="{Binding InGameAddonUpdateChannelLoc}" />
 
                                 <StackPanel Orientation="Horizontal" Margin="0,0,0,0">
-                                    <RadioButton GroupName="dalamudUpdateChannel" x:Name="ReleaseDalamudUpdateChannelRadioButton"
-                                                 Foreground="{DynamicResource MaterialDesignBody}" IsChecked="True" Margin="0,0,20,0"
-                                                 Content="{Binding InGameAddonUpdateChannelReleaseLoc}" ToolTip="{Binding InGameAddonUpdateChannelReleaseDescriptionLoc}"
-                                                 Checked="DalamudUpdateChannelRadioButton_OnChecked"/>
-                                    <RadioButton GroupName="dalamudUpdateChannel" x:Name="BetaDalamudUpdateChannelRadioButton"
-                                                 Foreground="{DynamicResource MaterialDesignBody}" Margin="0,0,20,0"
-                                                 Content="{Binding InGameAddonUpdateChannelBetaLoc}" ToolTip="{Binding InGameAddonUpdateChannelBetaDescriptionLoc}"
-                                                 Checked="DalamudUpdateChannelRadioButton_OnChecked"/>
-                                    <RadioButton GroupName="dalamudUpdateChannel" x:Name="StagingDalamudUpdateChannelRadioButton"
+                                    <RadioButton GroupName="dalamudUpdateChannel"
                                                  Foreground="{DynamicResource MaterialDesignBody}"
-                                                 Content="{Binding InGameAddonUpdateChannelStagingLoc}" ToolTip="{Binding InGameAddonUpdateChannelStagingDescriptionLoc}"
-                                                 Checked="DalamudUpdateChannelRadioButton_OnChecked" />
+                                                 IsChecked="{Binding IsDalamudChannelRelease, Mode=TwoWay}" Margin="0,0,20,0"
+                                                 Content="{Binding InGameAddonUpdateChannelReleaseLoc}" ToolTip="{Binding InGameAddonUpdateChannelReleaseDescriptionLoc}"/>
+                                    <RadioButton GroupName="dalamudUpdateChannel"
+                                                 Foreground="{DynamicResource MaterialDesignBody}"
+                                                 IsChecked="{Binding IsDalamudChannelBeta, Mode=TwoWay}" Margin="0,0,20,0"
+                                                 Content="{Binding InGameAddonUpdateChannelBetaLoc}" ToolTip="{Binding InGameAddonUpdateChannelBetaDescriptionLoc}"/>
+                                    <RadioButton GroupName="dalamudUpdateChannel"
+                                                 Foreground="{DynamicResource MaterialDesignBody}"
+                                                 IsChecked="{Binding IsDalamudChannelStaging, Mode=TwoWay}"
+                                                 Content="{Binding InGameAddonUpdateChannelStagingLoc}" ToolTip="{Binding InGameAddonUpdateChannelStagingDescriptionLoc}" />
                                 </StackPanel>
 
-                                <StackPanel x:Name="StagingDalamudKeyPanel" Margin="0,8,0,0" Visibility="Collapsed">
-                                    <TextBox x:Name="StagingDalamudKeyTextBox" Width="320" HorizontalAlignment="Left"
+                                <StackPanel Margin="0,8,0,0"
+                                            Visibility="{Binding IsStagingKeyVisible, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                    <TextBox Width="320" HorizontalAlignment="Left"
                                              Foreground="{DynamicResource MaterialDesignBody}"
+                                             Text="{Binding DalamudBetaKey, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                              materialDesign:HintAssist.Hint="{Binding InGameAddonUpdateChannelStagingKeyLoc}"
                                              materialDesign:HintAssist.IsFloating="True" />
                                     <TextBlock HorizontalAlignment="Left" VerticalAlignment="Top" Margin="0,5,0,0"
@@ -214,7 +236,7 @@
                                            Text="{Binding InGameAddonInjectionDelayLoc}" />
 
                                 <StackPanel Orientation="Horizontal" Margin="0,5,0,0">
-                                    <xctk:DecimalUpDown x:Name="InjectionDelayUpDown" Width="60" HorizontalAlignment="Left" Value="0"/>
+                                    <xctk:DecimalUpDown Width="60" HorizontalAlignment="Left" Value="{Binding DalamudInjectionDelay, Mode=TwoWay}"/>
                                     <Label Foreground="{DynamicResource MaterialDesignBody}"
                                            Content="ms" ToolTip="{Binding InGameAddonInjectionDelayDescriptionLoc}"/>
                                 </StackPanel>
@@ -222,15 +244,17 @@
                                 <TextBlock HorizontalAlignment="Left" VerticalAlignment="Top" Margin="0,15,0,5"
                                            Foreground="{DynamicResource MaterialDesignBody}" Text="{Binding InGameAddonLoadMethodLoc}" />
 
-                                <RadioButton GroupName="dalamudLoadMethod" x:Name="EntryPointDalamudLoadMethodRadioButton"
-                                             Foreground="{DynamicResource MaterialDesignBody}" IsChecked="True"
-                                             Content="{Binding InGameAddonLoadMethodEntryPointLoc}" ToolTip="{Binding InGameAddonLoadMethodEntryPointDescriptionLoc}"/>
-                                <RadioButton GroupName="dalamudLoadMethod" x:Name="DllInjectDalamudLoadMethodRadioButton"
+                                <RadioButton GroupName="dalamudLoadMethod"
                                              Foreground="{DynamicResource MaterialDesignBody}"
+                                             IsChecked="{Binding IsDalamudLoadMethodEntryPoint, Mode=TwoWay}"
+                                             Content="{Binding InGameAddonLoadMethodEntryPointLoc}" ToolTip="{Binding InGameAddonLoadMethodEntryPointDescriptionLoc}"/>
+                                <RadioButton GroupName="dalamudLoadMethod"
+                                             Foreground="{DynamicResource MaterialDesignBody}"
+                                             IsChecked="{Binding IsDalamudLoadMethodDllInject, Mode=TwoWay}"
                                              Content="{Binding InGameAddonLoadMethodDllInjectLoc}" ToolTip="{Binding InGameAddonLoadMethodDllInjectDescriptionLoc}" />
                             </StackPanel>
                             <StackPanel Orientation="Horizontal" Margin="0,5,0,5">
-                                <CheckBox x:Name="EnableDcTravelCheckBox"
+                                <CheckBox IsChecked="{Binding EnableDcTravel, Mode=TwoWay}"
                                           Content="启用跨域传送"
                                           HorizontalAlignment="Left" VerticalAlignment="Center"
                                           Foreground="{DynamicResource MaterialDesignBody}" />
@@ -247,7 +271,7 @@
             </TabItem>
             <TabItem Header="{Binding SettingsPatchingLoc}">
                 <StackPanel>
-                    <CheckBox x:Name="AskBeforePatchingCheckBox"
+                    <CheckBox IsChecked="{Binding AskBeforePatching, Mode=TwoWay}"
                               Content="{Binding AskBeforePatchLoc}"
                               HorizontalAlignment="Left" Margin="10,10,0,15"
                               Foreground="{DynamicResource MaterialDesignBody}" />
@@ -263,19 +287,19 @@
                            Content="{Binding PatchSpeedLimitLoc}" />
 
                     <StackPanel Orientation="Horizontal">
-                        <xctk:DecimalUpDown x:Name="SpeedLimiterUpDown" Margin="10,0,0,0" Width="60" HorizontalAlignment="Left" Value="0"/>
+                        <xctk:DecimalUpDown Margin="10,0,0,0" Width="60" HorizontalAlignment="Left" Value="{Binding SpeedLimit, Mode=TwoWay}"/>
                         <Label Foreground="{DynamicResource MaterialDesignBody}" Margin="0,0,0,0"
                                Content="MB/s" />
                     </StackPanel>
 
-                    <CheckBox x:Name="KeepPatchesCheckBox"
+                    <CheckBox IsChecked="{Binding KeepPatches, Mode=TwoWay}"
                               Content="{Binding KeepPatchesLoc}"
                               HorizontalAlignment="Left" Margin="10,10,0,15"
                               Foreground="{DynamicResource MaterialDesignBody}" />
 
                     <TextBlock HorizontalAlignment="Left" VerticalAlignment="Top" Margin="10, 20, 0, 0"
                                Foreground="{DynamicResource MaterialDesignBody}" Text="{Binding ChoosePatchAcquisitionMethodLoc}" />
-                    <ComboBox SelectedIndex="1" Margin="10, 3, 600, 0" x:Name="PatchAcquisitionComboBox"
+                    <ComboBox SelectedIndex="{Binding SelectedPatchAcquisitionMethodIndex, Mode=TwoWay}" Margin="10, 3, 600, 0"
                               Foreground="{DynamicResource MaterialDesignBody}">
                         <ComboBoxItem>.NET(HTTP)</ComboBoxItem>
                         <ComboBoxItem>ARIA(HTTP)</ComboBoxItem>
@@ -288,13 +312,21 @@
                     <Grid>
                         <StackPanel Margin="10,10,10,0">
                             <TextBlock HorizontalAlignment="Left" VerticalAlignment="Top"
-                                       x:Name="VersionLabel" Foreground="{DynamicResource MaterialDesignBody}" MouseUp="VersionLabel_OnMouseUp">
-                                XIVLauncher
+                                       Text="{Binding VersionText}"
+                                       Foreground="{DynamicResource MaterialDesignBody}" Cursor="Hand">
+                                <TextBlock.InputBindings>
+                                    <MouseBinding MouseAction="LeftClick" Command="{Binding ShowChangelogCommand}" />
+                                </TextBlock.InputBindings>
                             </TextBlock>
                             <TextBlock HorizontalAlignment="Left" VerticalAlignment="Top"
                                        Foreground="{DynamicResource MaterialDesignBody}" Text="{Binding CreditsLoc}"/>
                             <TextBlock HorizontalAlignment="Left" VerticalAlignment="Top"
-                                       Foreground="{DynamicResource MaterialDesignBody}" Text="{Binding LicenseLoc}" TextDecorations="Underline" MouseUp="LicenseText_OnMouseUp" Cursor="Hand"/>
+                                       Foreground="{DynamicResource MaterialDesignBody}" Text="{Binding LicenseLoc}"
+                                       TextDecorations="Underline" Cursor="Hand">
+                                <TextBlock.InputBindings>
+                                    <MouseBinding MouseAction="LeftClick" Command="{Binding OpenLicenseCommand}" />
+                                </TextBlock.InputBindings>
+                            </TextBlock>
 
                             <!--<Button Style="{DynamicResource MaterialDesignFlatButton}"
                                     HorizontalAlignment="Left"
@@ -306,7 +338,7 @@
                             </Button>-->
                             <Button Style="{DynamicResource MaterialDesignFlatButton}"
                                     HorizontalAlignment="Left"
-                                    x:Name="QqButton" Margin="0,10,0,0">
+                                    Command="{Binding OpenQQChannelCommand}" Margin="0,10,0,0">
                                 <StackPanel Orientation="Horizontal">
                                     <materialDesign:PackIcon Kind="Qqchat" />
                                     <TextBlock Margin="8 0 0 0" VerticalAlignment="Center" Text="加入QQ频道"/>
@@ -314,7 +346,7 @@
                             </Button>
                             <Button Style="{DynamicResource MaterialDesignFlatButton}"
                                     HorizontalAlignment="Left"
-                                    x:Name="GitHubButton" Click="GitHubButton_OnClick" Margin="0 0 0 0">
+                                    Command="{Binding OpenGitHubCommand}" Margin="0 0 0 0">
                                 <StackPanel Orientation="Horizontal">
                                     <materialDesign:PackIcon Kind="Github" />
                                     <TextBlock Margin="8 0 0 0" VerticalAlignment="Center">GitHub</TextBlock>
@@ -322,16 +354,16 @@
                             </Button>
                             <Button Style="{DynamicResource MaterialDesignFlatButton}"
                                     HorizontalAlignment="Left"
-                                    x:Name="FaqButton" Margin="0 0 0 0">
+                                    Command="{Binding OpenFaqCommand}" Margin="0 0 0 0">
                                 <StackPanel Orientation="Horizontal">
-                                    <materialDesign:PackIcon  Kind="Information" />
+                                    <materialDesign:PackIcon Kind="Information" />
                                     <TextBlock Margin="8 0 0 0" VerticalAlignment="Center" Text="{Binding OpenFaqLoc}"/>
                                 </StackPanel>
                             </Button>
                             <Button Style="{DynamicResource MaterialDesignFlatButton}"
                                     HorizontalAlignment="Left"
                                     Visibility="Collapsed"
-                                    x:Name="BackupToolButton" Click="BackupToolButton_OnClick">
+                                    Command="{Binding OpenBackupToolCommand}">
                                 <StackPanel Orientation="Horizontal">
                                     <materialDesign:PackIcon Kind="Wrench" />
                                     <TextBlock Margin="8 0 0 0" VerticalAlignment="Center" Text="{Binding StartBackupToolLoc}"/>
@@ -340,16 +372,16 @@
                             <StackPanel Orientation="Horizontal">
                                 <Button Style="{DynamicResource MaterialDesignFlatButton}"
                                         HorizontalAlignment="Left"
-                                        x:Name="OriginalLauncherButton" Click="OriginalLauncherButton_OnClick">
+                                        Command="{Binding StartOriginalLauncherCommand}">
                                     <StackPanel Orientation="Horizontal">
                                         <materialDesign:PackIcon Kind="Launch" />
                                         <TextBlock Margin="8 0 0 0" VerticalAlignment="Center" Text="{Binding StartOriginalLauncherLoc}"/>
                                     </StackPanel>
                                 </Button>
-                                
+
                                 <Button Style="{DynamicResource MaterialDesignFlatButton}"
                                         HorizontalAlignment="Left"
-                                        Click="OpenAdvancedSettings_OnClick" Margin="10 0 0 0">
+                                        Command="{Binding OpenAdvancedSettingsCommand}" Margin="10 0 0 0">
                                     <Button.ToolTip>
                                         <TextBlock Text="{Binding OpenAdvancedSettingsTipLoc}" />
                                     </Button.ToolTip>
@@ -363,21 +395,24 @@
 
                         <Image Source="pack://application:,,,/Resources/logo.png" Width="200"
                                HorizontalAlignment="Left" Margin="500,0,0,0" Opacity="0.8"
-                               RenderOptions.BitmapScalingMode="HighQuality" MouseUp="Logo_OnMouseUp" />
+                               RenderOptions.BitmapScalingMode="HighQuality">
+                            <Image.InputBindings>
+                                <MouseBinding MouseAction="LeftClick" Command="{Binding LogoClickCommand}" />
+                            </Image.InputBindings>
+                        </Image>
                     </Grid>
                 </ScrollViewer>
             </TabItem>
         </dragablz:TabablzControl>
         <Button Style="{StaticResource MaterialDesignFloatingActionMiniLightButton}"
                 ToolTip="{Binding OpenPluginsFolderLoc}" VerticalAlignment="Bottom" HorizontalAlignment="Right" Margin="0,0,60,10"
-                Click="PluginsFolderButton_Click">
+                Command="{Binding OpenPluginsFolderCommand}">
             <materialDesign:PackIcon Kind="FolderOpen" Height="24" Width="24" />
         </Button>
 
-        <!-- Used to have Command="{x:Static materialDesign:Transitioner.MoveNextCommand}" but now invoked in AcceptButton_Click -->
         <Button Style="{StaticResource MaterialDesignFloatingActionMiniLightButton}"
                 ToolTip="{Binding SaveSettingsLoc}" VerticalAlignment="Bottom" HorizontalAlignment="Right" Margin="0,0,10,10"
-                Click="AcceptButton_Click">
+                Command="{Binding AcceptCommand}">
             <materialDesign:PackIcon Kind="Check" Height="24" Width="24" />
         </Button>
     </Grid>

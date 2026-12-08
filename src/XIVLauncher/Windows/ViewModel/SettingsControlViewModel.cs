@@ -1,16 +1,157 @@
+using System;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using System.IO;
+using System.Linq;
+using System.Threading.Tasks;
 using CheapLoc;
+using CommunityToolkit.Mvvm.Input;
+using Serilog;
+using XIVLauncher.Accounts;
+using XIVLauncher.Accounts.Cred;
+using XIVLauncher.Common;
+using XIVLauncher.Common.Addon;
+using XIVLauncher.Common.Addon.Implementations;
+using XIVLauncher.Common.Dalamud;
+using XIVLauncher.Common.Game;
+using XIVLauncher.Common.Game.Patch.Acquisition;
+using XIVLauncher.Common.Util;
+using XIVLauncher.Services;
+using XIVLauncher.Settings;
+using XIVLauncher.Support;
 
 namespace XIVLauncher.Windows.ViewModel
 {
-    class SettingsControlViewModel : ViewModelBase
+    public class SettingsControlViewModel : ViewModelBase
     {
+        private const int BytesToMb = 1048576;
+
+        private readonly ILauncherSettingsV3 _settingsOverride;
+        private readonly AccountManager _accountManagerOverride;
+        private readonly IDialogService _dialogServiceOverride;
+        private readonly IWindowService _windowServiceOverride;
+        private readonly IShellService _shellServiceOverride;
+        private readonly IUiDispatcher _uiDispatcherOverride;
+
+        private bool _isLoading;
+        private bool _hasTriggeredLogo;
+
         private string _gamePath;
         private string _patchPath;
+        private string _additionalLaunchArgs;
+        private int _selectedDpiAwarenessIndex = (int)DpiAwareness.Unaware;
+        private int _selectedClientLanguageIndex = (int)ClientLanguage.English;
+        private int _selectedLauncherLanguageIndex = (int)LauncherLanguage.English;
+        private int _selectedCredTypeIndex = (int)CredType.WindowsCredManager;
+        private int _selectedPatchAcquisitionMethodIndex = (int)AcquisitionMethod.Aria;
 
-        public SettingsControlViewModel()
+        private bool _otpServerEnabled;
+        private bool _autoStartSteam;
+        private bool _isFreeTrial;
+        private bool _askBeforePatching;
+        private bool _keepPatches;
+        private bool _enableDalamud;
+        private bool _enableDcTravel;
+
+        private bool _isDalamudChannelRelease = true;
+        private bool _isDalamudChannelBeta;
+        private bool _isDalamudChannelStaging;
+        private string _dalamudBetaKey = string.Empty;
+        private decimal? _dalamudInjectionDelay = 0m;
+        private bool _isDalamudLoadMethodEntryPoint = true;
+        private bool _isDalamudLoadMethodDllInject;
+
+        private decimal? _speedLimit = 0m;
+
+        private AddonEntry _selectedAddon;
+
+        private bool _isLanguageNoticeVisible;
+        private string _gamePathSafeguardText;
+        private bool _isGamePathSafeguardVisible;
+        private string _versionText;
+
+        public event EventHandler SettingsDismissedRequested;
+        public event EventHandler CloseMainWindowRequested;
+
+        public SettingsControlViewModel(
+            ILauncherSettingsV3 settings = null,
+            AccountManager accountManager = null,
+            IDialogService dialogService = null,
+            IWindowService windowService = null,
+            IShellService shellService = null,
+            IUiDispatcher uiDispatcher = null)
         {
+            _settingsOverride = settings;
+            _accountManagerOverride = accountManager;
+            _dialogServiceOverride = dialogService;
+            _windowServiceOverride = windowService;
+            _shellServiceOverride = shellService;
+            _uiDispatcherOverride = uiDispatcher;
+
             SetupLoc();
+
+            AcceptCommand = new AsyncRelayCommand(SaveAsync);
+            AddAddonCommand = new RelayCommand(AddAddon);
+            EditAddonCommand = new RelayCommand<AddonEntry>(EditAddon);
+            RemoveAddonCommand = new RelayCommand(RemoveAddon, () => SelectedAddon != null);
+            SaveAddonListCommand = new RelayCommand(PersistAddonList);
+            RunIntegrityCheckCommand = new AsyncRelayCommand(RunIntegrityCheckAsync, () => IsRunIntegrityCheckPossible);
+
+            OpenPluginsFolderCommand = new RelayCommand(OpenPluginsFolder);
+            OpenGitHubCommand = new RelayCommand(OpenGitHub);
+            OpenFaqCommand = new RelayCommand(OpenFaq);
+            OpenQQChannelCommand = new RelayCommand(OpenQQChannel);
+            OpenBackupToolCommand = new RelayCommand(OpenBackupTool);
+            StartOriginalLauncherCommand = new RelayCommand(StartOriginalLauncher);
+            OpenLicenseCommand = new RelayCommand(OpenLicense);
+            OpenI18nCommand = new RelayCommand(OpenI18n);
+            OpenOtpLearnMoreCommand = new RelayCommand(OpenOtpLearnMore);
+
+            OpenFirstTimeSetupCommand = new RelayCommand(OpenFirstTimeSetup);
+            OpenAdvancedSettingsCommand = new RelayCommand(OpenAdvancedSettings);
+            ShowChangelogCommand = new RelayCommand(ShowChangelog);
+            LogoClickCommand = new AsyncRelayCommand(HandleLogoClickAsync);
+        }
+
+        private ILauncherSettingsV3 Settings => _settingsOverride ?? App.Settings;
+        private AccountManager AccountManager => _accountManagerOverride ?? App.AccountManager;
+        private IDialogService DialogService => _dialogServiceOverride ?? AppServices.Dialog;
+        private IWindowService WindowService => _windowServiceOverride ?? AppServices.Windows;
+        private IShellService ShellService => _shellServiceOverride ?? AppServices.Shell;
+        private IUiDispatcher UiDispatcher => _uiDispatcherOverride ?? AppServices.Dispatcher;
+
+        public IAsyncRelayCommand AcceptCommand { get; }
+        public IRelayCommand AddAddonCommand { get; }
+        public IRelayCommand<AddonEntry> EditAddonCommand { get; }
+        public IRelayCommand RemoveAddonCommand { get; }
+        public IRelayCommand SaveAddonListCommand { get; }
+        public IAsyncRelayCommand RunIntegrityCheckCommand { get; }
+
+        public IRelayCommand OpenPluginsFolderCommand { get; }
+        public IRelayCommand OpenGitHubCommand { get; }
+        public IRelayCommand OpenFaqCommand { get; }
+        public IRelayCommand OpenQQChannelCommand { get; }
+        public IRelayCommand OpenBackupToolCommand { get; }
+        public IRelayCommand StartOriginalLauncherCommand { get; }
+        public IRelayCommand OpenLicenseCommand { get; }
+        public IRelayCommand OpenI18nCommand { get; }
+        public IRelayCommand OpenOtpLearnMoreCommand { get; }
+
+        public IRelayCommand OpenFirstTimeSetupCommand { get; }
+        public IRelayCommand OpenAdvancedSettingsCommand { get; }
+        public IRelayCommand ShowChangelogCommand { get; }
+        public IAsyncRelayCommand LogoClickCommand { get; }
+
+        public ObservableCollection<AddonEntry> AddonList { get; } = new();
+
+        public AddonEntry SelectedAddon
+        {
+            get => _selectedAddon;
+            set
+            {
+                if (SetProperty(ref _selectedAddon, value))
+                    RemoveAddonCommand.NotifyCanExecuteChanged();
+            }
         }
 
         /// <summary>
@@ -27,23 +168,715 @@ namespace XIVLauncher.Windows.ViewModel
             get => _gamePath;
             set
             {
-                _gamePath = value;
-                OnPropertyChanged(nameof(GamePath));
-                OnPropertyChanged(nameof(IsRunIntegrityCheckPossible));
+                if (SetProperty(ref _gamePath, value))
+                {
+                    OnPropertyChanged(nameof(IsRunIntegrityCheckPossible));
+                    RunIntegrityCheckCommand.NotifyCanExecuteChanged();
+                    UpdateGamePathSafeguard();
+                }
             }
         }
 
         /// <summary>
-        /// Gets or sets the path to the game folder.
+        /// Gets or sets the path to the patch download folder.
         /// </summary>
         public string PatchPath
         {
             get => _patchPath;
+            set => SetProperty(ref _patchPath, value);
+        }
+
+        public string AdditionalLaunchArgs
+        {
+            get => _additionalLaunchArgs;
+            set => SetProperty(ref _additionalLaunchArgs, value);
+        }
+
+        public int SelectedDpiAwarenessIndex
+        {
+            get => _selectedDpiAwarenessIndex;
+            set => SetProperty(ref _selectedDpiAwarenessIndex, value);
+        }
+
+        public int SelectedClientLanguageIndex
+        {
+            get => _selectedClientLanguageIndex;
+            set => SetProperty(ref _selectedClientLanguageIndex, value);
+        }
+
+        public int SelectedLauncherLanguageIndex
+        {
+            get => _selectedLauncherLanguageIndex;
             set
             {
-                _patchPath = value;
-                OnPropertyChanged(nameof(PatchPath));
+                if (SetProperty(ref _selectedLauncherLanguageIndex, value) && !_isLoading)
+                    IsLanguageNoticeVisible = true;
             }
+        }
+
+        public int SelectedCredTypeIndex
+        {
+            get => _selectedCredTypeIndex;
+            set => SetProperty(ref _selectedCredTypeIndex, value);
+        }
+
+        public int SelectedPatchAcquisitionMethodIndex
+        {
+            get => _selectedPatchAcquisitionMethodIndex;
+            set => SetProperty(ref _selectedPatchAcquisitionMethodIndex, value);
+        }
+
+        public bool OtpServerEnabled
+        {
+            get => _otpServerEnabled;
+            set => SetProperty(ref _otpServerEnabled, value);
+        }
+
+        public bool AutoStartSteam
+        {
+            get => _autoStartSteam;
+            set => SetProperty(ref _autoStartSteam, value);
+        }
+
+        public bool IsFreeTrial
+        {
+            get => _isFreeTrial;
+            set
+            {
+                if (SetProperty(ref _isFreeTrial, value) && !_isLoading && App.Steam?.AsyncStartTask != null)
+                {
+                    DialogService.Show(
+                        Loc.Localize("SteamFtToggleAutoStartWarning", "To apply this setting, XIVLauncher needs to restart.\nPlease reopen XIVLauncher."),
+                        "XIVLauncherCN",
+                        DialogButtons.OK,
+                        DialogIcon.Information,
+                        showHelpLinks: false,
+                        showDiscordLink: false);
+
+                    if (Settings != null)
+                        Settings.IsFt = value;
+
+                    CloseMainWindowRequested?.Invoke(this, EventArgs.Empty);
+                }
+            }
+        }
+
+        public bool AskBeforePatching
+        {
+            get => _askBeforePatching;
+            set => SetProperty(ref _askBeforePatching, value);
+        }
+
+        public bool KeepPatches
+        {
+            get => _keepPatches;
+            set => SetProperty(ref _keepPatches, value);
+        }
+
+        public bool EnableDalamud
+        {
+            get => _enableDalamud;
+            set
+            {
+                if (SetProperty(ref _enableDalamud, value) && value && !_isLoading)
+                    CheckDalamudCompatibility();
+            }
+        }
+
+        public bool EnableDcTravel
+        {
+            get => _enableDcTravel;
+            set => SetProperty(ref _enableDcTravel, value);
+        }
+
+        public bool IsDalamudChannelRelease
+        {
+            get => _isDalamudChannelRelease;
+            set => SetProperty(ref _isDalamudChannelRelease, value);
+        }
+
+        public bool IsDalamudChannelBeta
+        {
+            get => _isDalamudChannelBeta;
+            set => SetProperty(ref _isDalamudChannelBeta, value);
+        }
+
+        public bool IsDalamudChannelStaging
+        {
+            get => _isDalamudChannelStaging;
+            set
+            {
+                if (SetProperty(ref _isDalamudChannelStaging, value))
+                    OnPropertyChanged(nameof(IsStagingKeyVisible));
+            }
+        }
+
+        public bool IsStagingKeyVisible => IsDalamudChannelStaging;
+
+        public string DalamudBetaKey
+        {
+            get => _dalamudBetaKey;
+            set => SetProperty(ref _dalamudBetaKey, value);
+        }
+
+        public decimal? DalamudInjectionDelay
+        {
+            get => _dalamudInjectionDelay;
+            set => SetProperty(ref _dalamudInjectionDelay, value);
+        }
+
+        public bool IsDalamudLoadMethodEntryPoint
+        {
+            get => _isDalamudLoadMethodEntryPoint;
+            set => SetProperty(ref _isDalamudLoadMethodEntryPoint, value);
+        }
+
+        public bool IsDalamudLoadMethodDllInject
+        {
+            get => _isDalamudLoadMethodDllInject;
+            set => SetProperty(ref _isDalamudLoadMethodDllInject, value);
+        }
+
+        public decimal? SpeedLimit
+        {
+            get => _speedLimit;
+            set => SetProperty(ref _speedLimit, value);
+        }
+
+        public bool IsLanguageNoticeVisible
+        {
+            get => _isLanguageNoticeVisible;
+            set => SetProperty(ref _isLanguageNoticeVisible, value);
+        }
+
+        public string GamePathSafeguardText
+        {
+            get => _gamePathSafeguardText;
+            private set => SetProperty(ref _gamePathSafeguardText, value);
+        }
+
+        public bool IsGamePathSafeguardVisible
+        {
+            get => _isGamePathSafeguardVisible;
+            private set => SetProperty(ref _isGamePathSafeguardVisible, value);
+        }
+
+        public string VersionText
+        {
+            get => _versionText;
+            private set => SetProperty(ref _versionText, value);
+        }
+
+        public void Load()
+        {
+            var settings = Settings;
+            if (settings == null)
+                return;
+
+            _isLoading = true;
+            try
+            {
+                if (settings.GamePath != null)
+                    GamePath = settings.GamePath.FullName;
+
+                if (settings.PatchPath is { Exists: false })
+                    settings.PatchPath = null;
+
+                settings.PatchPath ??= new DirectoryInfo(Path.Combine(Paths.RoamingPath, "patches"));
+
+                if (settings.PatchPath != null)
+                    PatchPath = settings.PatchPath.FullName;
+
+                SelectedClientLanguageIndex = (int)settings.Language.GetValueOrDefault(ClientLanguage.English);
+                SelectedLauncherLanguageIndex = (int)settings.LauncherLanguage.GetValueOrDefault(LauncherLanguage.English);
+                IsLanguageNoticeVisible = false;
+
+                var storedAddons = settings.AddonList ??= new List<AddonEntry>();
+                AddonList.Clear();
+                foreach (var entry in storedAddons)
+                    AddonList.Add(entry);
+                SelectedAddon = null;
+
+                AskBeforePatching = settings.AskBeforePatchInstall == true;
+                KeepPatches = settings.KeepPatches == true;
+                SelectedPatchAcquisitionMethodIndex = (int)settings.PatchAcquisitionMethod.GetValueOrDefault(AcquisitionMethod.Aria);
+                AutoStartSteam = settings.AutoStartSteam == true;
+
+                DalamudInjectionDelay = settings.DalamudInjectionDelayMs;
+
+                IsDalamudLoadMethodDllInject = settings.InGameAddonLoadMethod == DalamudLoadMethod.DllInject;
+                IsDalamudLoadMethodEntryPoint = !IsDalamudLoadMethodDllInject;
+
+                var dalamudSettings = DalamudSettings.GetSettings(new DirectoryInfo(Paths.RoamingPath));
+                if (DalamudSettings.IsStagingChannel(dalamudSettings.DalamudBetaKind))
+                {
+                    IsDalamudChannelStaging = true;
+                    IsDalamudChannelBeta = false;
+                    IsDalamudChannelRelease = false;
+                }
+                else if (DalamudSettings.IsCanaryChannel(dalamudSettings.DalamudBetaKind))
+                {
+                    IsDalamudChannelStaging = false;
+                    IsDalamudChannelBeta = true;
+                    IsDalamudChannelRelease = false;
+                }
+                else
+                {
+                    IsDalamudChannelStaging = false;
+                    IsDalamudChannelBeta = false;
+                    IsDalamudChannelRelease = true;
+                }
+
+                DalamudBetaKey = dalamudSettings.DalamudBetaKey ?? string.Empty;
+
+                EnableDalamud = settings.InGameAddonEnabled;
+                EnableDcTravel = settings.EnableDcTravel;
+                OtpServerEnabled = settings.OtpServerEnabled;
+                AdditionalLaunchArgs = settings.AdditionalLaunchArgs;
+                SelectedDpiAwarenessIndex = (int)settings.DpiAwareness.GetValueOrDefault(DpiAwareness.Unaware);
+
+                VersionText = $"XIVLauncher - v{AppUtil.GetAssemblyVersion()} - {AppUtil.GetGitHash()} - {Environment.Version}";
+
+                SpeedLimit = (decimal)settings.SpeedLimitBytes / BytesToMb;
+                IsFreeTrial = settings.IsFt == true;
+                SelectedCredTypeIndex = (int)settings.CredType.GetValueOrDefault(CredType.WindowsCredManager);
+
+                UpdateGamePathSafeguard();
+            }
+            finally
+            {
+                _isLoading = false;
+            }
+        }
+
+        public async Task SaveAsync()
+        {
+            if (GamePath == PatchPath)
+            {
+                DialogService.Show(
+                    Loc.Localize("SettingsGamePatchPathError", "Game and patch download paths cannot be the same.\nPlease make sure to choose distinct game and patch download paths."),
+                    "XIVLauncher Error",
+                    DialogButtons.OK,
+                    DialogIcon.Error);
+                return;
+            }
+
+            var selectedDalamudChannel = GetSelectedDalamudUpdateChannel();
+            var selectedDalamudStagingKey = GetStagingKeyOrNull(DalamudBetaKey);
+
+            if (DalamudSettings.IsStagingChannel(selectedDalamudChannel) && string.IsNullOrWhiteSpace(selectedDalamudStagingKey))
+            {
+                DialogService.Show(
+                    Loc.Localize("DalamudStagingKeyRequired", "Please enter a staging key."),
+                    "XIVLauncherCN",
+                    DialogButtons.OK,
+                    DialogIcon.Error);
+                return;
+            }
+
+            var settings = Settings;
+            if (settings != null)
+            {
+                settings.GamePath = !string.IsNullOrEmpty(GamePath) ? new DirectoryInfo(GamePath) : null;
+                settings.PatchPath = !string.IsNullOrEmpty(PatchPath) ? new DirectoryInfo(PatchPath) : null;
+
+                settings.Language = (ClientLanguage)SelectedClientLanguageIndex;
+
+                // Keep the notice visible if LauncherLanguage has changed
+                if (settings.LauncherLanguage == (LauncherLanguage)SelectedLauncherLanguageIndex)
+                    IsLanguageNoticeVisible = false;
+                settings.LauncherLanguage = (LauncherLanguage)SelectedLauncherLanguageIndex;
+
+                settings.AddonList = AddonList.ToList();
+                settings.AskBeforePatchInstall = AskBeforePatching;
+                settings.KeepPatches = KeepPatches;
+                settings.PatchAcquisitionMethod = (AcquisitionMethod)SelectedPatchAcquisitionMethodIndex;
+                settings.AutoStartSteam = AutoStartSteam;
+
+                settings.InGameAddonEnabled = EnableDalamud;
+
+                if (DalamudInjectionDelay.HasValue)
+                    settings.DalamudInjectionDelayMs = DalamudInjectionDelay.Value;
+
+                settings.InGameAddonLoadMethod = IsDalamudLoadMethodDllInject
+                    ? DalamudLoadMethod.DllInject
+                    : DalamudLoadMethod.EntryPoint;
+
+                var currentDalamudSettings = DalamudSettings.GetSettings(new DirectoryInfo(Paths.RoamingPath));
+                var currentDalamudChannel = currentDalamudSettings.DalamudBetaKind;
+                var currentDalamudStagingKey = GetStagingKeyOrNull(currentDalamudSettings.DalamudBetaKey);
+
+                DalamudSettings.SaveUpdateChannel(new DirectoryInfo(Paths.RoamingPath), selectedDalamudChannel, selectedDalamudStagingKey);
+
+                if (currentDalamudChannel != selectedDalamudChannel || currentDalamudStagingKey != selectedDalamudStagingKey)
+                    App.DalamudUpdater?.Run(Updates.HaveFeatureFlag(Updates.LeaseFeatureFlags.ForceProxyDalamudAndAssets));
+
+                settings.EnableDcTravel = EnableDcTravel;
+                settings.OtpServerEnabled = OtpServerEnabled;
+                settings.AdditionalLaunchArgs = AdditionalLaunchArgs;
+                settings.DpiAwareness = (DpiAwareness)SelectedDpiAwarenessIndex;
+                settings.SpeedLimitBytes = (long)((SpeedLimit ?? 0m) * BytesToMb);
+                settings.IsFt = IsFreeTrial;
+                settings.CredType = (CredType)SelectedCredTypeIndex;
+
+                if (AccountManager != null)
+                {
+                    try
+                    {
+                        await AccountManager.ChangeCredTypeAsync(settings.CredType);
+                    }
+                    catch (Exception ex)
+                    {
+                        Log.Error(ex, "Failed to change credential type");
+                        DialogService.Show(ex.Message, "XIVLauncher Error", DialogButtons.OK, DialogIcon.Error);
+                    }
+                }
+            }
+
+            SettingsDismissedRequested?.Invoke(this, EventArgs.Empty);
+        }
+
+        private string GetSelectedDalamudUpdateChannel()
+        {
+            if (IsDalamudChannelStaging)
+                return DalamudSettings.StagingChannel;
+
+            if (IsDalamudChannelBeta)
+                return DalamudSettings.CanaryChannel;
+
+            return DalamudSettings.ReleaseChannel;
+        }
+
+        private static string GetStagingKeyOrNull(string stagingKey)
+        {
+            return string.IsNullOrWhiteSpace(stagingKey) ? null : stagingKey.Trim();
+        }
+
+        private void UpdateGamePathSafeguard()
+        {
+            var isBootOrGame = false;
+            var mightBeNonInternationalVersion = false;
+
+            try
+            {
+                isBootOrGame = !GameHelpers.LetChoosePath(GamePath);
+                mightBeNonInternationalVersion = GameHelpers.CanMightNotBeInternationalClient(GamePath);
+            }
+            catch (Exception ex)
+            {
+                Log.Error(ex, "Could not check game path");
+            }
+
+            if (isBootOrGame)
+            {
+                GamePathSafeguardText = GamePathSafeguardLoc;
+                IsGamePathSafeguardVisible = true;
+            }
+            else if (mightBeNonInternationalVersion && Settings?.Language != ClientLanguage.ChineseSimplified)
+            {
+                GamePathSafeguardText = GamePathSafeguardRegionLoc;
+                IsGamePathSafeguardVisible = true;
+            }
+            else
+            {
+                IsGamePathSafeguardVisible = false;
+            }
+        }
+
+        private void CheckDalamudCompatibility()
+        {
+            try
+            {
+                if (!string.IsNullOrEmpty(GamePath) &&
+                    GameHelpers.IsValidGamePath(GamePath) &&
+                    !DalamudLauncher.CanRunDalamud(new DirectoryInfo(GamePath), new DirectoryInfo(Paths.RoamingPath), Settings?.DalamudRolloutBucket))
+                {
+                    DialogService.Show(
+                        Loc.Localize("DalamudIncompatible", "Dalamud was not yet updated for your current game version.\nThis is common after patches, so please be patient or ask on the Discord for a status update!"),
+                        "XIVLauncherCN",
+                        DialogButtons.OK,
+                        DialogIcon.Information);
+                }
+            }
+            catch (Exception exc)
+            {
+                DialogService.Show(
+                    Loc.Localize("DalamudCompatCheckFailed",
+                        "Could not contact the server to get the current compatible game version for Dalamud. This might mean that your .NET installation is too old.\nPlease check the Discord for more information."),
+                    "XIVLauncherCN Problem",
+                    DialogButtons.OK,
+                    DialogIcon.Error);
+
+                Log.Error(exc, "Couldn't check dalamud compatibility.");
+            }
+        }
+
+        private void AddAddon()
+        {
+            var result = WindowService.ShowGenericAddonSetup();
+            if (result != null && !string.IsNullOrEmpty(result.Path))
+            {
+                AddonList.Add(new AddonEntry
+                {
+                    IsEnabled = true,
+                    Addon = result
+                });
+                PersistAddonList();
+            }
+        }
+
+        private void EditAddon(AddonEntry entry)
+        {
+            entry ??= SelectedAddon;
+            if (entry?.Addon is not GenericAddon genericAddon)
+                return;
+
+            var index = AddonList.IndexOf(entry);
+            if (index < 0)
+                return;
+
+            var result = WindowService.ShowGenericAddonSetup(genericAddon);
+            if (result != null)
+            {
+                var updated = new AddonEntry
+                {
+                    IsEnabled = entry.IsEnabled,
+                    Addon = result
+                };
+                AddonList[index] = updated;
+                SelectedAddon = updated;
+                PersistAddonList();
+            }
+        }
+
+        private void RemoveAddon()
+        {
+            if (SelectedAddon == null)
+                return;
+
+            AddonList.Remove(SelectedAddon);
+            SelectedAddon = null;
+            PersistAddonList();
+        }
+
+        private void PersistAddonList()
+        {
+            if (Settings != null)
+                Settings.AddonList = AddonList.ToList();
+        }
+
+        private async Task RunIntegrityCheckAsync()
+        {
+            if (string.IsNullOrEmpty(GamePath))
+                return;
+
+            var gamePath = new DirectoryInfo(GamePath);
+
+            if (Repository.Ffxiv.IsBaseVer(gamePath))
+            {
+                DialogService.Show(
+                    Loc.Localize("IntegrityCheckBase", "The game is not installed to the path you specified.\nPlease install the game before running an integrity check."),
+                    "XIVLauncherCN");
+                return;
+            }
+
+            var progressWindow = WindowService.CreateIntegrityCheckProgress();
+            var progress = new Progress<IntegrityCheck.IntegrityCheckProgress>(checkProgress =>
+                progressWindow.UpdateProgress(checkProgress));
+
+            progressWindow.Show();
+
+            (IntegrityCheck.CompareResult compareResult, string report) result;
+            try
+            {
+                var checkResult = await Task.Run(() => IntegrityCheck.CompareIntegrityAsync(progress, gamePath));
+                result = (checkResult.compareResult, checkResult.report);
+            }
+            catch (Exception ex)
+            {
+                Log.Error(ex, "Integrity check failed");
+                DialogService.Show(ex.Message, "XIVLauncherCN", DialogButtons.OK, DialogIcon.Error);
+                return;
+            }
+            finally
+            {
+                progressWindow.Close();
+            }
+
+            var saveIntegrityPath = Path.Combine(Paths.RoamingPath, "integrityreport.txt");
+#if DEBUG
+            Log.Information("Saving integrity to " + saveIntegrityPath);
+#endif
+            File.WriteAllText(saveIntegrityPath, result.report);
+
+            switch (result.compareResult)
+            {
+                case IntegrityCheck.CompareResult.ReferenceNotFound:
+                    DialogService.Show(
+                        Loc.Localize("IntegrityCheckImpossible",
+                            "There is no reference report yet for this game version. Please try again later."),
+                        "XIVLauncherCN",
+                        DialogButtons.OK,
+                        DialogIcon.Information);
+                    break;
+
+                case IntegrityCheck.CompareResult.ReferenceFetchFailure:
+                    DialogService.Show(
+                        Loc.Localize("IntegrityCheckNetworkError",
+                            "Failed to download reference files for checking integrity. Check your internet connection and try again."),
+                        "XIVLauncherCN",
+                        DialogButtons.OK,
+                        DialogIcon.Error);
+                    break;
+
+                case IntegrityCheck.CompareResult.Invalid:
+                    DialogService.Show(
+                        Loc.Localize("IntegrityCheckFailed",
+                            "Some game files seem to be modified or corrupted. \n\nIf you use TexTools mods, this is an expected result.\n\nIf you do not use mods, right click the \"Login\" button on the XIVLauncher start page and choose \"Repair game\"."),
+                        "XIVLauncherCN",
+                        DialogButtons.OK,
+                        DialogIcon.Warning,
+                        showReportLinks: true);
+                    break;
+
+                case IntegrityCheck.CompareResult.Valid:
+                    DialogService.Show(
+                        Loc.Localize("IntegrityCheckValid", "Your game install seems to be valid."),
+                        "XIVLauncherCN",
+                        DialogButtons.OK,
+                        DialogIcon.Information);
+                    break;
+            }
+        }
+
+        private void OpenPluginsFolder()
+        {
+            var pluginsPath = Path.Combine(Paths.RoamingPath, "installedPlugins");
+
+            try
+            {
+                Directory.CreateDirectory(pluginsPath);
+                ShellService.OpenFolder(pluginsPath);
+            }
+            catch (Exception ex)
+            {
+                var error = $"Could not open the plugins folder! {pluginsPath}";
+                DialogService.Show(error, "XIVLauncher Error", DialogButtons.OK, DialogIcon.Error);
+                Log.Error(ex, error);
+            }
+        }
+
+        private void OpenGitHub()
+        {
+            ShellService.OpenUrl(App.REPO_URL);
+        }
+
+        private void OpenFaq()
+        {
+            ShellService.OpenUrl("https://ottercorp.github.io/faq");
+        }
+
+        private void OpenQQChannel()
+        {
+            ShellService.OpenUrl("https://qun.qq.com/qqweb/qunpro/share?inviteCode=CZtWN");
+        }
+
+        private void OpenBackupTool()
+        {
+            if (string.IsNullOrEmpty(GamePath))
+                return;
+
+            ShellService.OpenFolder(Path.Combine(GamePath, "boot", "ffxivconfig64.exe"));
+        }
+
+        private void StartOriginalLauncher()
+        {
+            var isSteam = DialogService.Show(
+                Loc.Localize("LaunchAsSteam", "Launch as a steam user?"),
+                "XIVLauncherCN",
+                DialogButtons.YesNo,
+                DialogIcon.Question) == DialogResult.Yes;
+
+            GameHelpers.StartOfficialLauncher(Settings?.GamePath, isSteam, Settings?.IsFt.GetValueOrDefault(false) ?? false);
+        }
+
+        private void OpenLicense()
+        {
+            ShellService.OpenFolder(Path.Combine(Paths.ResourcesPath, "LICENSE.txt"));
+        }
+
+        private void OpenI18n()
+        {
+            ShellService.OpenUrl("https://crowdin.com/project/ffxivquicklauncher");
+        }
+
+        private void OpenOtpLearnMore()
+        {
+            ShellService.OpenUrl("https://goatcorp.github.io/faq/mobile_otp");
+        }
+
+        private void OpenFirstTimeSetup()
+        {
+            var wasCompleted = WindowService.ShowFirstTimeSetup();
+            Log.Debug($"WasCompleted: {wasCompleted}");
+            Load();
+        }
+
+        private void OpenAdvancedSettings()
+        {
+            WindowService.ShowAdvancedSettings();
+        }
+
+        private void ShowChangelog()
+        {
+            WindowService.ShowChangelog();
+        }
+
+        private async Task HandleLogoClickAsync()
+        {
+#if DEBUG
+            var result = DialogService.Show(
+                "Yes: FTS\nNo: Save troubleshooting\nCancel: Cancel",
+                "XIVLauncher Expert Debugging Interface",
+                DialogButtons.YesNoCancel,
+                DialogIcon.Question,
+                showHelpLinks: false,
+                showDiscordLink: false);
+
+            switch (result)
+            {
+                case DialogResult.Yes:
+                    OpenFirstTimeSetup();
+                    break;
+                case DialogResult.No:
+                    try
+                    {
+                        await PackGenerator.PackAndShowMessageAsync(DialogService, ShellService);
+                    }
+                    catch (Exception ex)
+                    {
+                        Log.Error(ex, "Failed to pack troubleshooting data");
+                    }
+                    break;
+                case DialogResult.Cancel:
+                case DialogResult.None:
+                    return;
+            }
+#else
+            if (_hasTriggeredLogo)
+                return;
+
+            try
+            {
+                var packPath = await PackGenerator.SavePackAsync();
+                ShellService.RevealFile(packPath);
+                _hasTriggeredLogo = true;
+            }
+            catch (Exception ex)
+            {
+                Log.Error(ex, "Failed to save troubleshooting pack");
+            }
+#endif
         }
 
         private void SetupLoc()
@@ -146,7 +979,7 @@ namespace XIVLauncher.Windows.ViewModel
             PatchPathLoc = Loc.Localize("PatchPath", "Patch Download Directory");
             PatchSpeedLimitLoc = Loc.Localize("PatchSpeedLimit", "Download Speed Limit");
             KeepPatchesLoc = Loc.Localize("KeepPatches", "Keep downloaded patches for future reinstalls");
-            this.ChoosePatchAcquisitionMethodLoc = Loc.Localize("PatchAcquisitionMethod", "Choose the method used to acquire patches. We recommend \"ARIA(HTTP)\".");
+            ChoosePatchAcquisitionMethodLoc = Loc.Localize("PatchAcquisitionMethod", "Choose the method used to acquire patches. We recommend \"ARIA(HTTP)\".");
 
             SettingsAboutLoc = Loc.Localize("SettingsAbout", "About");
             CreditsLoc = Loc.Localize("Credits",
