@@ -59,28 +59,32 @@ namespace XIVLauncher.Windows
         {
             InitializeComponent();
 
-            this.DataContext = new MainWindowViewModel(this);
+            this.DataContext = new MainWindowViewModel();
             _accountManager = Model.AccountManager;
             _launcher = Model.Launcher;
 
-            Closed += Model.OnWindowClosed;
-            Closing += Model.OnWindowClosing;
+            Closed += (_, _) => Model.OnWindowClosed();
+            Closing += (_, e) =>
+            {
+                if (!Model.CanClose())
+                    e.Cancel = true;
+            };
 
             Model.LoginCardTransitionerIndex = 1;
 
-            Model.Activate += () => this.Dispatcher.Invoke(() =>
+            Model.ActivateRequested += () => this.Dispatcher.Invoke(() =>
             {
                 this.Show();
                 this.Activate();
                 this.Focus();
             });
 
-            Model.Hide += () => this.Dispatcher.Invoke(() =>
+            Model.HideRequested += () => this.Dispatcher.Invoke(() =>
             {
                 this.Hide();
             });
 
-            Model.ReloadHeadlines += () => Task.Run(SetupHeadlines);
+            Model.ReloadHeadlinesRequested += () => Task.Run(SetupHeadlines);
 
             LoginTypeSelection.ItemsSource = GuiLoginType.Get(App.Settings.ShowWeGameTokenLogin.GetValueOrDefault(false));
             LoginTypeSelection.SelectedValue = App.Settings.SelectedLoginType.GetValueOrDefault(LoginType.SdoSlide);

@@ -8,6 +8,7 @@
     xmlns:system="clr-namespace:System;assembly=mscorlib"
     xmlns:windows="clr-namespace:XIVLauncher.Windows"
     xmlns:viewModel="clr-namespace:XIVLauncher.Windows.ViewModel"
+    xmlns:converters="clr-namespace:XIVLauncher.Xaml.Converters"
     xmlns:game="clr-namespace:XIVLauncher.Common.Game;assembly=XIVLauncher.Common"
     mc:Ignorable="d"
     Title="XIVLauncherCN"
@@ -23,6 +24,8 @@
     <Window.Resources>
         <system:Double x:Key="BannerCardWidth">399</system:Double>
         <system:Double x:Key="BannerCardHeight">213</system:Double>
+        <converters:WorldStatusToBrushConverter x:Key="WorldStatusToBrushConverter" />
+        <converters:RawByteArrayToImageSourceConverter x:Key="RawByteArrayToImageSourceConverter" />
     </Window.Resources>
 
     <Grid>
@@ -160,9 +163,18 @@
                                     Command="{Binding Path=InjectModeSwitchCommand}" Cursor="Hand">
                                     <StackPanel Orientation="Vertical"
                                                 HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
-                                        <materialDesign:PackIcon 
-                                            Kind="{Binding ModeSwitchIcon}"
-                                            Height="Auto" Width="Auto" />
+                                        <materialDesign:PackIcon Height="Auto" Width="Auto">
+                                            <materialDesign:PackIcon.Style>
+                                                <Style TargetType="materialDesign:PackIcon">
+                                                    <Setter Property="Kind" Value="Injection" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsInjectMode}" Value="True">
+                                                            <Setter Property="Kind" Value="Login" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </materialDesign:PackIcon.Style>
+                                        </materialDesign:PackIcon>
                                     </StackPanel>
                                 </Button>
 
@@ -176,7 +188,8 @@
                                     <StackPanel Orientation="Vertical"
                                                 HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
                                         <materialDesign:PackIcon Kind="Earth" Height="Auto"
-                                                                 Width="Auto" />
+                                                                 Width="Auto"
+                                                                 Foreground="{Binding WorldStatusColor, Converter={StaticResource WorldStatusToBrushConverter}}" />
                                     </StackPanel>
                                 </Button>
 
@@ -438,7 +451,7 @@
                                                     DockPanel.Dock="Top"
                                                     x:Name="QrImage"
                                                     Stretch="Uniform"
-                                                    Source="{Binding QrCodeBitmapImage}"
+                                                    Source="{Binding QrCodeBytes, Converter={StaticResource RawByteArrayToImageSourceConverter}}"
                                                     />
 
                                             <Button HorizontalAlignment="Center"
@@ -544,7 +557,7 @@
                                             IsCancel="True"
                                             Margin="0 8 0 0"
                                             Click="QuitMaintenanceQueueButton_OnClick" Content="{Binding CancelWithShortcutLoc}"
-                                            Visibility="{Binding LoadingDialogCancelButtonVisibility}"/>
+                                            Visibility="{Binding IsLoadingDialogCancelVisible, Converter={StaticResource BooleanToVisibilityConverter}}"/>
                                     </StackPanel>
                                 </StackPanel>
                             </materialDesign:DialogHost.DialogContent>

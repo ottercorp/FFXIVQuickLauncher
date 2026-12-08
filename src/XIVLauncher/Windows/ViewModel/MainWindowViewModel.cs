@@ -18,12 +18,6 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
-using System.Windows;
-using System.Windows.Input;
-using System.Windows.Media;
-using System.Windows.Media.Animation;
-using System.Windows.Media.Imaging;
-using System.Windows.Threading;
 using XIVLauncher.Accounts;
 using XIVLauncher.Common;
 using XIVLauncher.Common.Addon;
@@ -40,14 +34,38 @@ using XIVLauncher.Common.Util;
 using XIVLauncher.Common.Windows;
 using XIVLauncher.Game;
 using XIVLauncher.PlatformAbstractions;
+using XIVLauncher.Services;
+using XIVLauncher.Settings;
 using XIVLauncher.Support;
 using XIVLauncher.Xaml;
 
 namespace XIVLauncher.Windows.ViewModel
 {
+    public enum WorldStatusColorState
+    {
+        Unknown,
+        Online,
+        Offline,
+        Error,
+    }
+
     public class MainWindowViewModel : ViewModelBase
     {
-        private readonly Window _window;
+        private readonly ILauncherSettingsV3 _settingsOverride;
+        private readonly IDialogService _dialogServiceOverride;
+        private readonly IUiDispatcher _dispatcherOverride;
+        private readonly IAppLifetime _appLifetimeOverride;
+        private readonly IFilePickerService _filePickerServiceOverride;
+        private readonly IWindowService _windowServiceOverride;
+        private readonly IShellService _shellServiceOverride;
+
+        private ILauncherSettingsV3 _settings => _settingsOverride ?? App.Settings;
+        private IDialogService _dialogService => _dialogServiceOverride ?? AppServices.Dialog;
+        private IUiDispatcher _dispatcher => _dispatcherOverride ?? AppServices.Dispatcher;
+        private IAppLifetime _appLifetime => _appLifetimeOverride ?? AppServices.Lifetime;
+        private IFilePickerService _filePickerService => _filePickerServiceOverride ?? AppServices.FilePicker;
+        private IWindowService _windowService => _windowServiceOverride ?? AppServices.Windows;
+        private IShellService _shellService => _shellServiceOverride ?? AppServices.Shell;
 
         private readonly Task<GateStatus> loginStatusTask;
         private bool refetchLoginStatus = false;
@@ -69,9 +87,9 @@ namespace XIVLauncher.Windows.ViewModel
 
         public AccountManager AccountManager { get; private set; } = App.AccountManager;
 
-        public Action Activate;
-        public Action Hide;
-        public Action ReloadHeadlines;
+        public event Action ActivateRequested;
+        public event Action HideRequested;
+        public event Action ReloadHeadlinesRequested;
 
         private string _password;
         public string Password
@@ -94,9 +112,22 @@ namespace XIVLauncher.Windows.ViewModel
             ForceQR
         };
 
-        public MainWindowViewModel(Window window)
+        public MainWindowViewModel(
+            ILauncherSettingsV3 settings = null,
+            IDialogService dialogService = null,
+            IUiDispatcher dispatcher = null,
+            IAppLifetime appLifetime = null,
+            IFilePickerService filePickerService = null,
+            IWindowService windowService = null,
+            IShellService shellService = null)
         {
-            _window = window;
+            _settingsOverride = settings;
+            _dialogServiceOverride = dialogService;
+            _dispatcherOverride = dispatcher;
+            _appLifetimeOverride = appLifetime;
+            _filePickerServiceOverride = filePickerService;
+            _windowServiceOverride = windowService;
+            _shellServiceOverride = shellService;
 
             SetupLoc();
 
@@ -120,27 +151,10 @@ namespace XIVLauncher.Windows.ViewModel
                 ? new(App.Steam, App.UniqueIdCache, CommonSettings.Instance, frontierUrl)
                 : new(App.GlobalSteamTicket, App.UniqueIdCache, CommonSettings.Instance, frontierUrl);
 
-            // Tried and failed to get this from the theme
-            var worldStatusBrushOk = new SolidColorBrush(Color.FromRgb(0x21, 0x96, 0xf3));
-            WorldStatusIconColor = worldStatusBrushOk;
-
-            // Grey out world status icon while deferred check is running
-            WorldStatusIconColor = new SolidColorBrush(Color.FromRgb(38, 38, 38));
-            ModeSwitchIcon = MaterialDesignThemes.Wpf.PackIconKind.Injection;
+            // Login status check is disabled for CN; default to Online so the world status icon stays active
+            WorldStatusColor = WorldStatusColorState.Online;
+            IsInjectMode = false;
             this.FfxivProcessCollection = new ObservableCollection<FfxivProcess>();
-            //this.loginStatusTask = Launcher.GetLoginStatus();
-            //this.loginStatusTask.ContinueWith((resultTask) =>
-            //{
-            //    try
-            //    {
-            //        var brushToSet = resultTask.Result.Status ? worldStatusBrushOk : null;
-            //        WorldStatusIconColor = brushToSet ?? new SolidColorBrush(Color.FromRgb(242, 24, 24));
-            //    }
-            //    catch
-            //    {
-            //        // ignored
-            //    }
-            //});
         }
 
         private Action<object> GetLoginFunc(AfterLoginAction action)
@@ -157,37 +171,34 @@ namespace XIVLauncher.Windows.ViewModel
 
                 if (action == AfterLoginAction.Start) LoginMessage = String.Empty;
 
-                if (IsAutoLogin && App.Settings.HasShownAutoLaunchDisclaimer.GetValueOrDefault(false) == false)
+                if (IsAutoLogin && _settings.HasShownAutoLaunchDisclaimer.GetValueOrDefault(false) == false)
                 {
-                    CustomMessageBox.Builder
-                                    .NewFrom(Loc.Localize("AutoLoginIntro", "You are enabling Auto-Login.\nThis means that XIVLauncher will always log you in with the current account and you will not see this window.\n\nTo change settings and accounts, you have to hold the shift button on your keyboard while clicking the XIVLauncher icon."))
-                                    .WithParentWindow(_window)
-                                    .Show();
+                    DialogBuilder
+                        .NewFrom(Loc.Localize("AutoLoginIntro", "You are enabling Auto-Login.\nThis means that XIVLauncher will always log you in with the current account and you will not see this window.\n\nTo change settings and accounts, you have to hold the shift button on your keyboard while clicking the XIVLauncher icon."))
+                        .Show(_dialogService);
 
-                    App.Settings.HasShownAutoLaunchDisclaimer = true;
+                    _settings.HasShownAutoLaunchDisclaimer = true;
                 }
 
                 if (GameHelpers.CheckIsGameOpen() && action == AfterLoginAction.Repair)
                 {
-                    CustomMessageBox.Builder
-                                    .NewFrom(Loc.Localize("GameIsOpenRepairError", "The game and/or the official launcher are open. XIVLauncher cannot repair the game if this is the case.\nPlease close them and try again."))
-                                    .WithImage(MessageBoxImage.Exclamation)
-                                    .WithParentWindow(_window)
-                                    .Show();
+                    DialogBuilder
+                        .NewFrom(Loc.Localize("GameIsOpenRepairError", "The game and/or the official launcher are open. XIVLauncher cannot repair the game if this is the case.\nPlease close them and try again."))
+                        .WithIcon(DialogIcon.Warning)
+                        .Show(_dialogService);
 
                     return;
                 }
 
                 if (action == AfterLoginAction.Repair)
                 {
-                    var res = CustomMessageBox.Builder
-                                              .NewFrom(Loc.Localize("GameRepairDisclaimer", "XIVLauncher will now try to find corrupted game files and repair them.\nIf you use any TexTools mods, this will replace all of them and restore the game to its initial state.\n\nDo you want to continue?"))
-                                              .WithButtons(MessageBoxButton.YesNo)
-                                              .WithImage(MessageBoxImage.Question)
-                                              .WithParentWindow(_window)
-                                              .Show();
+                    var res = DialogBuilder
+                        .NewFrom(Loc.Localize("GameRepairDisclaimer", "XIVLauncher will now try to find corrupted game files and repair them.\nIf you use any TexTools mods, this will replace all of them and restore the game to its initial state.\n\nDo you want to continue?"))
+                        .WithButtons(DialogButtons.YesNo)
+                        .WithIcon(DialogIcon.Question)
+                        .Show(_dialogService);
 
-                    if (res == MessageBoxResult.No)
+                    if (res == DialogResult.No)
                         return;
                 }
 
@@ -199,11 +210,7 @@ namespace XIVLauncher.Windows.ViewModel
         {
             try
             {
-                Process.Start(new ProcessStartInfo()
-                {
-                    FileName = "wegame://StartFor=2000340",
-                    UseShellExecute = true,
-                });
+                _shellService.OpenUrl("wegame://StartFor=2000340");
             }
             catch (Exception ex)
             {
@@ -246,60 +253,53 @@ namespace XIVLauncher.Windows.ViewModel
             }
         }
 
-        private Task<string> EnsureWeGameLauncherPathAsync()
+        private async Task<string> EnsureWeGameLauncherPathAsync()
         {
-            return _window.Dispatcher.InvokeAsync(() =>
+            var current = _settings.WeGameLauncherPath;
+            if (WeGamePathValidator.IsValidSdologinDir(current))
+                return current;
+
+            var root = await _filePickerService.PickFolderAsync(new FolderPickerOptions
             {
-                var current = App.Settings.WeGameLauncherPath;
-                if (WeGamePathValidator.IsValidSdologinDir(current))
-                    return current;
+                EnsurePathExists = true,
+                Title = "请选择 WeGame 版最终幻想 14 安装目录",
+            }).ConfigureAwait(false);
 
-                using var dlg = new Microsoft.WindowsAPICodePack.Dialogs.CommonOpenFileDialog
-                {
-                    Multiselect = false,
-                    IsFolderPicker = true,
-                    EnsurePathExists = true,
-                    Title = "请选择 WeGame 版最终幻想 14 安装目录",
-                };
+            if (string.IsNullOrEmpty(root))
+                return null;
 
-                if (dlg.ShowDialog() != Microsoft.WindowsAPICodePack.Dialogs.CommonFileDialogResult.Ok)
-                    return null;
+            if (!WeGamePathValidator.IsValidGameRoot(root))
+            {
+                _dialogService.Show(
+                    "未识别为 WeGame 版最终幻想 14 安装目录, 请确认所选路径。",
+                    "WeGame 登录", DialogButtons.OK, DialogIcon.Error);
+                return null;
+            }
 
-                var root = dlg.FileName;
-                if (!WeGamePathValidator.IsValidGameRoot(root))
-                {
-                    CustomMessageBox.Show(
-                        "未识别为 WeGame 版最终幻想 14 安装目录, 请确认所选路径。",
-                        "WeGame 登录", MessageBoxButton.OK, MessageBoxImage.Error);
-                    return null;
-                }
+            var sdologinDir = WeGamePathValidator.DeriveSdologinDir(root);
+            if (!WeGamePathValidator.IsValidSdologinDir(sdologinDir))
+            {
+                _dialogService.Show(
+                    $"未在 {sdologinDir} 下找到 sdologin.exe, 请确认所选路径完整。",
+                    "WeGame 登录", DialogButtons.OK, DialogIcon.Error);
+                return null;
+            }
 
-                var sdologinDir = WeGamePathValidator.DeriveSdologinDir(root);
-                if (!WeGamePathValidator.IsValidSdologinDir(sdologinDir))
-                {
-                    CustomMessageBox.Show(
-                        $"未在 {sdologinDir} 下找到 sdologin.exe, 请确认所选路径完整。",
-                        "WeGame 登录", MessageBoxButton.OK, MessageBoxImage.Error);
-                    return null;
-                }
-
-                App.Settings.WeGameLauncherPath = sdologinDir;
-                return sdologinDir;
-            }).Task;
+            _settings.WeGameLauncherPath = sdologinDir;
+            return sdologinDir;
         }
 
         private async Task<bool> TryElevatedCopyAsync(VersionDllPermissionDeniedException ex)
         {
-            var ask = CustomMessageBox.Builder
+            var ask = DialogBuilder
                 .NewFrom("写入 WeGame 安装目录失败, 需要管理员权限。\n" +
                          "点击\"确定\"后系统会弹出权限确认窗口, 请同意继续。")
-                .WithImage(MessageBoxImage.Warning)
-                .WithButtons(MessageBoxButton.OKCancel)
+                .WithIcon(DialogIcon.Warning)
+                .WithButtons(DialogButtons.OKCancel)
                 .WithCaption("WeGame 登录")
-                .WithParentWindow(_window)
-                .Show();
+                .Show(_dialogService);
 
-            if (ask != MessageBoxResult.OK) return false;
+            if (ask != DialogResult.OK) return false;
 
             var psi = new ProcessStartInfo
             {
@@ -316,8 +316,8 @@ namespace XIVLauncher.Windows.ViewModel
                 using var proc = Process.Start(psi);
                 if (proc == null)
                 {
-                    CustomMessageBox.Show("启动复制进程失败。", "WeGame 登录",
-                        MessageBoxButton.OK, MessageBoxImage.Error);
+                    _dialogService.Show("启动复制进程失败。", "WeGame 登录",
+                        DialogButtons.OK, DialogIcon.Error);
                     return false;
                 }
 
@@ -326,8 +326,8 @@ namespace XIVLauncher.Windows.ViewModel
                 if (proc.ExitCode != 0 ||
                     !WeGameLoginCapturer.HashEquals(ex.Source, ex.Destination))
                 {
-                    CustomMessageBox.Show("复制 version.dll 失败, 请稍后再试。",
-                        "WeGame 登录", MessageBoxButton.OK, MessageBoxImage.Error);
+                    _dialogService.Show("复制 version.dll 失败, 请稍后再试。",
+                        "WeGame 登录", DialogButtons.OK, DialogIcon.Error);
                     return false;
                 }
 
@@ -348,12 +348,12 @@ namespace XIVLauncher.Windows.ViewModel
         }
         public void SwitchCard(LoginCard i)
         {
-            _window.Dispatcher.Invoke(
+            _dispatcher.Invoke(
                 () =>
                 {
                     this.CancelLogin();
                     this.LoginCardTransitionerIndex = (int)i;
-                    ModeSwitchIcon = (i == LoginCard.InjectMode) ? MaterialDesignThemes.Wpf.PackIconKind.Login : MaterialDesignThemes.Wpf.PackIconKind.Injection;
+                    IsInjectMode = i == LoginCard.InjectMode;
                     if ((LoginCardTransitionerIndex == (int)LoginCard.InjectMode))
                     {
                         RefreshFfxivProcess();
@@ -367,13 +367,13 @@ namespace XIVLauncher.Windows.ViewModel
             if (this.IsLoggingIn)
                 return;
             //if (username == null) username = string.Empty;
-            if (_window.Dispatcher != Dispatcher.CurrentDispatcher)
+            if (!_dispatcher.CheckAccess())
             {
-                _window.Dispatcher.Invoke(() => TryLogin(loginType, username, password, doingAutoLogin, readWeGameInfo, action));
+                _dispatcher.Invoke(() => TryLogin(loginType, username, password, doingAutoLogin, readWeGameInfo, action));
                 return;
             }
 
-            LoadingDialogCancelButtonVisibility = Visibility.Collapsed;
+            IsLoadingDialogCancelVisible = false;
 
             IsEnabled = false;
             //LoginCardTransitionerIndex = 0;
@@ -390,17 +390,16 @@ namespace XIVLauncher.Windows.ViewModel
                 }
                 catch (Exception ex)
                 {
-                    CustomMessageBox.Builder.NewFromUnexpectedException(ex, "GetLoginFunc/Task")
-                                    .WithParentWindow(_window)
-                                    .Show();
+                    DialogBuilder.NewFromUnexpectedException(ex, "GetLoginFunc/Task")
+                        .Show(_dialogService);
                 }
 
                 this.SwitchCard(currentCard);
                 IsLoggingIn = false;
                 IsEnabled = true;
 
-                ReloadHeadlines();
-                Activate();
+                ReloadHeadlinesRequested?.Invoke();
+                ActivateRequested?.Invoke();
             });
         }
 
@@ -422,39 +421,39 @@ namespace XIVLauncher.Windows.ViewModel
 
             if (!string.IsNullOrEmpty(Updates.UpdateLease?.CutOffBootver) && !EnvironmentSettings.IsNoKillswitch)
             {
-                var bootver = SeVersion.Parse(Repository.Boot.GetVer(App.Settings.GamePath));
+                var bootver = SeVersion.Parse(Repository.Boot.GetVer(_settings.GamePath));
                 var cutoff = SeVersion.Parse(Updates.UpdateLease.CutOffBootver);
 
                 if (bootver > cutoff)
                 {
-                    CustomMessageBox.Show(cutoffText, "XIVLauncherCN", MessageBoxButton.OK, MessageBoxImage.None, showHelpLinks: false, showDiscordLink: true, showOfficialLauncher: true);
+                    _dialogService.Show(cutoffText, "XIVLauncherCN", DialogButtons.OK, DialogIcon.None, showHelpLinks: false, showDiscordLink: true, showOfficialLauncher: true);
 
-                    Environment.Exit(0);
+                    _appLifetime.Exit(0);
                     return;
                 }
             }
 
             if (Area == null || Area.Areaid == "-1")
             {
-                CustomMessageBox.Show(
+                _dialogService.Show(
                     "未能获取到服务器列表,无法登陆",
-                    "XIVLauncherCN", MessageBoxButton.OK, MessageBoxImage.Error, parentWindow: _window);
+                    "XIVLauncherCN", DialogButtons.OK, DialogIcon.Error);
                 return;
             }
 
-            if (Repository.Ffxiv.GetVer(App.Settings.GamePath) == Constants.BASE_GAME_VERSION &&
-                App.Settings.UniqueIdCacheEnabled)
+            if (Repository.Ffxiv.GetVer(_settings.GamePath) == Constants.BASE_GAME_VERSION &&
+                _settings.UniqueIdCacheEnabled)
             {
-                CustomMessageBox.Show(
+                _dialogService.Show(
                     Loc.Localize("UidCacheInstallError",
                                  "You enabled the UID cache in the patcher settings.\nThis setting does not allow you to reinstall the game.\n\nIf you want to reinstall the game, please take care to disable it first."),
-                    "XIVLauncher Error", MessageBoxButton.OK, MessageBoxImage.Error, parentWindow: _window);
+                    "XIVLauncher Error", DialogButtons.OK, DialogIcon.Error);
 
                 return;
             }
 
-            if (!doingAutoLogin) App.Settings.AutologinEnabled = IsAutoLogin;
-            App.Settings.FastLogin = IsFastLogin;
+            if (!doingAutoLogin) _settings.AutologinEnabled = IsAutoLogin;
+            _settings.FastLogin = IsFastLogin;
             // TODO: 太jb乱了，得重构
             var finalLoginType = loginType;
             var serect = string.Empty;
@@ -488,17 +487,16 @@ namespace XIVLauncher.Windows.ViewModel
                         finalLoginType = LoginType.SdoStatic;
                         break;
                     case LoginType.WeGameSid:
-                        CustomMessageBox.Builder
-                                .NewFrom("WeGameSid功能即将移除，请选择WeGameToken登录。\n如果确实需要继续使用WeGameSid登录，请去QQ频道中反馈。")
-                                .WithImage(MessageBoxImage.Warning)
-                                .WithButtons(MessageBoxButton.OK)
-                                .WithYesButtonText("确认")
-                                .WithCaption("WeGame Token登录功能说明")
-                                .WithParentWindow(_window)
-                                .Show();
-                        if (!App.Settings.HasAgreeWeGameUsage.GetValueOrDefault(false))
+                        DialogBuilder
+                            .NewFrom("WeGameSid功能即将移除，请选择WeGameToken登录。\n如果确实需要继续使用WeGameSid登录，请去QQ频道中反馈。")
+                            .WithIcon(DialogIcon.Warning)
+                            .WithButtons(DialogButtons.OK)
+                            .WithYesButtonText("确认")
+                            .WithCaption("WeGame Token登录功能说明")
+                            .Show(_dialogService);
+                        if (!_settings.HasAgreeWeGameUsage.GetValueOrDefault(false))
                         {
-                            var readWeGameUsageAsk = CustomMessageBox.Builder
+                            var readWeGameUsageAsk = DialogBuilder
                                 .NewFrom(
                                 """
                         为保障您的账号安全，请在使用本功能前仔细阅读以下内容：
@@ -513,22 +511,21 @@ namespace XIVLauncher.Windows.ViewModel
 
                         点击【确认使用】即表示您已理解：妥善保管设备安全是密钥有效性的最终保障，建议每30天通过官方客户端完整登录一次以保持最佳安全性
                         """)
-                                .WithImage(MessageBoxImage.Warning)
-                                .WithButtons(MessageBoxButton.YesNo)
+                                .WithIcon(DialogIcon.Warning)
+                                .WithButtons(DialogButtons.YesNo)
                                 .WithYesButtonText("确认使用")
                                 .WithCaption("WeGame SID登录功能说明")
                                 .WithYesCountdown(15)
-                                .WithParentWindow(_window)
-                                .Show();
+                                .Show(_dialogService);
 
-                            if (readWeGameUsageAsk == MessageBoxResult.No)
+                            if (readWeGameUsageAsk == DialogResult.No)
                             {
-                                App.Settings.HasAgreeWeGameUsage = false;
+                                _settings.HasAgreeWeGameUsage = false;
                                 return;
                             }
                             else
                             {
-                                App.Settings.HasAgreeWeGameUsage = true;
+                                _settings.HasAgreeWeGameUsage = true;
                             }
                         }
 
@@ -557,9 +554,9 @@ namespace XIVLauncher.Windows.ViewModel
                         break;
                     case LoginType.WeGameToken:
                     {
-                        if (!App.Settings.HasAgreeWeGameUsage.GetValueOrDefault(false))
+                        if (!_settings.HasAgreeWeGameUsage.GetValueOrDefault(false))
                         {
-                            var readWeGameUsageAsk = CustomMessageBox.Builder
+                            var readWeGameUsageAsk = DialogBuilder
                                 .NewFrom(
                                 """
                         为保障您的账号安全，请在使用本功能前仔细阅读以下内容：
@@ -570,22 +567,21 @@ namespace XIVLauncher.Windows.ViewModel
                         本功能尚在测试中，保存的密钥有效期尚未测试清楚，如遇到登录问题可以用官方客户端重新登录。
                         点击【确认使用】即表示您已理解：妥善保管设备安全是密钥有效性的最终保障
                         """)
-                                .WithImage(MessageBoxImage.Warning)
-                                .WithButtons(MessageBoxButton.YesNo)
+                                .WithIcon(DialogIcon.Warning)
+                                .WithButtons(DialogButtons.YesNo)
                                 .WithYesButtonText("确认使用")
                                 .WithCaption("WeGame Token登录功能说明")
                                 .WithYesCountdown(5)
-                                .WithParentWindow(_window)
-                                .Show();
+                                .Show(_dialogService);
 
-                            if (readWeGameUsageAsk == MessageBoxResult.No)
+                            if (readWeGameUsageAsk == DialogResult.No)
                             {
-                                App.Settings.HasAgreeWeGameUsage = false;
+                                _settings.HasAgreeWeGameUsage = false;
                                 return;
                             }
                             else
                             {
-                                App.Settings.HasAgreeWeGameUsage = true;
+                                _settings.HasAgreeWeGameUsage = true;
                             }
                         }
 
@@ -630,9 +626,9 @@ namespace XIVLauncher.Windows.ViewModel
                             }
                             catch (WeGameCapturePipeBusyException)
                             {
-                                CustomMessageBox.Show(
+                                _dialogService.Show(
                                     "命名管道 ApkalluCaller 已被另一个进程占用, 请确认是否同时启动了多个 XIVLauncherCN 后重试。",
-                                    "WeGame 登录", MessageBoxButton.OK, MessageBoxImage.Warning);
+                                    "WeGame 登录", DialogButtons.OK, DialogIcon.Warning);
                                 return;
                             }
                             catch (Exception ex) when (loginCts.IsCancellationRequested)
@@ -666,9 +662,9 @@ namespace XIVLauncher.Windows.ViewModel
                 if (ex is ArgumentException argEx)
                 {
                     Log.Error(ex, "Failed to encrypt text");
-                    CustomMessageBox.Show(
-                    $"{argEx.ParamName}不能为空",
-                        "XIVLauncher Error", MessageBoxButton.OK, MessageBoxImage.Error);
+                    _dialogService.Show(
+                        $"{argEx.ParamName}不能为空",
+                        "XIVLauncher Error", DialogButtons.OK, DialogIcon.Error);
                     return;
                 }
                 else
@@ -704,12 +700,12 @@ namespace XIVLauncher.Windows.ViewModel
                 if (loginResult.State == Launcher.LoginState.Ok)
                 //if (true)
                 {
-                    App.Settings.EnableDcTravel = false;
-                    if (App.Settings.EnableDcTravel && App.Settings.InGameAddonEnabled && loginType != LoginType.WeGameSid)
+                    _settings.EnableDcTravel = false;
+                    if (_settings.EnableDcTravel && _settings.InGameAddonEnabled && loginType != LoginType.WeGameSid)
                     {
-                        if (!App.Settings.HasAgreeDcTravelUsage.GetValueOrDefault(false))
+                        if (!_settings.HasAgreeDcTravelUsage.GetValueOrDefault(false))
                         {
-                            var readDcTravelUsageAsk = CustomMessageBox.Builder
+                            var readDcTravelUsageAsk = DialogBuilder
                                 .NewFrom(
                                 """
                                 请在使用本功能前仔细阅读以下内容：
@@ -728,16 +724,15 @@ namespace XIVLauncher.Windows.ViewModel
                         
                                 点击【确认使用】即表示您已理解本内容以及盛趣《超域传送服务须知》并知晓当传送失败时应该怎么做。
                                 """)
-                            .WithImage(MessageBoxImage.Warning)
-                            .WithButtons(MessageBoxButton.YesNo)
+                            .WithIcon(DialogIcon.Warning)
+                            .WithButtons(DialogButtons.YesNo)
                             .WithYesButtonText("确认使用")
                             .WithCaption("超域传送")
                             .WithYesCountdown(20)
-                            .WithParentWindow(_window)
-                            .Show();
-                            App.Settings.HasAgreeDcTravelUsage = (readDcTravelUsageAsk == MessageBoxResult.Yes);
+                            .Show(_dialogService);
+                            _settings.HasAgreeDcTravelUsage = (readDcTravelUsageAsk == DialogResult.Yes);
                         }
-                        if (App.Settings.HasAgreeDcTravelUsage.GetValueOrDefault(false))
+                        if (_settings.HasAgreeDcTravelUsage.GetValueOrDefault(false))
                         {
                             //Log.Information($"[DcTravel] 正在开启......");
                             //await dcTraveler.GetValidCookie();
@@ -845,8 +840,8 @@ namespace XIVLauncher.Windows.ViewModel
                 //}
             }
 
-            if (shouldExitLauncher && (App.Settings.ExitLauncherAfterGameExit ?? true))
-                Environment.Exit(0);
+            if (shouldExitLauncher && (_settings.ExitLauncherAfterGameExit ?? true))
+                _appLifetime.Exit(0);
         }
 
         private async Task<bool> CheckGateStatus()
@@ -856,7 +851,7 @@ namespace XIVLauncher.Windows.ViewModel
 
             try
             {
-                gateStatus = await Launcher.GetGateStatus(App.Settings.Language.GetValueOrDefault(ClientLanguage.English)).ConfigureAwait(false);
+                gateStatus = await Launcher.GetGateStatus(_settings.Language.GetValueOrDefault(ClientLanguage.English)).ConfigureAwait(false);
             }
             catch (Exception ex)
             {
@@ -865,13 +860,12 @@ namespace XIVLauncher.Windows.ViewModel
 
             if (gateStatus == null)
             {
-                CustomMessageBox.Builder.NewFrom(Loc.Localize("GateUnreachable", "The login servers could not be reached. This usually indicates that the game is under maintenance, or that your connection to the login servers is unstable.\n\nPlease try again later."))
-                                .WithImage(MessageBoxImage.Asterisk)
-                                .WithButtons(MessageBoxButton.OK)
-                                .WithShowHelpLinks(true)
-                                .WithCaption("XIVLauncher")
-                                .WithParentWindow(_window)
-                                .Show();
+                DialogBuilder.NewFrom(Loc.Localize("GateUnreachable", "The login servers could not be reached. This usually indicates that the game is under maintenance, or that your connection to the login servers is unstable.\n\nPlease try again later."))
+                    .WithIcon(DialogIcon.Information)
+                    .WithButtons(DialogButtons.OK)
+                    .WithShowHelpLinks(true)
+                    .WithCaption("XIVLauncher")
+                    .Show(_dialogService);
 
                 return false;
             }
@@ -888,11 +882,10 @@ namespace XIVLauncher.Windows.ViewModel
                         message = gateMessage;
                 }
 
-                var builder = CustomMessageBox.Builder.NewFrom(message)
-                                              .WithImage(MessageBoxImage.Asterisk)
-                                              .WithButtons(MessageBoxButton.OK)
-                                              .WithCaption("XIVLauncher")
-                                              .WithParentWindow(_window);
+                var builder = DialogBuilder.NewFrom(message)
+                    .WithIcon(DialogIcon.Information)
+                    .WithButtons(DialogButtons.OK)
+                    .WithCaption("XIVLauncher");
 
                 if (gateStatus.News != null && gateStatus.News.Count > 0)
                 {
@@ -902,7 +895,7 @@ namespace XIVLauncher.Windows.ViewModel
                         builder.WithDescription(description);
                 }
 
-                builder.Show();
+                builder.Show(_dialogService);
 
                 return false;
             }
@@ -920,23 +913,6 @@ namespace XIVLauncher.Windows.ViewModel
             }
         }
 
-        private static BitmapImage ConvertByteArrayToBitmapImage(byte[] imageData)
-        {
-            if (imageData == null || imageData.Length == 0) return null;
-
-            var bitmapImage = new BitmapImage();
-            using (var stream = new MemoryStream(imageData))
-            {
-                stream.Seek(0, SeekOrigin.Begin); // 确保流的位置在起始处
-                bitmapImage.BeginInit();
-                bitmapImage.CacheOption = BitmapCacheOption.OnLoad; // 加载后立即释放流
-                bitmapImage.StreamSource = stream;
-                bitmapImage.EndInit();
-                bitmapImage.Freeze(); // 可选：跨线程使用时冻结对象
-            }
-            return bitmapImage;
-        }
-
         private async Task<Launcher.LoginResult> TryLoginToGame(
             LoginType type,
             LoginType fallbackLoginType,
@@ -951,8 +927,8 @@ namespace XIVLauncher.Windows.ViewModel
 
             try
             {
-                var enableUidCache = App.Settings.UniqueIdCacheEnabled;
-                var gamePath = App.Settings.GamePath;
+                var enableUidCache = _settings.UniqueIdCacheEnabled;
+                var gamePath = _settings.GamePath;
 
                 //if (action == AfterLoginAction.Repair)
                 //    return await this.Launcher.LoginSdo(username, password, otp, isSteam, false, gamePath, true, App.Settings.IsFt.GetValueOrDefault(false)).ConfigureAwait(false);
@@ -992,7 +968,7 @@ namespace XIVLauncher.Windows.ViewModel
                     case LoginType.SdoQrCode:
                         return await Launcher.LoginByScanQrCode(autoLogin, this.loginCts, (qrBytes) =>
                         {
-                            this.QrCodeBitmapImage = ConvertByteArrayToBitmapImage(qrBytes);
+                            this.QrCodeBytes = qrBytes;
                         },
                         dcTraveler
                         ).ConfigureAwait(false);
@@ -1011,12 +987,11 @@ namespace XIVLauncher.Windows.ViewModel
             {
                 Log.Error(ex, "StartGame failed... (LoginStatus={0})", loginStatus);
 
-                var msgbox = new CustomMessageBox.Builder()
+                var msgbox = new DialogBuilder()
                              .WithCaption(Loc.Localize("LoginNoOauthTitle", "Login issue"))
-                             .WithImage(MessageBoxImage.Error)
+                             .WithIcon(DialogIcon.Error)
                              .WithShowHelpLinks(true)
-                             .WithShowDiscordLink(true)
-                             .WithParentWindow(_window);
+                             .WithShowDiscordLink(true);
 
                 if (ex is SdoLoginException sdoLoginEx)
                 {
@@ -1054,12 +1029,11 @@ namespace XIVLauncher.Windows.ViewModel
                         }
                     }
 
-                    msgbox = new CustomMessageBox.Builder()
+                    msgbox = new DialogBuilder()
                             .WithCaption($"{Loc.Localize("LoginNoOauthTitle", "Login issue")}: {sdoLoginEx.ErrorCode}")
-                            .WithImage(MessageBoxImage.Question)
-                            .WithParentWindow(_window)
+                            .WithIcon(DialogIcon.Question)
                             .WithText(sdoLoginEx.Message);
-                    msgbox.Show();
+                    msgbox.Show(_dialogService);
                     return null;
                 }
 
@@ -1166,13 +1140,13 @@ namespace XIVLauncher.Windows.ViewModel
                               "Please check your login information or try again."));
                 }
 
-                if (disableAutoLogin && App.Settings.AutologinEnabled)
+                if (disableAutoLogin && _settings.AutologinEnabled)
                 {
                     msgbox.WithAppendText(Loc.Localize("LoginNoOauthAutologinHint", "\n\nAuto-Login has been disabled."));
-                    App.Settings.AutologinEnabled = false;
+                    _settings.AutologinEnabled = false;
                 }
 
-                msgbox.Show();
+                msgbox.Show(_dialogService);
                 return null;
             }
         }
@@ -1181,31 +1155,31 @@ namespace XIVLauncher.Windows.ViewModel
         {
             if (loginResult.State == Launcher.LoginState.NoService)
             {
-                CustomMessageBox.Show(
+                _dialogService.Show(
                     Loc.Localize("LoginNoServiceMessage",
                         "This account isn't eligible to play the game. Please make sure that you have an active subscription and that it is paid up.\n\nIf you bought the game on Steam, make sure to check the \"Use Steam service account\" checkbox while logging in.\nIf Auto-Login is enabled, hold shift while starting to access settings."),
                     "Error",
-                    MessageBoxButton.OK, MessageBoxImage.Error, showHelpLinks: false, showDiscordLink: false, parentWindow: _window);
+                    DialogButtons.OK, DialogIcon.Error, showHelpLinks: false, showDiscordLink: false);
 
                 return false;
             }
 
             if (loginResult.State == Launcher.LoginState.NoTerms)
             {
-                CustomMessageBox.Show(
+                _dialogService.Show(
                     Loc.Localize("LoginAcceptTermsMessage",
                         "Please accept the Terms of Use in the official launcher."),
-                    "Error", MessageBoxButton.OK, MessageBoxImage.Error, showOfficialLauncher: true, parentWindow: _window);
+                    "Error", DialogButtons.OK, DialogIcon.Error, showOfficialLauncher: true);
 
                 return false;
             }
 
             if (loginResult.State == Launcher.LoginState.NeedsPatchBoot)
             {
-                CustomMessageBox.Show(
+                _dialogService.Show(
                     Loc.Localize("EverythingIsFuckedMessage",
                         "Certain essential game files were modified/broken by a third party and the game can neither update nor start.\nYou have to reinstall the game to continue.\n\nIf this keeps happening, please contact us via Discord."),
-                    "Error", MessageBoxButton.OK, MessageBoxImage.Error, parentWindow: _window);
+                    "Error", DialogButtons.OK, DialogIcon.Error);
 
                 return false;
             }
@@ -1223,10 +1197,10 @@ namespace XIVLauncher.Windows.ViewModel
                     }
                     else
                     {
-                        CustomMessageBox.Show(
+                        _dialogService.Show(
                             Loc.Localize("LoginRepairResponseIsNotNeedsPatchGame",
                                 "The server sent an incorrect response - the repair cannot proceed."),
-                            "Error", MessageBoxButton.OK, MessageBoxImage.Error, parentWindow: _window);
+                            "Error", DialogButtons.OK, DialogIcon.Error);
 
                         return false;
                     }
@@ -1238,7 +1212,7 @@ namespace XIVLauncher.Windows.ViewModel
                      * If server responds badly, then it should not even have reached this point, as error cases should have been handled before.
                      * If RepairGame was unsuccessful, then it should have handled all of its possible errors, instead of propagating it upwards.
                      */
-                    CustomMessageBox.Builder.NewFrom(ex, "TryProcessLoginResult/Repair").WithParentWindow(_window).Show();
+                    DialogBuilder.NewFrom(ex, "TryProcessLoginResult/Repair").Show(_dialogService);
 
                     return false;
                 }
@@ -1246,14 +1220,14 @@ namespace XIVLauncher.Windows.ViewModel
 
             if (loginResult.State == Launcher.LoginState.NeedsPatchGame)
             {
-                if (App.Settings.AskBeforePatchInstall ?? true)
+                if (_settings.AskBeforePatchInstall ?? true)
                 {
-                    var selfPatchAsk = CustomMessageBox.Show(
+                    var selfPatchAsk = _dialogService.Show(
                         Loc.Localize("PatchInstallDisclaimer",
                             "A new patch has been found that needs to be installed before you can play.\nDo you wish for XIVLauncher to install it?"),
-                        "Out of date", MessageBoxButton.YesNo, MessageBoxImage.Information, parentWindow: _window);
+                        "Out of date", DialogButtons.YesNo, DialogIcon.Information);
 
-                    if (selfPatchAsk == MessageBoxResult.No)
+                    if (selfPatchAsk == DialogResult.No)
                         return false;
                 }
 
@@ -1268,10 +1242,10 @@ namespace XIVLauncher.Windows.ViewModel
 
             if (action == AfterLoginAction.UpdateOnly)
             {
-                CustomMessageBox.Show(
+                _dialogService.Show(
                     Loc.Localize("LoginNoStartOk",
                         "An update check was executed and any pending updates were installed."), "XIVLauncherCN",
-                    MessageBoxButton.OK, MessageBoxImage.Information, showHelpLinks: false, showDiscordLink: false, parentWindow: _window);
+                    DialogButtons.OK, DialogIcon.Information, showHelpLinks: false, showDiscordLink: false);
 
                 return false;
             }
@@ -1279,14 +1253,14 @@ namespace XIVLauncher.Windows.ViewModel
             if (loginResult.State == Launcher.LoginState.NeedRetry)
             {
                 Log.Error("loginResult.State == NeedRetry");
-                CustomMessageBox.Show(
+                _dialogService.Show(
                     Loc.Localize("LoginNeedRetry",
                                  "登录失败,建议尝试重新扫码登录."), "XIVLauncherCN",
-                    MessageBoxButton.OK, MessageBoxImage.Information, showHelpLinks: false, showDiscordLink: false, parentWindow: _window);
+                    DialogButtons.OK, DialogIcon.Information, showHelpLinks: false, showDiscordLink: false);
                 return false;
             }
 
-            if (CustomMessageBox.AssertOrShowError(loginResult.State == Launcher.LoginState.Ok, "TryProcessLoginResult: loginResult.State should have been Launcher.LoginState.Ok", parentWindow: _window))
+            if (_dialogService.AssertOrShowError(loginResult.State == Launcher.LoginState.Ok, "TryProcessLoginResult: loginResult.State should have been Launcher.LoginState.Ok"))
                 return false;
 
 #if !DEBUG
@@ -1294,7 +1268,7 @@ namespace XIVLauncher.Windows.ViewModel
             //    return false;
 #endif
 
-            Hide();
+            HideRequested?.Invoke();
 
             while (true)
             {
@@ -1305,7 +1279,7 @@ namespace XIVLauncher.Windows.ViewModel
                     if (string.IsNullOrEmpty(loginResult.OauthLogin.SessionId) || string.IsNullOrEmpty(loginResult.OauthLogin.SndaId))
                     {
                         Log.Error($"SID或SNDAID为空，取消登录");
-                        CustomMessageBox.Show("SID或SNDAID为空", "Error", MessageBoxButton.OK, MessageBoxImage.Error, showOfficialLauncher: true, parentWindow: _window);
+                        _dialogService.Show("SID或SNDAID为空", "Error", DialogButtons.OK, DialogIcon.Error, showOfficialLauncher: true);
                         return false;
                     }
 
@@ -1319,34 +1293,33 @@ namespace XIVLauncher.Windows.ViewModel
                     if (process == null)
                         return false;
 
-                    if (process.ExitCode != 0 && (App.Settings.TreatNonZeroExitCodeAsFailure ?? false))
+                    if (process.ExitCode != 0 && (_settings.TreatNonZeroExitCodeAsFailure ?? false))
                     {
-                        switch (new CustomMessageBox.Builder()
+                        switch (new DialogBuilder()
                                 .WithTextFormatted(
                                     Loc.Localize("LaunchGameNonZeroExitCode",
                                         "It looks like the game has exited with a fatal error. Do you want to relaunch the game?\n\nExit code: 0x{0:X8}"),
                                     (uint)process.ExitCode)
-                                .WithImage(MessageBoxImage.Exclamation)
+                                .WithIcon(DialogIcon.Warning)
                                 .WithShowHelpLinks(true)
                                 .WithShowDiscordLink(true)
                                 .WithShowNewGitHubIssue(true)
-                                .WithButtons(MessageBoxButton.YesNoCancel)
-                                .WithDefaultResult(MessageBoxResult.Yes)
-                                .WithCancelResult(MessageBoxResult.No)
+                                .WithButtons(DialogButtons.YesNoCancel)
+                                .WithDefaultResult(DialogResult.Yes)
+                                .WithCancelResult(DialogResult.No)
                                 .WithYesButtonText(Loc.Localize("LaunchGameRelaunch", "_Relaunch"))
                                 .WithNoButtonText(Loc.Localize("LaunchGameClose", "_Close"))
                                 .WithCancelButtonText(Loc.Localize("LaunchGameDoNotAskAgain", "_Don't ask again"))
-                                .WithParentWindow(_window)
-                                .Show())
+                                .Show(_dialogService))
                         {
-                            case MessageBoxResult.Yes:
+                            case DialogResult.Yes:
                                 continue;
 
-                            case MessageBoxResult.No:
+                            case DialogResult.No:
                                 return true;
 
-                            case MessageBoxResult.Cancel:
-                                App.Settings.TreatNonZeroExitCodeAsFailure = false;
+                            case DialogResult.Cancel:
+                                _settings.TreatNonZeroExitCodeAsFailure = false;
                                 return true;
                         }
                     }
@@ -1366,17 +1339,16 @@ namespace XIVLauncher.Windows.ViewModel
                     exceptions.Add(ex);
                 }
 
-                var builder = new CustomMessageBox.Builder()
-                              .WithImage(MessageBoxImage.Error)
+                var builder = new DialogBuilder()
+                              .WithIcon(DialogIcon.Error)
                               .WithShowHelpLinks(true)
                               .WithShowDiscordLink(true)
                               .WithShowNewGitHubIssue(true)
-                              .WithButtons(MessageBoxButton.YesNo)
-                              .WithDefaultResult(MessageBoxResult.No)
-                              .WithCancelResult(MessageBoxResult.No)
+                              .WithButtons(DialogButtons.YesNo)
+                              .WithDefaultResult(DialogResult.No)
+                              .WithCancelResult(DialogResult.No)
                               .WithYesButtonText(Loc.Localize("LaunchGameRetry", "_Try again"))
-                              .WithNoButtonText(Loc.Localize("LaunchGameClose", "_Close"))
-                              .WithParentWindow(_window);
+                              .WithNoButtonText(Loc.Localize("LaunchGameClose", "_Close"));
 
                 //NOTE(goat): This HAS to handle all possible exceptions from StartGameAndAddon!!!!!
                 List<string> summaries = new();
@@ -1410,8 +1382,8 @@ namespace XIVLauncher.Windows.ViewModel
                                     count));
                                 descriptions.Add(null);
 
-                                builder.WithButtons(MessageBoxButton.YesNoCancel)
-                                       .WithDefaultResult(MessageBoxResult.Yes)
+                                builder.WithButtons(DialogButtons.YesNoCancel)
+                                       .WithDefaultResult(DialogResult.Yes)
                                        .WithCancelButtonText(Loc.Localize("LaunchGameKillThenRetry", "_Kill then try again"));
                             }
                             else
@@ -1491,15 +1463,15 @@ namespace XIVLauncher.Windows.ViewModel
                 if (descriptions.Any(x => x != null))
                     builder.WithAppendSettingsDescription("Login");
 
-                switch (builder.Show())
+                switch (builder.Show(_dialogService))
                 {
-                    case MessageBoxResult.Yes:
+                    case DialogResult.Yes:
                         continue;
 
-                    case MessageBoxResult.No:
+                    case DialogResult.No:
                         return false;
 
-                    case MessageBoxResult.Cancel:
+                    case DialogResult.Cancel:
                         for (var pass = 0; pass < 8; pass++)
                         {
                             var allKilled = true;
@@ -1558,32 +1530,26 @@ namespace XIVLauncher.Windows.ViewModel
 
                 using var verify = new PatchVerifier(CommonSettings.Instance, loginResult, TimeSpan.FromMilliseconds(100), Constants.MaxExpansion);
 
-                Hide();
+                HideRequested?.Invoke();
                 IsEnabled = false;
 
-                var progressDialog = _window.Dispatcher.Invoke(() =>
-                {
-                    var d = new GameRepairProgressWindow(verify);
-                    if (_window.IsVisible)
-                        d.Owner = _window;
-                    d.Show();
-                    d.Activate();
-                    return d;
-                });
+                var progressDialog = _windowService.CreateGameRepairProgress(verify);
+                progressDialog.Show();
+                progressDialog.Activate();
 
                 for (bool doVerify = true; doVerify;)
                 {
-                    progressDialog.Dispatcher.Invoke(progressDialog.Show);
+                    progressDialog.Show();
 
                     verify.Start();
                     await verify.WaitForCompletion().ConfigureAwait(false);
 
-                    progressDialog.Dispatcher.Invoke(progressDialog.Hide);
+                    progressDialog.Hide();
 
                     switch (verify.State)
                     {
                         case PatchVerifier.VerifyState.Done:
-                            switch (CustomMessageBox.Builder
+                            switch (DialogBuilder
                                 .NewFrom(verify.NumBrokenFiles switch
                                 {
                                     0 => Loc.Localize("GameRepairSuccess0", "All game files seem to be valid."),
@@ -1597,23 +1563,22 @@ namespace XIVLauncher.Windows.ViewModel
                                     _ => "\n\n" + string.Format(Loc.Localize("GameRepairSuccessMovedPlural", "Additionally, {0} files that did not come with the original game installation have been moved to {1}.\nIf you were using ReShade, you will have to reinstall it."), verify.MovedFiles.Count, verify.MovedFileToDir),
                                 })
                                 .WithDescription(verify.MovedFiles.Any() ? string.Join("\n", verify.MovedFiles.Select(x => $"* {x}")) : null)
-                                .WithImage(MessageBoxImage.Information)
-                                .WithButtons(MessageBoxButton.YesNoCancel)
+                                .WithIcon(DialogIcon.Information)
+                                .WithButtons(DialogButtons.YesNoCancel)
                                 .WithYesButtonText(Loc.Localize("GameRepairSuccess_LaunchGame", "_Launch game"))
                                 .WithNoButtonText(Loc.Localize("GameRepairSuccess_VerifyAgain", "_Verify again"))
                                 .WithCancelButtonText(Loc.Localize("GameRepairSuccess_Close", "_Close"))
-                                .WithParentWindow(_window)
-                                .Show())
+                                .Show(_dialogService))
                             {
-                                case MessageBoxResult.Yes:
+                                case DialogResult.Yes:
                                     doLogin = true;
                                     doVerify = false;
                                     break;
-                                case MessageBoxResult.No:
+                                case DialogResult.No:
                                     doLogin = false;
                                     doVerify = true;
                                     break;
-                                case MessageBoxResult.Cancel:
+                                case DialogResult.Cancel:
                                     doLogin = doVerify = false;
                                     break;
                             }
@@ -1623,41 +1588,38 @@ namespace XIVLauncher.Windows.ViewModel
                             doLogin = false;
                             if (verify.LastException is NoVersionReferenceException)
                             {
-                                doVerify = CustomMessageBox.Builder
+                                doVerify = DialogBuilder
                                     .NewFrom(Loc.Localize("NoVersionReferenceError",
                                         "The version of the game you are on cannot be repaired by XIVLauncher yet, as reference information is not yet available.\nPlease try again later."))
-                                    .WithImage(MessageBoxImage.Exclamation)
-                                    .WithButtons(MessageBoxButton.OKCancel)
+                                    .WithIcon(DialogIcon.Warning)
+                                    .WithButtons(DialogButtons.OKCancel)
                                     .WithOkButtonText(Loc.Localize("GameRepairSuccess_TryAgain", "_Try again"))
-                                    .WithParentWindow(_window)
-                                    .Show() == MessageBoxResult.OK;
+                                    .Show(_dialogService) == DialogResult.OK;
                             }
                             // Seemingly no better way to detect this, probably brittle if this is localized
                             else if (verify.LastException != null && verify.LastException.ToString().Contains("Data error"))
                             {
-                                doVerify = new CustomMessageBox.Builder()
+                                doVerify = new DialogBuilder()
                                            .WithText(Loc.Localize("GameRepairError_DataError", "Your hard drive reported an error while checking game files. XIVLauncher cannot repair this installation, as the error may indicate a physical issue with your hard drive.\nPlease check your drive's health, or try to update its firmware.\nReinstalling the game in a new location may solve this issue temporarily."))
-                                           .WithExitOnClose(CustomMessageBox.ExitOnCloseModes.DontExitOnClose)
-                                           .WithImage(MessageBoxImage.Error)
+                                           .WithExitOnClose(DialogExitOnCloseMode.DontExitOnClose)
+                                           .WithIcon(DialogIcon.Error)
                                            .WithShowHelpLinks(true)
                                            .WithShowDiscordLink(true)
                                            .WithShowNewGitHubIssue(false)
-                                           .WithButtons(MessageBoxButton.OKCancel)
+                                           .WithButtons(DialogButtons.OKCancel)
                                            .WithOkButtonText(Loc.Localize("GameRepairSuccess_TryAgain", "_Try again"))
-                                           .WithParentWindow(_window)
-                                           .Show() == MessageBoxResult.OK;
+                                           .Show(_dialogService) == DialogResult.OK;
                             }
                             else
                             {
-                                doVerify = CustomMessageBox.Builder
+                                doVerify = DialogBuilder
                                     .NewFrom(verify.LastException, "PatchVerifier")
                                     .WithAppendText("\n\n")
                                     .WithAppendText(Loc.Localize("GameRepairError", "An error occurred while repairing the game files.\nYou may have to reinstall the game."))
-                                    .WithImage(MessageBoxImage.Exclamation)
-                                    .WithButtons(MessageBoxButton.OKCancel)
+                                    .WithIcon(DialogIcon.Warning)
+                                    .WithButtons(DialogButtons.OKCancel)
                                     .WithOkButtonText(Loc.Localize("GameRepairSuccess_TryAgain", "_Try again"))
-                                    .WithParentWindow(_window)
-                                    .Show() == MessageBoxResult.OK;
+                                    .Show(_dialogService) == DialogResult.OK;
                             }
                             break;
 
@@ -1667,13 +1629,13 @@ namespace XIVLauncher.Windows.ViewModel
                     }
                 }
 
-                progressDialog.Dispatcher.Invoke(progressDialog.Close);
+                progressDialog.Close();
                 mutex.Close();
                 mutex = null;
             }
             else
             {
-                CustomMessageBox.Show(Loc.Localize("PatcherAlreadyInProgress", "XIVLauncher is already patching your game in another instance. Please check if XIVLauncher is still open."), "XIVLauncherCN", MessageBoxButton.OK, MessageBoxImage.Error, parentWindow: _window);
+                _dialogService.Show(Loc.Localize("PatcherAlreadyInProgress", "XIVLauncher is already patching your game in another instance. Please check if XIVLauncher is still open."), "XIVLauncherCN", DialogButtons.OK, DialogIcon.Error);
             }
 
             return doLogin;
@@ -1701,8 +1663,11 @@ namespace XIVLauncher.Windows.ViewModel
             var sdoPatchMissingFailureLoc = Loc.Localize("SdoPatchMissing",
                 "游戏补丁列表的早期补丁被删除，导致无法通过补丁安装游戏，请手动安装游戏客户端并设置包含 game 文件夹的游戏路径。\nContext: {0}\n{1}");
 
+            var versionId = patch?.VersionId ?? string.Empty;
+            var errorMsg = versionId == "2014.03.24.0001.000" ? sdoPatchMissingFailureLoc : dlFailureLoc;
+            _dialogService.Show(string.Format(errorMsg, context, versionId), "XIVLauncher Error", DialogButtons.OK, DialogIcon.Error);
 
-            Environment.Exit(0);
+            _appLifetime.Exit(-1);
         }
 
         private void InstallerOnFail()
@@ -1717,11 +1682,11 @@ namespace XIVLauncher.Windows.ViewModel
                 // ignored
             }
 
-            CustomMessageBox.Show(
+            _dialogService.Show(
                 Loc.Localize("PatchInstallerInstallFailed", "The patch installer ran into an error.\nPlease report this error.\n\nPlease try again or use the official launcher."),
-                "XIVLauncher Error", MessageBoxButton.OK, MessageBoxImage.Error);
+                "XIVLauncher Error", DialogButtons.OK, DialogIcon.Error);
 
-            Environment.Exit(0);
+            _appLifetime.Exit(0);
         }
 
         public void SwitchMode()
@@ -1739,17 +1704,8 @@ namespace XIVLauncher.Windows.ViewModel
             if (!PlatformHelpers.IsElevated())
             {
                 Log.Error($"当前XLCN并非管理器权限");
-                var proc = new ProcessStartInfo
-                {
-                    UseShellExecute = true,
-                    WorkingDirectory = Environment.CurrentDirectory,
-                    FileName = Process.GetCurrentProcess().MainModule.FileName,
-                    Verb = "runas",
-                    Arguments = "--inject"
-                };
-
-                Process.Start(proc);
-                Environment.Exit(0);
+                _appLifetime.RestartElevated("--inject");
+                return;
             }
             this.loginCts = new CancellationTokenSource();
             Task.Run(() =>
@@ -1762,7 +1718,7 @@ namespace XIVLauncher.Windows.ViewModel
                     }
                     var currentSelectedProcessId = SelectedProcess?.ProcessId;
                     var newProcesses = AppUtil.GetGameProcess();
-                    App.Current.Dispatcher.Invoke(() =>
+                    _dispatcher.Invoke(() =>
                     {
                         for (int i = FfxivProcessCollection.Count - 1; i >= 0; i--)
                         {
@@ -1805,9 +1761,9 @@ namespace XIVLauncher.Windows.ViewModel
                 return;
             }
             //if (username == null) username = string.Empty;
-            if (_window.Dispatcher != Dispatcher.CurrentDispatcher)
+            if (!_dispatcher.CheckAccess())
             {
-                _window.Dispatcher.Invoke(() => TryInjectGame());
+                _dispatcher.Invoke(() => TryInjectGame());
                 return;
             }
             IsLoadingDialogOpen = true;
@@ -1819,17 +1775,8 @@ namespace XIVLauncher.Windows.ViewModel
                     if (!PlatformHelpers.IsElevated())
                     {
                         Log.Error($"当前XLCN并非管理器权限");
-                        var proc = new ProcessStartInfo
-                        {
-                            UseShellExecute = true,
-                            WorkingDirectory = Environment.CurrentDirectory,
-                            FileName = Process.GetCurrentProcess().MainModule.FileName,
-                            Verb = "runas",
-                            Arguments = "--inject"
-                        };
-
-                        Process.Start(proc);
-                        Environment.Exit(0);
+                        _appLifetime.RestartElevated("--inject");
+                        return;
                     }
 
                     var gamePid = SelectedProcess?.ProcessId;
@@ -1837,41 +1784,38 @@ namespace XIVLauncher.Windows.ViewModel
                         return;
                     if (SelectedProcess.HasInjected)
                     {
-                        var dialog = CustomMessageBox.Builder
-                        .NewFrom("当前选择的进程已经注入了")
-                        .WithButtons(MessageBoxButton.OK)
-                        .WithCaption("XIVLauncherCN")
-                        .WithParentWindow(_window)
-                        .Show();
+                        DialogBuilder
+                            .NewFrom("当前选择的进程已经注入了")
+                            .WithButtons(DialogButtons.OK)
+                            .WithCaption("XIVLauncherCN")
+                            .Show(_dialogService);
                     }
                     else
                     {
                         if (await InjectGame(gamePid.Value).ConfigureAwait(false))
                         {
                             SelectedProcess.HasInjected = true;
-                            var dialog = CustomMessageBox.Builder
+                            var dialog = DialogBuilder
                                 .NewFrom("注入完成,是否退出XIVLauncherCN?")
-                                .WithButtons(MessageBoxButton.YesNo)
+                                .WithButtons(DialogButtons.YesNo)
                                 .WithCaption("XIVLauncherCN")
-                                .WithParentWindow(_window)
-                                .Show();
-                            if (dialog == MessageBoxResult.Yes)
+                                .Show(_dialogService);
+                            if (dialog == DialogResult.Yes)
                             {
-                                Log.CloseAndFlush();
-                                Environment.Exit(0);
+                                _appLifetime.Exit(0);
+                                return;
                             }
                         }
                     }
                 }
                 catch (Exception ex)
                 {
-                    CustomMessageBox.Builder.NewFromUnexpectedException(ex, "InjectGame")
-                                    .WithParentWindow(_window)
-                                    .Show();
+                    DialogBuilder.NewFromUnexpectedException(ex, "InjectGame")
+                        .Show(_dialogService);
                 }
                 IsLoadingDialogOpen = false;
                 IsInjecting = false;
-                Activate();
+                ActivateRequested?.Invoke();
             });
         }
         public async Task<bool> InjectGame(int gamePid, bool noThird = false, bool noPlugins = false)
@@ -1880,16 +1824,16 @@ namespace XIVLauncher.Windows.ViewModel
             var gameExeFolder = Path.GetDirectoryName(gameExePath);
             var gamePath = (new DirectoryInfo(gameExeFolder!)).Parent;
             Log.Information($"GameExePath:{gameExePath},GameExeFolder:{gameExeFolder},GamePath;{gamePath}");
-            if (!DalamudLauncher.CanRunDalamud(gamePath, new DirectoryInfo(Paths.RoamingPath), App.Settings.DalamudRolloutBucket))
+            if (!DalamudLauncher.CanRunDalamud(gamePath, new DirectoryInfo(Paths.RoamingPath), _settings.DalamudRolloutBucket))
             {
-                CustomMessageBox.Show($"""
+                _dialogService.Show($"""
                     {Loc.Localize("DalamudIncompatible", "Dalamud was not yet updated for your current game version.\nThis is common after patches, so please be patient or ask on the Discord for a status update!")}
                     GameExePath:{gameExePath}
                     GameExeFolder:{gameExeFolder}
                     GamePath:{gamePath}
                     GameVersion:{Repository.Ffxiv.GetVer(gamePath)}
                     """,
-                    "XIVLauncherCN", MessageBoxButton.OK, MessageBoxImage.Asterisk);
+                    "XIVLauncherCN", DialogButtons.OK, DialogIcon.Information);
                 return false;
             }
 
@@ -1898,8 +1842,8 @@ namespace XIVLauncher.Windows.ViewModel
                 gamePath,
                 new DirectoryInfo(Paths.RoamingPath),
                 new DirectoryInfo(Paths.RoamingPath),
-                App.Settings.Language.GetValueOrDefault(ClientLanguage.ChineseSimplified),
-                (int)App.Settings.DalamudInjectionDelayMs,
+                _settings.Language.GetValueOrDefault(ClientLanguage.ChineseSimplified),
+                (int)_settings.DalamudInjectionDelayMs,
                 false,
                 noPlugins,
                 noThird,
@@ -1917,24 +1861,24 @@ namespace XIVLauncher.Windows.ViewModel
             {
                 Log.Error(ex, "No Dalamud Redists found");
 
-                CustomMessageBox.Show(
+                _dialogService.Show(
                     Loc.Localize("DalamudVc2019RedistError",
                         "The XIVLauncher in-game addon needs the Microsoft Visual C++ 2015-2019 redistributable to be installed to continue. Please install it from the Microsoft homepage."),
-                    "XIVLauncherCN", MessageBoxButton.OK, MessageBoxImage.Exclamation, parentWindow: _window);
+                    "XIVLauncherCN", DialogButtons.OK, DialogIcon.Warning);
             }
             catch (IDalamudCompatibilityCheck.ArchitectureNotSupportedException ex)
             {
                 Log.Error(ex, "Architecture not supported");
 
-                CustomMessageBox.Show(
+                _dialogService.Show(
                     Loc.Localize("DalamudArchError",
                         "Dalamud cannot run your computer's architecture. Please make sure that you are running a 64-bit version of Windows.\nIf you are using Windows on ARM, please make sure that x64-Emulation is enabled for XIVLauncher."),
-                    "XIVLauncherCN", MessageBoxButton.OK, MessageBoxImage.Exclamation, parentWindow: _window);
+                    "XIVLauncherCN", DialogButtons.OK, DialogIcon.Warning);
             }
 
             try
             {
-                var dalamudStatus = dalamudLauncher.HoldForUpdate(App.Settings.GamePath);
+                var dalamudStatus = dalamudLauncher.HoldForUpdate(_settings.GamePath);
                 dalamudOk = dalamudStatus == DalamudLauncher.DalamudInstallState.Ok;
             }
             catch (Exception ex)
@@ -1949,19 +1893,18 @@ namespace XIVLauncher.Windows.ViewModel
                 else
                     ensurementErrorMessage = "错误: " + ex.Message + Environment.NewLine + ensurementErrorMessage;
 
-                CustomMessageBox.Builder
-                                .NewFrom(ensurementErrorMessage)
-                                .WithImage(MessageBoxImage.Warning)
-                                .WithButtons(MessageBoxButton.OK)
-                                .WithShowHelpLinks()
-                                .WithParentWindow(_window)
-                                .Show();
+                DialogBuilder
+                    .NewFrom(ensurementErrorMessage)
+                    .WithIcon(DialogIcon.Warning)
+                    .WithButtons(DialogButtons.OK)
+                    .WithShowHelpLinks()
+                    .Show(_dialogService);
             }
 
             await Troubleshooting.LogTroubleshootingAsync().ConfigureAwait(false);
             if (!dalamudOk)
             {
-                CustomMessageBox.Show($"Dalamud尚未下载完成", "注入失败", MessageBoxButton.OK, MessageBoxImage.Error);
+                _dialogService.Show($"Dalamud尚未下载完成", "注入失败", DialogButtons.OK, DialogIcon.Error);
                 return false;
             }
 
@@ -1973,12 +1916,12 @@ namespace XIVLauncher.Windows.ViewModel
         {
             var stopwatch = new Stopwatch();
             stopwatch.Start();
-            var dalamudLauncher = new DalamudLauncher(new WindowsDalamudRunner(), App.DalamudUpdater, App.Settings.InGameAddonLoadMethod.GetValueOrDefault(DalamudLoadMethod.DllInject),
-                App.Settings.GamePath,
+            var dalamudLauncher = new DalamudLauncher(new WindowsDalamudRunner(), App.DalamudUpdater, _settings.InGameAddonLoadMethod.GetValueOrDefault(DalamudLoadMethod.DllInject),
+                _settings.GamePath,
                 new DirectoryInfo(Paths.RoamingPath),
                 new DirectoryInfo(Paths.RoamingPath),
-                App.Settings.Language.GetValueOrDefault(ClientLanguage.English),
-                (int)App.Settings.DalamudInjectionDelayMs,
+                _settings.Language.GetValueOrDefault(ClientLanguage.English),
+                (int)_settings.DalamudInjectionDelayMs,
                 false,
                 noPlugins,
                 noThird,
@@ -1996,26 +1939,26 @@ namespace XIVLauncher.Windows.ViewModel
             {
                 Log.Error(ex, "No Dalamud Redists found");
 
-                CustomMessageBox.Show(
+                _dialogService.Show(
                     Loc.Localize("DalamudVc2019RedistError",
                         "The XIVLauncher in-game addon needs the Microsoft Visual C++ 2015-2019 redistributable to be installed to continue. Please install it from the Microsoft homepage."),
-                    "XIVLauncherCN", MessageBoxButton.OK, MessageBoxImage.Exclamation, parentWindow: _window);
+                    "XIVLauncherCN", DialogButtons.OK, DialogIcon.Warning);
             }
             catch (IDalamudCompatibilityCheck.ArchitectureNotSupportedException ex)
             {
                 Log.Error(ex, "Architecture not supported");
 
-                CustomMessageBox.Show(
+                _dialogService.Show(
                     Loc.Localize("DalamudArchError",
                         "Dalamud cannot run your computer's architecture. Please make sure that you are running a 64-bit version of Windows.\nIf you are using Windows on ARM, please make sure that x64-Emulation is enabled for XIVLauncher."),
-                    "XIVLauncherCN", MessageBoxButton.OK, MessageBoxImage.Exclamation, parentWindow: _window);
+                    "XIVLauncherCN", DialogButtons.OK, DialogIcon.Warning);
             }
 
-            if (App.Settings.InGameAddonEnabled && !forceNoDalamud)
+            if (_settings.InGameAddonEnabled && !forceNoDalamud)
             {
                 try
                 {
-                    var dalamudStatus = dalamudLauncher.HoldForUpdate(App.Settings.GamePath);
+                    var dalamudStatus = dalamudLauncher.HoldForUpdate(_settings.GamePath);
                     dalamudOk = dalamudStatus == DalamudLauncher.DalamudInstallState.Ok;
                 }
                 catch (Exception ex)
@@ -2030,13 +1973,12 @@ namespace XIVLauncher.Windows.ViewModel
                     else
                         ensurementErrorMessage = "错误: " + ex.Message + Environment.NewLine + ensurementErrorMessage;
 
-                    CustomMessageBox.Builder
-                                    .NewFrom(ensurementErrorMessage)
-                                    .WithImage(MessageBoxImage.Warning)
-                                    .WithButtons(MessageBoxButton.OK)
-                                    .WithShowHelpLinks()
-                                    .WithParentWindow(_window)
-                                    .Show();
+                    DialogBuilder
+                        .NewFrom(ensurementErrorMessage)
+                        .WithIcon(DialogIcon.Warning)
+                        .WithButtons(DialogButtons.OK)
+                        .WithShowHelpLinks()
+                        .Show(_dialogService);
                 }
             }
 
@@ -2044,7 +1986,7 @@ namespace XIVLauncher.Windows.ViewModel
             stopwatch.Stop();
             if (stopwatch.Elapsed > TimeSpan.FromMinutes(5))
             {
-                CustomMessageBox.Show("会话已过期,请重新登录", "XIVLauncherCN", MessageBoxButton.OK, MessageBoxImage.Exclamation, parentWindow: _window);
+                _dialogService.Show("会话已过期,请重新登录", "XIVLauncherCN", DialogButtons.OK, DialogIcon.Warning);
                 return null;
             }
             // We won't do any sanity checks here anymore, since that should be handled in StartLogin
@@ -2057,20 +1999,10 @@ namespace XIVLauncher.Windows.ViewModel
                                                        Area.AreaGm,
                                                        Area.AreaConfigUpload,
                                                        Convert.ToBase64String(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(loginResult.Areas))),
-                                                       App.Settings.AdditionalLaunchArgs,
-                                                       App.Settings.GamePath,
-                                                       App.Settings.EncryptArgumentsV2.GetValueOrDefault(true),
-                                                       App.Settings.DpiAwareness.GetValueOrDefault(DpiAwareness.Unaware));
-            // var launched = this.Launcher.LaunchGame(gameRunner,
-            //     loginResult.UniqueId,
-            //     loginResult.OauthLogin.Region,
-            //     loginResult.OauthLogin.MaxExpansion,
-            //     isSteam,
-            //     App.Settings.AdditionalLaunchArgs,
-            //     App.Settings.GamePath,
-            //     App.Settings.Language.GetValueOrDefault(ClientLanguage.English),
-            //     App.Settings.EncryptArguments.GetValueOrDefault(false),
-            //     App.Settings.DpiAwareness.GetValueOrDefault(DpiAwareness.Unaware));
+                                                       _settings.AdditionalLaunchArgs,
+                                                       _settings.GamePath,
+                                                       _settings.EncryptArgumentsV2.GetValueOrDefault(true),
+                                                       _settings.DpiAwareness.GetValueOrDefault(DpiAwareness.Unaware));
 
             await Troubleshooting.LogTroubleshootingAsync().ConfigureAwait(false);
 
@@ -2085,21 +2017,20 @@ namespace XIVLauncher.Windows.ViewModel
 
             try
             {
-                App.Settings.AddonList ??= new List<AddonEntry>();
+                _settings.AddonList ??= new List<AddonEntry>();
 
-                var addons = App.Settings.AddonList.Where(x => x.IsEnabled).Select(x => x.Addon).Cast<IAddon>().ToList();
+                var addons = _settings.AddonList.Where(x => x.IsEnabled).Select(x => x.Addon).Cast<IAddon>().ToList();
 
                 addonMgr.RunAddons(gameProcess.Id, addons);
             }
             catch (Exception ex)
             {
-                CustomMessageBox.Builder
-                                .NewFrom(ex, "Addons")
-                                .WithAppendText("\n\n")
-                                .WithAppendText(Loc.Localize("AddonLoadError",
-                                                             "This could be caused by your antivirus, please check its logs and add any needed exclusions."))
-                                .WithParentWindow(_window)
-                                .Show();
+                DialogBuilder
+                    .NewFrom(ex, "Addons")
+                    .WithAppendText("\n\n")
+                    .WithAppendText(Loc.Localize("AddonLoadError",
+                                                 "This could be caused by your antivirus, please check its logs and add any needed exclusions."))
+                    .Show(_dialogService);
 
                 IsLoggingIn = false;
 
@@ -2128,112 +2059,36 @@ namespace XIVLauncher.Windows.ViewModel
             return gameProcess;
         }
 
-        public void OnWindowClosed(object sender, object args)
+        public void OnWindowClosed()
         {
-            Application.Current.Shutdown();
+            _appLifetime.Shutdown();
         }
 
-        public void OnWindowClosing(object sender, CancelEventArgs args)
+        public bool CanClose()
         {
-            if (IsLoggingIn)
-                args.Cancel = true;
+            return !IsLoggingIn;
         }
-
-        //private void PersistAccount(string username, string password)
-        //{
-        //    if (username.IsNullOrEmpty()) username = String.Empty;
-
-        //    if (AccountManager.CurrentAccount != null && AccountManager.CurrentAccount.UserName.Equals(username) &&
-        //        AccountManager.CurrentAccount.Password != password &&
-        //        AccountManager.CurrentAccount.AutoLogin)
-        //        AccountManager.UpdatePassword(AccountManager.CurrentAccount, password);
-
-        //    if (AccountManager.CurrentAccount != null && AccountManager.CurrentAccount.UserName.Equals(username))
-        //        AccountManager.CurrentAccount.AreaID = Area.Areaid;
-
-        //    if (AccountManager.CurrentAccount == null ||
-        //        AccountManager.CurrentAccount.Id != $"{username}-{IsOtp}-{IsSteam}")
-        //        try
-        //        {
-        //            if (AccountManager.CurrentAccount != null && AccountManager.CurrentAccount.UserName.Equals(username, StringComparison.Ordinal) &&
-        //                AccountManager.CurrentAccount.Password != password &&
-        //                AccountManager.CurrentAccount.SavePassword)
-        //                AccountManager.UpdatePassword(AccountManager.CurrentAccount, password);
-
-        //            if (AccountManager.CurrentAccount == null ||
-        //                AccountManager.CurrentAccount.Id != $"{username}-{IsOtp}-{IsSteam}")
-        //            {
-        //                var accountToSave = new XivAccount(username)
-        //                {
-        //                    Password = password,
-        //                    SavePassword = true,
-        //                    //UseOtp = IsOtp,
-        //                    //UseSteamServiceAccount = IsSteam,
-        //                    AreaName = Area.AreaName
-        //                };
-
-        //                AccountManager.AddAccount(accountToSave);
-
-        //                AccountManager.CurrentAccount = accountToSave;
-        //            }
-        //        }
-        //        catch (Win32Exception ex)
-        //        {
-        //            CustomMessageBox.Builder
-        //                            .NewFrom(Loc.Localize("PersistAccountError",
-        //                                                  "XIVLauncher could not save your account information. This is likely caused by having too many saved accounts in the Windows Credential Manager.\nPlease try removing some of them."))
-        //                            .WithAppendDescription(ex.ToString())
-        //                            .WithShowHelpLinks()
-        //                            .WithImage(MessageBoxImage.Warning)
-        //                            .WithButtons(MessageBoxButton.OK)
-        //                            .WithParentWindow(_window)
-        //                            .Show();
-        //        }
-        //}
 
         private async Task<bool> HandleBootCheck()
         {
             try
             {
-                if (App.Settings.PatchPath is { Exists: false })
+                if (_settings.PatchPath is { Exists: false })
                 {
-                    App.Settings.PatchPath = null;
+                    _settings.PatchPath = null;
                 }
 
-                App.Settings.PatchPath ??= new DirectoryInfo(Path.Combine(Paths.RoamingPath, "patches"));
-                //PatchListEntry[] bootPatches = null;
-                //try
-                //{
-                //    bootPatches = await this.Launcher.CheckBootVersion(App.Settings.GamePath).ConfigureAwait(false);
-                //}
-                //catch (Exception ex)
-                //{
-                //    Log.Error(ex, "Unable to check boot version.");
-                //    CustomMessageBox.Show(Loc.Localize("CheckBootVersionError", "XIVLauncher was not able to check the boot version for the select game installation. This can happen if a maintenance is currently in progress or if your connection to the version check server is not available. Please report this error if you are able to login with the official launcher, but not XIVLauncher."), "XIVLauncher", MessageBoxButton.OK, MessageBoxImage.Error, parentWindow: _window);
-
-                //    return false;
-                //}
-
-                //if (bootPatches == null)
-                //    return true;
-
-                //return await TryHandlePatchAsync(Repository.Boot, bootPatches, null).ConfigureAwait(false);
+                _settings.PatchPath ??= new DirectoryInfo(Path.Combine(Paths.RoamingPath, "patches"));
                 return true;
-                // Debug.Assert(bootPatches != null);
-                // if (bootPatches.Length == 0)
-                //     return true;
-
-                // return await TryHandlePatchAsync(Repository.Boot, bootPatches, null).ConfigureAwait(false);
             }
             catch (Exception ex)
             {
-                CustomMessageBox.Builder
+                DialogBuilder
                     .NewFrom(ex, nameof(HandleBootCheck))
                     .WithAppendText("\n\n")
                     .WithAppendText(Loc.Localize("BootPatchFailure", "Could not patch boot."))
-                    .WithParentWindow(_window)
-                    .Show();
-                Environment.Exit(0);
+                    .Show(_dialogService);
+                _appLifetime.Exit(0);
 
                 return false;
             }
@@ -2245,8 +2100,8 @@ namespace XIVLauncher.Windows.ViewModel
 
             if (!mutex.WaitOne(0, false))
             {
-                CustomMessageBox.Show(Loc.Localize("PatcherAlreadyInProgress", "XIVLauncher is already patching your game in another instance. Please check if XIVLauncher is still open."), "XIVLauncherCN", MessageBoxButton.OK, MessageBoxImage.Error, parentWindow: _window);
-                Environment.Exit(0);
+                _dialogService.Show(Loc.Localize("PatcherAlreadyInProgress", "XIVLauncher is already patching your game in another instance. Please check if XIVLauncher is still open."), "XIVLauncherCN", DialogButtons.OK, DialogIcon.Error);
+                _appLifetime.Exit(0);
                 return false; // This line will not be run.
             }
 
@@ -2254,15 +2109,14 @@ namespace XIVLauncher.Windows.ViewModel
             {
                 while (GameHelpers.CheckIsGameOpen())
                 {
-                    if (CustomMessageBox
-                        .Builder
+                    if (DialogBuilder
                         .NewFrom(Loc.Localize("GameIsOpenError",
                             "The game and/or the official launcher are open. XIVLauncher cannot patch the game if this is the case.\nPlease close the official launcher and try again."))
-                        .WithImage(MessageBoxImage.Exclamation)
-                        .WithButtons(MessageBoxButton.OKCancel)
+                        .WithIcon(DialogIcon.Warning)
+                        .WithButtons(DialogButtons.OKCancel)
                         .WithOkButtonText(Loc.Localize("Refresh", "_Refresh"))
-                        .WithDefaultResult(MessageBoxResult.OK)
-                        .Show() == MessageBoxResult.Cancel)
+                        .WithDefaultResult(DialogResult.OK)
+                        .Show(_dialogService) == DialogResult.Cancel)
                     {
                         return false;
                     }
@@ -2278,23 +2132,17 @@ namespace XIVLauncher.Windows.ViewModel
                 }))
                 return false;
 
-            using var installer = new Common.Game.Patch.PatchInstaller(App.Settings.KeepPatches ?? false);
-            var patcher = new PatchManager(App.Settings.PatchAcquisitionMethod ?? AcquisitionMethod.Aria, App.Settings.SpeedLimitBytes,
-                repository, pendingPatches, App.Settings.GamePath, App.Settings.PatchPath, installer, this.Launcher, sid);
+            using var installer = new Common.Game.Patch.PatchInstaller(_settings.KeepPatches ?? false);
+            var patcher = new PatchManager(_settings.PatchAcquisitionMethod ?? AcquisitionMethod.Aria, _settings.SpeedLimitBytes,
+                repository, pendingPatches, _settings.GamePath, _settings.PatchPath, installer, this.Launcher, sid);
             patcher.OnFail += this.PatcherOnFail;
             installer.OnFail += this.InstallerOnFail;
 
-            Hide();
+            HideRequested?.Invoke();
 
-            PatchDownloadDialog progressDialog = _window.Dispatcher.Invoke(() =>
-            {
-                var d = new PatchDownloadDialog(patcher);
-                if (_window.IsVisible)
-                    d.Owner = _window;
-                d.Show();
-                d.Activate();
-                return d;
-            });
+            var progressDialog = _windowService.CreatePatchDownloadProgress(patcher);
+            progressDialog.Show();
+            progressDialog.Activate();
 
             try
             {
@@ -2306,8 +2154,8 @@ namespace XIVLauncher.Windows.ViewModel
                 var message = Loc.Localize("PatchManNoInstaller",
                     "The patch installer could not start correctly.\n{0}\n\nIf you have denied access to it, please try again. If this issue persists, please contact us via Discord.");
 
-                CustomMessageBox.Show(string.Format(message, ex.Message), "XIVLauncher Error", MessageBoxButton.OK,
-                    MessageBoxImage.Error, parentWindow: _window);
+                _dialogService.Show(string.Format(message, ex.Message), "XIVLauncher Error", DialogButtons.OK,
+                    DialogIcon.Error);
             }
             catch (NotEnoughSpaceException sex)
             {
@@ -2317,15 +2165,15 @@ namespace XIVLauncher.Windows.ViewModel
                 switch (sex.Kind)
                 {
                     case NotEnoughSpaceException.SpaceKind.Patches:
-                        CustomMessageBox.Show(string.Format(Loc.Localize("FreeSpaceError", "There is not enough space on your drive to download patches.\n\nYou can change the location patches are downloaded to in the settings.\n\nRequired:{0}\nFree:{1}"), bytesRequired, bytesFree), "XIVLauncher Error", MessageBoxButton.OK, MessageBoxImage.Error, parentWindow: _window);
+                        _dialogService.Show(string.Format(Loc.Localize("FreeSpaceError", "There is not enough space on your drive to download patches.\n\nYou can change the location patches are downloaded to in the settings.\n\nRequired:{0}\nFree:{1}"), bytesRequired, bytesFree), "XIVLauncher Error", DialogButtons.OK, DialogIcon.Error);
                         break;
 
                     case NotEnoughSpaceException.SpaceKind.AllPatches:
-                        CustomMessageBox.Show(string.Format(Loc.Localize("FreeSpaceErrorAll", "There is not enough space on your drive to download all patches.\n\nYou can change the location patches are downloaded to in the XIVLauncher settings.\n\nRequired:{0}\nFree:{1}"), bytesRequired, bytesFree), "XIVLauncher Error", MessageBoxButton.OK, MessageBoxImage.Error, parentWindow: _window);
+                        _dialogService.Show(string.Format(Loc.Localize("FreeSpaceErrorAll", "There is not enough space on your drive to download all patches.\n\nYou can change the location patches are downloaded to in the XIVLauncher settings.\n\nRequired:{0}\nFree:{1}"), bytesRequired, bytesFree), "XIVLauncher Error", DialogButtons.OK, DialogIcon.Error);
                         break;
 
                     case NotEnoughSpaceException.SpaceKind.Game:
-                        CustomMessageBox.Show(string.Format(Loc.Localize("FreeSpaceGameError", "There is not enough space on your drive to install patches.\n\nYou can change the location the game is installed to in the settings.\n\nRequired:{0}\nFree:{1}"), bytesRequired, bytesFree), "XIVLauncher Error", MessageBoxButton.OK, MessageBoxImage.Error, parentWindow: _window);
+                        _dialogService.Show(string.Format(Loc.Localize("FreeSpaceGameError", "There is not enough space on your drive to install patches.\n\nYou can change the location the game is installed to in the settings.\n\nRequired:{0}\nFree:{1}"), bytesRequired, bytesFree), "XIVLauncher Error", DialogButtons.OK, DialogIcon.Error);
                         break;
 
                     default:
@@ -2335,17 +2183,13 @@ namespace XIVLauncher.Windows.ViewModel
             }
             catch (Exception ex)
             {
-                CustomMessageBox.Builder.NewFromUnexpectedException(ex, "HandlePatchAsync")
-                                .WithParentWindow(_window)
-                                .Show();
+                DialogBuilder.NewFromUnexpectedException(ex, "HandlePatchAsync")
+                    .Show(_dialogService);
             }
             finally
             {
-                progressDialog.Dispatcher.Invoke(() =>
-                {
-                    progressDialog.Hide();
-                    progressDialog.Close();
-                });
+                progressDialog.Hide();
+                progressDialog.Close();
             }
 
             return false;
@@ -2384,8 +2228,9 @@ namespace XIVLauncher.Windows.ViewModel
                 LoginRepairCommand?.NotifyCanExecuteChanged();
             }
 
-            if (_window?.Dispatcher != null && !_window.Dispatcher.CheckAccess())
-                _window.Dispatcher.BeginInvoke(Notify);
+            var dispatcher = _dispatcherOverride ?? (AppServices.IsInitialized ? AppServices.Dispatcher : null);
+            if (dispatcher != null && !dispatcher.CheckAccess())
+                dispatcher.Post(Notify);
             else
                 Notify();
         }
@@ -2516,15 +2361,11 @@ namespace XIVLauncher.Windows.ViewModel
             }
         }
 
-        private Visibility _loadingDialogCancelButtonVisibility;
-        public Visibility LoadingDialogCancelButtonVisibility
+        private bool _isLoadingDialogCancelVisible;
+        public bool IsLoadingDialogCancelVisible
         {
-            get => _loadingDialogCancelButtonVisibility;
-            set
-            {
-                _loadingDialogCancelButtonVisibility = value;
-                OnPropertyChanged(nameof(LoadingDialogCancelButtonVisibility));
-            }
+            get => _isLoadingDialogCancelVisible;
+            set => SetProperty(ref _isLoadingDialogCancelVisible, value);
         }
 
         private string _loadingDialogMessage;
@@ -2549,37 +2390,25 @@ namespace XIVLauncher.Windows.ViewModel
             }
         }
 
-        private SolidColorBrush _worldStatusIconColor;
-        public SolidColorBrush WorldStatusIconColor
+        private WorldStatusColorState _worldStatusColor = WorldStatusColorState.Online;
+        public WorldStatusColorState WorldStatusColor
         {
-            get => _worldStatusIconColor;
-            set
-            {
-                _worldStatusIconColor = value;
-                OnPropertyChanged(nameof(WorldStatusIconColor));
-            }
+            get => _worldStatusColor;
+            set => SetProperty(ref _worldStatusColor, value);
         }
 
-        private BitmapImage _qrCodeBitmapImage;
-        public BitmapImage QrCodeBitmapImage
+        private byte[] _qrCodeBytes;
+        public byte[] QrCodeBytes
         {
-            get => _qrCodeBitmapImage;
-            set
-            {
-                _qrCodeBitmapImage = value;
-                OnPropertyChanged(nameof(QrCodeBitmapImage));
-            }
+            get => _qrCodeBytes;
+            set => SetProperty(ref _qrCodeBytes, value);
         }
 
-        private MaterialDesignThemes.Wpf.PackIconKind _modeSwitchIcon;
-        public MaterialDesignThemes.Wpf.PackIconKind ModeSwitchIcon
+        private bool _isInjectMode;
+        public bool IsInjectMode
         {
-            get => _modeSwitchIcon;
-            set
-            {
-                _modeSwitchIcon = value;
-                OnPropertyChanged(nameof(ModeSwitchIcon));
-            }
+            get => _isInjectMode;
+            set => SetProperty(ref _isInjectMode, value);
         }
 
         public class FfxivProcess
