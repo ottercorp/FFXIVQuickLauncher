@@ -25,6 +25,8 @@ using XIVLauncher.Common.Support;
 using XIVLauncher.Common.Util;
 using XIVLauncher.Common.Windows;
 using XIVLauncher.PlatformAbstractions;
+using XIVLauncher.Services;
+using XIVLauncher.Services.Wpf;
 using XIVLauncher.Settings;
 using XIVLauncher.Settings.Parsers;
 using XIVLauncher.Support;
@@ -195,6 +197,7 @@ namespace XIVLauncher
                     return;
 
                 _mainWindow = new MainWindow();
+                WpfServiceRegistry.SetMainWindowProvider(() => _mainWindow);
                 _mainWindow.Initialize();
 
                 try
@@ -312,6 +315,8 @@ namespace XIVLauncher
 
         private void App_OnStartup(object sender, StartupEventArgs e)
         {
+            AppServices.InitializeWpf();
+
             // HW rendering commonly causes issues with material design, so we turn it off by default for now
             try
             {
