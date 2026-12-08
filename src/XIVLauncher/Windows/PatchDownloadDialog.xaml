@@ -27,8 +27,8 @@
                         <DataTemplate DataType="{x:Type viewModel:PatchProgressSlotViewModel}">
                             <StackPanel>
                                 <TextBlock Foreground="{DynamicResource MaterialDesignBody}" HorizontalAlignment="Center" Text="{Binding InfoText}"/>
-                                <ProgressBar Value="{Binding ProgressValue}"
-                                             IsIndeterminate="{Binding IsIndeterminate}"
+                                <ProgressBar Value="{Binding ProgressValue, Mode=OneWay}"
+                                             IsIndeterminate="{Binding IsIndeterminate, Mode=OneWay}"
                                              Foreground="{Binding State, Converter={StaticResource PatchSlotStateToBrushConverter}, ConverterParameter=Foreground}"
                                              Background="{Binding State, Converter={StaticResource PatchSlotStateToBrushConverter}, ConverterParameter=Background}"
                                              BorderBrush="{Binding State, Converter={StaticResource PatchSlotStateToBrushConverter}, ConverterParameter=BorderBrush}"

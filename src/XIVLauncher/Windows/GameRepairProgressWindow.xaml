@@ -25,7 +25,7 @@
                     <ItemsControl.ItemTemplate>
                         <DataTemplate DataType="{x:Type viewModel:RepairProgressSlotViewModel}">
                             <StackPanel>
-                                <ProgressBar Value="{Binding ProgressValue}" IsIndeterminate="{Binding IsIndeterminate}" Height="5" Margin="0,0,0,0"/>
+                                <ProgressBar Value="{Binding ProgressValue, Mode=OneWay}" IsIndeterminate="{Binding IsIndeterminate, Mode=OneWay}" Height="5" Margin="0,0,0,0"/>
                                 <TextBlock Foreground="{DynamicResource MaterialDesignBody}" HorizontalAlignment="Center" Text="{Binding InfoText}"/>
                             </StackPanel>
                         </DataTemplate>

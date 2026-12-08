@@ -28,8 +28,8 @@
                                          Kind="About"
                                          Visibility="{Binding OverlayState, Converter={StaticResource DalamudOverlayStateToVisibilityConverter}}" />
 
-                <ProgressBar Value="{Binding ProgressValue}"
-                             IsIndeterminate="{Binding IsIndeterminate}"
+                <ProgressBar Value="{Binding ProgressValue, Mode=OneWay}"
+                             IsIndeterminate="{Binding IsIndeterminate, Mode=OneWay}"
                              Visibility="{Binding IsProgressVisible, Converter={StaticResource BoolToVisibilityConverter}}"
                              Margin="0,20,0,0" />
 
