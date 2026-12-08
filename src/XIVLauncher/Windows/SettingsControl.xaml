@@ -3,12 +3,11 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-             xmlns:dragablz="http://dragablz.net/winfx/xaml/dragablz"
              xmlns:materialDesign="http://materialdesigninxaml.net/winfx/xaml/themes"
              xmlns:addon="clr-namespace:XIVLauncher.Common.Addon;assembly=XIVLauncher.Common"
+             xmlns:behaviors="clr-namespace:XIVLauncher.Xaml.Behaviors"
              xmlns:components="clr-namespace:XIVLauncher.Xaml.Components"
              xmlns:viewModel="clr-namespace:XIVLauncher.Windows.ViewModel"
-             xmlns:xctk="http://schemas.xceed.com/wpf/xaml/toolkit"
              mc:Ignorable="d"
              TextElement.Foreground="{DynamicResource MaterialDesignBody}"
              Background="{DynamicResource MaterialDesignPaper}"
@@ -18,8 +17,7 @@
         <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
     </UserControl.Resources>
     <Grid>
-        <dragablz:TabablzControl IsEnabled="True" FixedHeaderCount="7" x:Name="SetupTabControl"
-                                 Style="{StaticResource MaterialDesignTabablzControlStyle}">
+        <TabControl x:Name="SetupTabControl">
             <TabItem Header="{Binding SettingsGameLoc}">
                 <StackPanel Margin="10,10,0,0">
                     <TextBlock HorizontalAlignment="Left" VerticalAlignment="Top"
@@ -236,7 +234,12 @@
                                            Text="{Binding InGameAddonInjectionDelayLoc}" />
 
                                 <StackPanel Orientation="Horizontal" Margin="0,5,0,0">
-                                    <xctk:DecimalUpDown Width="60" HorizontalAlignment="Left" Value="{Binding DalamudInjectionDelay, Mode=TwoWay}"/>
+                                    <TextBox Width="60" HorizontalAlignment="Left"
+                                             Foreground="{DynamicResource MaterialDesignBody}"
+                                             Text="{Binding DalamudInjectionDelay, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged, TargetNullValue=''}"
+                                             behaviors:NumericInputBehavior.AllowDecimal="True"
+                                             behaviors:NumericInputBehavior.Minimum="0"
+                                             behaviors:NumericInputBehavior.DefaultValue="0" />
                                     <Label Foreground="{DynamicResource MaterialDesignBody}"
                                            Content="ms" ToolTip="{Binding InGameAddonInjectionDelayDescriptionLoc}"/>
                                 </StackPanel>
@@ -287,7 +290,12 @@
                            Content="{Binding PatchSpeedLimitLoc}" />
 
                     <StackPanel Orientation="Horizontal">
-                        <xctk:DecimalUpDown Margin="10,0,0,0" Width="60" HorizontalAlignment="Left" Value="{Binding SpeedLimit, Mode=TwoWay}"/>
+                        <TextBox Margin="10,0,0,0" Width="60" HorizontalAlignment="Left"
+                                 Foreground="{DynamicResource MaterialDesignBody}"
+                                 Text="{Binding SpeedLimit, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged, TargetNullValue=''}"
+                                 behaviors:NumericInputBehavior.AllowDecimal="True"
+                                 behaviors:NumericInputBehavior.Minimum="0"
+                                 behaviors:NumericInputBehavior.DefaultValue="0" />
                         <Label Foreground="{DynamicResource MaterialDesignBody}" Margin="0,0,0,0"
                                Content="MB/s" />
                     </StackPanel>
@@ -403,7 +411,7 @@
                     </Grid>
                 </ScrollViewer>
             </TabItem>
-        </dragablz:TabablzControl>
+        </TabControl>
         <Button Style="{StaticResource MaterialDesignFloatingActionMiniLightButton}"
                 ToolTip="{Binding OpenPluginsFolderLoc}" VerticalAlignment="Bottom" HorizontalAlignment="Right" Margin="0,0,60,10"
                 Command="{Binding OpenPluginsFolderCommand}">

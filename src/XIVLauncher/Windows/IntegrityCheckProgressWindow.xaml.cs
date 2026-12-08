@@ -1,5 +1,4 @@
 ﻿using System.Windows;
-using System.Windows.Input;
 using XIVLauncher.Common.Game;
 using XIVLauncher.Windows.ViewModel;
 
@@ -18,14 +17,6 @@ namespace XIVLauncher.Windows
 
             _viewModel = new IntegrityCheckProgressWindowViewModel();
             DataContext = _viewModel;
-
-            MouseMove += IntegrityCheckProgressWindow_OnMouseMove;
-        }
-
-        private void IntegrityCheckProgressWindow_OnMouseMove(object sender, MouseEventArgs e)
-        {
-            if (e.LeftButton == MouseButtonState.Pressed)
-                DragMove();
         }
 
         public void UpdateProgress(IntegrityCheck.IntegrityCheckProgress progress)

@@ -86,8 +86,6 @@
         <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.0" />
         <PackageReference Include="Config.Net.Json" Version="4.14.23" />
         <PackageReference Include="Downloader" Version="2.2.8" />
-        <PackageReference Include="Dragablz" Version="0.0.3.223" />
-        <PackageReference Include="Extended.Wpf.Toolkit" Version="5.0.0" />
         <PackageReference Include="MaterialDesignThemes" Version="4.3.0" />
         <PackageReference Include="Microsoft.WindowsAPICodePack-Shell" Version="1.1.0" />
         <PackageReference Include="NSec.Cryptography" Version="24.4.0" />

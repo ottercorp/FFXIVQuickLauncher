@@ -71,12 +71,6 @@ namespace XIVLauncher.Windows
             base.OnKeyDown(e);
         }
 
-        private void CustomMessageBox_MouseMove(object sender, MouseEventArgs e)
-        {
-            if (e.LeftButton == MouseButtonState.Pressed && e.Source != DescriptionTextBox)
-                DragMove();
-        }
-
         private static void PlayIconSound(DialogIcon icon)
         {
             switch (icon)
