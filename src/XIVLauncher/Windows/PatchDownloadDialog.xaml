@@ -10,29 +10,58 @@
         Icon="pack://application:,,,/Resources/dalamud_icon.ico" ResizeMode="NoResize"
         TextElement.Foreground="{DynamicResource MaterialDesignBody}"
         TextElement.FontWeight="Medium"
-
         AllowsTransparency="True"
         Background="Transparent"
         WindowStyle="None" Height="240" Width="340"
-        d:DataContext="{d:DesignInstance viewModel:PatchDownloadDialogViewModel}" Closing="PatchDownloadDialog_OnClosing">
+        d:DataContext="{d:DesignInstance viewModel:PatchDownloadDialogViewModel}"
+        Closing="PatchDownloadDialog_OnClosing">
+    <Window.Resources>
+        <Style x:Key="PatchSlotProgressBarStyle" TargetType="ProgressBar" BasedOn="{StaticResource {x:Type ProgressBar}}">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding State}" Value="{x:Static viewModel:PatchSlotState.Downloading}">
+                    <Setter Property="Foreground" Value="DodgerBlue" />
+                    <Setter Property="Background" Value="LightSkyBlue" />
+                    <Setter Property="BorderBrush" Value="LightSkyBlue" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding State}" Value="{x:Static viewModel:PatchSlotState.Checking}">
+                    <Setter Property="Foreground" Value="DodgerBlue" />
+                    <Setter Property="Background" Value="LightSkyBlue" />
+                    <Setter Property="BorderBrush" Value="LightSkyBlue" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding State}" Value="{x:Static viewModel:PatchSlotState.Installing}">
+                    <Setter Property="Foreground" Value="DodgerBlue" />
+                    <Setter Property="Background" Value="LightSkyBlue" />
+                    <Setter Property="BorderBrush" Value="LightSkyBlue" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding State}" Value="{x:Static viewModel:PatchSlotState.Done}">
+                    <Setter Property="Foreground" Value="DodgerBlue" />
+                    <Setter Property="Background" Value="LightSkyBlue" />
+                    <Setter Property="BorderBrush" Value="LightSkyBlue" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+    </Window.Resources>
     <Grid Margin="0,0,0,0">
         <materialDesign:Card Background="{DynamicResource MaterialDesignPaper}" Height="Auto" Margin="0,0,10,0">
             <StackPanel Margin="16,16,16,0">
-                <TextBlock x:Name="PatchProgressText" Foreground="{DynamicResource MaterialDesignBody}" HorizontalAlignment="Center" Text="{Binding PatchPreparingLoc}" Margin="0,0,0,15"/>
+                <TextBlock Foreground="{DynamicResource MaterialDesignBody}" HorizontalAlignment="Center" Text="{Binding PatchProgressText}" Margin="0,0,0,15"/>
 
-                <TextBlock x:Name="Progress1Text" Foreground="{DynamicResource MaterialDesignBody}" HorizontalAlignment="Center" Text="{Binding PatchDoneLoc}"></TextBlock>
-                <ProgressBar x:Name="Progress1" Value="0" Margin="0,0,0,10" />
-                <TextBlock x:Name="Progress2Text" Foreground="{DynamicResource MaterialDesignBody}" HorizontalAlignment="Center" Text="{Binding PatchDoneLoc}"></TextBlock>
-                <ProgressBar x:Name="Progress2" Value="0" Margin="0,0,0,10" />
-                <TextBlock x:Name="Progress3Text" Foreground="{DynamicResource MaterialDesignBody}" HorizontalAlignment="Center" Text="{Binding PatchDoneLoc}"></TextBlock>
-                <ProgressBar x:Name="Progress3" Value="0" Margin="0,0,0,10" />
-                <TextBlock x:Name="Progress4Text" Foreground="{DynamicResource MaterialDesignBody}" HorizontalAlignment="Center" Text="{Binding PatchDoneLoc}"></TextBlock>
-                <ProgressBar x:Name="Progress4" Value="0" Margin="0,0,0,10" />
-                <TextBlock x:Name="InstallingText" Foreground="{DynamicResource MaterialDesignBody}" HorizontalAlignment="Center" Text="{Binding PatchInstallingLoc}"></TextBlock>
+                <ItemsControl ItemsSource="{Binding ProgressSlots}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="{x:Type viewModel:PatchProgressSlotViewModel}">
+                            <StackPanel>
+                                <TextBlock Foreground="{DynamicResource MaterialDesignBody}" HorizontalAlignment="Center" Text="{Binding InfoText}"/>
+                                <ProgressBar Value="{Binding ProgressValue}" IsIndeterminate="{Binding IsIndeterminate}" Style="{StaticResource PatchSlotProgressBarStyle}" Margin="0,0,0,10" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
+                <TextBlock Foreground="{DynamicResource MaterialDesignBody}" HorizontalAlignment="Center" Text="{Binding InstallingText}"/>
                 <ProgressBar IsIndeterminate="True" Margin="0,0,0,11" />
 
-                <TextBlock x:Name="BytesLeftText" Foreground="DarkGray" Margin="0,8,0,0" TextAlignment="Center" Text="{Binding PatchPreparingLoc}"/>
-                <TextBlock x:Name="TimeLeftText" Foreground="DarkGray" Margin="0,0,0,12" TextAlignment="Center" Text="{Binding PatchPreparingLoc}"/>
+                <TextBlock Foreground="DarkGray" Margin="0,8,0,0" TextAlignment="Center" Text="{Binding BytesLeftText}"/>
+                <TextBlock Foreground="DarkGray" Margin="0,0,0,12" TextAlignment="Center" Text="{Binding TimeLeftText}"/>
             </StackPanel>
         </materialDesign:Card>
     </Grid>

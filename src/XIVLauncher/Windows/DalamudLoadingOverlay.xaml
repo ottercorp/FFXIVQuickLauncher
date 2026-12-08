@@ -4,29 +4,58 @@
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:materialDesign="http://materialdesigninxaml.net/winfx/xaml/themes"
+        xmlns:viewModel="clr-namespace:XIVLauncher.Windows.ViewModel"
         mc:Ignorable="d"
         Title="XIVLauncher Update" WindowStartupLocation="Manual" Left="0" Top="0"
         Icon="pack://application:,,,/Resources/dalamud_icon.ico" ResizeMode="NoResize"
         TextElement.Foreground="{DynamicResource MaterialDesignBody}"
         TextElement.FontWeight="Medium"
-
         AllowsTransparency="True"
         Background="Transparent" ShowInTaskbar="False"
         Topmost="True"
         WindowStyle="None" Height="186.088" Width="270"
+        d:DataContext="{d:DesignInstance viewModel:DalamudLoadingOverlayViewModel}"
         Loaded="DalamudLoadingOverlay_OnLoaded">
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
+
+        <Style x:Key="UpdateHeaderStyle" TargetType="TextBlock">
+            <Setter Property="Visibility" Value="Visible" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding OverlayState}" Value="{x:Static viewModel:DalamudOverlayState.Unavailable}">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="OverlayInfoIconStyle" TargetType="{x:Type materialDesign:PackIcon}">
+            <Setter Property="Kind" Value="About" />
+            <Setter Property="Visibility" Value="Collapsed" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding OverlayState}" Value="{x:Static viewModel:DalamudOverlayState.Unavailable}">
+                    <Setter Property="Visibility" Value="Visible" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+    </Window.Resources>
     <Grid Margin="0,0,0,0">
         <materialDesign:Card Background="{DynamicResource MaterialDesignPaper}" Height="124" Margin="0,0,56,0">
             <StackPanel Margin="16,16,16,0">
-                <TextBlock Foreground="{DynamicResource MaterialDesignBody}" HorizontalAlignment="Center" Text="{Binding DalamudUpdateLoc}" x:Name="UpdateText"/>
+                <TextBlock Foreground="{DynamicResource MaterialDesignBody}" HorizontalAlignment="Center"
+                           Text="{Binding DalamudUpdateLoc}"
+                           Style="{StaticResource UpdateHeaderStyle}" />
 
-                <materialDesign:PackIcon Kind="About" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Width="30" Height="30" Foreground="White" x:Name="InfoIcon" Visibility="Collapsed" Margin="0,8,0,0"/>
+                <materialDesign:PackIcon HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+                                         Width="30" Height="30" Foreground="White" Margin="0,8,0,0"
+                                         Style="{StaticResource OverlayInfoIconStyle}" />
 
-                <ProgressBar
-                    IsIndeterminate="True" Margin="0,20,0,0" x:Name="ProgressBar"/>
+                <ProgressBar Value="{Binding ProgressValue}"
+                             IsIndeterminate="{Binding IsIndeterminate}"
+                             Visibility="{Binding IsProgressVisible, Converter={StaticResource BooleanToVisibilityConverter}}"
+                             Margin="0,20,0,0" />
 
-                <TextBlock Foreground="DarkGray" Margin="0, 16,0,0" TextAlignment="Center" x:Name="ProgressTextBlock"/>
-                <TextBlock Foreground="DarkGray" Margin="0, 4,0,0" TextAlignment="Center" x:Name="PercentageTextBlock"/>
+                <TextBlock Foreground="DarkGray" Margin="0,16,0,0" TextAlignment="Center" Text="{Binding ProgressText}" />
+                <TextBlock Foreground="DarkGray" Margin="0,4,0,0" TextAlignment="Center" Text="{Binding PercentageText}" />
             </StackPanel>
         </materialDesign:Card>
     </Grid>

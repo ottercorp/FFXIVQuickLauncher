@@ -1,126 +1,91 @@
 ﻿using System;
-using System.Timers;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Interop;
-using CheapLoc;
 using XIVLauncher.Common.PlatformAbstractions;
-using XIVLauncher.Common.Util;
 using XIVLauncher.Windows.ViewModel;
 using XIVLauncher.Xaml;
 
 namespace XIVLauncher.Windows
 {
-    // TODO(goat): Dispatcher!!
-
     /// <summary>
     /// Interaction logic for DalamudLoadingOverlay.xaml
     /// </summary>
     public partial class DalamudLoadingOverlay : Window, IDalamudLoadingOverlay
     {
+        private readonly DalamudLoadingOverlayViewModel _viewModel;
+
         public DalamudLoadingOverlay()
         {
             InitializeComponent();
 
-            this.DataContext = new DalamudLoadingOverlayViewModel();
+            _viewModel = new DalamudLoadingOverlayViewModel();
+            _viewModel.RequestShow += ViewModelOnRequestShow;
+            _viewModel.RequestHide += ViewModelOnRequestHide;
+            _viewModel.RequestClose += ViewModelOnRequestClose;
+            DataContext = _viewModel;
 
             var interop = new WindowInteropHelper(this);
             interop.EnsureHandle();
         }
 
-        private IDalamudLoadingOverlay.DalamudUpdateStep _progress;
+        public bool IsClosed { get; private set; }
 
         public void SetStep(IDalamudLoadingOverlay.DalamudUpdateStep progress)
         {
-            Dispatcher.Invoke(() =>
-            {
-                _progress = progress;
-
-                switch (progress)
-                {
-                    case IDalamudLoadingOverlay.DalamudUpdateStep.Dalamud:
-                        ProgressTextBlock.Text = Loc.Localize("DalamudUpdateDalamud", "Updating core...");
-                        break;
-
-                    case IDalamudLoadingOverlay.DalamudUpdateStep.Assets:
-                        ProgressTextBlock.Text = Loc.Localize("DalamudUpdateAssets", "Updating assets...");
-                        break;
-
-                    case IDalamudLoadingOverlay.DalamudUpdateStep.Runtime:
-                        ProgressTextBlock.Text = Loc.Localize("DalamudUpdateRuntime", "Updating runtime...");
-                        break;
-
-                    case IDalamudLoadingOverlay.DalamudUpdateStep.Starting:
-                        ProgressTextBlock.Text = Loc.Localize("DalamudNowStarting", "Starting...");
-                        break;
-
-                    case IDalamudLoadingOverlay.DalamudUpdateStep.Unavailable:
-                        ProgressTextBlock.Text = Loc.Localize("DalamudUnavailable",
-                            "Plugins are currently unavailable\ndue to a game update.");
-                        InfoIcon.Visibility = Visibility.Visible;
-                        ProgressBar.Visibility = Visibility.Collapsed;
-                        UpdateText.Visibility = Visibility.Collapsed;
-                        break;
-
-                    default:
-                        throw new ArgumentOutOfRangeException(nameof(progress), progress, null);
-                }
-            });
+            InvokeOnOverlayDispatcher(() => _viewModel.SetStep(progress));
         }
 
         public void SetVisible()
         {
-            this.Dispatcher.Invoke(() =>
-            {
-                if (IsClosed)
-                    return;
-
-                // TODO(goat): this is real bad, just do it any other way that doesn't possibly block
-                if (_progress == IDalamudLoadingOverlay.DalamudUpdateStep.Unavailable)
-                {
-                    var t = new Timer(15000) {AutoReset = false};
-
-                    t.Elapsed += (_, _) =>
-                    {
-                        this.Dispatcher.Invoke(this.Close);
-                    };
-                    t.Start();
-                }
-
-                this.Show();
-            });
+            InvokeOnOverlayDispatcher(() => _viewModel.SetVisible());
         }
 
         public void SetInvisible()
         {
-            this.Dispatcher.Invoke(() =>
-            {
-                if (IsClosed)
-                    return;
-
-                this.Hide();
-            });
+            InvokeOnOverlayDispatcher(() => _viewModel.SetInvisible());
         }
 
         public void ReportProgress(long? size, long downloaded, double? progress)
         {
-            Dispatcher.Invoke(() =>
-            {
-                if (IsClosed)
-                    return;
+            InvokeOnOverlayDispatcher(() => _viewModel.ReportProgress(size, downloaded, progress));
+        }
 
-                if (progress == null || size == null)
-                {
-                    this.ProgressBar.IsIndeterminate = true;
-                    this.PercentageTextBlock.Text = string.Empty;
-                }
-                else
-                {
-                    this.ProgressBar.IsIndeterminate = false;
-                    this.ProgressBar.Value = progress.Value;
-                    this.PercentageTextBlock.Text = $"{progress.Value:0}% ({ApiHelpers.BytesToString(downloaded)}/{ApiHelpers.BytesToString(size.Value)})";
-                }
-            });
+        private void ViewModelOnRequestShow(object sender, EventArgs e)
+        {
+            BeginInvokeOnOverlayDispatcher(Show);
+        }
+
+        private void ViewModelOnRequestHide(object sender, EventArgs e)
+        {
+            BeginInvokeOnOverlayDispatcher(Hide);
+        }
+
+        private void ViewModelOnRequestClose(object sender, EventArgs e)
+        {
+            BeginInvokeOnOverlayDispatcher(Close);
+        }
+
+        private void InvokeOnOverlayDispatcher(Action action)
+        {
+            if (IsClosed || Dispatcher.HasShutdownStarted || Dispatcher.HasShutdownFinished)
+                return;
+
+            if (Dispatcher.CheckAccess())
+                action();
+            else
+                Dispatcher.Invoke(action);
+        }
+
+        private void BeginInvokeOnOverlayDispatcher(Action action)
+        {
+            if (IsClosed || Dispatcher.HasShutdownStarted || Dispatcher.HasShutdownFinished)
+                return;
+
+            if (Dispatcher.CheckAccess())
+                action();
+            else
+                Dispatcher.BeginInvoke(action);
         }
 
         private void DalamudLoadingOverlay_OnLoaded(object sender, RoutedEventArgs e)
@@ -128,18 +93,20 @@ namespace XIVLauncher.Windows
             HideFromWindowSwitcher.Hide(this);
         }
 
-        public bool IsClosed { get; private set; }
-
         protected override void OnClosed(EventArgs e)
         {
             base.OnClosed(e);
             IsClosed = true;
+            _viewModel.RequestShow -= ViewModelOnRequestShow;
+            _viewModel.RequestHide -= ViewModelOnRequestHide;
+            _viewModel.RequestClose -= ViewModelOnRequestClose;
+            _viewModel.Dispose();
         }
 
         protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e)
         {
             base.OnMouseLeftButtonDown(e);
-            this.DragMove();
+            DragMove();
         }
     }
 }
