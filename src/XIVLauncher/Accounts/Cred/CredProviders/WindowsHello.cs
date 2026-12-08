@@ -63,7 +63,7 @@ public class WindowsHello : ICredProvider
 
     private async Task<KeyCredentialRetrievalResult> GetCredResult()
     {
-        this.FocusSecurityPrompt();
+        _ = this.FocusSecurityPromptAsync();
 
         var credResult = await KeyCredentialManager.OpenAsync(CredName);
         if (credResult.Status == KeyCredentialStatus.NotFound)
@@ -110,7 +110,7 @@ public class WindowsHello : ICredProvider
         return new EncryptionHelper(Encoding.UTF8.GetBytes(signedChallenge), Convert.FromBase64String(Cred.LoginSalt));
     }
 
-    private async void FocusSecurityPrompt()
+    private async Task FocusSecurityPromptAsync()
     {
         const string className = "Credential Dialog Xaml Host";
         const int maxTries = 3;

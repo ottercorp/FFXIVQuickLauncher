@@ -278,17 +278,17 @@ namespace XIVLauncher.Windows
 
         private void DiscordButton_Click(object sender, RoutedEventArgs e)
         {
-            SupportLinks.OpenDiscord(sender, e);
+            SupportLinks.OpenDiscord();
         }
 
         private void QQButton_Click(object sender, RoutedEventArgs e)
         {
-            SupportLinks.OpenQQChannel(sender, e);
+            SupportLinks.OpenQQChannel();
         }
 
         private void FaqButton_Click(object sender, RoutedEventArgs e)
         {
-            SupportLinks.OpenFaq(sender, e);
+            SupportLinks.OpenFaq();
         }
 
         private void IntegrityReportButton_Click(object sender, RoutedEventArgs e)
@@ -300,9 +300,16 @@ namespace XIVLauncher.Windows
         {
             Process.Start(new ProcessStartInfo($"{App.REPO_URL}/issues/new?assignees=octocat&labels=bug%2Ctriage&template=bugreport.yml") { UseShellExecute = true });
         }
-        private void PackTroubleshooting_OnClick(object sender, RoutedEventArgs e)
+        private async void PackTroubleshooting_OnClick(object sender, RoutedEventArgs e)
         {
-            PackGenerator.PackAndShowMessage();
+            try
+            {
+                await PackGenerator.PackAndShowMessageAsync();
+            }
+            catch (Exception ex)
+            {
+                Log.Error(ex, "Failed to pack troubleshooting data");
+            }
         }
         public enum ExitOnCloseModes
         {

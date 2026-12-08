@@ -5,6 +5,7 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:materialDesign="http://materialdesigninxaml.net/winfx/xaml/themes"
         xmlns:accounts="clr-namespace:XIVLauncher.Accounts"
+        xmlns:converters="clr-namespace:XIVLauncher.Xaml.Converters"
         mc:Ignorable="d"
         Title="Account Switcher" WindowStartupLocation="CenterScreen"
         Icon="pack://application:,,,/Resources/dalamud_icon.ico" ResizeMode="NoResize"
@@ -14,6 +15,9 @@
         AllowsTransparency="True"
         Background="Transparent"
         WindowStyle="None" Height="400" Width="269.186" Deactivated="AccountSwitcher_OnDeactivated" Topmost="True">
+    <Window.Resources>
+        <converters:ByteArrayToImageSourceConverter x:Key="ByteArrayToImageSourceConverter" />
+    </Window.Resources>
     <Grid Margin="0,0,0,0">
         <materialDesign:Card Background="{DynamicResource MaterialDesignPaper}" Height="390" Margin="0,0,10,0">
             <StackPanel Margin="16,16,10,0">
@@ -46,7 +50,7 @@
                           <ColumnDefinition Width="Auto" />
                       </Grid.ColumnDefinitions>
                       <StackPanel Orientation="Horizontal" Height="42">
-                          <Image Source="{Binding ProfileImage}"></Image>
+                          <Image Source="{Binding ProfileImageBytes, Converter={StaticResource ByteArrayToImageSourceConverter}}" />
                                     <TextBlock Text="{Binding Account.DisplayName}" VerticalAlignment="Center" Margin="12,0,0,0" />
                       </StackPanel>
 

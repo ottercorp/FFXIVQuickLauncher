@@ -16,6 +16,7 @@ using XIVLauncher.Common.Addon.Implementations;
 using XIVLauncher.Common.Dalamud;
 using XIVLauncher.Common.Game.Patch.Acquisition;
 using XIVLauncher.Common.Util;
+using XIVLauncher.Services;
 using XIVLauncher.Support;
 using XIVLauncher.Windows.ViewModel;
 using XIVLauncher.Accounts.Cred;
@@ -43,8 +44,8 @@ namespace XIVLauncher.Windows
             try
             {
                 InitializeComponent();
-                QqButton.Click += SupportLinks.OpenQQChannel;
-                FaqButton.Click += SupportLinks.OpenFaq;
+                QqButton.Click += (_, _) => SupportLinks.OpenQQChannel();
+                FaqButton.Click += (_, _) => SupportLinks.OpenFaq();
                 DataContext = new SettingsControlViewModel();
                 ReloadSettings();
             }
@@ -127,7 +128,7 @@ namespace XIVLauncher.Windows
             AccountStorageEncryptCombox.SelectedIndex = (int)App.Settings.CredType.GetValueOrDefault(CredType.WindowsCredManager);
         }
 
-        private void AcceptButton_Click(object sender, RoutedEventArgs e)
+        private async void AcceptButton_Click(object sender, RoutedEventArgs e)
         {
             if (ViewModel.GamePath == ViewModel.PatchPath)
             {
@@ -194,7 +195,15 @@ namespace XIVLauncher.Windows
 
             App.Settings.IsFt = this.IsFreeTrialCheckbox.IsChecked == true;
             App.Settings.CredType = (CredType)AccountStorageEncryptCombox.SelectedIndex;
-            App.AccountManager.ChangeCredType(App.Settings.CredType);
+            try
+            {
+                await App.AccountManager.ChangeCredTypeAsync(App.Settings.CredType);
+            }
+            catch (Exception ex)
+            {
+                Log.Error(ex, "Failed to change credential type");
+                AppServices.Dialog.Show(ex.Message, "XIVLauncher Error", DialogButtons.OK, DialogIcon.Error);
+            }
 
             Transitioner.MoveNextCommand.Execute(null, null);
         }
@@ -466,7 +475,7 @@ namespace XIVLauncher.Windows
             Process.Start(new ProcessStartInfo(Path.Combine(Paths.ResourcesPath, "LICENSE.txt")) { UseShellExecute = true });
         }
 
-        private void Logo_OnMouseUp(object sender, MouseButtonEventArgs e)
+        private async void Logo_OnMouseUp(object sender, MouseButtonEventArgs e)
         {
 #if DEBUG
             var result = MessageBox.Show("Yes: FTS\nNo: Save troubleshooting\nCancel: Cancel", "XIVLauncher Expert Debugging Interface", MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
@@ -481,7 +490,14 @@ namespace XIVLauncher.Windows
                     this.ReloadSettings();
                     break;
                 case MessageBoxResult.No:
-                    PackGenerator.PackAndShowMessage();
+                    try
+                    {
+                        await PackGenerator.PackAndShowMessageAsync();
+                    }
+                    catch (Exception ex)
+                    {
+                        Log.Error(ex, "Failed to pack troubleshooting data");
+                    }
                     break;
                 case MessageBoxResult.Cancel:
                     return;
@@ -490,8 +506,16 @@ namespace XIVLauncher.Windows
             if (_hasTriggeredLogo)
                 return;
 
-            Process.Start("explorer.exe", $"/select, \"{PackGenerator.SavePack()}\"");
-            _hasTriggeredLogo = true;
+            try
+            {
+                var packPath = await PackGenerator.SavePackAsync();
+                AppServices.Shell.RevealFile(packPath);
+                _hasTriggeredLogo = true;
+            }
+            catch (Exception ex)
+            {
+                Log.Error(ex, "Failed to save troubleshooting pack");
+            }
 #endif
         }
 

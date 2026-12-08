@@ -1,15 +1,15 @@
-﻿using System;
+﻿#nullable enable
+using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
-using System.Windows;
 using CheapLoc;
 using Microsoft.Win32;
 using Serilog;
 using XIVLauncher.Common;
 using XIVLauncher.Common.Util;
-using XIVLauncher.Windows;
+using XIVLauncher.Services;
 
 namespace XIVLauncher.Game
 {
@@ -17,10 +17,13 @@ namespace XIVLauncher.Game
     {
         private static string GetCmdPath() => Path.Combine(Environment.ExpandEnvironmentVariables("%WINDIR%"), "System32", "cmd.exe");
 
-        public static void RunCheck(Window parentWindow)
+        public static void RunCheck(IDialogService? dialogService = null, IAppLifetime? appLifetime = null)
         {
             if (EnvironmentSettings.IsWine)
                 return;
+
+            var dialog = dialogService ?? AppServices.Dialog;
+            var lifetime = appLifetime ?? AppServices.Lifetime;
 
             var compatFlagKey = Registry.CurrentUser.OpenSubKey(
                 "Software\\Microsoft\\Windows NT\\CurrentVersion\\AppCompatFlags\\Layers", true);
@@ -39,12 +42,12 @@ namespace XIVLauncher.Game
 
                 if (entriesToFix.Count > 0)
                 {
-                    var result = CustomMessageBox.Show(
+                    var result = dialog.Show(
                         Loc.Localize("AdminCheck",
                             "XIVLauncher and/or the game are set to run as administrator.\nThis can cause various issues, including addons failing to launch and hotkey applications failing to respond.\n\nDo you want to fix this issue automatically?"),
-                        "XIVLauncherCN", MessageBoxButton.OKCancel, MessageBoxImage.Exclamation, parentWindow: parentWindow);
+                        "XIVLauncherCN", DialogButtons.OKCancel, DialogIcon.Warning);
 
-                    if (result != MessageBoxResult.OK)
+                    if (result != DialogResult.OK)
                         return;
 
                     while (entriesToFix.Count > 0)
@@ -60,10 +63,10 @@ namespace XIVLauncher.Game
 
             if (PlatformHelpers.IsElevated() && !App.Settings.HasComplainedAboutAdmin.GetValueOrDefault(false) && !EnvironmentSettings.IsWine)
             {
-                CustomMessageBox.Show(
+                dialog.Show(
                     Loc.Localize("AdminCheckNag",
                         "XIVLauncher is running as administrator.\nThis can cause various issues, including addons failing to launch and hotkey applications failing to respond.\n\nPlease take care to avoid running XIVLauncher as admin."),
-                    "XIVLauncher Problem", MessageBoxButton.OK, MessageBoxImage.Exclamation, parentWindow: parentWindow);
+                    "XIVLauncher Problem", DialogButtons.OK, DialogIcon.Warning);
                 App.Settings.HasComplainedAboutAdmin = true;
             }
 
@@ -71,19 +74,19 @@ namespace XIVLauncher.Game
 
             if (procModules.Any(x => x.ModuleName == "MacType.dll" || x.ModuleName == "MacType64.dll"))
             {
-                CustomMessageBox.Show(
+                dialog.Show(
                     Loc.Localize("MacTypeNag",
                         "MacType was detected on this PC.\nIt will cause problems with the game; both on the official launcher and XIVLauncher.\n\nPlease exclude XIVLauncher, ffxivboot, ffxivlauncher, ffxivupdater and ffxiv_dx11 from MacType."),
-                    "XIVLauncher Problem", MessageBoxButton.OK, MessageBoxImage.Error, parentWindow: parentWindow);
-                Environment.Exit(-1);
+                    "XIVLauncher Problem", DialogButtons.OK, DialogIcon.Error);
+                lifetime.Exit(-1);
             }
 
             if (!CheckMyGamesWriteAccess())
             {
-                CustomMessageBox.Show(
+                dialog.Show(
                     Loc.Localize("MyGamesWriteAccessNag",
                         "You do not have permission to write to the game's My Games folder.\nThis will prevent screenshots and some character data from being saved.\n\nThis may be caused by either your antivirus or a permissions error. Please check your My Games folder permissions."),
-                    "XIVLauncher Problem", MessageBoxButton.OK, MessageBoxImage.Exclamation, parentWindow: parentWindow);
+                    "XIVLauncher Problem", DialogButtons.OK, DialogIcon.Warning);
             }
 
             if (App.Settings.GamePath == null)
@@ -97,13 +100,12 @@ namespace XIVLauncher.Game
 
             if (!CheckSymlinkValid(d3d11) || !CheckSymlinkValid(dxgi) || !CheckSymlinkValid(dinput8))
             {
-                if (CustomMessageBox.Builder
-                                    .NewFrom(Loc.Localize("GShadeSymlinks",
-                                        "GShade symbolic links are corrupted.\n\nThe game cannot start. Do you want XIVLauncher to fix this? You will need to reinstall GShade."))
-                                    .WithButtons(MessageBoxButton.YesNo)
-                                    .WithImage(MessageBoxImage.Error)
-                                    .WithParentWindow(parentWindow)
-                                    .Show() == MessageBoxResult.Yes)
+                if (DialogBuilder
+                        .NewFrom(Loc.Localize("GShadeSymlinks",
+                            "GShade symbolic links are corrupted.\n\nThe game cannot start. Do you want XIVLauncher to fix this? You will need to reinstall GShade."))
+                        .WithButtons(DialogButtons.YesNo)
+                        .WithIcon(DialogIcon.Error)
+                        .Show(dialog) == DialogResult.Yes)
                 {
                     try
                     {
@@ -135,13 +137,12 @@ namespace XIVLauncher.Game
                 if (dxgiInfo.ProductName?.Equals("GShade", StringComparison.OrdinalIgnoreCase) == true &&
                     d3d11Info.ProductName?.Equals("GShade", StringComparison.OrdinalIgnoreCase) == true)
                 {
-                    if (CustomMessageBox.Builder
-                                        .NewFrom(Loc.Localize("GShadeError",
-                                            "A broken GShade installation was detected.\n\nThe game cannot start. Do you want XIVLauncher to fix this? You will need to reinstall GShade."))
-                                        .WithButtons(MessageBoxButton.YesNo)
-                                        .WithImage(MessageBoxImage.Error)
-                                        .WithParentWindow(parentWindow)
-                                        .Show() == MessageBoxResult.Yes)
+                    if (DialogBuilder
+                            .NewFrom(Loc.Localize("GShadeError",
+                                "A broken GShade installation was detected.\n\nThe game cannot start. Do you want XIVLauncher to fix this? You will need to reinstall GShade."))
+                            .WithButtons(DialogButtons.YesNo)
+                            .WithIcon(DialogIcon.Error)
+                            .Show(dialog) == DialogResult.Yes)
                     {
                         try
                         {
@@ -173,13 +174,12 @@ namespace XIVLauncher.Game
                 if ((d3d11Info?.ProductName?.Equals("GShade", StringComparison.OrdinalIgnoreCase) ?? false) ||
                     (dinput8Info?.ProductName?.Equals("GShade", StringComparison.OrdinalIgnoreCase) ?? false))
                 {
-                    if (CustomMessageBox.Builder
-                                        .NewFrom(Loc.Localize("GShadeWrongMode",
-                                            "You installed GShade in a mode that isn't optimal for use together with XIVLauncher. Do you want XIVLauncher to fix this for you?\n\nThis will not change your presets or settings, it will merely improve compatibility with XIVLauncher features."))
-                                        .WithButtons(MessageBoxButton.YesNo)
-                                        .WithImage(MessageBoxImage.Warning)
-                                        .WithParentWindow(parentWindow)
-                                        .Show() == MessageBoxResult.Yes)
+                    if (DialogBuilder
+                            .NewFrom(Loc.Localize("GShadeWrongMode",
+                                "You installed GShade in a mode that isn't optimal for use together with XIVLauncher. Do you want XIVLauncher to fix this for you?\n\nThis will not change your presets or settings, it will merely improve compatibility with XIVLauncher features."))
+                            .WithButtons(DialogButtons.YesNo)
+                            .WithIcon(DialogIcon.Warning)
+                            .Show(dialog) == DialogResult.Yes)
                     {
                         try
                         {

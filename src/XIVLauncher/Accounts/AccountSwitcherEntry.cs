@@ -1,21 +1,28 @@
-﻿using System;
+﻿#nullable enable
+using System;
 using System.IO;
 using System.Linq;
-using System.Net;
-using System.Windows.Media;
-using System.Windows.Media.Imaging;
+using System.Net.Http;
+using System.Threading.Tasks;
+using CommunityToolkit.Mvvm.ComponentModel;
 using XIVLauncher.Common;
 
 namespace XIVLauncher.Accounts
 {
-    class AccountSwitcherEntry
+    class AccountSwitcherEntry : ObservableObject
     {
-        private static readonly ImageSource DefaultImage = new BitmapImage(new Uri("pack://application:,,,/Resources/defaultprofile.png", UriKind.Absolute));
+        private static readonly HttpClient HttpClient = new();
 
-        public XivAccount Account { get; set; }
-        public ImageSource ProfileImage { get; set; } = DefaultImage;
+        public XivAccount Account { get; set; } = null!;
 
-        public void UpdateProfileImage()
+        private byte[]? _profileImageBytes;
+        public byte[]? ProfileImageBytes
+        {
+            get => _profileImageBytes;
+            set => SetProperty(ref _profileImageBytes, value);
+        }
+
+        public async Task UpdateProfileImageAsync()
         {
             if (string.IsNullOrEmpty(Account.ThumbnailUrl))
                 return;
@@ -30,27 +37,15 @@ namespace XIVLauncher.Accounts
 
             if (File.Exists(cacheFile))
             {
-                imageBytes = File.ReadAllBytes(cacheFile);
+                imageBytes = await File.ReadAllBytesAsync(cacheFile).ConfigureAwait(false);
             }
             else
             {
-                using (var client = new WebClient())
-                {
-                    imageBytes = client.DownloadData(uri);
-                }
-
-                File.WriteAllBytes(cacheFile, imageBytes);
+                imageBytes = await HttpClient.GetByteArrayAsync(uri).ConfigureAwait(false);
+                await File.WriteAllBytesAsync(cacheFile, imageBytes).ConfigureAwait(false);
             }
 
-            using var stream = new MemoryStream(imageBytes);
-            var bitmapImage = new BitmapImage();
-            bitmapImage.BeginInit();
-            bitmapImage.StreamSource = stream;
-            bitmapImage.CacheOption = BitmapCacheOption.OnLoad;
-            bitmapImage.EndInit();
-            bitmapImage.Freeze();
-
-            ProfileImage = bitmapImage;
+            ProfileImageBytes = imageBytes;
         }
     }
 }

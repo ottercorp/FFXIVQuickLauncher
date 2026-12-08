@@ -54,7 +54,7 @@ namespace XIVLauncher.Windows
             _prerelease = prerelease;
             InitializeComponent();
 
-            QqButton.Click += SupportLinks.OpenQQChannel;
+            QqButton.Click += (_, _) => SupportLinks.OpenQQChannel();
 
             var vm = new ChangeLogWindowViewModel();
             DataContext = vm;

@@ -7,7 +7,6 @@ using System.Management;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
-using System.Windows;
 using CheapLoc;
 using Microsoft.Win32;
 using Serilog;
@@ -16,7 +15,7 @@ using XIVLauncher.Common.Game.Patch;
 using XIVLauncher.Common.Util;
 using XIVLauncher.Common.Windows;
 using XIVLauncher.PlatformAbstractions;
-using XIVLauncher.Windows;
+using XIVLauncher.Services;
 
 namespace XIVLauncher
 {
@@ -173,10 +172,10 @@ namespace XIVLauncher
         /// 
         /// This function works on best effort basis, and is slow.
         /// </summary>
-        /// <param name="parentWindow">Parent window.</param>
         /// <param name="messageGenerator">Function that returns the relevant message.</param>
+        /// <param name="dialogService">Optional dialog service override.</param>
         /// <returns>False if cancelled.</returns>
-        public static bool TryYellOnGameFilesBeingOpen(Window parentWindow, Func<int, string> messageGenerator)
+        public static bool TryYellOnGameFilesBeingOpen(Func<int, string> messageGenerator, IDialogService dialogService = null)
         {
             try
             {
@@ -189,8 +188,7 @@ namespace XIVLauncher
                     if (!programs.Any())
                         break;
 
-                    switch (CustomMessageBox
-                            .Builder
+                    switch (DialogBuilder
                             .NewFrom(messageGenerator(programs.Count))
                             .WithDescription(string.Join("\n",
                                 programs
@@ -207,21 +205,20 @@ namespace XIVLauncher
 
                                         return $"{x.AppName} ({x.UniqueProcess.dwProcessId}: {exeName}, \"{title}\")";
                                     })))
-                            .WithImage(MessageBoxImage.Information)
-                            .WithButtons(MessageBoxButton.YesNoCancel)
+                            .WithIcon(DialogIcon.Information)
+                            .WithButtons(DialogButtons.YesNoCancel)
                             .WithYesButtonText(Loc.Localize("Refresh", "_Refresh"))
                             .WithNoButtonText(Loc.Localize("Ignore", "_Ignore"))
-                            .WithDefaultResult(MessageBoxResult.Yes)
-                            .WithParentWindow(parentWindow)
-                            .Show())
+                            .WithDefaultResult(DialogResult.Yes)
+                            .Show(dialogService))
                     {
-                        case MessageBoxResult.Yes:
+                        case DialogResult.Yes:
                             break;
 
-                        case MessageBoxResult.No:
+                        case DialogResult.No:
                             return true;
 
-                        case MessageBoxResult.Cancel:
+                        case DialogResult.Cancel:
                             return false;
                     }
                 }

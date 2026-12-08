@@ -396,7 +396,7 @@ namespace XIVLauncher.Windows
                 });
 
                 await SetupHeadlines();
-                Troubleshooting.LogTroubleshooting(); ;
+                await Troubleshooting.LogTroubleshootingAsync().ConfigureAwait(false);
             });
 
 

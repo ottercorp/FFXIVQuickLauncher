@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using System.Text;
+using System.Threading.Tasks;
 using Newtonsoft.Json;
 using Serilog;
 using XIVLauncher.Common;
@@ -49,7 +50,7 @@ namespace XIVLauncher.Support
             }
         }
 
-        internal static string GetTroubleshootingJson()
+        internal static async Task<string> GetTroubleshootingJsonAsync()
         {
             var gamePath = App.Settings.GamePath;
 
@@ -63,7 +64,7 @@ namespace XIVLauncher.Support
                 }
                 else
                 {
-                    var result = IntegrityCheck.CompareIntegrityAsync(null, gamePath, true).Result;
+                    var result = await IntegrityCheck.CompareIntegrityAsync(null, gamePath, true).ConfigureAwait(false);
 
                     integrity = result.compareResult switch
                     {
@@ -126,11 +127,12 @@ namespace XIVLauncher.Support
         /// <summary>
         /// Log troubleshooting information in a parseable format to Serilog.
         /// </summary>
-        internal static void LogTroubleshooting()
+        internal static async Task LogTroubleshootingAsync()
         {
             try
             {
-                var encodedPayload = Convert.ToBase64String(Encoding.UTF8.GetBytes(GetTroubleshootingJson()));
+                var json = await GetTroubleshootingJsonAsync().ConfigureAwait(false);
+                var encodedPayload = Convert.ToBase64String(Encoding.UTF8.GetBytes(json));
                 Log.Information($"TROUBLESHXLTING:{encodedPayload}");
             }
             catch (Exception ex)

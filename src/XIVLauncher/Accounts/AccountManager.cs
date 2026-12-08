@@ -1,18 +1,16 @@
+#nullable enable
 using System;
 using System.Collections.ObjectModel;
 using System.IO;
 using System.Linq;
-using Newtonsoft.Json;
 using Serilog;
 using XIVLauncher.Common;
 using XIVLauncher.Settings;
 using SQLite;
-using System.Drawing;
 using XIVLauncher.Accounts.Cred;
 using XIVLauncher.Accounts.Cred.CredProviders;
 using System.Threading.Tasks;
-using System.Windows;
-using XIVLauncher.Windows;
+using XIVLauncher.Services;
 namespace XIVLauncher.Accounts
 {
     public class AccountManager
@@ -33,22 +31,37 @@ namespace XIVLauncher.Accounts
         }
 
         private readonly ILauncherSettingsV3 _setting;
+        private readonly IDialogService? _dialogService;
+        private IDialogService DialogService => _dialogService ?? AppServices.Dialog;
 
         private readonly CredData CredData;
         private CredType? CurrentCredType;
         public ICredProvider CredProvider { get; private set; }
 
-        public AccountManager(ILauncherSettingsV3 setting)
+        public AccountManager(ILauncherSettingsV3 setting, IDialogService? dialogService = null)
         {
             Load();
 
             _setting = setting;
+            _dialogService = dialogService;
 
             var credPath = Path.Combine(Paths.RoamingPath, "cred.json");
             this.CredData = new CredData("XIVLauncherCN", credPath);
 
             Accounts.CollectionChanged += Accounts_CollectionChanged;
-            ChangeCredType(setting.CredType.GetValueOrDefault(CredType.WindowsCredManager));
+            _ = InitializeCredTypeAsync(setting.CredType.GetValueOrDefault(CredType.WindowsCredManager));
+        }
+
+        private async Task InitializeCredTypeAsync(CredType type)
+        {
+            try
+            {
+                await ChangeCredTypeAsync(type).ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                Log.Error(ex, "Failed to initialize credential type {CredType}", type);
+            }
         }
 
         public async Task<string> Encrypt(string text)
@@ -67,9 +80,9 @@ namespace XIVLauncher.Accounts
             catch (Exception ex)
             {
                 Log.Error(ex, "Failed to encrypt text");
-                CustomMessageBox.Show(
-                ex.ToString(),
-                    "XIVLauncher Error", MessageBoxButton.OK, MessageBoxImage.Error);
+                DialogService.Show(
+                    ex.ToString(),
+                    "XIVLauncher Error", DialogButtons.OK, DialogIcon.Error);
             }
             return null;
         }
@@ -90,17 +103,17 @@ namespace XIVLauncher.Accounts
             catch (Exception ex)
             {
                 Log.Error(ex, "Failed to encrypt text");
-                CustomMessageBox.Show(
-                ex.ToString(),
-                    "XIVLauncher Error", MessageBoxButton.OK, MessageBoxImage.Error);
+                DialogService.Show(
+                    ex.ToString(),
+                    "XIVLauncher Error", DialogButtons.OK, DialogIcon.Error);
             }
             return null;
         }
 
 
-        public async void ChangeCredType(CredType? type)
+        public async Task ChangeCredTypeAsync(CredType? type)
         {
-            if (type == this.CurrentCredType)
+            if (type == null || type == this.CurrentCredType)
                 return;
             var oldCred = this.CredProvider;
             var newCred = GetCredProvider(type.Value);

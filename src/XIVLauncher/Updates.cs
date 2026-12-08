@@ -4,13 +4,12 @@ using System.Net;
 using System.Net.Http;
 using System.Text.Json.Serialization;
 using System.Threading.Tasks;
-using System.Windows;
 using CheapLoc;
 using Newtonsoft.Json;
 using Serilog;
 using Velopack;
 using XIVLauncher.Common.Util;
-using XIVLauncher.Windows;
+using XIVLauncher.Services;
 
 #nullable enable
 
@@ -203,7 +202,11 @@ namespace XIVLauncher
             return UpdateLease != null && UpdateLease.Flags.HasFlag(flag);
         }
 
-        public async Task Run(bool downloadPrerelease, ChangelogWindow? changelogWindow)
+        public async Task Run(
+            bool downloadPrerelease,
+            IChangelogPresenter? changelogPresenter = null,
+            IDialogService? dialogService = null,
+            IAppLifetime? appLifetime = null)
         {
 #if RELEASENOUPDATE
             OnUpdateCheckFinished?.Invoke(true);
@@ -211,6 +214,10 @@ namespace XIVLauncher
 #endif
             // GitHub requires TLS 1.2, we need to hardcode this for Windows 7
             ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;
+
+            var presenter = changelogPresenter ?? AppServices.Changelog;
+            var dialog = dialogService ?? AppServices.Dialog;
+            var lifetime = appLifetime ?? AppServices.Lifetime;
 
             try
             {
@@ -228,32 +235,19 @@ namespace XIVLauncher
                     // download new version
                     await mgr.DownloadUpdatesAsync(newRelease);
 
-                    if (changelogWindow == null)
-                    {
-                        Log.Error("changelogWindow was null");
-                        mgr.ApplyUpdatesAndRestart(newRelease);
-                        return;
-                    }
-
                     try
                     {
-                        changelogWindow.Dispatcher.Invoke(() =>
-                        {
-                            changelogWindow.UpdateVersion(newRelease.TargetFullRelease.Version.ToString());
-                            changelogWindow.ChangeLogText.Text = changelog;
-                            changelogWindow.Show();
-                            changelogWindow.Closed += (_, _) =>
-                            {
-                                // install new version and restart app
-                                mgr.ApplyUpdatesAndRestart(newRelease);
-                            };
-                        });
+                        presenter.ShowUpdateNotice(
+                            newRelease.TargetFullRelease.Version.ToString(),
+                            changelog,
+                            () => mgr.ApplyUpdatesAndRestart(newRelease));
 
                         OnUpdateCheckFinished?.Invoke(false);
                     }
                     catch (Exception ex)
                     {
                         Log.Error(ex, "Could not show changelog window");
+                        mgr.ApplyUpdatesAndRestart(newRelease);
                     }
                 }
                 else
@@ -378,22 +372,22 @@ namespace XIVLauncher
 
                 if (ex is HttpRequestException httpRequestException && httpRequestException.StatusCode.HasValue && (int)httpRequestException.StatusCode is 403 or 444 or 522)
                 {
-                    {
-                        CustomMessageBox.Show("错误: " + $"服务器返回了错误代码 {httpRequestException.StatusCode}.\n你的IP可能被WAF封禁, 请前往频道进行上报." + Environment.NewLine + Loc.Localize("updatefailureerror", "XIVLauncher failed to check for updates. This may be caused by internet connectivity issues. Wait a few minutes and try again.\nDisable your VPN, if you have one. You may also have to exclude XIVLauncher from your antivirus.\nIf this continues to fail after several minutes, please check out the FAQ."),
-                                              "XIVLauncherCN",
-                                              MessageBoxButton.OK,
-                                              MessageBoxImage.Error, showOfficialLauncher: true);
-                    }
+                    dialog.Show("错误: " + $"服务器返回了错误代码 {httpRequestException.StatusCode}.\n你的IP可能被WAF封禁, 请前往频道进行上报." + Environment.NewLine + Loc.Localize("updatefailureerror", "XIVLauncher failed to check for updates. This may be caused by internet connectivity issues. Wait a few minutes and try again.\nDisable your VPN, if you have one. You may also have to exclude XIVLauncher from your antivirus.\nIf this continues to fail after several minutes, please check out the FAQ."),
+                                "XIVLauncherCN",
+                                DialogButtons.OK,
+                                DialogIcon.Error,
+                                showOfficialLauncher: true);
                 }
                 else
                 {
-                    CustomMessageBox.Show("错误: " + ex.Message + Environment.NewLine + Loc.Localize("updatefailureerror", "XIVLauncher failed to check for updates. This may be caused by internet connectivity issues. Wait a few minutes and try again.\nDisable your VPN, if you have one. You may also have to exclude XIVLauncher from your antivirus.\nIf this continues to fail after several minutes, please check out the FAQ."),
-                                          "XIVLauncherCN",
-                                          MessageBoxButton.OK,
-                                          MessageBoxImage.Error, showOfficialLauncher: true);
+                    dialog.Show("错误: " + ex.Message + Environment.NewLine + Loc.Localize("updatefailureerror", "XIVLauncher failed to check for updates. This may be caused by internet connectivity issues. Wait a few minutes and try again.\nDisable your VPN, if you have one. You may also have to exclude XIVLauncher from your antivirus.\nIf this continues to fail after several minutes, please check out the FAQ."),
+                                "XIVLauncherCN",
+                                DialogButtons.OK,
+                                DialogIcon.Error,
+                                showOfficialLauncher: true);
                 }
 
-                Environment.Exit(1);
+                lifetime.Exit(1);
             }
 
             // Reset security protocol after updating

@@ -1,23 +1,22 @@
-using System.Diagnostics;
-using System.Windows;
+using XIVLauncher.Services;
 
 namespace XIVLauncher.Support
 {
     public static class SupportLinks
     {
-        public static void OpenDiscord(object sender, RoutedEventArgs e)
+        public static void OpenDiscord()
         {
-            Process.Start(new ProcessStartInfo("https://discord.gg/QSDmvXG") { UseShellExecute = true });
+            AppServices.Shell.OpenUrl("https://discord.gg/QSDmvXG");
         }
 
-        public static void OpenFaq(object sender, RoutedEventArgs e)
+        public static void OpenFaq()
         {
-            Process.Start(new ProcessStartInfo("https://ottercorp.github.io/faq") { UseShellExecute = true });
+            AppServices.Shell.OpenUrl("https://ottercorp.github.io/faq");
         }
 
-        public static void OpenQQChannel(object sender, RoutedEventArgs e)
+        public static void OpenQQChannel()
         {
-            Process.Start(new ProcessStartInfo("https://qun.qq.com/qqweb/qunpro/share?inviteCode=CZtWN") { UseShellExecute = true });
+            AppServices.Shell.OpenUrl("https://qun.qq.com/qqweb/qunpro/share?inviteCode=CZtWN");
         }
     }
 }

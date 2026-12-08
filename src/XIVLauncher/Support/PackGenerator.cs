@@ -1,22 +1,23 @@
 using System;
-using System.Diagnostics;
 using System.IO;
 using System.IO.Compression;
 using System.Text;
-using System.Windows;
+using System.Threading.Tasks;
 using XIVLauncher.Common;
+using XIVLauncher.Services;
 using ZipArchive = System.IO.Compression.ZipArchive;
 
 namespace XIVLauncher.Support
 {
     public static class PackGenerator
     {
-        public static string SavePack()
+        public static async Task<string> SavePackAsync()
         {
             var outFile = new FileInfo(Path.Combine(Paths.RoamingPath, $"trouble-{DateTime.Now:yyyyMMddhhmmss}.tspack"));
+            var troubleshootingJson = await Troubleshooting.GetTroubleshootingJsonAsync().ConfigureAwait(false);
             using var archive = ZipFile.Open(outFile.FullName, ZipArchiveMode.Create);
 
-            var troubleBytes = Encoding.UTF8.GetBytes(Troubleshooting.GetTroubleshootingJson());
+            var troubleBytes = Encoding.UTF8.GetBytes(troubleshootingJson);
             var troubleEntry = archive.CreateEntry("trouble.json").Open();
             troubleEntry.Write(troubleBytes, 0, troubleBytes.Length);
             troubleEntry.Close();
@@ -52,13 +53,12 @@ namespace XIVLauncher.Support
             }
         }
 
-        public static void PackAndShowMessage()
+        public static async Task PackAndShowMessageAsync(IDialogService dialogService = null, IShellService shellService = null)
         {
-            var packFullName = SavePack();
-            // Use "explorer.exe" to open the folder and select the file
-            Process.Start("explorer.exe", $"/select,\"{Path.GetFullPath(packFullName)}\"");
+            var packFullName = await SavePackAsync().ConfigureAwait(false);
+            (shellService ?? AppServices.Shell).RevealFile(Path.GetFullPath(packFullName));
             var message = $"日志文件已打包: {packFullName}";
-            MessageBox.Show(message, "Troubleshooting", MessageBoxButton.OK, MessageBoxImage.Information);
+            (dialogService ?? AppServices.Dialog).Show(message, "Troubleshooting", DialogButtons.OK, DialogIcon.Information, showHelpLinks: false, showDiscordLink: false);
         }
     }
 }

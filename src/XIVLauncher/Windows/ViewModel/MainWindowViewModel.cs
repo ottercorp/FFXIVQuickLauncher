@@ -408,7 +408,7 @@ namespace XIVLauncher.Windows.ViewModel
         public const string PresudoPassword = "********假的密码********";
         private async Task Login(LoginType loginType, string username, string inputPassword, bool doingAutoLogin, bool readWeGameInfo, AfterLoginAction action)
         {
-            ProblemCheck.RunCheck(_window);
+            ProblemCheck.RunCheck();
 
             var bootRes = await HandleBootCheck().ConfigureAwait(false);
 
@@ -1547,7 +1547,7 @@ namespace XIVLauncher.Windows.ViewModel
 
                 Log.Information("STARTING REPAIR");
 
-                if (!AppUtil.TryYellOnGameFilesBeingOpen(_window, n => n switch
+                if (!AppUtil.TryYellOnGameFilesBeingOpen(n => n switch
                     {
                         1 => Loc.Localize("GameRepairProcessExitRequired1",
                             "Close the following application to repair the game."),
@@ -1812,7 +1812,7 @@ namespace XIVLauncher.Windows.ViewModel
             }
             IsLoadingDialogOpen = true;
             LoadingDialogMessage = "注入灵魂中...";
-            Task.Run(() =>
+            Task.Run(async () =>
             {
                 try
                 {
@@ -1846,7 +1846,7 @@ namespace XIVLauncher.Windows.ViewModel
                     }
                     else
                     {
-                        if (InjectGame(gamePid.Value))
+                        if (await InjectGame(gamePid.Value).ConfigureAwait(false))
                         {
                             SelectedProcess.HasInjected = true;
                             var dialog = CustomMessageBox.Builder
@@ -1874,7 +1874,7 @@ namespace XIVLauncher.Windows.ViewModel
                 Activate();
             });
         }
-        public bool InjectGame(int gamePid, bool noThird = false, bool noPlugins = false)
+        public async Task<bool> InjectGame(int gamePid, bool noThird = false, bool noPlugins = false)
         {
             var gameExePath = Process.GetProcessById(gamePid).MainModule?.FileName;
             var gameExeFolder = Path.GetDirectoryName(gameExePath);
@@ -1903,7 +1903,7 @@ namespace XIVLauncher.Windows.ViewModel
                 false,
                 noPlugins,
                 noThird,
-                Troubleshooting.GetTroubleshootingJson());
+                await Troubleshooting.GetTroubleshootingJsonAsync().ConfigureAwait(false));
 
             var dalamudOk = false;
 
@@ -1958,7 +1958,7 @@ namespace XIVLauncher.Windows.ViewModel
                                 .Show();
             }
 
-            Troubleshooting.LogTroubleshooting();
+            await Troubleshooting.LogTroubleshootingAsync().ConfigureAwait(false);
             if (!dalamudOk)
             {
                 CustomMessageBox.Show($"Dalamud尚未下载完成", "注入失败", MessageBoxButton.OK, MessageBoxImage.Error);
@@ -1982,7 +1982,7 @@ namespace XIVLauncher.Windows.ViewModel
                 false,
                 noPlugins,
                 noThird,
-                Troubleshooting.GetTroubleshootingJson());
+                await Troubleshooting.GetTroubleshootingJsonAsync().ConfigureAwait(false));
 
             var dalamudOk = false;
 
@@ -2072,7 +2072,7 @@ namespace XIVLauncher.Windows.ViewModel
             //     App.Settings.EncryptArguments.GetValueOrDefault(false),
             //     App.Settings.DpiAwareness.GetValueOrDefault(DpiAwareness.Unaware));
 
-            Troubleshooting.LogTroubleshooting();
+            await Troubleshooting.LogTroubleshootingAsync().ConfigureAwait(false);
 
             if (launched is not Process gameProcess)
             {
@@ -2269,7 +2269,7 @@ namespace XIVLauncher.Windows.ViewModel
                 }
             }
 
-            if (!AppUtil.TryYellOnGameFilesBeingOpen(_window, n => n switch
+            if (!AppUtil.TryYellOnGameFilesBeingOpen(n => n switch
                 {
                     1 => Loc.Localize("GameUpdateExitRequired1",
                         "Close the following application to patch the game."),

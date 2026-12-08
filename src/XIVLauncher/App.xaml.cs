@@ -462,18 +462,7 @@ namespace XIVLauncher
                     var updateMgr = new Updates();
                     updateMgr.OnUpdateCheckFinished += OnUpdateCheckFinished;
 
-                    ChangelogWindow changelogWindow = null;
-
-                    try
-                    {
-                        changelogWindow = new ChangelogWindow(EnvironmentSettings.IsPreRelease);
-                    }
-                    catch (Exception ex)
-                    {
-                        Log.Error(ex, "Could not load changelog window");
-                    }
-
-                    Task.Run(() => updateMgr.Run(EnvironmentSettings.IsPreRelease, changelogWindow));
+                    Task.Run(() => updateMgr.Run(EnvironmentSettings.IsPreRelease, AppServices.Changelog));
                 }
                 catch (Exception ex)
                 {

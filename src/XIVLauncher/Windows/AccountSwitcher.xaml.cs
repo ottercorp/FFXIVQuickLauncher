@@ -51,12 +51,12 @@ namespace XIVLauncher.Windows
                     Account = accountManagerAccount
                 };
 
-                Task.Run(() =>
+                Task.Run(async () =>
                 {
                     if (string.IsNullOrEmpty(accountManagerAccount.ThumbnailUrl))
                         accountManagerAccount.ThumbnailUrl = accountManagerAccount.FindCharacterThumb();
 
-                    entry.UpdateProfileImage();
+                    await entry.UpdateProfileImageAsync().ConfigureAwait(false);
                 });
 
                 accountEntries.Add(entry);
@@ -161,14 +161,16 @@ namespace XIVLauncher.Windows
 
             var thumbnailPath = System.Reflection.Assembly.GetEntryAssembly().Location;
 
-            if (!string.IsNullOrEmpty(selectedEntry.Account.ThumbnailUrl))
+            if (!string.IsNullOrEmpty(selectedEntry.Account.ThumbnailUrl) && selectedEntry.ProfileImageBytes is { Length: > 0 } profileBytes)
             {
                 var thumbnailDirectory = Path.Combine(Paths.RoamingPath, "profileIcons");
                 Directory.CreateDirectory(thumbnailDirectory);
 
                 thumbnailPath = Path.Combine(thumbnailDirectory, $"{selectedEntry.Account.Id}.ico");
 
-                SaveAsIcon(BitmapImage2Bitmap((BitmapImage) selectedEntry.ProfileImage), thumbnailPath);
+                using var ms = new MemoryStream(profileBytes);
+                using var bitmap = new Bitmap(ms);
+                SaveAsIcon(bitmap, thumbnailPath);
             }
 
             var shDesktop = (object)"Desktop";
