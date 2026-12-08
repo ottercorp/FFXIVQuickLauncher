@@ -16,12 +16,13 @@
             <StackPanel Orientation="Horizontal">
                 <CheckBox x:Name="UidCacheCheckBox"
                           Visibility="Hidden"
+                          IsChecked="{Binding UniqueIdCacheEnabled, Mode=TwoWay}"
                           Content="{Binding EnabledUidCacheLoc}"
                           HorizontalAlignment="Left" Margin="0,0,0,0" Foreground="DarkGray" />
                 <Button Style="{DynamicResource MaterialDesignFlatButton}"
                         Visibility="Collapsed"
                         HorizontalAlignment="Left"
-                        Click="ResetCacheButton_OnClick" Margin="0 0 0 0">
+                        Command="{Binding ResetCacheCommand}" Margin="0 0 0 0">
                     <Button.ToolTip>
                         <TextBlock Text="{Binding ResetUidCacheTipLoc}" />
                     </Button.ToolTip>
@@ -34,24 +35,29 @@
                 </Button>
             </StackPanel>
             <CheckBox x:Name="ExitLauncherAfterGameExitCheckbox"
+                      IsChecked="{Binding ExitLauncherAfterGameExit, Mode=TwoWay}"
                       Content="{Binding ExitLauncherAfterGameExitLoc}"
                       HorizontalAlignment="Left" Margin="0,0,0,7" Foreground="DarkGray" />
             <CheckBox x:Name="TreatNonZeroExitCodeAsFailureCheckbox"
+                      IsChecked="{Binding TreatNonZeroExitCodeAsFailure, Mode=TwoWay}"
                       Content="{Binding TreatNonZeroExitCodeAsFailureLoc}"
                       HorizontalAlignment="Left" Margin="0,0,0,7" Foreground="DarkGray" />
             <CheckBox x:Name="ForceNorthAmericaCheckbox"
                       Visibility="Collapsed"
+                      IsChecked="{Binding ForceNorthAmerica, Mode=TwoWay}"
                       Content="{Binding ForceNorthAmericaLoc}"
                       HorizontalAlignment="Left" Margin="0,0,0,7" Foreground="DarkGray" />
             <CheckBox x:Name="EnableBeta"
+                      IsChecked="{Binding EnableBeta, Mode=TwoWay}"
                       Content="接收Beta版更新"
                       HorizontalAlignment="Left" Margin="0,0,0,7" Foreground="DarkGray" />
             <CheckBox x:Name="EnableVerboseLog"
+                      IsChecked="{Binding EnableVerboseLog, Mode=TwoWay}"
                       Content="将Log等级调整为Verbose"
                       HorizontalAlignment="Left" Margin="0,0,0,7" Foreground="DarkGray" />
         </StackPanel>
         
         <Button Content="{Binding CloseLoc}" Width="79" VerticalAlignment="Bottom"
-                HorizontalAlignment="Right" Margin="0,0,10,10" Click="CloseButton_OnClick" />
+                HorizontalAlignment="Right" Margin="0,0,10,10" Command="{Binding SaveCommand}" />
     </Grid>
 </Window>

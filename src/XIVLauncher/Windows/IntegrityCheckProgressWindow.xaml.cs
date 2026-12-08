@@ -6,15 +6,18 @@ using XIVLauncher.Windows.ViewModel;
 namespace XIVLauncher.Windows
 {
     /// <summary>
-    ///     Interaction logic for FirstTimeSetup.xaml
+    ///     Interaction logic for IntegrityCheckProgressWindow.xaml
     /// </summary>
     public partial class IntegrityCheckProgressWindow : Window
     {
+        private readonly IntegrityCheckProgressWindowViewModel _viewModel;
+
         public IntegrityCheckProgressWindow()
         {
             InitializeComponent();
 
-            this.DataContext = new IntegrityCheckProgressWindowViewModel();
+            _viewModel = new IntegrityCheckProgressWindowViewModel();
+            DataContext = _viewModel;
 
             MouseMove += IntegrityCheckProgressWindow_OnMouseMove;
         }
@@ -27,7 +30,7 @@ namespace XIVLauncher.Windows
 
         public void UpdateProgress(IntegrityCheck.IntegrityCheckProgress progress)
         {
-            InfoTextBlock.Text = $"{progress.CurrentFile}";
+            _viewModel.UpdateProgress(progress);
         }
     }
 }
