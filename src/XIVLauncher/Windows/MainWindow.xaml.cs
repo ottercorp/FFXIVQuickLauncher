@@ -335,7 +335,7 @@ namespace XIVLauncher.Windows
                 Log.Information("Engaging Autologin...");
                 if (savedAccount.AccountType == XivAccountType.WeGameSid)
                 {
-                    Model.TryLogin(
+                    _ = Model.TryLoginAsync(
                         LoginType.WeGameSid,
                         savedAccount.LoginAccount,
                         savedAccount.TestSID,
@@ -347,8 +347,8 @@ namespace XIVLauncher.Windows
                 else if (savedAccount.AccountType == XivAccountType.WeGame)
                 {
                     // WeGameToken 不能复用 AutoLoginSessionKey, 必须重新走 LoginByWeGameToken。
-                    // 传空密码, 让 TryLogin 内部从 savedAccount.Password 解出 token。
-                    Model.TryLogin(
+                    // 传空密码, 让 TryLoginAsync 内部从 savedAccount.Password 解出 token。
+                    _ = Model.TryLoginAsync(
                         LoginType.WeGameToken,
                         savedAccount.LoginAccount,
                         null,
@@ -359,7 +359,7 @@ namespace XIVLauncher.Windows
                 }
                 else
                 {
-                    Model.TryLogin(
+                    _ = Model.TryLoginAsync(
                         LoginType.AutoLoginSession,
                         savedAccount.LoginAccount,
                         savedAccount.AutoLoginSessionKey,
