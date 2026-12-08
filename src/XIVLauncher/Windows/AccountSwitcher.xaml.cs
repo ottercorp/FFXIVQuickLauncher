@@ -194,22 +194,6 @@ namespace XIVLauncher.Windows
             RefreshEntries();
         }
 
-        private void SetProfilePicture_OnClick(object sender, RoutedEventArgs e)
-        {
-            if (!(AccountListView.SelectedItem is AccountSwitcherEntry selectedEntry))
-                return;
-
-            var inputDialog = new ProfilePictureInputWindow(selectedEntry.Account);
-            inputDialog.ShowDialog();
-
-            var account = _accountManager.Accounts.First(a => a.Id == selectedEntry.Account.Id);
-            account.ChosenCharacterName = inputDialog.ResultName;
-            account.ChosenCharacterWorld = inputDialog.ResultWorld;
-            _accountManager.Save();
-
-            RefreshEntries();
-        }
-
         private void DontSavePassword_OnChecked(object sender, RoutedEventArgs e)
         {
             if (!(AccountListView.SelectedItem is AccountSwitcherEntry selectedEntry))

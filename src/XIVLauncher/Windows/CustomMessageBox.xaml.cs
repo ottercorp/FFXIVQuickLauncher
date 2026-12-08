@@ -454,17 +454,6 @@ namespace XIVLauncher.Windows
                 return res._result;
             }
 
-            public MessageBoxResult ShowInNewThread()
-            {
-                MessageBoxResult? res = null;
-                var newWindowThread = new Thread(() => res = ShowAssumingDispatcherThread());
-                newWindowThread.SetApartmentState(ApartmentState.STA);
-                newWindowThread.IsBackground = true;
-                newWindowThread.Start();
-                newWindowThread.Join();
-                return res.GetValueOrDefault(CancelResult);
-            }
-
             public MessageBoxResult Show()
             {
                 MessageBoxResult result;

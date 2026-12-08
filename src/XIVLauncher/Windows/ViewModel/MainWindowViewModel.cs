@@ -1,4 +1,3 @@
-using Castle.Core.Internal;
 using CheapLoc;
 using FfxivArgLauncher;
 using Serilog;
@@ -457,7 +456,7 @@ namespace XIVLauncher.Windows.ViewModel
                 switch (loginType)
                 {
                     case LoginType.SdoStatic:
-                        if (!inputPassword.IsNullOrEmpty())
+                        if (!string.IsNullOrEmpty(inputPassword))
                         {
                             serect = inputPassword;
                         }
@@ -521,13 +520,13 @@ namespace XIVLauncher.Windows.ViewModel
                             serect = await AccountManager.Decrypt(savedAccount.TestSID);
                         }
 
-                        readWeGameInfo = username.IsNullOrEmpty() || serect.IsNullOrEmpty();
+                        readWeGameInfo = string.IsNullOrEmpty(username) || string.IsNullOrEmpty(serect);
 
                         if (readWeGameInfo)
                         {
                             var loginData = await ReadWegameInfo(username, Area.Areaid);
                             if (loginData == null) { return; }
-                            if (loginData.SndaID.IsNullOrEmpty() || loginData.SessionId.IsNullOrEmpty())
+                            if (string.IsNullOrEmpty(loginData.SndaID) || string.IsNullOrEmpty(loginData.SessionId))
                             {
                                 throw new Exception("获取WeGame登录信息失败");
                             }
@@ -633,7 +632,7 @@ namespace XIVLauncher.Windows.ViewModel
                             //nSessionId = await AccountManager.CredProvider.Decrypt(savedAccount.NSessionId);
                             finalLoginType = LoginType.AutoLoginSession;
                         }
-                        if (serect.IsNullOrEmpty())
+                        if (string.IsNullOrEmpty(serect))
                         {
                             finalLoginType = LoginType.SdoSlide;
                         }
@@ -1104,7 +1103,6 @@ namespace XIVLauncher.Windows.ViewModel
                 {
                     disableAutoLogin = true;
                     LoginMessage = "";
-                    QRDialog.CloseQRWindow(_window);
                     if (string.IsNullOrWhiteSpace(oauthLoginException.OauthErrorMessage))
                     {
                         msgbox.WithText(Loc.Localize("LoginGenericError",
@@ -1286,7 +1284,7 @@ namespace XIVLauncher.Windows.ViewModel
 
                 try
                 {
-                    if (loginResult.OauthLogin.SessionId.IsNullOrEmpty() || loginResult.OauthLogin.SndaId.IsNullOrEmpty())
+                    if (string.IsNullOrEmpty(loginResult.OauthLogin.SessionId) || string.IsNullOrEmpty(loginResult.OauthLogin.SndaId))
                     {
                         Log.Error($"SID或SNDAID为空，取消登录");
                         CustomMessageBox.Show("SID或SNDAID为空", "Error", MessageBoxButton.OK, MessageBoxImage.Error, showOfficialLauncher: true, parentWindow: _window);

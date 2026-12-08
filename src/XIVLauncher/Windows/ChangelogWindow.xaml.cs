@@ -92,26 +92,6 @@ namespace XIVLauncher.Windows
             // LoadChangelog();
         }
 
-        private void LoadChangelog()
-        {
-            var _ = Task.Run(async () =>
-            {
-                try
-                {
-                    using var client = new HttpClient();
-                    client.DefaultRequestHeaders.Add("User-Agent", PlatformHelpers.GetVersion());
-                    var response = JsonConvert.DeserializeObject<ReleaseMeta>(await client.GetStringAsync(META_URL));
-
-                    Dispatcher.Invoke(() => this.ChangeLogText.Text = _prerelease ? response.PrereleaseVersion.Changelog : response.ReleaseVersion.Changelog);
-                }
-                catch (Exception ex)
-                {
-                    Log.Error(ex, "Could not get changelog");
-                    Dispatcher.Invoke(() => this.ChangeLogText.Text = Model.ChangelogLoadingErrorLoc);
-                }
-            });
-        }
-
         private void EmailButton_OnClick(object sender, RoutedEventArgs e)
         {
             // Try getting the Windows 10 "build", e.g. 1909

@@ -5,7 +5,6 @@ using System;
 using System.ComponentModel;
 using System.Net;
 using System.Threading.Tasks;
-using Castle.Core.Internal;
 using Newtonsoft.Json.Linq;
 using SQLite;
 using System.Security.Cryptography;

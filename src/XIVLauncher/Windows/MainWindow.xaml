@@ -310,7 +310,6 @@
                                                 Margin="0,8,0,0"
                                                 VerticalAlignment="Top"
                                                 x:Name="FastLoginCheckBox"
-                                                Click="FastLoginCheckBox_OnClick"
                                                 ToolTip="缓存登录信息,类PC叨鱼快速登录"
                                                 IsChecked="{Binding IsFastLogin}" />
 

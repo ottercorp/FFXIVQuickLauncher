@@ -12,7 +12,6 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
-using Castle.Core.Internal;
 using CheapLoc;
 using MaterialDesignThemes.Wpf;
 using Serilog;
@@ -50,8 +49,6 @@ namespace XIVLauncher.Windows
         }
 
         private ObservableCollection<BannerDotInfo> _bannerDotList;
-
-        private Timer _maintenanceQueueTimer;
 
         private AccountManager _accountManager;
 
@@ -479,91 +476,8 @@ namespace XIVLauncher.Windows
             else Process.Start(new ProcessStartInfo("https://is.xivup.com/") { UseShellExecute = true });
         }
 
-        private void QueueButton_OnClick(object sender, RoutedEventArgs e)
-        {
-            if (_maintenanceQueueTimer == null)
-                SetupMaintenanceQueueTimer();
-
-            Model.LoadingDialogCancelButtonVisibility = Visibility.Visible;
-            Model.LoadingDialogMessage = Model.WaitingForMaintenanceLoc;
-            Model.IsLoadingDialogOpen = true;
-
-            _maintenanceQueueTimer.Start();
-
-            // Manually fire the first event, avoid waiting the first timer interval
-            Task.Run(() =>
-            {
-                OnMaintenanceQueueTimerEvent(null, null);
-            });
-        }
-
-        private void SetupMaintenanceQueueTimer()
-        {
-            // This is a good indicator that we should clear the UID cache
-            App.UniqueIdCache.Reset();
-
-            _maintenanceQueueTimer = new Timer
-            {
-                Interval = 20000
-            };
-
-            _maintenanceQueueTimer.Elapsed += OnMaintenanceQueueTimerEvent;
-        }
-
-        private async void OnMaintenanceQueueTimerEvent(Object source, System.Timers.ElapsedEventArgs e)
-        {
-            var bootPatches = await _launcher.CheckBootVersion(App.Settings.GamePath);
-
-            var gateStatus = false;
-
-            try
-            {
-                //gateStatus = Task.Run(() => _launcher.GetGateStatus(App.Settings.Language.GetValueOrDefault(ClientLanguage.English))).Result.Status;
-            }
-            catch
-            {
-                // ignored
-            }
-
-            var hasBootPatch = bootPatches.Length > 0;
-            if (gateStatus || hasBootPatch)
-            {
-                if (hasBootPatch)
-                {
-                    CustomMessageBox.Show(Loc.Localize("MaintenanceQueueBootPatch",
-                        "A patch for the official launcher was detected.\nThis usually means that there is a patch for the game as well.\n\nYou will now be logged in."), "XIVLauncherCN", parentWindow: this);
-                }
-
-                Dispatcher.Invoke(() =>
-                {
-                    QuitMaintenanceQueueButton_OnClick(null, null);
-
-                    Model.TryLogin(Model.GuiLoginType.LoginType, Model.Username, LoginPassword.Password, Model.IsFastLogin, Model.IsReadWegameInfo, MainWindowViewModel.AfterLoginAction.Start);
-                });
-
-                Console.Beep(523, 150);
-                Thread.Sleep(25);
-                Console.Beep(523, 150);
-                Thread.Sleep(25);
-                Console.Beep(523, 150);
-                Thread.Sleep(25);
-                Console.Beep(523, 300);
-                Thread.Sleep(150);
-                Console.Beep(415, 300);
-                Thread.Sleep(150);
-                Console.Beep(466, 300);
-                Thread.Sleep(150);
-                Console.Beep(523, 300);
-                Thread.Sleep(25);
-                Console.Beep(466, 150);
-                Thread.Sleep(25);
-                Console.Beep(523, 900);
-            }
-        }
-
         private void QuitMaintenanceQueueButton_OnClick(object sender, RoutedEventArgs e)
         {
-            //_maintenanceQueueTimer.Stop();
             //Model.EnableInjector = false;
             Model.IsLoadingDialogOpen = false;
         }
@@ -790,18 +704,6 @@ namespace XIVLauncher.Windows
         {
             if (this.DataContext != null)
                 ((MainWindowViewModel)this.DataContext).Username = ((TextBox)sender).Text;
-        }
-
-        private void FastLoginCheckBox_OnClick(object sender, RoutedEventArgs e)
-        {
-            //if (Model.IsFastLogin)
-            //{
-            //    LoginPassword.Password = String.Empty;
-            //}
-            //else
-            //{
-            //    LoginPassword.Password = _accountManager.CurrentAccount?.Password;
-            //}
         }
 
         //private void InjectGame_OnClick(object sender, RoutedEventArgs e)

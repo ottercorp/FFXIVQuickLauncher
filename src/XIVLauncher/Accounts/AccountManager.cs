@@ -10,7 +10,6 @@ using SQLite;
 using System.Drawing;
 using XIVLauncher.Accounts.Cred;
 using XIVLauncher.Accounts.Cred.CredProviders;
-using Castle.Core.Internal;
 using System.Threading.Tasks;
 using System.Windows;
 using XIVLauncher.Windows;
@@ -199,7 +198,7 @@ namespace XIVLauncher.Accounts
 
         public void AddAccount(XivAccount account)
         {
-            if (account.UserName.IsNullOrEmpty() || account.Id.IsNullOrEmpty())
+            if (string.IsNullOrEmpty(account.UserName) || string.IsNullOrEmpty(account.Id))
             {
                 throw new Exception($"UserName:{account.UserName} Id:{account.Id} 不能为空");
             }
@@ -306,7 +305,7 @@ namespace XIVLauncher.Accounts
             Accounts ??= new ObservableCollection<XivAccount>(this.db.Table<XivAccount>());
 
             var invalidAccounts = Accounts
-                .Where(account => account.UserName.IsNullOrEmpty() || account.Id.IsNullOrEmpty())
+                .Where(account => string.IsNullOrEmpty(account.UserName) || string.IsNullOrEmpty(account.Id))
                 .ToList();
 
             foreach (var account in invalidAccounts)
