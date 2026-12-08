@@ -34,7 +34,6 @@
     <!-- Assets -->
     <ItemGroup>
         <Resource Include="Resources\*.*" />
-        <EmbeddedResource Include="Resources\Loc\xl\*.json" />
     </ItemGroup>
 
     <PropertyGroup>
@@ -101,6 +100,7 @@
 
     <ItemGroup>
         <ProjectReference Include="..\FfxivArgLauncher\FfxivArgLauncher.csproj" />
+        <ProjectReference Include="..\XIVLauncher.AppCore\XIVLauncher.AppCore.csproj" />
         <ProjectReference Include="..\XIVLauncher.ArgReader\XIVLauncher.ArgReader.csproj" />
         <ProjectReference Include="..\XIVLauncher.Common.Windows\XIVLauncher.Common.Windows.csproj" />
         <ProjectReference Include="..\XIVLauncher.Common\XIVLauncher.Common.csproj" />

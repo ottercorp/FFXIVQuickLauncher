@@ -6,7 +6,7 @@ using XIVLauncher.Common.Addon;
 
 namespace XIVLauncher.Settings.Parsers
 {
-    class AddonListParser : ITypeParser
+    public class AddonListParser : ITypeParser
     {
         public IEnumerable<Type> SupportedTypes => new[] { typeof(List<AddonEntry>) };
 

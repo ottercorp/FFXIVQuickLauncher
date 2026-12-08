@@ -91,7 +91,7 @@ namespace XIVLauncher.Windows
 
             try
             {
-                Model.SaveWindowPlacement(PreserveWindowPosition.SaveWindowPosition(this));
+                Model.SaveWindowPlacement(WpfWindowPosition.SaveWindowPosition(this));
             }
             catch (Exception ex)
             {
@@ -105,7 +105,7 @@ namespace XIVLauncher.Windows
 
             try
             {
-                PreserveWindowPosition.RestorePosition(this, Model?.GetSavedWindowPlacement());
+                WpfWindowPosition.RestorePosition(this, Model?.GetSavedWindowPlacement());
 
                 // Restore the size of the window to what we expect it to be
                 // There's no better way to do it that doesn't make me wanna off myself

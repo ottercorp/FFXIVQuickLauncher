@@ -52,7 +52,7 @@ namespace XIVLauncher.Support
 
         internal static async Task<string> GetTroubleshootingJsonAsync()
         {
-            var gamePath = App.Settings.GamePath;
+            var gamePath = LauncherAppState.Settings.GamePath;
 
             var integrity = TroubleshootingPayload.IndexIntegrityResult.Success;
 
@@ -96,16 +96,16 @@ namespace XIVLauncher.Support
             var payload = new TroubleshootingPayload
             {
                 When = DateTime.Now,
-                IsAutoLogin = App.Settings.AutologinEnabled,
-                IsUidCache = App.Settings.UniqueIdCacheEnabled,
-                DalamudEnabled = App.Settings.InGameAddonEnabled,
-                DalamudLoadMethod = App.Settings.InGameAddonLoadMethod.GetValueOrDefault(),
-                DalamudInjectionDelay = App.Settings.DalamudInjectionDelayMs,
-                EncryptArguments = App.Settings.EncryptArgumentsV2.GetValueOrDefault(true),
+                IsAutoLogin = LauncherAppState.Settings.AutologinEnabled,
+                IsUidCache = LauncherAppState.Settings.UniqueIdCacheEnabled,
+                DalamudEnabled = LauncherAppState.Settings.InGameAddonEnabled,
+                DalamudLoadMethod = LauncherAppState.Settings.InGameAddonLoadMethod.GetValueOrDefault(),
+                DalamudInjectionDelay = LauncherAppState.Settings.DalamudInjectionDelayMs,
+                EncryptArguments = LauncherAppState.Settings.EncryptArgumentsV2.GetValueOrDefault(true),
                 LauncherVersion = AppUtil.GetAssemblyVersion(),
                 LauncherHash = AppUtil.GetGitHash(),
                 Official = AppUtil.GetBuildOrigin() == "goatcorp/FFXIVQuickLauncher",
-                DpiAwareness = App.Settings.DpiAwareness.GetValueOrDefault(),
+                DpiAwareness = LauncherAppState.Settings.DpiAwareness.GetValueOrDefault(),
                 Platform = PlatformHelpers.GetPlatform(),
 
                 ObservedGameVersion = ffxivVer,

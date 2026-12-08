@@ -5,7 +5,7 @@
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:materialDesign="http://materialdesigninxaml.net/winfx/xaml/themes"
-    xmlns:viewModel="clr-namespace:XIVLauncher.Windows.ViewModel"
+    xmlns:viewModel="clr-namespace:XIVLauncher.Windows.ViewModel;assembly=XIVLauncher.AppCore"
     mc:Ignorable="d"
     d:DataContext="{d:DesignInstance viewModel:ChangeLogWindowViewModel}"
     Title="XIVLauncher Update" Height="Auto" MaxWidth="800" WindowStartupLocation="CenterScreen"

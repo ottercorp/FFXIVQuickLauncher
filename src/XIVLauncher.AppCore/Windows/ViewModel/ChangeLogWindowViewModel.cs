@@ -92,7 +92,7 @@ namespace XIVLauncher.Windows.ViewModel
 
             var os = HttpUtility.HtmlEncode($"{Environment.OSVersion} - {releaseId} ({Environment.Version})");
             var lang = HttpUtility.HtmlEncode(
-                (App.Settings?.LauncherLanguage.GetValueOrDefault(LauncherLanguage.English) ?? LauncherLanguage.English)
+                (LauncherAppState.Settings?.LauncherLanguage.GetValueOrDefault(LauncherLanguage.English) ?? LauncherLanguage.English)
                 .ToString());
             var wine = EnvironmentSettings.IsWine ? "Yes" : "No";
 

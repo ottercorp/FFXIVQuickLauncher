@@ -27,7 +27,13 @@ namespace XIVLauncher
         /// </summary>
         public static string GetGitHash()
         {
-            var asm = typeof(AppUtil).Assembly;
+            var entryAsm = Assembly.GetEntryAssembly();
+            var entryHash = entryAsm?.GetCustomAttributes<AssemblyMetadataAttribute>()
+                .FirstOrDefault(a => a.Key == "GitHash")?.Value;
+            if (!string.IsNullOrEmpty(entryHash))
+                return entryHash;
+
+            var asm = Assembly.GetExecutingAssembly();
             var attrs = asm.GetCustomAttributes<AssemblyMetadataAttribute>();
             return attrs.FirstOrDefault(a => a.Key == "GitHash")?.Value;
         }
@@ -38,21 +44,30 @@ namespace XIVLauncher
         /// </summary>
         public static string GetBuildOrigin()
         {
-            var asm = typeof(AppUtil).Assembly;
+            var entryAsm = Assembly.GetEntryAssembly();
+            var entryOrigin = entryAsm?.GetCustomAttributes<AssemblyMetadataAttribute>()
+                .FirstOrDefault(a => a.Key == "BuildOrigin")?.Value;
+            if (!string.IsNullOrEmpty(entryOrigin))
+                return entryOrigin;
+
+            var asm = Assembly.GetExecutingAssembly();
             var attrs = asm.GetCustomAttributes<AssemblyMetadataAttribute>();
             return attrs.FirstOrDefault(a => a.Key == "BuildOrigin")?.Value;
         }
 
         public static string GetAssemblyVersion()
         {
-            var assembly = Assembly.GetExecutingAssembly();
+            var assembly = Assembly.GetEntryAssembly() ?? Assembly.GetExecutingAssembly();
+            if (string.IsNullOrEmpty(assembly.Location))
+                return assembly.GetName().Version?.ToString() ?? string.Empty;
+
             var fvi = FileVersionInfo.GetVersionInfo(assembly.Location);
             return fvi.FileVersion;
         }
 
         public static string GetFromResources(string resourceName)
         {
-            var asm = typeof(AppUtil).Assembly;
+            var asm = typeof(LauncherAppState).Assembly;
             using var stream = asm.GetManifestResourceStream(resourceName);
             using var reader = new StreamReader(stream);
 

@@ -83,12 +83,31 @@ namespace XIVLauncher
             public bool InjectMode { get; set; }
         }
 
-        public const string REPO_URL = "https://github.com/ottercorp/FFXIVQuickLauncher";
+        public const string REPO_URL = LauncherAppState.REPO_URL;
 
-        public static ILauncherSettingsV3 Settings;
-        public static WindowsSteam Steam;
-        public static CommonUniqueIdCache UniqueIdCache;
-        public static AccountManager AccountManager;
+        public static ILauncherSettingsV3 Settings
+        {
+            get => LauncherAppState.Settings;
+            set => LauncherAppState.Settings = value;
+        }
+
+        public static WindowsSteam Steam
+        {
+            get => LauncherAppState.Steam;
+            set => LauncherAppState.Steam = value;
+        }
+
+        public static CommonUniqueIdCache UniqueIdCache
+        {
+            get => LauncherAppState.UniqueIdCache;
+            set => LauncherAppState.UniqueIdCache = value;
+        }
+
+        public static AccountManager AccountManager
+        {
+            get => LauncherAppState.AccountManager;
+            set => LauncherAppState.AccountManager = value;
+        }
 #if !XL_NOAUTOUPDATE
         private UpdateLoadingDialog _updateWindow;
 #endif
@@ -99,10 +118,25 @@ namespace XIVLauncher
         private MainWindow _mainWindow;
         private DalamudLoadingOverlay _dalamudOverlay;
 
-        public static bool GlobalIsDisableAutologin { get; private set; }
+        public static bool GlobalIsDisableAutologin
+        {
+            get => LauncherAppState.GlobalIsDisableAutologin;
+            private set => LauncherAppState.GlobalIsDisableAutologin = value;
+        }
+
         public static bool InjectMode { get; private set; }
-        public static byte[] GlobalSteamTicket { get; private set; }
-        public static DalamudUpdater DalamudUpdater { get; private set; }
+
+        public static byte[] GlobalSteamTicket
+        {
+            get => LauncherAppState.GlobalSteamTicket;
+            private set => LauncherAppState.GlobalSteamTicket = value;
+        }
+
+        public static DalamudUpdater DalamudUpdater
+        {
+            get => LauncherAppState.DalamudUpdater;
+            private set => LauncherAppState.DalamudUpdater = value;
+        }
 
         public App()
         {
@@ -365,7 +399,7 @@ namespace XIVLauncher
 
         private void App_OnStartup(object sender, StartupEventArgs e)
         {
-            AppServices.InitializeWpf();
+            WpfServiceRegistry.Initialize();
 
             // HW rendering commonly causes issues with material design, so we turn it off by default for now
             try

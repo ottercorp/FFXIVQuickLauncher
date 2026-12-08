@@ -113,8 +113,8 @@ namespace XIVLauncher.Windows.ViewModel
             LogoClickCommand = new AsyncRelayCommand(HandleLogoClickAsync);
         }
 
-        private ILauncherSettingsV3 Settings => _settingsOverride ?? App.Settings;
-        private AccountManager AccountManager => _accountManagerOverride ?? App.AccountManager;
+        private ILauncherSettingsV3 Settings => _settingsOverride ?? LauncherAppState.Settings;
+        private AccountManager AccountManager => _accountManagerOverride ?? LauncherAppState.AccountManager;
         private IDialogService DialogService => _dialogServiceOverride ?? AppServices.Dialog;
         private IWindowService WindowService => _windowServiceOverride ?? AppServices.Windows;
         private IShellService ShellService => _shellServiceOverride ?? AppServices.Shell;
@@ -243,7 +243,7 @@ namespace XIVLauncher.Windows.ViewModel
             get => _isFreeTrial;
             set
             {
-                if (SetProperty(ref _isFreeTrial, value) && !_isLoading && App.Steam?.AsyncStartTask != null)
+                if (SetProperty(ref _isFreeTrial, value) && !_isLoading && LauncherAppState.Steam?.AsyncStartTask != null)
                 {
                     DialogService.Show(
                         Loc.Localize("SteamFtToggleAutoStartWarning", "To apply this setting, XIVLauncher needs to restart.\nPlease reopen XIVLauncher."),
@@ -509,7 +509,7 @@ namespace XIVLauncher.Windows.ViewModel
                 DalamudSettings.SaveUpdateChannel(new DirectoryInfo(Paths.RoamingPath), selectedDalamudChannel, selectedDalamudStagingKey);
 
                 if (currentDalamudChannel != selectedDalamudChannel || currentDalamudStagingKey != selectedDalamudStagingKey)
-                    App.DalamudUpdater?.Run(Updates.HaveFeatureFlag(Updates.LeaseFeatureFlags.ForceProxyDalamudAndAssets));
+                    LauncherAppState.DalamudUpdater?.Run(Updates.HaveFeatureFlag(Updates.LeaseFeatureFlags.ForceProxyDalamudAndAssets));
 
                 settings.EnableDcTravel = EnableDcTravel;
                 settings.OtpServerEnabled = OtpServerEnabled;
@@ -768,7 +768,7 @@ namespace XIVLauncher.Windows.ViewModel
 
         private void OpenGitHub()
         {
-            ShellService.OpenUrl(App.REPO_URL);
+            ShellService.OpenUrl(LauncherAppState.REPO_URL);
         }
 
         private void OpenFaq()

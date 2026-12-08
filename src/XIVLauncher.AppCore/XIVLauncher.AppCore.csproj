@@ -1,0 +1,56 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <Product>XIVLauncher.AppCore</Product>
+        <AssemblyTitle>XIVLauncher.AppCore</AssemblyTitle>
+        <Description>UI-agnostic shared application core (ViewModels, Services, Accounts, Game, Settings, Support, Updates) for XIVLauncherCN.</Description>
+        <VersionPrefix>6.8.1-4</VersionPrefix>
+        <RootNamespace>XIVLauncher</RootNamespace>
+    </PropertyGroup>
+
+    <PropertyGroup>
+        <OutputType>Library</OutputType>
+        <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+        <SupportedOSPlatformVersion>10.0.17763.0</SupportedOSPlatformVersion>
+        <LangVersion>latest</LangVersion>
+        <Deterministic>true</Deterministic>
+    </PropertyGroup>
+
+    <PropertyGroup Condition=" '$(Configuration)' == 'Debug' ">
+        <DefineConstants>TRACE;DEBUG;XL_NOAUTOUPDATE</DefineConstants>
+    </PropertyGroup>
+
+    <PropertyGroup Condition=" '$(Configuration)' == 'ReleaseNoUpdate' ">
+        <DefineConstants>TRACE;XL_NOAUTOUPDATE</DefineConstants>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <EmbeddedResource Include="Resources\Loc\xl\*.json" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <PackageReference Include="AdysTech.CredentialManager" Version="2.6.0" />
+        <PackageReference Include="CheapLoc" Version="1.1.6" />
+        <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.0" />
+        <PackageReference Include="Config.Net.Json" Version="4.14.23" />
+        <PackageReference Include="Downloader" Version="2.2.8" />
+        <PackageReference Include="Konscious.Security.Cryptography.Argon2" Version="1.3.1" />
+        <PackageReference Include="NSec.Cryptography" Version="24.4.0" />
+        <PackageReference Include="Serilog" Version="4.0.2" />
+        <PackageReference Include="Serilog.Sinks.Async" Version="1.5.0" />
+        <PackageReference Include="Serilog.Sinks.Console" Version="6.0.0" />
+        <PackageReference Include="Serilog.Sinks.File" Version="5.0.0" />
+        <PackageReference Include="SharedMemory" Version="2.3.2" />
+        <PackageReference Include="sqlite-net-pcl" Version="1.9.172" />
+        <PackageReference Include="System.Drawing.Common" Version="9.0.0" />
+        <PackageReference Include="Velopack" Version="0.0.1053" />
+        <PackageReference Update="Microsoft.CodeAnalysis.NetAnalyzers" Version="9.0.0" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\FfxivArgLauncher\FfxivArgLauncher.csproj" />
+        <ProjectReference Include="..\XIVLauncher.ArgReader\XIVLauncher.ArgReader.csproj" />
+        <ProjectReference Include="..\XIVLauncher.Common.Windows\XIVLauncher.Common.Windows.csproj" />
+        <ProjectReference Include="..\XIVLauncher.Common\XIVLauncher.Common.csproj" />
+        <ProjectReference Include="..\XIVLauncher.PatchInstaller\XIVLauncher.PatchInstaller.csproj" />
+    </ItemGroup>
+</Project>

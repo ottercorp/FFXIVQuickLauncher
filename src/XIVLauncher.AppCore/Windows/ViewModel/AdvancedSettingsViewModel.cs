@@ -42,7 +42,7 @@ public class AdvancedSettingsViewModel : ViewModelBase
         Load();
     }
 
-    private ILauncherSettingsV3 Settings => _settingsOverride ?? App.Settings;
+    private ILauncherSettingsV3 Settings => _settingsOverride ?? LauncherAppState.Settings;
 
     public IRelayCommand SaveCommand { get; }
     public IRelayCommand CancelCommand { get; }
@@ -133,7 +133,7 @@ public class AdvancedSettingsViewModel : ViewModelBase
 
     private void ResetCache()
     {
-        App.UniqueIdCache?.Reset();
+        LauncherAppState.UniqueIdCache?.Reset();
     }
 
     public string AdvancedSettingsTitleLoc { get; private set; }

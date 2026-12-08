@@ -7,7 +7,7 @@
              xmlns:addon="clr-namespace:XIVLauncher.Common.Addon;assembly=XIVLauncher.Common"
              xmlns:behaviors="clr-namespace:XIVLauncher.Xaml.Behaviors"
              xmlns:components="clr-namespace:XIVLauncher.Xaml.Components"
-             xmlns:viewModel="clr-namespace:XIVLauncher.Windows.ViewModel"
+             xmlns:viewModel="clr-namespace:XIVLauncher.Windows.ViewModel;assembly=XIVLauncher.AppCore"
              mc:Ignorable="d"
              TextElement.Foreground="{DynamicResource MaterialDesignBody}"
              Background="{DynamicResource MaterialDesignPaper}"

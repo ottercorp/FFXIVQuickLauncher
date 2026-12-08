@@ -1,83 +1,22 @@
-using System;
-using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Interop;
 
 namespace XIVLauncher.Xaml;
 
-public static class PreserveWindowPosition
+public static class WpfWindowPosition
 {
-    [Serializable]
-    [StructLayout(LayoutKind.Sequential)]
-    public struct Point
-    {
-        public int X;
-        public int Y;
-
-        public Point(int x, int y)
-        {
-            X = x;
-            Y = y;
-        }
-    }
-
-    [Serializable]
-    [StructLayout(LayoutKind.Sequential)]
-    public struct Rect
-    {
-        public int Left;
-        public int Top;
-        public int Right;
-        public int Bottom;
-
-        public Rect(int left, int top, int right, int bottom)
-        {
-            Left = left;
-            Top = top;
-            Right = right;
-            Bottom = bottom;
-        }
-    }
-
-    [Serializable]
-    [StructLayout(LayoutKind.Sequential)]
-    public struct WindowPlacement
-    {
-        public int length;
-        public int flags;
-        public int showCmd;
-        public Point minPosition;
-        public Point maxPosition;
-        public Rect normalPosition;
-    }
-
-    [DllImport("user32.dll")]
-    private static extern bool SetWindowPlacement(IntPtr hWnd, [In] ref WindowPlacement lpwndpl);
-
-    [DllImport("user32.dll")]
-    private static extern bool GetWindowPlacement(IntPtr hWnd, out WindowPlacement lpwndpl);
-
-    private const int SW_SHOWNORMAL = 1;
-    private const int SW_SHOWMINIMIZED = 2;
-
-    public static void RestorePosition(Window window, WindowPlacement? savedPlacement)
+    public static void RestorePosition(Window window, PreserveWindowPosition.WindowPlacement? savedPlacement)
     {
         if (savedPlacement == null)
             return;
 
-        var placement = savedPlacement.Value;
-        placement.length = Marshal.SizeOf(typeof(WindowPlacement));
-        placement.flags = 0;
-        placement.showCmd = (placement.showCmd == SW_SHOWMINIMIZED ? SW_SHOWNORMAL : placement.showCmd);
-
         var hwnd = new WindowInteropHelper(window).Handle;
-        SetWindowPlacement(hwnd, ref placement);
+        PreserveWindowPosition.RestorePosition(hwnd, savedPlacement);
     }
 
-    public static WindowPlacement SaveWindowPosition(Window window)
+    public static PreserveWindowPosition.WindowPlacement SaveWindowPosition(Window window)
     {
         var hwnd = new WindowInteropHelper(window).Handle;
-        GetWindowPlacement(hwnd, out var wp);
-        return wp;
+        return PreserveWindowPosition.SaveWindowPosition(hwnd);
     }
 }

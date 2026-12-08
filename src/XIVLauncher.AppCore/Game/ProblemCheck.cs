@@ -28,7 +28,7 @@ namespace XIVLauncher.Game
             var compatFlagKey = Registry.CurrentUser.OpenSubKey(
                 "Software\\Microsoft\\Windows NT\\CurrentVersion\\AppCompatFlags\\Layers", true);
 
-            if (compatFlagKey != null && !EnvironmentSettings.IsWine && !App.Settings.HasComplainedAboutAdmin.GetValueOrDefault(false))
+            if (compatFlagKey != null && !EnvironmentSettings.IsWine && !LauncherAppState.Settings.HasComplainedAboutAdmin.GetValueOrDefault(false))
             {
                 var compatEntries = compatFlagKey.GetValueNames();
 
@@ -58,16 +58,16 @@ namespace XIVLauncher.Game
                     return;
                 }
 
-                App.Settings.HasComplainedAboutAdmin = true;
+                LauncherAppState.Settings.HasComplainedAboutAdmin = true;
             }
 
-            if (PlatformHelpers.IsElevated() && !App.Settings.HasComplainedAboutAdmin.GetValueOrDefault(false) && !EnvironmentSettings.IsWine)
+            if (PlatformHelpers.IsElevated() && !LauncherAppState.Settings.HasComplainedAboutAdmin.GetValueOrDefault(false) && !EnvironmentSettings.IsWine)
             {
                 dialog.Show(
                     Loc.Localize("AdminCheckNag",
                         "XIVLauncher is running as administrator.\nThis can cause various issues, including addons failing to launch and hotkey applications failing to respond.\n\nPlease take care to avoid running XIVLauncher as admin."),
                     "XIVLauncher Problem", DialogButtons.OK, DialogIcon.Warning);
-                App.Settings.HasComplainedAboutAdmin = true;
+                LauncherAppState.Settings.HasComplainedAboutAdmin = true;
             }
 
             var procModules = Process.GetCurrentProcess().Modules.Cast<ProcessModule>();
@@ -89,10 +89,10 @@ namespace XIVLauncher.Game
                     "XIVLauncher Problem", DialogButtons.OK, DialogIcon.Warning);
             }
 
-            if (App.Settings.GamePath == null)
+            if (LauncherAppState.Settings.GamePath == null)
                 return;
 
-            var gameFolderPath = Path.Combine(App.Settings.GamePath.FullName, "game");
+            var gameFolderPath = Path.Combine(LauncherAppState.Settings.GamePath.FullName, "game");
 
             var d3d11 = new FileInfo(Path.Combine(gameFolderPath, "d3d11.dll"));
             var dxgi = new FileInfo(Path.Combine(gameFolderPath, "dxgi.dll"));
@@ -160,7 +160,7 @@ namespace XIVLauncher.Game
             dinput8.Refresh();
             dxgi.Refresh();
 
-            if ((d3d11.Exists || dinput8.Exists) && !App.Settings.HasComplainedAboutGShadeDxgi.GetValueOrDefault(false))
+            if ((d3d11.Exists || dinput8.Exists) && !LauncherAppState.Settings.HasComplainedAboutGShadeDxgi.GetValueOrDefault(false))
             {
                 FileVersionInfo d3d11Info = null;
                 FileVersionInfo dinput8Info = null;
@@ -256,7 +256,7 @@ namespace XIVLauncher.Game
                     }
                     else
                     {
-                        App.Settings.HasComplainedAboutGShadeDxgi = true;
+                        LauncherAppState.Settings.HasComplainedAboutGShadeDxgi = true;
                     }
                 }
             }
@@ -290,7 +290,7 @@ namespace XIVLauncher.Game
         {
             // Create a randomly-named file in the game's user data folder and make sure we don't
             // get a permissions error.
-            var myGames = Path.Combine(App.Settings.GamePath.FullName, "my games");
+            var myGames = Path.Combine(LauncherAppState.Settings.GamePath.FullName, "my games");
             if (!Directory.Exists(myGames))
                 return true;
 

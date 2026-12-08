@@ -5,7 +5,7 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:materialDesign="http://materialdesigninxaml.net/winfx/xaml/themes"
         xmlns:behaviors="clr-namespace:XIVLauncher.Xaml.Behaviors"
-        xmlns:viewModel="clr-namespace:XIVLauncher.Windows.ViewModel"
+        xmlns:viewModel="clr-namespace:XIVLauncher.Windows.ViewModel;assembly=XIVLauncher.AppCore"
         mc:Ignorable="d"
         behaviors:WindowDragBehavior.EnableDrag="True"
         Title="Integrity check progress" WindowStartupLocation="CenterScreen"

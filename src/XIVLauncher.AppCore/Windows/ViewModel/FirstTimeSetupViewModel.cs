@@ -45,7 +45,7 @@ namespace XIVLauncher.Windows.ViewModel
             OnLoadedCommand = new RelayCommand(Initialize);
         }
 
-        private ILauncherSettingsV3 Settings => _settingsOverride ?? App.Settings;
+        private ILauncherSettingsV3 Settings => _settingsOverride ?? LauncherAppState.Settings;
         private IDialogService DialogService => _dialogServiceOverride ?? AppServices.Dialog;
         private IShortcutService ShortcutService => _shortcutServiceOverride ?? AppServices.Shortcut;
 
@@ -94,7 +94,7 @@ namespace XIVLauncher.Windows.ViewModel
             {
 #endif
                 DialogService.Show(
-                    $"你正在使用一个不受支持的XLLauncher版本！\n\n有可能不安全或对账号带来危害。 请从 {App.REPO_URL}/releases 下载干净的版本并重新安装或联系我们。",
+                    $"你正在使用一个不受支持的XLLauncher版本！\n\n有可能不安全或对账号带来危害。 请从 {LauncherAppState.REPO_URL}/releases 下载干净的版本并重新安装或联系我们。",
                     "XIVLauncherCN",
                     DialogButtons.OK,
                     DialogIcon.Warning);

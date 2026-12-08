@@ -298,7 +298,7 @@ namespace XIVLauncher.Windows.ViewModel
                 return false;
             }
 
-            var dalamudLauncher = new DalamudLauncher(new WindowsDalamudRunner(), App.DalamudUpdater, DalamudLoadMethod.DllInject,
+            var dalamudLauncher = new DalamudLauncher(new WindowsDalamudRunner(), LauncherAppState.DalamudUpdater, DalamudLoadMethod.DllInject,
                 gamePath,
                 new DirectoryInfo(Paths.RoamingPath),
                 new DirectoryInfo(Paths.RoamingPath),

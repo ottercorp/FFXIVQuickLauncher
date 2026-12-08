@@ -148,7 +148,8 @@ namespace XIVLauncher.Windows.ViewModel
             //    return false;
 #endif
 
-            HideRequested?.Invoke();
+            if (!LauncherAppState.DryRunSkipGameLaunch)
+                HideRequested?.Invoke();
 
             while (true)
             {
@@ -389,9 +390,27 @@ namespace XIVLauncher.Windows.ViewModel
 
         public async Task<Process> StartGameAndAddon(Launcher.LoginResult loginResult, bool isSteam, bool forceNoDalamud, bool noThird, bool noPlugins)
         {
+            if (LauncherAppState.DryRunSkipGameLaunch)
+            {
+                Log.Information("Dry-run mode: skipped launching real game executable.");
+                _dialogService.Show(
+                    "Dry-run mode: skipped launching real game executable.",
+                    "XIVLauncher Dry-Run",
+                    DialogButtons.OK,
+                    DialogIcon.Information,
+                    showHelpLinks: false,
+                    showDiscordLink: false);
+                await RunOnUiThreadAsync(() =>
+                {
+                    IsLoggingIn = false;
+                    ActivateRequested?.Invoke();
+                }).ConfigureAwait(false);
+                return null;
+            }
+
             var stopwatch = new Stopwatch();
             stopwatch.Start();
-            var dalamudLauncher = new DalamudLauncher(new WindowsDalamudRunner(), App.DalamudUpdater, _settings.InGameAddonLoadMethod.GetValueOrDefault(DalamudLoadMethod.DllInject),
+            var dalamudLauncher = new DalamudLauncher(new WindowsDalamudRunner(), LauncherAppState.DalamudUpdater, _settings.InGameAddonLoadMethod.GetValueOrDefault(DalamudLoadMethod.DllInject),
                 _settings.GamePath,
                 new DirectoryInfo(Paths.RoamingPath),
                 new DirectoryInfo(Paths.RoamingPath),
@@ -457,7 +476,7 @@ namespace XIVLauncher.Windows.ViewModel
                 }
             }
 
-            var gameRunner = new WindowsGameRunner(dalamudLauncher, dalamudOk, App.DalamudUpdater.Runtime);
+            var gameRunner = new WindowsGameRunner(dalamudLauncher, dalamudOk, LauncherAppState.DalamudUpdater.Runtime);
             stopwatch.Stop();
             if (stopwatch.Elapsed > TimeSpan.FromMinutes(5))
             {
@@ -522,9 +541,9 @@ namespace XIVLauncher.Windows.ViewModel
 
             try
             {
-                if (App.Steam.IsValid)
+                if (LauncherAppState.Steam.IsValid)
                 {
-                    App.Steam.Shutdown();
+                    LauncherAppState.Steam.Shutdown();
                 }
             }
             catch (Exception ex)
@@ -804,7 +823,7 @@ namespace XIVLauncher.Windows.ViewModel
             try
             {
                 // Reset UID cache, we need users to log in again
-                App.UniqueIdCache.Reset();
+                LauncherAppState.UniqueIdCache.Reset();
             }
             catch
             {

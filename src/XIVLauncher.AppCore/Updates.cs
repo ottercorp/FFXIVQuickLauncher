@@ -15,7 +15,7 @@ using XIVLauncher.Services;
 
 namespace XIVLauncher
 {
-    internal class Updates
+    public class Updates
     {
         public event Action<bool>? OnUpdateCheckFinished;
         private const string UPDATE_URL = ServerAddress.S3Address + "/xivlauncher-cn";
@@ -221,7 +221,7 @@ namespace XIVLauncher
 
             try
             {
-                var updateOptions = App.Settings.EnableBeta is true
+                var updateOptions = LauncherAppState.Settings?.EnableBeta is true
                                         ? new UpdateOptions { ExplicitChannel = "beta", AllowVersionDowngrade = true }
                                         : new UpdateOptions { ExplicitChannel = "win", AllowVersionDowngrade = true };
                 var mgr = new UpdateManager(UPDATE_URL, updateOptions);

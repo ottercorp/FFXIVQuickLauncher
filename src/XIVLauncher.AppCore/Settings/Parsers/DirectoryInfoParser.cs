@@ -5,7 +5,7 @@ using Config.Net;
 
 namespace XIVLauncher.Settings.Parsers
 {
-    class DirectoryInfoParser : ITypeParser
+    public class DirectoryInfoParser : ITypeParser
     {
         public IEnumerable<Type> SupportedTypes => new[] { typeof(DirectoryInfo) };
 

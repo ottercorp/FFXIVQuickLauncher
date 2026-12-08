@@ -530,7 +530,7 @@ namespace XIVLauncher.Windows.ViewModel
 
         private void OpenGitHubIssue()
         {
-            (_shell ?? AppServices.Shell).OpenUrl($"{App.REPO_URL}/issues/new?assignees=octocat&labels=bug%2Ctriage&template=bugreport.yml");
+            (_shell ?? AppServices.Shell).OpenUrl($"{LauncherAppState.REPO_URL}/issues/new?assignees=octocat&labels=bug%2Ctriage&template=bugreport.yml");
         }
 
         private async Task PackTroubleshootingAsync()

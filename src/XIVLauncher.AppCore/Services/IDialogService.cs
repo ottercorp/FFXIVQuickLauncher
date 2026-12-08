@@ -231,13 +231,13 @@ namespace XIVLauncher.Services
                 .WithAppendDescription("\nOS: " + Environment.OSVersion)
                 .WithAppendDescription("\n64bit? " + Environment.Is64BitProcess);
 
-            if (App.Settings != null)
+            if (LauncherAppState.Settings != null)
             {
-                WithAppendDescription("\nAddons Enabled? " + App.Settings.InGameAddonEnabled)
-                    .WithAppendDescription("\nAuto Login Enabled? " + App.Settings.AutologinEnabled)
-                    .WithAppendDescription("\nLanguage: " + App.Settings.Language)
-                    .WithAppendDescription("\nLauncherLanguage: " + App.Settings.LauncherLanguage)
-                    .WithAppendDescription("\nGame path: " + App.Settings.GamePath);
+                WithAppendDescription("\nAddons Enabled? " + LauncherAppState.Settings.InGameAddonEnabled)
+                    .WithAppendDescription("\nAuto Login Enabled? " + LauncherAppState.Settings.AutologinEnabled)
+                    .WithAppendDescription("\nLanguage: " + LauncherAppState.Settings.Language)
+                    .WithAppendDescription("\nLauncherLanguage: " + LauncherAppState.Settings.LauncherLanguage)
+                    .WithAppendDescription("\nGame path: " + LauncherAppState.Settings.GamePath);
             }
 
 #if DEBUG
@@ -268,8 +268,8 @@ namespace XIVLauncher.Services
                     .WithNoButtonText(Loc.Localize("Exit", "_Exit"));
             }
 
-            if (App.Settings != null)
-                App.Settings.AutologinEnabled = false;
+            if (LauncherAppState.Settings != null)
+                LauncherAppState.Settings.AutologinEnabled = false;
 
             return builder;
         }

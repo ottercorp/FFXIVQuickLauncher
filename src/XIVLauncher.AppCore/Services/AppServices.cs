@@ -1,7 +1,6 @@
 #nullable enable
 
 using System;
-using XIVLauncher.Services.Wpf;
 
 namespace XIVLauncher.Services
 {
@@ -52,15 +51,10 @@ namespace XIVLauncher.Services
             IsInitialized = true;
         }
 
-        public static void InitializeWpf()
-        {
-            WpfServiceRegistry.Initialize();
-        }
-
         private static InvalidOperationException NotInitializedException(string serviceName)
         {
             return new InvalidOperationException(
-                $"AppServices.{serviceName} was accessed before AppServices.Initialize() or AppServices.InitializeWpf() was called.");
+                $"AppServices.{serviceName} was accessed before AppServices.Initialize() was called.");
         }
     }
 }

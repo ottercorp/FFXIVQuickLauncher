@@ -25,7 +25,7 @@ namespace XIVLauncher.Services
 
         public async Task StartOfficialLauncherAsync(CancellationToken cancellationToken = default)
         {
-            var gamePath = App.Settings?.GamePath;
+            var gamePath = LauncherAppState.Settings?.GamePath;
             if (gamePath == null || !GameHelpers.GetOfficialLauncherPath(gamePath).Exists)
             {
                 await DialogService.ShowAsync(
@@ -42,12 +42,12 @@ namespace XIVLauncher.Services
                 .WithButtons(DialogButtons.YesNoCancel)
                 .Build();
 
-            var isFreeTrial = App.Settings?.IsFt.GetValueOrDefault(false) ?? false;
+            var isFreeTrial = LauncherAppState.Settings?.IsFt.GetValueOrDefault(false) ?? false;
 
             switch (await DialogService.ShowAsync(confirmRequest).ConfigureAwait(false))
             {
                 case DialogResult.Yes:
-                    var steam = App.Steam;
+                    var steam = LauncherAppState.Steam;
 
                     try
                     {

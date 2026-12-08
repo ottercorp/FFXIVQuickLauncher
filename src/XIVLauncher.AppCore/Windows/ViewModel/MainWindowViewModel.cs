@@ -37,7 +37,7 @@ namespace XIVLauncher.Windows.ViewModel
         private readonly IWindowService _windowServiceOverride;
         private readonly IShellService _shellServiceOverride;
 
-        private ILauncherSettingsV3 _settings => _settingsOverride ?? App.Settings;
+        private ILauncherSettingsV3 _settings => _settingsOverride ?? LauncherAppState.Settings;
         private IDialogService _dialogService => _dialogServiceOverride ?? AppServices.Dialog;
         private IUiDispatcher _dispatcher => _dispatcherOverride ?? AppServices.Dispatcher;
         private IAppLifetime _appLifetime => _appLifetimeOverride ?? AppServices.Lifetime;
@@ -53,7 +53,7 @@ namespace XIVLauncher.Windows.ViewModel
 
         public Launcher Launcher { get; private set; }
 
-        public AccountManager AccountManager { get; private set; } = App.AccountManager;
+        public AccountManager AccountManager { get; private set; } = LauncherAppState.AccountManager;
 
         public NewsViewModel News { get; }
 
@@ -133,9 +133,9 @@ namespace XIVLauncher.Windows.ViewModel
             frontierUrl ??= "https://launcher.finalfantasyxiv.com/v650/index.html?rc_lang={0}&time={1}";
 #endif
 
-            Launcher = App.GlobalSteamTicket == null
-                ? new(App.Steam, App.UniqueIdCache, CommonSettings.Instance, frontierUrl)
-                : new(App.GlobalSteamTicket, App.UniqueIdCache, CommonSettings.Instance, frontierUrl);
+            Launcher = LauncherAppState.GlobalSteamTicket == null
+                ? new(LauncherAppState.Steam, LauncherAppState.UniqueIdCache, CommonSettings.Instance, frontierUrl)
+                : new(LauncherAppState.GlobalSteamTicket, LauncherAppState.UniqueIdCache, CommonSettings.Instance, frontierUrl);
 
             News = new NewsViewModel(
                 Launcher,
@@ -197,11 +197,11 @@ namespace XIVLauncher.Windows.ViewModel
 
                 if (_settings.UniqueIdCacheEnabled && isControlHeld)
                 {
-                    App.UniqueIdCache?.Reset();
+                    LauncherAppState.UniqueIdCache?.Reset();
                     Console.Beep(523, 150); // Feedback without popup
                 }
 
-                if (App.GlobalIsDisableAutologin)
+                if (LauncherAppState.GlobalIsDisableAutologin)
                 {
                     Log.Information("Autologin was disabled globally, saving into settings...");
                     _settings.AutologinEnabled = false;
