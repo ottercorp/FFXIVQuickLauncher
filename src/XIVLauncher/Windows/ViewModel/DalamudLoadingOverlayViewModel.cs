@@ -2,7 +2,7 @@
 
 namespace XIVLauncher.Windows.ViewModel
 {
-    class DalamudLoadingOverlayViewModel
+    class DalamudLoadingOverlayViewModel : ViewModelBase
     {
         public DalamudLoadingOverlayViewModel()
         {

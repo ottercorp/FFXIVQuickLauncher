@@ -2,7 +2,7 @@
 
 namespace XIVLauncher.Windows.ViewModel
 {
-    class ChangeLogWindowViewModel
+    class ChangeLogWindowViewModel : ViewModelBase
     {
         public ChangeLogWindowViewModel()
         {

@@ -2,7 +2,7 @@
 
 namespace XIVLauncher.Windows.ViewModel
 {
-    class FirstTimeSetupViewModel
+    class FirstTimeSetupViewModel : ViewModelBase
     {
         public FirstTimeSetupViewModel()
         {

@@ -2,7 +2,7 @@
 
 namespace XIVLauncher.Windows.ViewModel
 {
-    class AccountSwitcherViewModel
+    class AccountSwitcherViewModel : ViewModelBase
     {
         public AccountSwitcherViewModel()
         {

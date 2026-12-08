@@ -6,6 +6,7 @@ using System.Timers;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using CommunityToolkit.Mvvm.Input;
 using XIVLauncher.Common.Game.Patch;
 using XIVLauncher.Common.Util;
 using XIVLauncher.Windows.ViewModel;
@@ -42,7 +43,7 @@ namespace XIVLauncher.Windows
             MouseMove += GameRepairProgressWindow_OnMouseMove;
             Closing += GameRepairProgressWindow_OnClosing;
 
-            ViewModel.CancelCommand = new SyncCommand(CancelButton_OnCommand);
+            ViewModel.CancelCommand = new RelayCommand<object>(CancelButton_OnCommand);
 
             _timer = new Timer();
             _timer.Elapsed += ViewUpdateTimerOnElapsed;

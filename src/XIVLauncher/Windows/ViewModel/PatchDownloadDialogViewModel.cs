@@ -2,7 +2,7 @@ using CheapLoc;
 
 namespace XIVLauncher.Windows.ViewModel
 {
-    public class PatchDownloadDialogViewModel
+    public class PatchDownloadDialogViewModel : ViewModelBase
     {
         public PatchDownloadDialogViewModel()
         {

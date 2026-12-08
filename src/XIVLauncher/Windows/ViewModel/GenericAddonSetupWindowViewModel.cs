@@ -2,7 +2,7 @@
 
 namespace XIVLauncher.Windows.ViewModel
 {
-    class GenericAddonSetupWindowViewModel
+    class GenericAddonSetupWindowViewModel : ViewModelBase
     {
         public GenericAddonSetupWindowViewModel()
         {

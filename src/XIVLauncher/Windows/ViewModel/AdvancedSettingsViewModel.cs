@@ -2,7 +2,7 @@ using CheapLoc;
 
 namespace XIVLauncher.Windows.ViewModel;
 
-public class AdvancedSettingsViewModel
+public class AdvancedSettingsViewModel : ViewModelBase
 {
     public AdvancedSettingsViewModel()
     {

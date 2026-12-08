@@ -3,7 +3,7 @@ using CheapLoc;
 
 namespace XIVLauncher.Windows.ViewModel
 {
-    class CustomMessageBoxViewModel
+    class CustomMessageBoxViewModel : ViewModelBase
     {
         public ICommand CopyMessageTextCommand { get; set; }
 

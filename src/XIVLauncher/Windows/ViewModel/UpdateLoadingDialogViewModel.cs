@@ -2,7 +2,7 @@
 
 namespace XIVLauncher.Windows.ViewModel
 {
-    class UpdateLoadingDialogViewModel
+    class UpdateLoadingDialogViewModel : ViewModelBase
     {
         public UpdateLoadingDialogViewModel()
         {

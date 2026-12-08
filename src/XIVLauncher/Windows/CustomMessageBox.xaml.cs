@@ -10,6 +10,7 @@ using System.Windows;
 using System.Windows.Input;
 using System.Windows.Media;
 using CheapLoc;
+using CommunityToolkit.Mvvm.Input;
 using MaterialDesignThemes.Wpf;
 using Serilog;
 using XIVLauncher.Common;
@@ -43,7 +44,7 @@ namespace XIVLauncher.Windows
 
             DataContext = new CustomMessageBoxViewModel();
 
-            ViewModel.CopyMessageTextCommand = new SyncCommand(p => Clipboard.SetText(_builder.Text));
+            ViewModel.CopyMessageTextCommand = new RelayCommand(() => Clipboard.SetText(_builder.Text));
 
             if (builder.ParentWindow?.IsVisible ?? false)
             {

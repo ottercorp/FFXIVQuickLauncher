@@ -1,11 +1,9 @@
-using System.ComponentModel;
 using System.IO;
-using System.Runtime.CompilerServices;
 using CheapLoc;
 
 namespace XIVLauncher.Windows.ViewModel
 {
-    class SettingsControlViewModel : INotifyPropertyChanged
+    class SettingsControlViewModel : ViewModelBase
     {
         private string _gamePath;
         private string _patchPath;
@@ -13,13 +11,6 @@ namespace XIVLauncher.Windows.ViewModel
         public SettingsControlViewModel()
         {
             SetupLoc();
-        }
-
-        public event PropertyChangedEventHandler PropertyChanged;
-
-        protected virtual void OnPropertyChanged([CallerMemberName] string propertyName = null)
-        {
-            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
         }
 
         /// <summary>

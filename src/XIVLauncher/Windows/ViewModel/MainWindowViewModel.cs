@@ -1,4 +1,5 @@
 using CheapLoc;
+using CommunityToolkit.Mvvm.Input;
 using FfxivArgLauncher;
 using Serilog;
 using System;
@@ -44,14 +45,25 @@ using XIVLauncher.Xaml;
 
 namespace XIVLauncher.Windows.ViewModel
 {
-    public class MainWindowViewModel : INotifyPropertyChanged
+    public class MainWindowViewModel : ViewModelBase
     {
         private readonly Window _window;
 
         private readonly Task<GateStatus> loginStatusTask;
         private bool refetchLoginStatus = false;
 
-        public bool IsLoggingIn;
+        private bool _isLoggingIn;
+        public bool IsLoggingIn
+        {
+            get => _isLoggingIn;
+            set
+            {
+                if (SetProperty(ref _isLoggingIn, value))
+                {
+                    NotifyLoginCommandsCanExecuteChanged();
+                }
+            }
+        }
 
         public Launcher Launcher { get; private set; }
 
@@ -61,7 +73,13 @@ namespace XIVLauncher.Windows.ViewModel
         public Action Hide;
         public Action ReloadHeadlines;
 
-        public string Password { get; set; }
+        private string _password;
+        public string Password
+        {
+            get => _password;
+            set => SetProperty(ref _password, value);
+        }
+
         public SdoArea[] SdoAreas { get; set; }
 
         public enum AfterLoginAction
@@ -82,16 +100,16 @@ namespace XIVLauncher.Windows.ViewModel
 
             SetupLoc();
 
-            StartLoginCommand = new SyncCommand(GetLoginFunc(AfterLoginAction.Start), () => !IsLoggingIn);
-            LoginNoStartCommand = new SyncCommand(GetLoginFunc(AfterLoginAction.UpdateOnly), () => !IsLoggingIn);
-            LoginNoDalamudCommand = new SyncCommand(GetLoginFunc(AfterLoginAction.StartWithoutDalamud), () => !IsLoggingIn);
-            LoginNoPluginsCommand = new SyncCommand(GetLoginFunc(AfterLoginAction.StartWithoutPlugins), () => !IsLoggingIn);
-            LoginNoThirdCommand = new SyncCommand(GetLoginFunc(AfterLoginAction.StartWithoutThird), () => !IsLoggingIn);
-            LoginRepairCommand = new SyncCommand(GetLoginFunc(AfterLoginAction.Repair), () => !IsLoggingIn);
-            LoginCancelCommand = new SyncCommand(GetLoginFunc(AfterLoginAction.CancelLogin));
-            LoginForceQRCommand = new SyncCommand(GetLoginFunc(AfterLoginAction.ForceQR));
-            InjectModeSwitchCommand = new SyncCommand(obj => { this.SwitchMode(); });
-            InjectGameCommand = new SyncCommand(obj => { this.TryInjectGame(); });
+            StartLoginCommand = new RelayCommand<object>(GetLoginFunc(AfterLoginAction.Start), _ => !IsLoggingIn);
+            LoginNoStartCommand = new RelayCommand<object>(GetLoginFunc(AfterLoginAction.UpdateOnly), _ => !IsLoggingIn);
+            LoginNoDalamudCommand = new RelayCommand<object>(GetLoginFunc(AfterLoginAction.StartWithoutDalamud), _ => !IsLoggingIn);
+            LoginNoPluginsCommand = new RelayCommand<object>(GetLoginFunc(AfterLoginAction.StartWithoutPlugins), _ => !IsLoggingIn);
+            LoginNoThirdCommand = new RelayCommand<object>(GetLoginFunc(AfterLoginAction.StartWithoutThird), _ => !IsLoggingIn);
+            LoginRepairCommand = new RelayCommand<object>(GetLoginFunc(AfterLoginAction.Repair), _ => !IsLoggingIn);
+            LoginCancelCommand = new RelayCommand<object>(GetLoginFunc(AfterLoginAction.CancelLogin));
+            LoginForceQRCommand = new RelayCommand<object>(GetLoginFunc(AfterLoginAction.ForceQR));
+            InjectModeSwitchCommand = new RelayCommand<object>(obj => { this.SwitchMode(); });
+            InjectGameCommand = new RelayCommand<object>(obj => { this.TryInjectGame(); });
             var frontierUrl = Updates.UpdateLease?.FrontierUrl;
 #if DEBUG || RELEASENOUPDATE
             // FALLBACK
@@ -2335,24 +2353,42 @@ namespace XIVLauncher.Windows.ViewModel
 
         #region Commands
 
-        public ICommand StartLoginCommand { get; set; }
+        public IRelayCommand StartLoginCommand { get; set; }
 
-        public ICommand LoginNoStartCommand { get; set; }
+        public IRelayCommand LoginNoStartCommand { get; set; }
 
-        public ICommand LoginNoDalamudCommand { get; set; }
+        public IRelayCommand LoginNoDalamudCommand { get; set; }
 
-        public ICommand LoginNoPluginsCommand { get; set; }
+        public IRelayCommand LoginNoPluginsCommand { get; set; }
 
-        public ICommand LoginNoThirdCommand { get; set; }
+        public IRelayCommand LoginNoThirdCommand { get; set; }
 
-        public ICommand LoginRepairCommand { get; set; }
+        public IRelayCommand LoginRepairCommand { get; set; }
 
-        public ICommand LoginCancelCommand { get; set; }
+        public IRelayCommand LoginCancelCommand { get; set; }
 
-        public ICommand LoginForceQRCommand { get; set; }
+        public IRelayCommand LoginForceQRCommand { get; set; }
 
-        public ICommand InjectModeSwitchCommand { get; set; }
-        public ICommand InjectGameCommand { get; set; }
+        public IRelayCommand InjectModeSwitchCommand { get; set; }
+        public IRelayCommand InjectGameCommand { get; set; }
+
+        private void NotifyLoginCommandsCanExecuteChanged()
+        {
+            void Notify()
+            {
+                StartLoginCommand?.NotifyCanExecuteChanged();
+                LoginNoStartCommand?.NotifyCanExecuteChanged();
+                LoginNoDalamudCommand?.NotifyCanExecuteChanged();
+                LoginNoPluginsCommand?.NotifyCanExecuteChanged();
+                LoginNoThirdCommand?.NotifyCanExecuteChanged();
+                LoginRepairCommand?.NotifyCanExecuteChanged();
+            }
+
+            if (_window?.Dispatcher != null && !_window.Dispatcher.CheckAccess())
+                _window.Dispatcher.BeginInvoke(Notify);
+            else
+                Notify();
+        }
 
         #endregion
 
@@ -2638,13 +2674,5 @@ namespace XIVLauncher.Windows.ViewModel
         public string IsLoggingInLoc { get; private set; }
 
         #endregion
-
-        public event PropertyChangedEventHandler PropertyChanged;
-
-        private void OnPropertyChanged(string propertyName)
-        {
-            var handler = PropertyChanged;
-            handler?.Invoke(this, new PropertyChangedEventArgs(propertyName));
-        }
     }
 }

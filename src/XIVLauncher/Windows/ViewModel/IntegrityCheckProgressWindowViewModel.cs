@@ -2,7 +2,7 @@
 
 namespace XIVLauncher.Windows.ViewModel
 {
-    class IntegrityCheckProgressWindowViewModel
+    class IntegrityCheckProgressWindowViewModel : ViewModelBase
     {
         public IntegrityCheckProgressWindowViewModel()
         {

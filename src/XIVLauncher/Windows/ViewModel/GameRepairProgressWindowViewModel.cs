@@ -4,7 +4,7 @@ using CheapLoc;
 
 namespace XIVLauncher.Windows.ViewModel
 {
-    class GameRepairProgressWindowViewModel
+    class GameRepairProgressWindowViewModel : ViewModelBase
     {
         public GameRepairProgressWindowViewModel()
         {
