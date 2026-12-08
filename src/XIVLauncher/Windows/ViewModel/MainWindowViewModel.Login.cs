@@ -70,7 +70,7 @@ namespace XIVLauncher.Windows.ViewModel
                         return;
                 }
 
-                await TryLoginAsync(GuiLoginType.LoginType, Username, Password, IsFastLogin, IsReadWegameInfo, action);
+                await TryLoginAsync(SelectedLoginType?.LoginType ?? LoginType.SdoSlide, Username, Password, IsFastLogin, IsReadWegameInfo, action);
             }
             catch (Exception ex)
             {
@@ -612,7 +612,7 @@ namespace XIVLauncher.Windows.ViewModel
                 return;
 
             loginResult.Area = Area;
-            loginResult.Areas = SdoAreas;
+            loginResult.Areas = SdoAreas.ToArray();
             if (loginResult.State == Launcher.LoginState.NeedsPatchGame && action != AfterLoginAction.Repair)
             {
                 // 如果需要打补丁且登陆异常，登陆异常状态会覆盖掉NeedsPatchGame，除非和国际服一样，登陆成功才能获取到补丁信息

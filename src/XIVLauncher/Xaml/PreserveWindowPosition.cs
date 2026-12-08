@@ -60,12 +60,12 @@ public static class PreserveWindowPosition
     private const int SW_SHOWNORMAL = 1;
     private const int SW_SHOWMINIMIZED = 2;
 
-    public static void RestorePosition(Window window)
+    public static void RestorePosition(Window window, WindowPlacement? savedPlacement)
     {
-        if (App.Settings.MainWindowPlacement == null)
+        if (savedPlacement == null)
             return;
 
-        var placement = App.Settings.MainWindowPlacement.Value;
+        var placement = savedPlacement.Value;
         placement.length = Marshal.SizeOf(typeof(WindowPlacement));
         placement.flags = 0;
         placement.showCmd = (placement.showCmd == SW_SHOWMINIMIZED ? SW_SHOWNORMAL : placement.showCmd);
@@ -74,11 +74,10 @@ public static class PreserveWindowPosition
         SetWindowPlacement(hwnd, ref placement);
     }
 
-    public static void SaveWindowPosition(Window window)
+    public static WindowPlacement SaveWindowPosition(Window window)
     {
-        WindowPlacement wp;
         var hwnd = new WindowInteropHelper(window).Handle;
-        GetWindowPlacement(hwnd, out wp);
-        App.Settings.MainWindowPlacement = wp;
+        GetWindowPlacement(hwnd, out var wp);
+        return wp;
     }
 }

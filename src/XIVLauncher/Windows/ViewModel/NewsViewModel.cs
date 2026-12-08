@@ -1,0 +1,352 @@
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using System.Threading;
+using System.Threading.Tasks;
+using CheapLoc;
+using CommunityToolkit.Mvvm.Input;
+using Serilog;
+using XIVLauncher.Common;
+using XIVLauncher.Common.Game;
+using XIVLauncher.Services;
+using XIVLauncher.Settings;
+
+namespace XIVLauncher.Windows.ViewModel
+{
+    public sealed class BannerDotViewModel : ViewModelBase
+    {
+        public BannerDotViewModel(int index, bool isActive = false)
+        {
+            Index = index;
+            _isActive = isActive;
+        }
+
+        public int Index { get; }
+
+        private bool _isActive;
+        public bool IsActive
+        {
+            get => _isActive;
+            set => SetProperty(ref _isActive, value);
+        }
+    }
+
+    public sealed class NewsViewModel : ViewModelBase, IDisposable
+    {
+        private static readonly TimeSpan BannerRotationInterval = TimeSpan.FromSeconds(5);
+
+        private readonly Launcher _launcher;
+        private readonly Func<ILauncherSettingsV3> _settingsProvider;
+        private readonly Func<IUiDispatcher?> _dispatcherProvider;
+        private readonly Func<IShellService> _shellServiceProvider;
+
+        private readonly object _rotationLock = new();
+        private CancellationTokenSource? _rotationCts;
+        private bool _isRotationPaused;
+        private int _disposed;
+        private int _loadGeneration;
+
+        private Headlines? _headlines;
+        private IReadOnlyList<Banner> _banners = Array.Empty<Banner>();
+        private byte[]?[] _bannerImages = Array.Empty<byte[]?>();
+        private int _currentBannerIndex;
+
+        public ObservableCollection<BannerDotViewModel> BannerDots { get; } = new();
+        public ObservableCollection<News> NewsItems { get; } = new();
+
+        private byte[]? _currentBannerImageBytes;
+        public byte[]? CurrentBannerImageBytes
+        {
+            get => _currentBannerImageBytes;
+            private set => SetProperty(ref _currentBannerImageBytes, value);
+        }
+
+        private News? _selectedNews;
+        public News? SelectedNews
+        {
+            get => _selectedNews;
+            set => SetProperty(ref _selectedNews, value);
+        }
+
+        public IRelayCommand PauseRotationCommand { get; }
+        public IRelayCommand ResumeRotationCommand { get; }
+        public IRelayCommand<BannerDotViewModel?> SelectBannerCommand { get; }
+        public IRelayCommand OpenBannerCommand { get; }
+        public IRelayCommand<News?> OpenNewsCommand { get; }
+
+        public NewsViewModel(
+            Launcher launcher,
+            Func<ILauncherSettingsV3> settingsProvider,
+            Func<IUiDispatcher?> dispatcherProvider,
+            Func<IShellService> shellServiceProvider)
+        {
+            _launcher = launcher ?? throw new ArgumentNullException(nameof(launcher));
+            _settingsProvider = settingsProvider ?? throw new ArgumentNullException(nameof(settingsProvider));
+            _dispatcherProvider = dispatcherProvider ?? throw new ArgumentNullException(nameof(dispatcherProvider));
+            _shellServiceProvider = shellServiceProvider ?? throw new ArgumentNullException(nameof(shellServiceProvider));
+
+            PauseRotationCommand = new RelayCommand(PauseRotation);
+            ResumeRotationCommand = new RelayCommand(ResumeRotation);
+            SelectBannerCommand = new RelayCommand<BannerDotViewModel?>(SelectBanner);
+            OpenBannerCommand = new RelayCommand(OpenBanner);
+            OpenNewsCommand = new RelayCommand<News?>(OpenNews);
+
+            NewsItems.Add(new News
+            {
+                Title = Loc.Localize("NewsLoading", "Loading..."),
+                Tag = "DlError"
+            });
+        }
+
+        public async Task LoadHeadlinesAsync()
+        {
+            if (Volatile.Read(ref _disposed) != 0)
+                return;
+
+            var generation = Interlocked.Increment(ref _loadGeneration);
+            StopRotationLoop();
+
+            try
+            {
+                var settings = _settingsProvider();
+                var language = settings.Language.GetValueOrDefault(ClientLanguage.ChineseSimplified);
+                var forceNa = settings.ForceNorthAmerica.GetValueOrDefault(false);
+
+                var headlines = await Headlines.GetNews(_launcher, language, forceNa).ConfigureAwait(false);
+                if (Volatile.Read(ref _disposed) != 0 || generation != Volatile.Read(ref _loadGeneration))
+                    return;
+
+                var banners = headlines?.Banner ?? Array.Empty<Banner>();
+                var bannerImages = new byte[]?[banners.Length];
+
+                for (var i = 0; i < banners.Length; i++)
+                {
+                    if (Volatile.Read(ref _disposed) != 0 || generation != Volatile.Read(ref _loadGeneration))
+                        return;
+
+                    var bannerUri = banners[i]?.LsbBanner;
+                    if (bannerUri != null)
+                    {
+                        bannerImages[i] = await _launcher
+                            .DownloadAsLauncher(bannerUri.ToString(), language)
+                            .ConfigureAwait(false);
+                    }
+                }
+
+                if (Volatile.Read(ref _disposed) != 0 || generation != Volatile.Read(ref _loadGeneration))
+                    return;
+
+                await RunOnUiThreadAsync(() =>
+                {
+                    if (Volatile.Read(ref _disposed) != 0 || generation != Volatile.Read(ref _loadGeneration))
+                        return;
+
+                    _headlines = headlines;
+                    _banners = banners;
+                    _bannerImages = bannerImages;
+                    _currentBannerIndex = 0;
+
+                    BannerDots.Clear();
+                    for (var i = 0; i < banners.Length; i++)
+                    {
+                        BannerDots.Add(new BannerDotViewModel(i, isActive: i == 0));
+                    }
+
+                    CurrentBannerImageBytes = bannerImages.Length > 0 ? bannerImages[0] : null;
+
+                    NewsItems.Clear();
+                    if (headlines?.News != null)
+                    {
+                        foreach (var item in headlines.News)
+                        {
+                            NewsItems.Add(item);
+                        }
+                    }
+                }).ConfigureAwait(false);
+
+                if (generation == Volatile.Read(ref _loadGeneration))
+                {
+                    StartRotationLoop();
+                }
+            }
+            catch (Exception ex)
+            {
+                Log.Error(ex, "Could not get news");
+                if (Volatile.Read(ref _disposed) != 0 || generation != Volatile.Read(ref _loadGeneration))
+                    return;
+
+                await RunOnUiThreadAsync(() =>
+                {
+                    if (Volatile.Read(ref _disposed) != 0 || generation != Volatile.Read(ref _loadGeneration))
+                        return;
+
+                    _headlines = null;
+                    NewsItems.Clear();
+                    NewsItems.Add(new News
+                    {
+                        Title = Loc.Localize("NewsDlFailed", "Could not download news data."),
+                        Tag = "DlError"
+                    });
+                }).ConfigureAwait(false);
+            }
+        }
+
+        public void PauseRotation()
+        {
+            Volatile.Write(ref _isRotationPaused, true);
+        }
+
+        public void ResumeRotation()
+        {
+            Volatile.Write(ref _isRotationPaused, false);
+        }
+
+        public void SelectBanner(BannerDotViewModel? dot)
+        {
+            if (dot == null)
+                return;
+
+            SelectBannerByIndex(dot.Index);
+        }
+
+        public void SelectBannerByIndex(int index)
+        {
+            if (index < 0 || index >= _bannerImages.Length)
+                return;
+
+            ApplyBannerSelection(index);
+        }
+
+        private void ApplyBannerSelection(int index)
+        {
+            _currentBannerIndex = index;
+
+            for (var i = 0; i < BannerDots.Count; i++)
+            {
+                BannerDots[i].IsActive = i == index;
+            }
+
+            CurrentBannerImageBytes = _bannerImages[index];
+        }
+
+        private void OpenBanner()
+        {
+            if (_headlines == null || _currentBannerIndex < 0 || _currentBannerIndex >= _banners.Count)
+                return;
+
+            var url = _banners[_currentBannerIndex]?.Link?.ToString();
+            if (!string.IsNullOrEmpty(url))
+            {
+                _shellServiceProvider().OpenUrl(url);
+            }
+        }
+
+        private void OpenNews(News? item)
+        {
+            if (_headlines == null)
+                return;
+
+            var target = item ?? SelectedNews;
+            if (target == null || string.IsNullOrEmpty(target.Id) || string.IsNullOrEmpty(target.Url))
+                return;
+
+            _shellServiceProvider().OpenUrl(target.Url);
+        }
+
+        private void StartRotationLoop()
+        {
+            CancellationToken token;
+            lock (_rotationLock)
+            {
+                StopRotationLoopLocked();
+                if (Volatile.Read(ref _disposed) != 0 || _bannerImages.Length <= 1)
+                    return;
+
+                _rotationCts = new CancellationTokenSource();
+                token = _rotationCts.Token;
+            }
+
+            _ = RunRotationLoopAsync(token);
+        }
+
+        private void StopRotationLoop()
+        {
+            lock (_rotationLock)
+            {
+                StopRotationLoopLocked();
+            }
+        }
+
+        private void StopRotationLoopLocked()
+        {
+            if (_rotationCts != null)
+            {
+                try
+                {
+                    _rotationCts.Cancel();
+                }
+                catch (ObjectDisposedException)
+                {
+                }
+
+                _rotationCts.Dispose();
+                _rotationCts = null;
+            }
+        }
+
+        private async Task RunRotationLoopAsync(CancellationToken token)
+        {
+            try
+            {
+                using var timer = new PeriodicTimer(BannerRotationInterval);
+                while (await timer.WaitForNextTickAsync(token).ConfigureAwait(false))
+                {
+                    if (Volatile.Read(ref _isRotationPaused))
+                        continue;
+
+                    await RunOnUiThreadAsync(() =>
+                    {
+                        if (token.IsCancellationRequested ||
+                            Volatile.Read(ref _isRotationPaused) ||
+                            _bannerImages.Length == 0)
+                        {
+                            return;
+                        }
+
+                        var nextIndex = (_currentBannerIndex + 1) % _bannerImages.Length;
+                        ApplyBannerSelection(nextIndex);
+                    }).ConfigureAwait(false);
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                // Expected when reloading headlines or disposing the view model.
+            }
+            catch (Exception ex)
+            {
+                Log.Error(ex, "Error in banner rotation loop");
+            }
+        }
+
+        private Task RunOnUiThreadAsync(Action action)
+        {
+            var dispatcher = _dispatcherProvider();
+            if (dispatcher == null || dispatcher.CheckAccess())
+            {
+                action();
+                return Task.CompletedTask;
+            }
+
+            return dispatcher.InvokeAsync(action);
+        }
+
+        public void Dispose()
+        {
+            if (Interlocked.Exchange(ref _disposed, 1) != 0)
+                return;
+
+            StopRotationLoop();
+        }
+    }
+}

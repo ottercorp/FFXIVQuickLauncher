@@ -1,15 +1,19 @@
 using System;
 using System.Collections.ObjectModel;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using CheapLoc;
 using CommunityToolkit.Mvvm.Input;
 using Serilog;
 using XIVLauncher.Accounts;
+using XIVLauncher.Common;
 using XIVLauncher.Common.Game;
 using XIVLauncher.PlatformAbstractions;
 using XIVLauncher.Services;
 using XIVLauncher.Settings;
+using XIVLauncher.Support;
+using XIVLauncher.Xaml;
 
 namespace XIVLauncher.Windows.ViewModel
 {
@@ -51,11 +55,22 @@ namespace XIVLauncher.Windows.ViewModel
 
         public AccountManager AccountManager { get; private set; } = App.AccountManager;
 
+        public NewsViewModel News { get; }
+
         public event Action ActivateRequested;
         public event Action HideRequested;
         public event Action ReloadHeadlinesRequested;
+        public event Action SettingsReloadRequested;
 
-        public SdoArea[] SdoAreas { get; set; }
+        public ObservableCollection<SdoArea> SdoAreas { get; } = new();
+        public ObservableCollection<GuiLoginType> LoginTypes { get; }
+
+        public bool IsDebugBuild =>
+#if DEBUG
+            true;
+#else
+            false;
+#endif
 
         public enum AfterLoginAction
         {
@@ -106,6 +121,11 @@ namespace XIVLauncher.Windows.ViewModel
             LoginForceQRCommand = new AsyncRelayCommand(() => ExecuteLoginCommandAsync(AfterLoginAction.ForceQR), () => !IsLoggingIn);
             InjectModeSwitchCommand = new RelayCommand(SwitchMode);
             InjectGameCommand = new AsyncRelayCommand(TryInjectGameAsync, () => !IsInjecting);
+            WorldStatusCommand = new RelayCommand(OpenWorldStatus);
+            BackToLoginCommand = new RelayCommand(() => SwitchCard(LoginCard.MainPage));
+            BringToFrontCommand = new RelayCommand(BringSelectedProcessToFront);
+            CancelQueueCommand = new RelayCommand(() => IsLoadingDialogOpen = false);
+            FakeStartCommand = new AsyncRelayCommand(ExecuteFakeStartAsync);
 
             var frontierUrl = Updates.UpdateLease?.FrontierUrl;
 #if DEBUG || RELEASENOUPDATE
@@ -117,10 +137,267 @@ namespace XIVLauncher.Windows.ViewModel
                 ? new(App.Steam, App.UniqueIdCache, CommonSettings.Instance, frontierUrl)
                 : new(App.GlobalSteamTicket, App.UniqueIdCache, CommonSettings.Instance, frontierUrl);
 
+            News = new NewsViewModel(
+                Launcher,
+                () => _settings,
+                GetDispatcherOrNull,
+                () => _shellService);
+            ReloadHeadlinesRequested += () => _ = News.LoadHeadlinesAsync();
+
+            LoginTypes = new ObservableCollection<GuiLoginType>(
+                GuiLoginType.Get(_settings.ShowWeGameTokenLogin.GetValueOrDefault(false)));
+            var initialLoginType = _settings.SelectedLoginType.GetValueOrDefault(LoginType.SdoSlide);
+            _selectedLoginType = LoginTypes.FirstOrDefault(x => x.LoginType == initialLoginType) ?? LoginTypes.FirstOrDefault();
+
+            WindowTitle = BuildWindowTitle();
+            LoginCardTransitionerIndex = (int)LoginCard.MainPage;
+
             // Login status check is disabled for CN; default to Online so the world status icon stays active
             WorldStatusColor = WorldStatusColorState.Online;
             IsInjectMode = false;
             FfxivProcessCollection = new ObservableCollection<FfxivProcess>();
+        }
+
+        private static string BuildWindowTitle()
+        {
+            var title = "XIVLauncherCN";
+
+#if !XL_NOAUTOUPDATE
+            title += " v" + AppUtil.GetAssemblyVersion();
+#else
+            title += " " + AppUtil.GetGitHash();
+#endif
+
+#if !XL_NOAUTOUPDATE
+            if (EnvironmentSettings.IsDisableUpdates)
+#endif
+            {
+                title += " - UNSUPPORTED VERSION - NO UPDATES - COULD DO BAD THINGS";
+            }
+
+#if DEBUG
+            title += " - Debugging";
+#endif
+
+            if (EnvironmentSettings.IsWine)
+                title += " - Wine on Linux";
+
+            return title;
+        }
+
+        public async Task InitializeAsync(bool isShiftHeld, bool isControlHeld)
+        {
+            try
+            {
+                SettingsMigrator.ApplyDefaults(_settings);
+
+                IsFastLogin = _settings.FastLogin;
+
+                var savedAccount = AccountManager?.CurrentAccount;
+
+                if (_settings.UniqueIdCacheEnabled && isControlHeld)
+                {
+                    App.UniqueIdCache?.Reset();
+                    Console.Beep(523, 150); // Feedback without popup
+                }
+
+                if (App.GlobalIsDisableAutologin)
+                {
+                    Log.Information("Autologin was disabled globally, saving into settings...");
+                    _settings.AutologinEnabled = false;
+                }
+
+                var envNoAutoLogin = bool.TryParse(Environment.GetEnvironmentVariable("XL_NOAUTOLOGIN"), out var parsedNoAutoLogin) && parsedNoAutoLogin;
+
+                if (_settings.AutologinEnabled && savedAccount != null && !isShiftHeld)
+                {
+                    Log.Information("Engaging Autologin...");
+                    await StartAutoLoginAsync(savedAccount).ConfigureAwait(false);
+                    return;
+                }
+                else if (isShiftHeld || envNoAutoLogin)
+                {
+                    _settings.AutologinEnabled = false;
+                }
+
+                if (_settings.GamePath?.Exists != true)
+                {
+                    var completed = _windowService.ShowFirstTimeSetup();
+                    if (!completed)
+                    {
+                        _appLifetime.Exit(0);
+                        return;
+                    }
+
+                    SettingsReloadRequested?.Invoke();
+                }
+
+                Log.Information("MainWindow initialized.");
+                ActivateRequested?.Invoke();
+
+                await LoadServersAsync().ConfigureAwait(false);
+
+                if (savedAccount != null)
+                {
+                    await RunOnUiThreadAsync(() => ApplyAccount(savedAccount, saveAsCurrent: false)).ConfigureAwait(false);
+                }
+
+                await News.LoadHeadlinesAsync().ConfigureAwait(false);
+                await Troubleshooting.LogTroubleshootingAsync().ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                Log.Error(ex, "Error during MainWindow initialization");
+            }
+        }
+
+        private Task StartAutoLoginAsync(XivAccount savedAccount)
+        {
+            return savedAccount.AccountType switch
+            {
+                XivAccountType.WeGameSid => TryLoginAsync(
+                    LoginType.WeGameSid,
+                    savedAccount.LoginAccount,
+                    savedAccount.TestSID,
+                    IsFastLogin,
+                    IsReadWegameInfo,
+                    AfterLoginAction.Start),
+                XivAccountType.WeGame => TryLoginAsync(
+                    // WeGameToken 不能复用 AutoLoginSessionKey, 必须重新走 LoginByWeGameToken。
+                    // 传空密码, 让 TryLoginAsync 内部从 savedAccount.Password 解出 token。
+                    LoginType.WeGameToken,
+                    savedAccount.LoginAccount,
+                    null,
+                    IsFastLogin,
+                    IsReadWegameInfo,
+                    AfterLoginAction.Start),
+                _ => TryLoginAsync(
+                    LoginType.AutoLoginSession,
+                    savedAccount.LoginAccount,
+                    savedAccount.AutoLoginSessionKey,
+                    IsFastLogin,
+                    IsReadWegameInfo,
+                    AfterLoginAction.Start),
+            };
+        }
+
+        public async Task LoadServersAsync()
+        {
+            var areas = new[] { new SdoArea { AreaName = "获取大区失败", Areaid = "-1" } };
+            try
+            {
+                var fetched = await SdoArea.Get().ConfigureAwait(false);
+                if (fetched != null && fetched.Length > 0)
+                    areas = fetched;
+            }
+            catch (Exception ex)
+            {
+                Log.Error(ex, "Could not fetch SDO server list");
+            }
+
+            await RunOnUiThreadAsync(() =>
+            {
+                SdoAreas.Clear();
+                foreach (var area in areas)
+                {
+                    SdoAreas.Add(area);
+                }
+
+                var savedIndex = _settings.SelectedServer.GetValueOrDefault(0);
+                Area = (savedIndex >= 0 && savedIndex < SdoAreas.Count)
+                    ? SdoAreas[savedIndex]
+                    : SdoAreas.FirstOrDefault();
+            }).ConfigureAwait(false);
+        }
+
+        public void ApplyAccount(XivAccount account, bool saveAsCurrent = true)
+        {
+            if (account == null)
+                return;
+
+            if (saveAsCurrent && AccountManager != null)
+            {
+                AccountManager.CurrentAccount = account;
+            }
+
+            Username = account.UserName;
+            IsFastLogin = account.AutoLogin;
+            Area = SdoAreas.FirstOrDefault(x => x.AreaName == account.AreaName) ?? Area;
+            Password = string.Empty;
+
+            switch (account.AccountType)
+            {
+                case XivAccountType.Sdo:
+                    if (account.Password is not null)
+                    {
+                        SelectLoginType(LoginType.SdoStatic);
+
+                        // Make users happy by not showing their password
+                        Password = PresudoPassword;
+                    }
+                    else
+                    {
+                        SelectLoginType(LoginType.SdoSlide);
+                    }
+                    break;
+                case XivAccountType.WeGame:
+                    SelectLoginType(LoginType.WeGameToken);
+                    if (account.Password is not null)
+                    {
+                        Password = PresudoPassword;
+                    }
+                    break;
+                case XivAccountType.WeGameSid:
+                    SelectLoginType(LoginType.WeGameSid);
+                    break;
+            }
+        }
+
+        private void SelectLoginType(LoginType loginType)
+        {
+            SelectedLoginType = LoginTypes.FirstOrDefault(x => x.LoginType == loginType) ?? LoginTypes.FirstOrDefault();
+        }
+
+        public PreserveWindowPosition.WindowPlacement? GetSavedWindowPlacement()
+        {
+            return _settings.MainWindowPlacement;
+        }
+
+        public void SaveWindowPlacement(PreserveWindowPosition.WindowPlacement placement)
+        {
+            _settings.MainWindowPlacement = placement;
+        }
+
+        private void OpenWorldStatus()
+        {
+            var url = _settings.Language == ClientLanguage.ChineseSimplified
+                ? "https://ff.web.sdo.com/web8/index.html#/servers"
+                : "https://is.xivup.com/";
+            _shellService.OpenUrl(url);
+        }
+
+        private void BringSelectedProcessToFront()
+        {
+            if (SelectedProcess != null)
+                AppUtil.BringProcessMainWindowToFront(SelectedProcess.ProcessId);
+        }
+
+        private Task ExecuteFakeStartAsync()
+        {
+            return StartGameAndAddon(new Launcher.LoginResult
+            {
+                OauthLogin = new Launcher.OauthLoginResult
+                {
+                    MaxExpansion = 5,
+                    Playable = true,
+                    Region = 0,
+                    SessionId = "0",
+                    TermsAccepted = true,
+                    SndaId = "114514",
+                },
+                State = Launcher.LoginState.Ok,
+                UniqueId = "0"
+            }, false, false, false, false);
         }
 
         public void SwitchCard(LoginCard card)
@@ -155,6 +432,7 @@ namespace XIVLauncher.Windows.ViewModel
 
         public void OnWindowClosed()
         {
+            News.Dispose();
             StopProcessPolling();
             CancelLogin();
             DisposeLoginCts();
@@ -200,6 +478,16 @@ namespace XIVLauncher.Windows.ViewModel
 
         public IAsyncRelayCommand InjectGameCommand { get; set; }
 
+        public IRelayCommand WorldStatusCommand { get; }
+
+        public IRelayCommand BackToLoginCommand { get; }
+
+        public IRelayCommand BringToFrontCommand { get; }
+
+        public IRelayCommand CancelQueueCommand { get; }
+
+        public IAsyncRelayCommand FakeStartCommand { get; }
+
         private void NotifyLoginCommandsCanExecuteChanged()
         {
             void Notify()
@@ -237,6 +525,13 @@ namespace XIVLauncher.Windows.ViewModel
         #endregion
 
         #region Bindings
+
+        private string _windowTitle;
+        public string WindowTitle
+        {
+            get => _windowTitle;
+            private set => SetProperty(ref _windowTitle, value);
+        }
 
         private bool _isLoggingIn;
         public bool IsLoggingIn
@@ -313,11 +608,74 @@ namespace XIVLauncher.Windows.ViewModel
             set => SetProperty(ref _username, value);
         }
 
-        private GuiLoginType _guiLoginType;
+        private GuiLoginType _selectedLoginType;
+        public GuiLoginType SelectedLoginType
+        {
+            get => _selectedLoginType;
+            set
+            {
+                if (SetProperty(ref _selectedLoginType, value))
+                {
+                    if (value != null)
+                    {
+                        _settings.SelectedLoginType = value.LoginType;
+                    }
+
+                    Password = string.Empty;
+                    OnPropertyChanged(nameof(GuiLoginType));
+                    NotifyLoginTypeComputedProperties();
+                }
+            }
+        }
+
         public GuiLoginType GuiLoginType
         {
-            get => _guiLoginType;
-            set => SetProperty(ref _guiLoginType, value);
+            get => SelectedLoginType;
+            set => SelectedLoginType = value;
+        }
+
+        private LoginType CurrentLoginType => SelectedLoginType?.LoginType ?? LoginType.SdoSlide;
+
+        public bool IsUsernameVisible => CurrentLoginType != LoginType.SdoQrCode;
+
+        public bool IsPasswordVisible => CurrentLoginType == LoginType.SdoStatic;
+
+        public bool IsFastLoginVisible => CurrentLoginType != LoginType.WeGameSid;
+
+        public bool IsReadWeGameVisible => CurrentLoginType is LoginType.WeGameToken or LoginType.WeGameSid;
+
+        public string FastLoginLabel => CurrentLoginType is LoginType.SdoStatic or LoginType.WeGameToken
+            ? "保存密码"
+            : "快速登录";
+
+        public string ReadWeGameLabel => CurrentLoginType == LoginType.WeGameToken
+            ? "强制重新抓包"
+            : "读取登录信息";
+
+        public string ReadWeGameToolTip => CurrentLoginType == LoginType.WeGameToken
+            ? "勾选后忽略已保存的 token, 强制重新启动 sdologin 抓包"
+            : "从WeGame版FFXIV中读取登录信息";
+
+        public string UsernameHint => CurrentLoginType switch
+        {
+            LoginType.WeGameToken => "SndaId (可留空, 自动抓取)",
+            LoginType.WeGameSid => "从Wegame自动获取的账号",
+            _ => "盛趣账号",
+        };
+
+        public string PasswordHint => "密码";
+
+        private void NotifyLoginTypeComputedProperties()
+        {
+            OnPropertyChanged(nameof(IsUsernameVisible));
+            OnPropertyChanged(nameof(IsPasswordVisible));
+            OnPropertyChanged(nameof(IsFastLoginVisible));
+            OnPropertyChanged(nameof(IsReadWeGameVisible));
+            OnPropertyChanged(nameof(FastLoginLabel));
+            OnPropertyChanged(nameof(ReadWeGameLabel));
+            OnPropertyChanged(nameof(ReadWeGameToolTip));
+            OnPropertyChanged(nameof(UsernameHint));
+            OnPropertyChanged(nameof(PasswordHint));
         }
 
         private SdoArea _area;
@@ -330,6 +688,15 @@ namespace XIVLauncher.Windows.ViewModel
                 _area = value;
                 Log.Debug("Area Change:{OldArea} -> {NewArea}", previous, value);
                 OnPropertyChanged(nameof(Area));
+
+                if (value != null)
+                {
+                    var index = SdoAreas.IndexOf(value);
+                    if (index >= 0)
+                    {
+                        _settings.SelectedServer = index;
+                    }
+                }
             }
         }
 
