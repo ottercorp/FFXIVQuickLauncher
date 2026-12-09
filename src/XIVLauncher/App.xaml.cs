@@ -503,20 +503,25 @@ namespace XIVLauncher
 
                 if (!App.Settings.LauncherLanguage.IsDefault())
                 {
-                    Loc.Setup(AppUtil.GetFromResources($"XIVLauncher.Resources.Loc.xl.xl_{App.Settings.LauncherLanguage.GetLocalizationCode()}.json"));
+                    var locJson = AppUtil.GetFromResources($"XIVLauncher.Resources.Loc.xl.xl_{App.Settings.LauncherLanguage.GetLocalizationCode()}.json");
+                    LauncherAppState.SetupLocalization(locJson);
+                    Loc.Setup(locJson);
                 }
                 else
                 {
+                    LauncherAppState.SetupLocalizationWithFallbacks();
                     Loc.SetupWithFallbacks();
                 }
             }
             catch (Exception ex)
             {
                 Log.Error(ex, "Could not get language information. Setting up fallbacks.");
+                LauncherAppState.SetupLocalization("{}");
                 Loc.Setup("{}");
             }
 #else
             // Force all fallbacks
+            LauncherAppState.SetupLocalization("{}");
             Loc.Setup("{}");
 #endif
 

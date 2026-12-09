@@ -19,6 +19,14 @@
 
     <Application.Resources>
         <ResourceDictionary>
+            <!-- Override Material.Avalonia Blue foregrounds to crisp White (matching WPF MaterialDesignThemes) -->
+            <SolidColorBrush x:Key="PrimaryHueLightForegroundBrush" Color="White" />
+            <SolidColorBrush x:Key="PrimaryHueMidForegroundBrush" Color="White" />
+            <SolidColorBrush x:Key="PrimaryHueDarkForegroundBrush" Color="White" />
+            <SolidColorBrush x:Key="SecondaryHueLightForegroundBrush" Color="White" />
+            <SolidColorBrush x:Key="SecondaryHueMidForegroundBrush" Color="White" />
+            <SolidColorBrush x:Key="SecondaryHueDarkForegroundBrush" Color="White" />
+
             <LinearGradientBrush x:Key="UaBrush" StartPoint="0%,0%" EndPoint="100%,1.2%">
                 <GradientStop Color="#FF0057B7" Offset="0.5" />
                 <GradientStop Color="#FFFFD700" Offset="0.5" />

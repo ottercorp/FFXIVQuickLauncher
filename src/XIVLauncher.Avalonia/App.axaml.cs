@@ -14,6 +14,8 @@ using Avalonia.Media;
 using CheapLoc;
 using CommandLine;
 using Config.Net;
+using Material.Colors;
+using Material.Styles.Themes;
 using Newtonsoft.Json;
 using Serilog;
 using Serilog.Events;
@@ -164,6 +166,22 @@ namespace XIVLauncher.Avalonia
         public override void Initialize()
         {
             AvaloniaXamlLoader.Load(this);
+
+            // Ensure primary/secondary blue buttons & FABs use crisp White foregrounds
+            // (matching WPF MaterialDesignThemes instead of Material.Avalonia's dark Blue-500 contrast default).
+            var materialTheme = Styles.OfType<MaterialTheme>().FirstOrDefault();
+            if (materialTheme != null)
+            {
+                var current = materialTheme.CurrentTheme;
+                var theme = Theme.Create(Theme.Dark, current.PrimaryMid.Color, current.SecondaryMid.Color);
+                theme.PrimaryLight = new ColorPair(current.PrimaryLight.Color, Colors.White);
+                theme.PrimaryMid = new ColorPair(current.PrimaryMid.Color, Colors.White);
+                theme.PrimaryDark = new ColorPair(current.PrimaryDark.Color, Colors.White);
+                theme.SecondaryLight = new ColorPair(current.SecondaryLight.Color, Colors.White);
+                theme.SecondaryMid = new ColorPair(current.SecondaryMid.Color, Colors.White);
+                theme.SecondaryDark = new ColorPair(current.SecondaryDark.Color, Colors.White);
+                materialTheme.CurrentTheme = theme;
+            }
         }
 
         public override void OnFrameworkInitializationCompleted()
@@ -289,24 +307,30 @@ namespace XIVLauncher.Avalonia
 
                     if (!Settings.LauncherLanguage.IsDefault())
                     {
-                        Loc.Setup(AppUtil.GetFromResources($"XIVLauncher.Resources.Loc.xl.xl_{Settings.LauncherLanguage.GetLocalizationCode()}.json"));
+                        var locJson = AppUtil.GetFromResources($"XIVLauncher.Resources.Loc.xl.xl_{Settings.LauncherLanguage.GetLocalizationCode()}.json");
+                        LauncherAppState.SetupLocalization(locJson);
+                        Loc.Setup(locJson);
                     }
                     else
                     {
+                        LauncherAppState.SetupLocalizationWithFallbacks();
                         Loc.SetupWithFallbacks();
                     }
                 }
                 else
                 {
+                    LauncherAppState.SetupLocalizationWithFallbacks();
                     Loc.SetupWithFallbacks();
                 }
             }
             catch (Exception ex)
             {
                 Log.Error(ex, "Could not get language information. Setting up fallbacks.");
+                LauncherAppState.SetupLocalization("{}");
                 Loc.Setup("{}");
             }
 #else
+            LauncherAppState.SetupLocalization("{}");
             Loc.Setup("{}");
 #endif
 
@@ -482,7 +506,7 @@ namespace XIVLauncher.Avalonia
 #endif
 
                 AvaloniaServiceRegistry.SetMainWindowProvider(() => _mainWindow);
-                _mainWindow.Initialize();
+                _mainWindow.Initialize(InjectMode);
 
                 try
                 {
@@ -513,11 +537,6 @@ namespace XIVLauncher.Avalonia
                 catch (Exception ex)
                 {
                     Log.Error(ex, "Could not start dalamud updater");
-                }
-
-                if (InjectMode)
-                {
-                    _mainWindow.Model?.InjectModeSwitchCommand.Execute(null);
                 }
             });
         }

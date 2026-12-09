@@ -5,12 +5,17 @@
              x:Name="Root">
     <DockPanel LastChildFill="True">
         <Button DockPanel.Dock="Right"
-                Margin="5,0,0,0"
+                Margin="6,0,0,0"
                 Padding="0"
-                Width="35"
+                Width="36"
+                Height="32"
+                VerticalAlignment="Center"
+                HorizontalContentAlignment="Center"
+                VerticalContentAlignment="Center"
                 Click="BrowseFile_OnClick"
                 Content="..." />
         <TextBox HorizontalAlignment="Stretch"
+                 VerticalAlignment="Center"
                  Text="{Binding Text, ElementName=Root, Mode=TwoWay}" />
     </DockPanel>
 </UserControl>

@@ -13,8 +13,8 @@
              d:DesignHeight="376"
              d:DataContext="{d:DesignInstance viewModel:SettingsControlViewModel}"
              x:Class="XIVLauncher.Avalonia.Views.SettingsControl"
-             Background="{DynamicResource MaterialPaperBrush}"
-             Foreground="{DynamicResource MaterialBodyBrush}"
+             Background="{DynamicResource MaterialDesignPaper}"
+             Foreground="{DynamicResource MaterialDesignBody}"
              FontWeight="Medium">
     <Grid>
         <TabControl x:Name="SetupTabControl">
@@ -34,6 +34,7 @@
                                                   HorizontalAlignment="Stretch" />
                             <Button Grid.Column="1"
                                     Margin="10,0,0,0"
+                                    Height="32"
                                     VerticalAlignment="Center"
                                     Command="{Binding RunIntegrityCheckCommand}"
                                     ToolTip.Tip="{Binding RunIntegrityCheckTooltipLoc, Mode=OneWay}"
@@ -251,20 +252,23 @@
                             <TextBlock HorizontalAlignment="Left"
                                        Text="{Binding InGameAddonUpdateChannelLoc, Mode=OneWay}" />
 
-                            <StackPanel Orientation="Horizontal" Spacing="20">
+                            <WrapPanel Orientation="Horizontal">
                                 <RadioButton GroupName="dalamudUpdateChannel"
+                                             Margin="0,0,16,4"
                                              IsChecked="{Binding IsDalamudChannelRelease, Mode=TwoWay}"
                                              Content="{Binding InGameAddonUpdateChannelReleaseLoc, Mode=OneWay}"
                                              ToolTip.Tip="{Binding InGameAddonUpdateChannelReleaseDescriptionLoc, Mode=OneWay}" />
                                 <RadioButton GroupName="dalamudUpdateChannel"
+                                             Margin="0,0,16,4"
                                              IsChecked="{Binding IsDalamudChannelBeta, Mode=TwoWay}"
                                              Content="{Binding InGameAddonUpdateChannelBetaLoc, Mode=OneWay}"
                                              ToolTip.Tip="{Binding InGameAddonUpdateChannelBetaDescriptionLoc, Mode=OneWay}" />
                                 <RadioButton GroupName="dalamudUpdateChannel"
+                                             Margin="0,0,16,4"
                                              IsChecked="{Binding IsDalamudChannelStaging, Mode=TwoWay}"
                                              Content="{Binding InGameAddonUpdateChannelStagingLoc, Mode=OneWay}"
                                              ToolTip.Tip="{Binding InGameAddonUpdateChannelStagingDescriptionLoc, Mode=OneWay}" />
-                            </StackPanel>
+                            </WrapPanel>
 
                             <StackPanel Margin="0,6,0,0"
                                         Spacing="4"

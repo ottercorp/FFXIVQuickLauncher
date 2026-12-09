@@ -1,5 +1,7 @@
 #nullable enable
 
+using System.Runtime.CompilerServices;
+using CheapLoc;
 using XIVLauncher.Accounts;
 using XIVLauncher.Common.Dalamud;
 using XIVLauncher.Common.Windows;
@@ -35,5 +37,19 @@ namespace XIVLauncher
         /// Used for safe UI verification without spawning the game process.
         /// </summary>
         public static bool DryRunSkipGameLaunch { get; set; }
+
+        /// <summary>
+        /// Registers CheapLoc localization strings for the XIVLauncher.AppCore assembly.
+        /// CheapLoc indexes dictionaries by Assembly.GetCallingAssembly(), so NoInlining ensures
+        /// the call is attributed to XIVLauncher.AppCore rather than the calling UI shell assembly.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        public static void SetupLocalization(string json) => Loc.Setup(json);
+
+        /// <summary>
+        /// Registers CheapLoc fallback localization for the XIVLauncher.AppCore assembly.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        public static void SetupLocalizationWithFallbacks() => Loc.SetupWithFallbacks();
     }
 }

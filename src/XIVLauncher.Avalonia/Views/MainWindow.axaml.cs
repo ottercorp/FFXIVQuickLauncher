@@ -52,7 +52,7 @@ namespace XIVLauncher.Avalonia.Views
             viewModel.SettingsReloadRequested += () => Dispatcher.UIThread.Invoke(ReloadSettings);
         }
 
-        public void Initialize()
+        public void Initialize(bool startInInjectMode = false)
         {
             var isShiftHeld = false;
             var isControlHeld = false;
@@ -65,7 +65,7 @@ namespace XIVLauncher.Avalonia.Views
 
             if (Model != null)
             {
-                _ = Model.InitializeAsync(isShiftHeld, isControlHeld);
+                _ = Model.InitializeAsync(isShiftHeld, isControlHeld, startInInjectMode);
             }
         }
 
@@ -77,6 +77,11 @@ namespace XIVLauncher.Avalonia.Views
         private void OnWindowOpened(object? sender, EventArgs e)
         {
             _everShown = true;
+
+            if (Model != null && LoginCardCarousel.SelectedIndex != Model.LoginCardTransitionerIndex)
+            {
+                LoginCardCarousel.SelectedIndex = Model.LoginCardTransitionerIndex;
+            }
 
             if (_positionRestored)
                 return;

@@ -185,7 +185,7 @@ namespace XIVLauncher.Windows.ViewModel
             return title;
         }
 
-        public async Task InitializeAsync(bool isShiftHeld, bool isControlHeld)
+        public async Task InitializeAsync(bool isShiftHeld, bool isControlHeld, bool startInInjectMode = false)
         {
             try
             {
@@ -209,7 +209,7 @@ namespace XIVLauncher.Windows.ViewModel
 
                 var envNoAutoLogin = bool.TryParse(Environment.GetEnvironmentVariable("XL_NOAUTOLOGIN"), out var parsedNoAutoLogin) && parsedNoAutoLogin;
 
-                if (_settings.AutologinEnabled && savedAccount != null && !isShiftHeld)
+                if (!startInInjectMode && _settings.AutologinEnabled && savedAccount != null && !isShiftHeld)
                 {
                     Log.Information("Engaging Autologin...");
                     await StartAutoLoginAsync(savedAccount).ConfigureAwait(false);
@@ -230,6 +230,11 @@ namespace XIVLauncher.Windows.ViewModel
                     }
 
                     SettingsReloadRequested?.Invoke();
+                }
+
+                if (startInInjectMode)
+                {
+                    SwitchCard(LoginCard.InjectMode);
                 }
 
                 Log.Information("MainWindow initialized.");

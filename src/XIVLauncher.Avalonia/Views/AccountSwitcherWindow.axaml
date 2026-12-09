@@ -21,10 +21,10 @@
         SizeToContent="Height"
         Width="268"
         MaxHeight="400"
-        Foreground="{DynamicResource MaterialBodyBrush}"
+        Foreground="{DynamicResource MaterialDesignBody}"
         FontWeight="Medium"
         Deactivated="AccountSwitcher_OnDeactivated">
-    <materialControls:Card Background="{DynamicResource MaterialPaperBrush}"
+    <materialControls:Card Background="{DynamicResource MaterialDesignPaper}"
                            Margin="4,4,8,8"
                            Padding="12,12,8,12">
         <ListBox x:Name="AccountListBox"
