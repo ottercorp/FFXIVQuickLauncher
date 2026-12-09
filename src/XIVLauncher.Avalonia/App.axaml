@@ -27,15 +27,57 @@
             <Setter Property="Foreground" Value="White" />
         </Style>
 
-        <!-- Match WPF MaterialDesignThemes crisp bottom underline on standard TextBox & ComboBox -->
+        <!-- Match WPF MaterialDesignThemes compact spacing & bottom underline on standard TextBox & ComboBox -->
         <Style Selector="TextBox:not(.outline):not(.Outline):not(.filled):not(.Filled)">
             <Setter Property="BorderBrush" Value="#89FFFFFF" />
             <Setter Property="BorderThickness" Value="0,0,0,1" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+
+            <!-- Compact standard TextBox without floating watermark (override Material.Avalonia 56px default) -->
+            <Style Selector="^[UseFloatingWatermark=False] /template/ Panel#PART_TextFieldPanel">
+                <Setter Property="MinHeight" Value="26" />
+            </Style>
+            <Style Selector="^[UseFloatingWatermark=False] /template/ Panel#PART_TextContainer">
+                <Setter Property="Margin" Value="0,3,4,4" />
+                <Setter Property="VerticalAlignment" Value="Center" />
+            </Style>
+
+            <!-- Compact standard TextBox with floating watermark -->
+            <Style Selector="^[UseFloatingWatermark=True] /template/ Panel#PART_TextFieldPanel">
+                <Setter Property="MinHeight" Value="38" />
+            </Style>
+            <Style Selector="^[UseFloatingWatermark=True] /template/ Panel#PART_TextContainer">
+                <Setter Property="Margin" Value="0,15,4,4" />
+                <Setter Property="VerticalAlignment" Value="Bottom" />
+            </Style>
+            <Style Selector="^[UseFloatingWatermark=True] /template/ TextBlock#PART_LabelText">
+                <Setter Property="FontSize" Value="13" />
+            </Style>
+            <Style Selector="^[UseFloatingWatermark=True]:empty:not(:focus-within) /template/ Border#PART_LabelRootBorder">
+                <Setter Property="Margin" Value="0,15,1,1" />
+                <Setter Property="RenderTransform" Value="scale(1)" />
+            </Style>
+            <Style Selector="^[UseFloatingWatermark=True]:focus-within /template/ Border#PART_LabelRootBorder,
+                             ^[UseFloatingWatermark=True]:not(:empty) /template/ Border#PART_LabelRootBorder">
+                <Setter Property="Margin" Value="0,1,1,1" />
+                <Setter Property="RenderTransform" Value="scale(0.8)" />
+            </Style>
         </Style>
 
+        <!-- Compact standard ComboBox (override Material.Avalonia hardcoded 48px PART_RootPanel height) -->
         <Style Selector="ComboBox:not(.outline):not(.Outline):not(.filled):not(.Filled)">
             <Setter Property="BorderBrush" Value="#89FFFFFF" />
             <Setter Property="BorderThickness" Value="0,0,0,1" />
+            <Setter Property="Padding" Value="0,4,4,4" />
+            <Setter Property="MinHeight" Value="28" />
+
+            <Style Selector="^ /template/ Panel#PART_RootPanel">
+                <Setter Property="Height" Value="NaN" />
+                <Setter Property="MinHeight" Value="28" />
+            </Style>
+            <Style Selector="^ /template/ Border#splitBorder">
+                <Setter Property="Margin" Value="8,4" />
+            </Style>
         </Style>
     </Application.Styles>
 
