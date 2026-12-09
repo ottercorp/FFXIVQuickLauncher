@@ -2,7 +2,6 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-        xmlns:materialControls="clr-namespace:Material.Styles.Controls;assembly=Material.Styles"
         xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
         xmlns:accounts="clr-namespace:XIVLauncher.Accounts;assembly=XIVLauncher.AppCore"
         xmlns:viewModel="clr-namespace:XIVLauncher.Windows.ViewModel;assembly=XIVLauncher.AppCore"
@@ -20,15 +19,22 @@
         CanResize="False"
         SizeToContent="Height"
         Width="268"
+        MinHeight="300"
         MaxHeight="400"
-        Foreground="{DynamicResource MaterialDesignBody}"
+        Foreground="#FFFFFFFF"
+        FontSize="13"
         FontWeight="Medium"
         Deactivated="AccountSwitcher_OnDeactivated">
-    <materialControls:Card Background="{DynamicResource MaterialDesignPaper}"
-                           Margin="4,4,8,8"
-                           Padding="12,12,8,12">
+    <Border Background="#FF303030"
+            BorderBrush="#FF1E1E1E"
+            BorderThickness="1"
+            CornerRadius="2"
+            Padding="8,10,6,10">
         <ListBox x:Name="AccountListBox"
-                 MaxHeight="368"
+                 Background="Transparent"
+                 BorderThickness="0"
+                 Padding="0"
+                 MaxHeight="378"
                  DragDrop.AllowDrop="True"
                  ItemsSource="{Binding Accounts}"
                  SelectedItem="{Binding SelectedAccount, Mode=TwoWay}">
@@ -50,7 +56,17 @@
             <ListBox.Styles>
                 <Style Selector="ListBoxItem">
                     <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-                    <Setter Property="Padding" Value="6,4" />
+                    <Setter Property="Padding" Value="4,3" />
+                    <Setter Property="Foreground" Value="#FFFFFFFF" />
+                    <Setter Property="Background" Value="Transparent" />
+                </Style>
+                <Style Selector="ListBoxItem:pointerover">
+                    <Setter Property="Foreground" Value="#FFFFFFFF" />
+                    <Setter Property="Background" Value="#1EFFFFFF" />
+                </Style>
+                <Style Selector="ListBoxItem:selected">
+                    <Setter Property="Foreground" Value="#FFFFFFFF" />
+                    <Setter Property="Background" Value="#2AFFFFFF" />
                 </Style>
             </ListBox.Styles>
 
@@ -66,23 +82,28 @@
 
                         <TextBlock Grid.Column="1"
                                    Text="{Binding Account.DisplayName, Mode=OneWay}"
+                                   Foreground="#FFFFFFFF"
+                                   FontSize="13"
+                                   FontWeight="Medium"
                                    VerticalAlignment="Center"
-                                   Margin="12,0,8,0"
+                                   Margin="10,0,6,0"
                                    TextTrimming="CharacterEllipsis" />
 
                         <StackPanel Grid.Column="2"
                                     HorizontalAlignment="Right"
                                     VerticalAlignment="Center"
                                     Spacing="2">
-                            <materialIcons:MaterialIcon Width="20"
-                                                        Height="20"
+                            <materialIcons:MaterialIcon Width="18"
+                                                        Height="18"
+                                                        Foreground="#DDFFFFFF"
                                                         HorizontalAlignment="Right"
                                                         VerticalAlignment="Center"
                                                         Kind="Qqchat"
                                                         IsVisible="{Binding Account.IsWeGame, Mode=OneWay}" />
 
-                            <materialIcons:MaterialIcon Width="20"
-                                                        Height="20"
+                            <materialIcons:MaterialIcon Width="18"
+                                                        Height="18"
+                                                        Foreground="#DDFFFFFF"
                                                         HorizontalAlignment="Right"
                                                         VerticalAlignment="Center"
                                                         Kind="AccountKeyOutline"
@@ -92,5 +113,5 @@
                 </DataTemplate>
             </ListBox.ItemTemplate>
         </ListBox>
-    </materialControls:Card>
+    </Border>
 </Window>

@@ -4,13 +4,31 @@
         x:Class="XIVLauncher.Avalonia.Views.GenericAddonSetupWindow"
         Title="{Binding GenericAddonSetupTitleLoc}"
         Icon="avares://XIVLauncherCN.Avalonia/Resources/dalamud_icon.ico"
-        Width="480"
-        SizeToContent="Height"
+        Width="450"
+        Height="270"
         CanResize="False"
+        Background="#FF303030"
+        Foreground="#DDFFFFFF"
+        FontSize="12.5"
+        FontWeight="Medium"
         WindowStartupLocation="CenterOwner">
-    <Grid RowDefinitions="*,Auto" Margin="16" RowSpacing="16">
-        <StackPanel Grid.Row="0" Spacing="10">
+    <Window.Styles>
+        <Style Selector="TextBox">
+            <Setter Property="BorderBrush" Value="#89FFFFFF" />
+            <Setter Property="BorderThickness" Value="0,0,0,1" />
+            <Setter Property="FontSize" Value="12.5" />
+            <Setter Property="Foreground" Value="#DDFFFFFF" />
+        </Style>
+        <Style Selector="CheckBox">
+            <Setter Property="FontSize" Value="12.5" />
+            <Setter Property="Foreground" Value="#DDFFFFFF" />
+        </Style>
+    </Window.Styles>
+
+    <Grid RowDefinitions="*,Auto" Margin="14" RowSpacing="12" Background="#FF303030">
+        <StackPanel Grid.Row="0" Spacing="8">
             <TextBlock Text="{Binding GenericAddonSetupDescriptionLoc}"
+                       FontSize="12.5"
                        TextWrapping="Wrap" />
 
             <controls:FileEntry x:Name="PathEntry"
@@ -19,9 +37,12 @@
                                 Filters="EXE File, *.exe;Powershell Script, *.ps1;Shell Script, *.bat" />
 
             <TextBlock Text="{Binding CommandLineParametersLoc}"
+                       FontSize="12.5"
                        Margin="0,4,0,0" />
 
             <TextBox x:Name="CommandLineTextBox"
+                     BorderBrush="#89FFFFFF"
+                     BorderThickness="0,0,0,1"
                      Text="{Binding CommandLine, Mode=TwoWay}" />
 
             <CheckBox x:Name="AdminCheckBox"
@@ -45,12 +66,17 @@
                     Spacing="8">
             <Button Classes="flat"
                     Content="取消"
+                    Foreground="#FFAAAAAA"
+                    FontSize="12.5"
+                    Height="32"
                     Command="{Binding CancelCommand}"
-                    MinWidth="80" />
+                    MinWidth="78" />
             <Button Content="{Binding OkLoc}"
+                    FontSize="12.5"
+                    Height="32"
                     Command="{Binding SaveCommand}"
                     IsDefault="True"
-                    MinWidth="80" />
+                    MinWidth="78" />
         </StackPanel>
     </Grid>
 </Window>

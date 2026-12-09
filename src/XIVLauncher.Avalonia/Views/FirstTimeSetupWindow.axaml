@@ -4,12 +4,30 @@
         x:Class="XIVLauncher.Avalonia.Views.FirstTimeSetupWindow"
         Title="XIVLauncher Setup"
         Icon="avares://XIVLauncherCN.Avalonia/Resources/dalamud_icon.ico"
-        Width="500"
-        Height="300"
+        Width="480"
+        Height="270"
         CanResize="False"
+        Background="#FF303030"
+        Foreground="#DDFFFFFF"
+        FontSize="12.5"
+        FontWeight="Medium"
         WindowStartupLocation="CenterScreen">
+    <Window.Styles>
+        <Style Selector="CheckBox">
+            <Setter Property="FontSize" Value="12.5" />
+            <Setter Property="Foreground" Value="#DDFFFFFF" />
+        </Style>
+        <Style Selector="ComboBox">
+            <Setter Property="BorderBrush" Value="#89FFFFFF" />
+            <Setter Property="BorderThickness" Value="0,0,0,1" />
+            <Setter Property="FontSize" Value="12.5" />
+            <Setter Property="Foreground" Value="#DDFFFFFF" />
+        </Style>
+    </Window.Styles>
+
     <TabControl x:Name="SetupTabControl"
                 SelectedIndex="{Binding SelectedTabIndex, Mode=TwoWay}"
+                Background="#FF303030"
                 Padding="0">
         <TabControl.Styles>
             <Style Selector="TabItem">
@@ -18,9 +36,10 @@
         </TabControl.Styles>
 
         <TabItem Header="Path">
-            <Grid RowDefinitions="*,Auto" Margin="16">
-                <StackPanel Grid.Row="0" Spacing="12">
+            <Grid RowDefinitions="*,Auto" Margin="16,14,16,14" Background="#FF303030">
+                <StackPanel Grid.Row="0" Spacing="10">
                     <TextBlock Text="{Binding FirstTimeGamePathLoc}"
+                               FontSize="12.5"
                                TextWrapping="Wrap" />
 
                     <controls:FolderEntry x:Name="GamePathEntry"
@@ -28,8 +47,10 @@
                                           Text="{Binding GamePath, Mode=TwoWay}" />
 
                     <TextBlock Text="{Binding FirstTimeSteamNoticeLoc}"
+                               FontSize="12"
+                               Foreground="#FFAAAAAA"
                                TextWrapping="Wrap"
-                               Margin="0,8,0,0" />
+                               Margin="0,6,0,0" />
 
                     <CheckBox x:Name="SteamCheckBox"
                               Content="{Binding FirstTimeSteamCheckBoxLoc}"
@@ -38,24 +59,29 @@
 
                 <Button Grid.Row="1"
                         Content="{Binding NextLoc}"
+                        FontSize="12.5"
+                        Height="32"
                         Command="{Binding NextCommand}"
                         IsDefault="True"
-                        MinWidth="84"
+                        MinWidth="80"
                         HorizontalAlignment="Right" />
             </Grid>
         </TabItem>
 
         <TabItem Header="Language">
-            <Grid RowDefinitions="*,Auto" Margin="16">
-                <StackPanel Grid.Row="0" Spacing="12">
+            <Grid RowDefinitions="*,Auto" Margin="16,14,16,14" Background="#FF303030">
+                <StackPanel Grid.Row="0" Spacing="10">
                     <TextBlock Text="{Binding FirstTimeLanguageLoc}"
+                               FontSize="12.5"
                                TextWrapping="Wrap" />
 
                     <ComboBox x:Name="LanguageComboBox"
                               SelectedIndex="{Binding SelectedLanguageIndex, Mode=TwoWay}"
                               IsEnabled="False"
+                              BorderBrush="#89FFFFFF"
+                              BorderThickness="0,0,0,1"
                               HorizontalAlignment="Left"
-                              MinWidth="200">
+                              MinWidth="220">
                         <ComboBoxItem>日本語</ComboBoxItem>
                         <ComboBoxItem>English</ComboBoxItem>
                         <ComboBoxItem>Deutsch</ComboBoxItem>
@@ -66,17 +92,20 @@
 
                 <Button Grid.Row="1"
                         Content="{Binding NextLoc}"
+                        FontSize="12.5"
+                        Height="32"
                         Command="{Binding NextCommand}"
                         IsDefault="True"
-                        MinWidth="84"
+                        MinWidth="80"
                         HorizontalAlignment="Right" />
             </Grid>
         </TabItem>
 
         <TabItem Header="Hooks">
-            <Grid RowDefinitions="*,Auto" Margin="16">
-                <StackPanel Grid.Row="0" Spacing="16">
+            <Grid RowDefinitions="*,Auto" Margin="16,14,16,14" Background="#FF303030">
+                <StackPanel Grid.Row="0" Spacing="14">
                     <TextBlock Text="{Binding FirstTimeDalamudLoc}"
+                               FontSize="12.5"
                                TextWrapping="Wrap" />
 
                     <CheckBox x:Name="HooksCheckBox"
@@ -86,9 +115,11 @@
 
                 <Button Grid.Row="1"
                         Content="{Binding NextLoc}"
+                        FontSize="12.5"
+                        Height="32"
                         Command="{Binding NextCommand}"
                         IsDefault="True"
-                        MinWidth="84"
+                        MinWidth="80"
                         HorizontalAlignment="Right" />
             </Grid>
         </TabItem>

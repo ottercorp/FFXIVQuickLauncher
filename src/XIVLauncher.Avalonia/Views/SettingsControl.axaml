@@ -10,21 +10,92 @@
              xmlns:controls="clr-namespace:XIVLauncher.Avalonia.Controls"
              xmlns:viewModel="clr-namespace:XIVLauncher.Windows.ViewModel;assembly=XIVLauncher.AppCore"
              mc:Ignorable="d"
-             d:DesignWidth="700"
-             d:DesignHeight="376"
+             d:DesignWidth="684"
+             d:DesignHeight="336"
              d:DataContext="{d:DesignInstance viewModel:SettingsControlViewModel}"
              x:Class="XIVLauncher.Avalonia.Views.SettingsControl"
-             Background="{DynamicResource MaterialDesignPaper}"
-             Foreground="{DynamicResource MaterialDesignBody}"
+             Background="#FF303030"
+             Foreground="#DDFFFFFF"
+             FontSize="12.5"
              FontWeight="Medium">
-    <Grid>
+    <UserControl.Styles>
+        <Style Selector="TabControl#SetupTabControl">
+            <Setter Property="Background" Value="#FF303030" />
+            <Setter Property="Padding" Value="0" />
+        </Style>
+
+        <Style Selector="TabControl#SetupTabControl > TabItem">
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="FontWeight" Value="Medium" />
+            <Setter Property="Padding" Value="12,7" />
+            <Setter Property="MinHeight" Value="36" />
+            <Setter Property="Height" Value="36" />
+            <Setter Property="MinWidth" Value="0" />
+            <Setter Property="Foreground" Value="#B3FFFFFF" />
+            <Setter Property="Background" Value="#FF262626" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0,0,0,2" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+        </Style>
+
+        <Style Selector="TabControl#SetupTabControl > TabItem:pointerover">
+            <Setter Property="Foreground" Value="#FFFFFFFF" />
+            <Setter Property="Background" Value="#FF333333" />
+        </Style>
+
+        <Style Selector="TabControl#SetupTabControl > TabItem:selected">
+            <Setter Property="Foreground" Value="#FFFFFFFF" />
+            <Setter Property="Background" Value="#FF303030" />
+            <Setter Property="BorderBrush" Value="#FF2196F3" />
+            <Setter Property="BorderThickness" Value="0,0,0,2" />
+        </Style>
+
+        <Style Selector="TextBox">
+            <Setter Property="BorderBrush" Value="#89FFFFFF" />
+            <Setter Property="BorderThickness" Value="0,0,0,1" />
+            <Setter Property="FontSize" Value="12.5" />
+            <Setter Property="Foreground" Value="#DDFFFFFF" />
+        </Style>
+
+        <Style Selector="ComboBox">
+            <Setter Property="BorderBrush" Value="#89FFFFFF" />
+            <Setter Property="BorderThickness" Value="0,0,0,1" />
+            <Setter Property="FontSize" Value="12.5" />
+            <Setter Property="Foreground" Value="#DDFFFFFF" />
+            <Setter Property="MinHeight" Value="30" />
+        </Style>
+
+        <Style Selector="CheckBox">
+            <Setter Property="FontSize" Value="12.5" />
+            <Setter Property="Foreground" Value="#DDFFFFFF" />
+        </Style>
+
+        <Style Selector="RadioButton">
+            <Setter Property="FontSize" Value="12.5" />
+            <Setter Property="Foreground" Value="#DDFFFFFF" />
+        </Style>
+
+        <Style Selector="Button.about-link">
+            <Setter Property="Foreground" Value="#FF2196F3" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="Padding" Value="6,4" />
+            <Setter Property="MinHeight" Value="28" />
+            <Setter Property="Height" Value="30" />
+            <Setter Property="HorizontalAlignment" Value="Left" />
+            <Setter Property="HorizontalContentAlignment" Value="Left" />
+        </Style>
+    </UserControl.Styles>
+
+    <Grid Background="#FF303030">
         <TabControl x:Name="SetupTabControl">
             <!-- Game Tab -->
             <TabItem Header="{Binding SettingsGameLoc, Mode=OneWay}">
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
-                    <StackPanel Margin="12,10,16,64" Spacing="6">
+                    <StackPanel Margin="14,10,14,56" Spacing="6">
                         <TextBlock HorizontalAlignment="Left"
                                    TextWrapping="Wrap"
+                                   FontSize="12.5"
                                    Text="{Binding GamePathLoc, Mode=OneWay}" />
 
                         <Grid ColumnDefinitions="*,Auto" Margin="0,2,0,0">
@@ -35,7 +106,9 @@
                                                   HorizontalAlignment="Stretch" />
                             <Button Grid.Column="1"
                                     Margin="10,0,0,0"
-                                    Height="32"
+                                    Height="30"
+                                    Padding="12,4"
+                                    FontSize="12.5"
                                     VerticalAlignment="Center"
                                     Command="{Binding RunIntegrityCheckCommand}"
                                     ToolTip.Tip="{Binding RunIntegrityCheckTooltipLoc, Mode=OneWay}"
@@ -43,13 +116,14 @@
                         </Grid>
 
                         <TextBlock HorizontalAlignment="Left"
-                                   Foreground="Red"
+                                   Foreground="#FFFF5252"
+                                   FontSize="11.5"
                                    TextWrapping="Wrap"
                                    Text="{Binding GamePathSafeguardText, Mode=OneWay}"
                                    IsVisible="{Binding IsGamePathSafeguardVisible, Mode=OneWay}" />
 
                         <StackPanel Orientation="Horizontal"
-                                    Margin="0,8,0,0"
+                                    Margin="0,6,0,0"
                                     Spacing="6"
                                     IsVisible="False">
                             <CheckBox IsChecked="{Binding OtpServerEnabled, Mode=TwoWay}"
@@ -60,38 +134,44 @@
                                     Command="{Binding OpenOtpLearnMoreCommand}"
                                     ToolTip.Tip="{Binding OtpLearnMoreTooltipLoc, Mode=OneWay}">
                                 <TextBlock VerticalAlignment="Center"
-                                           Foreground="DarkGray"
-                                           FontSize="11"
+                                           Foreground="#FFAAAAAA"
+                                           FontSize="11.5"
                                            Text="{Binding LearnMoreLoc, Mode=OneWay}" />
                             </Button>
                         </StackPanel>
 
                         <CheckBox IsVisible="False"
                                   IsChecked="{Binding AutoStartSteam, Mode=TwoWay}"
-                                  Margin="0,8,0,0"
+                                  Margin="0,6,0,0"
                                   Content="{Binding AutoStartSteamLoc, Mode=OneWay}"
                                   ToolTip.Tip="{Binding AutoStartSteamTooltipLoc, Mode=OneWay}" />
 
-                        <TextBox Width="500"
+                        <TextBox Width="480"
                                  HorizontalAlignment="Left"
-                                 Margin="0,8,0,0"
+                                 Margin="0,6,0,0"
+                                 BorderBrush="#89FFFFFF"
+                                 BorderThickness="0,0,0,1"
                                  Text="{Binding AdditionalLaunchArgs, Mode=TwoWay}"
                                  assists:TextFieldAssist.Label="{Binding AdditionalArgumentsLoc, Mode=OneWay}"
                                  Watermark="{Binding AdditionalArgumentsLoc, Mode=OneWay}"
                                  UseFloatingWatermark="True" />
 
                         <TextBlock HorizontalAlignment="Left"
-                                   Margin="0,12,0,0"
+                                   Margin="0,10,0,0"
+                                   FontSize="12.5"
                                    Text="{Binding ChooseDpiAwarenessLoc, Mode=OneWay}" />
                         <ComboBox SelectedIndex="{Binding SelectedDpiAwarenessIndex, Mode=TwoWay}"
-                                  Width="500"
+                                  Width="480"
+                                  BorderBrush="#89FFFFFF"
+                                  BorderThickness="0,0,0,1"
                                   HorizontalAlignment="Left">
                             <ComboBoxItem Content="{Binding DpiAwarenessAwareLoc, Mode=OneWay}" />
                             <ComboBoxItem Content="{Binding DpiAwarenessUnawareLoc, Mode=OneWay}" />
                         </ComboBox>
                         <TextBlock HorizontalAlignment="Left"
-                                   Margin="0,4,0,0"
-                                   Foreground="DarkGray"
+                                   Margin="0,2,0,0"
+                                   Foreground="#FFAAAAAA"
+                                   FontSize="11.5"
                                    TextWrapping="Wrap"
                                    Text="{Binding ChooseDpiAwarenessHintLoc, Mode=OneWay}" />
                     </StackPanel>
@@ -101,19 +181,22 @@
             <!-- Game Settings Tab -->
             <TabItem Header="{Binding SettingsGameSettingsLoc, Mode=OneWay}">
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
-                    <StackPanel Margin="12,10,16,64" Spacing="6">
+                    <StackPanel Margin="14,10,14,56" Spacing="6">
                         <CheckBox IsChecked="{Binding IsFreeTrial, Mode=TwoWay}"
                                   IsVisible="False"
                                   Content="{Binding IsFreeTrialLoc, Mode=OneWay}"
                                   HorizontalAlignment="Left"
-                                  Margin="0,0,0,8" />
+                                  Margin="0,0,0,6" />
 
                         <TextBlock HorizontalAlignment="Left"
+                                   FontSize="12.5"
                                    TextWrapping="Wrap"
                                    Text="{Binding ChooseLanguageLoc, Mode=OneWay}" />
                         <ComboBox SelectedIndex="{Binding SelectedClientLanguageIndex, Mode=TwoWay}"
                                   IsEnabled="False"
                                   Width="320"
+                                  BorderBrush="#89FFFFFF"
+                                  BorderThickness="0,0,0,1"
                                   HorizontalAlignment="Left">
                             <ComboBoxItem Content="日本語" />
                             <ComboBoxItem Content="English" />
@@ -123,11 +206,14 @@
                         </ComboBox>
 
                         <TextBlock HorizontalAlignment="Left"
-                                   Margin="0,12,0,0"
+                                   Margin="0,8,0,0"
+                                   FontSize="12.5"
                                    TextWrapping="Wrap"
                                    Text="{Binding ChooseLauncherLanguageLoc, Mode=OneWay}" />
                         <ComboBox SelectedIndex="{Binding SelectedLauncherLanguageIndex, Mode=TwoWay}"
                                   Width="320"
+                                  BorderBrush="#89FFFFFF"
+                                  BorderThickness="0,0,0,1"
                                   HorizontalAlignment="Left">
                             <ComboBoxItem Content="日本語" />
                             <ComboBoxItem Content="English" />
@@ -145,7 +231,8 @@
                         </ComboBox>
 
                         <TextBlock HorizontalAlignment="Left"
-                                   Margin="0,10,0,0"
+                                   Margin="0,6,0,0"
+                                   FontSize="12"
                                    TextWrapping="Wrap"
                                    Text="{Binding LauncherLanguageHelpCtaLoc, Mode=OneWay}"
                                    TextDecorations="Underline"
@@ -154,15 +241,19 @@
 
                         <TextBlock IsVisible="{Binding IsLanguageNoticeVisible, Mode=OneWay}"
                                    HorizontalAlignment="Left"
-                                   Foreground="OrangeRed"
+                                   Foreground="#FFFF6E40"
+                                   FontSize="11.5"
                                    TextWrapping="Wrap"
                                    Text="{Binding LauncherLanguageNoticeLoc, Mode=OneWay}" />
 
                         <TextBlock HorizontalAlignment="Left"
-                                   Margin="0,12,0,0"
+                                   Margin="0,8,0,0"
+                                   FontSize="12.5"
                                    Text="请选择自动登录密码的加密方式" />
                         <ComboBox SelectedIndex="{Binding SelectedCredTypeIndex, Mode=TwoWay}"
                                   Width="320"
+                                  BorderBrush="#89FFFFFF"
+                                  BorderThickness="0,0,0,1"
                                   HorizontalAlignment="Left">
                             <ComboBoxItem Content="无 (不建议)" />
                             <ComboBoxItem Content="系统凭据管理器" />
@@ -174,15 +265,19 @@
 
             <!-- Auto-Launch (Addons) Tab -->
             <TabItem Header="{Binding SettingsAutoLaunchLoc, Mode=OneWay}">
-                <Grid Margin="12,10,12,12" RowDefinitions="Auto,*,Auto">
+                <Grid Margin="14,10,14,12" RowDefinitions="Auto,*,Auto">
                     <TextBlock Grid.Row="0"
                                HorizontalAlignment="Left"
+                               FontSize="12.5"
                                TextWrapping="Wrap"
                                Margin="0,0,0,8"
                                Text="{Binding AutoLaunchHintLoc, Mode=OneWay}" />
 
-                    <materialControls:Card Grid.Row="1" Padding="4">
+                    <materialControls:Card Grid.Row="1"
+                                           Background="#FF383838"
+                                           Padding="4">
                         <ListBox x:Name="AddonListBox"
+                                 Background="Transparent"
                                  ItemsSource="{Binding AddonList}"
                                  SelectedItem="{Binding SelectedAddon, Mode=TwoWay}">
                             <ListBox.ContextMenu>
@@ -205,6 +300,8 @@
                                         <CheckBox IsChecked="{Binding IsEnabled, Mode=TwoWay}"
                                                   Click="AddonCheckBox_OnClick" />
                                         <TextBlock Text="{Binding Addon.Name, Mode=OneWay}"
+                                                   FontSize="12.5"
+                                                   Foreground="#DDFFFFFF"
                                                    VerticalAlignment="Center"
                                                    Cursor="Hand"
                                                    PointerPressed="AddonName_OnPointerPressed" />
@@ -218,11 +315,17 @@
                                 Orientation="Horizontal"
                                 HorizontalAlignment="Center"
                                 Spacing="10"
-                                Margin="0,10,0,0">
-                        <Button Command="{Binding AddAddonCommand}"
+                                Margin="0,8,0,0">
+                        <Button Height="30"
+                                Padding="14,4"
+                                FontSize="12.5"
+                                Command="{Binding AddAddonCommand}"
                                 ToolTip.Tip="{Binding AutoLaunchAddNewToolTipLoc, Mode=OneWay}"
                                 Content="{Binding AddNewLoc, Mode=OneWay}" />
-                        <Button Command="{Binding RemoveAddonCommand}"
+                        <Button Height="30"
+                                Padding="14,4"
+                                FontSize="12.5"
+                                Command="{Binding RemoveAddonCommand}"
                                 Content="{Binding RemoveLoc, Mode=OneWay}" />
                     </StackPanel>
                 </Grid>
@@ -231,81 +334,92 @@
             <!-- Dalamud (In-Game) Tab -->
             <TabItem Header="{Binding SettingsInGameLoc, Mode=OneWay}">
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
-                    <StackPanel Margin="12,8,16,64" Spacing="6">
+                    <StackPanel Margin="14,10,14,56" Spacing="6">
                         <TextBlock HorizontalAlignment="Left"
+                                   FontSize="12.5"
                                    TextWrapping="Wrap"
                                    Text="{Binding InGameAddonDescriptionLoc, Mode=OneWay}" />
 
-                        <Separator Margin="0,4" />
+                        <Separator Margin="0,2" Background="#33FFFFFF" />
 
                         <StackPanel Orientation="Horizontal" Spacing="10">
                             <CheckBox IsChecked="{Binding EnableDalamud, Mode=TwoWay}"
                                       Content="{Binding InGameAddonEnabledCheckBoxLoc, Mode=OneWay}"
                                       VerticalAlignment="Center" />
-                            <TextBlock Foreground="DarkGray"
+                            <TextBlock Foreground="#FFAAAAAA"
+                                       FontSize="11.5"
                                        VerticalAlignment="Center"
                                        TextWrapping="Wrap"
                                        Text="{Binding InGameAddonCommandHintLoc, Mode=OneWay}" />
                         </StackPanel>
 
-                        <StackPanel Margin="22,4,0,0"
-                                    Spacing="6"
+                        <StackPanel Margin="22,2,0,0"
+                                    Spacing="5"
                                     IsEnabled="{Binding EnableDalamud}">
                             <TextBlock HorizontalAlignment="Left"
+                                       FontSize="12.5"
                                        Text="{Binding InGameAddonUpdateChannelLoc, Mode=OneWay}" />
 
                             <WrapPanel Orientation="Horizontal">
                                 <RadioButton GroupName="dalamudUpdateChannel"
-                                             Margin="0,0,16,4"
+                                             Margin="0,0,16,2"
                                              IsChecked="{Binding IsDalamudChannelRelease, Mode=TwoWay}"
                                              Content="{Binding InGameAddonUpdateChannelReleaseLoc, Mode=OneWay}"
                                              ToolTip.Tip="{Binding InGameAddonUpdateChannelReleaseDescriptionLoc, Mode=OneWay}" />
                                 <RadioButton GroupName="dalamudUpdateChannel"
-                                             Margin="0,0,16,4"
+                                             Margin="0,0,16,2"
                                              IsChecked="{Binding IsDalamudChannelBeta, Mode=TwoWay}"
                                              Content="{Binding InGameAddonUpdateChannelBetaLoc, Mode=OneWay}"
                                              ToolTip.Tip="{Binding InGameAddonUpdateChannelBetaDescriptionLoc, Mode=OneWay}" />
                                 <RadioButton GroupName="dalamudUpdateChannel"
-                                             Margin="0,0,16,4"
+                                             Margin="0,0,16,2"
                                              IsChecked="{Binding IsDalamudChannelStaging, Mode=TwoWay}"
                                              Content="{Binding InGameAddonUpdateChannelStagingLoc, Mode=OneWay}"
                                              ToolTip.Tip="{Binding InGameAddonUpdateChannelStagingDescriptionLoc, Mode=OneWay}" />
                             </WrapPanel>
 
-                            <StackPanel Margin="0,6,0,0"
+                            <StackPanel Margin="0,4,0,0"
                                         Spacing="4"
                                         IsVisible="{Binding IsStagingKeyVisible, Mode=OneWay}">
                                 <TextBox Width="320"
                                          HorizontalAlignment="Left"
+                                         BorderBrush="#89FFFFFF"
+                                         BorderThickness="0,0,0,1"
                                          Text="{Binding DalamudBetaKey, Mode=TwoWay}"
                                          assists:TextFieldAssist.Label="{Binding InGameAddonUpdateChannelStagingKeyLoc, Mode=OneWay}"
                                          Watermark="{Binding InGameAddonUpdateChannelStagingKeyLoc, Mode=OneWay}"
                                          UseFloatingWatermark="True" />
                                 <TextBlock HorizontalAlignment="Left"
-                                           Foreground="DarkGray"
+                                           Foreground="#FFAAAAAA"
+                                           FontSize="11.5"
                                            TextWrapping="Wrap"
                                            Text="{Binding InGameAddonUpdateChannelStagingKeyDescriptionLoc, Mode=OneWay}" />
                             </StackPanel>
 
                             <TextBlock HorizontalAlignment="Left"
-                                       Margin="0,10,0,0"
+                                       Margin="0,6,0,0"
+                                       FontSize="12.5"
                                        Text="{Binding InGameAddonInjectionDelayLoc, Mode=OneWay}" />
 
                             <StackPanel Orientation="Horizontal" Spacing="6">
-                                <TextBox Width="80"
+                                <TextBox Width="72"
                                          HorizontalAlignment="Left"
+                                         BorderBrush="#89FFFFFF"
+                                         BorderThickness="0,0,0,1"
                                          Text="{Binding DalamudInjectionDelay, Mode=TwoWay, TargetNullValue=''}"
                                          behaviors:NumericInputBehavior.Enable="True"
                                          behaviors:NumericInputBehavior.AllowDecimal="True"
                                          behaviors:NumericInputBehavior.Minimum="0"
                                          behaviors:NumericInputBehavior.DefaultValue="0" />
                                 <TextBlock VerticalAlignment="Center"
+                                           FontSize="12.5"
                                            Text="ms"
                                            ToolTip.Tip="{Binding InGameAddonInjectionDelayDescriptionLoc, Mode=OneWay}" />
                             </StackPanel>
 
                             <TextBlock HorizontalAlignment="Left"
-                                       Margin="0,10,0,0"
+                                       Margin="0,6,0,0"
+                                       FontSize="12.5"
                                        Text="{Binding InGameAddonLoadMethodLoc, Mode=OneWay}" />
 
                             <RadioButton GroupName="dalamudLoadMethod"
@@ -319,12 +433,13 @@
                         </StackPanel>
 
                         <StackPanel Orientation="Horizontal"
-                                    Margin="0,8,0,0"
+                                    Margin="0,6,0,0"
                                     Spacing="10">
                             <CheckBox IsChecked="{Binding EnableDcTravel, Mode=TwoWay}"
                                       Content="启用跨域传送"
                                       VerticalAlignment="Center" />
-                            <TextBlock Foreground="DarkGray"
+                            <TextBlock Foreground="#FFAAAAAA"
+                                       FontSize="11.5"
                                        VerticalAlignment="Center"
                                        TextWrapping="Wrap">
                                 <Run Text="启用跨域传送,可以在登录大厅右键角色进行返回和传送。" />
@@ -339,45 +454,52 @@
             <!-- Patching Tab -->
             <TabItem Header="{Binding SettingsPatchingLoc, Mode=OneWay}">
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
-                    <StackPanel Margin="12,10,16,64" Spacing="6">
+                    <StackPanel Margin="14,10,14,56" Spacing="6">
                         <CheckBox IsChecked="{Binding AskBeforePatching, Mode=TwoWay}"
                                   Content="{Binding AskBeforePatchLoc, Mode=OneWay}"
                                   HorizontalAlignment="Left" />
 
                         <TextBlock HorizontalAlignment="Left"
-                                   Margin="0,8,0,0"
+                                   Margin="0,6,0,0"
+                                   FontSize="12.5"
                                    Text="{Binding PatchPathLoc, Mode=OneWay}" />
                         <controls:FolderEntry Text="{Binding PatchPath, Mode=TwoWay}"
                                               Description="Select a folder"
-                                              Width="500"
+                                              Width="480"
                                               HorizontalAlignment="Left" />
 
                         <TextBlock HorizontalAlignment="Left"
-                                   Margin="0,10,0,0"
+                                   Margin="0,6,0,0"
+                                   FontSize="12.5"
                                    Text="{Binding PatchSpeedLimitLoc, Mode=OneWay}" />
 
                         <StackPanel Orientation="Horizontal" Spacing="6">
-                            <TextBox Width="80"
+                            <TextBox Width="72"
                                      HorizontalAlignment="Left"
+                                     BorderBrush="#89FFFFFF"
+                                     BorderThickness="0,0,0,1"
                                      Text="{Binding SpeedLimit, Mode=TwoWay, TargetNullValue=''}"
                                      behaviors:NumericInputBehavior.Enable="True"
                                      behaviors:NumericInputBehavior.AllowDecimal="True"
                                      behaviors:NumericInputBehavior.Minimum="0"
                                      behaviors:NumericInputBehavior.DefaultValue="0" />
-                            <TextBlock VerticalAlignment="Center" Text="MB/s" />
+                            <TextBlock VerticalAlignment="Center" FontSize="12.5" Text="MB/s" />
                         </StackPanel>
 
                         <CheckBox IsChecked="{Binding KeepPatches, Mode=TwoWay}"
                                   Content="{Binding KeepPatchesLoc, Mode=OneWay}"
                                   HorizontalAlignment="Left"
-                                  Margin="0,8,0,0" />
+                                  Margin="0,6,0,0" />
 
                         <TextBlock HorizontalAlignment="Left"
-                                   Margin="0,12,0,0"
+                                   Margin="0,8,0,0"
+                                   FontSize="12.5"
                                    TextWrapping="Wrap"
                                    Text="{Binding ChoosePatchAcquisitionMethodLoc, Mode=OneWay}" />
                         <ComboBox SelectedIndex="{Binding SelectedPatchAcquisitionMethodIndex, Mode=TwoWay}"
                                   Width="200"
+                                  BorderBrush="#89FFFFFF"
+                                  BorderThickness="0,0,0,1"
                                   HorizontalAlignment="Left">
                             <ComboBoxItem Content=".NET(HTTP)" />
                             <ComboBoxItem Content="ARIA(HTTP)" />
@@ -389,76 +511,84 @@
             <!-- About Tab -->
             <TabItem Header="{Binding SettingsAboutLoc, Mode=OneWay}">
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
-                    <Grid Margin="12,10,16,64" ColumnDefinitions="*,Auto">
-                        <StackPanel Grid.Column="0" Spacing="4">
+                    <Grid Margin="14,10,14,56" ColumnDefinitions="*,Auto">
+                        <StackPanel Grid.Column="0" Spacing="3">
                             <TextBlock HorizontalAlignment="Left"
+                                       FontSize="12.5"
                                        Text="{Binding VersionText, Mode=OneWay}"
                                        Cursor="Hand"
                                        PointerPressed="VersionText_OnPointerPressed" />
                             <TextBlock HorizontalAlignment="Left"
+                                       FontSize="12.5"
                                        TextWrapping="Wrap"
                                        Text="{Binding CreditsLoc, Mode=OneWay}" />
                             <TextBlock HorizontalAlignment="Left"
+                                       FontSize="12.5"
                                        Text="{Binding LicenseLoc, Mode=OneWay}"
                                        TextDecorations="Underline"
                                        Cursor="Hand"
                                        PointerPressed="LicenseText_OnPointerPressed" />
 
-                            <Button Classes="flat"
-                                    HorizontalAlignment="Left"
+                            <Button Classes="flat about-link"
                                     Margin="0,8,0,0"
+                                    Foreground="#FF2196F3"
                                     Command="{Binding OpenQQChannelCommand}">
                                 <StackPanel Orientation="Horizontal" Spacing="8">
-                                    <materialIcons:MaterialIcon Kind="Qqchat" Width="18" Height="18" />
-                                    <TextBlock VerticalAlignment="Center" Text="加入QQ频道" />
+                                    <materialIcons:MaterialIcon Kind="Qqchat" Width="18" Height="18" Foreground="#FF2196F3" />
+                                    <TextBlock VerticalAlignment="Center" FontSize="13" Foreground="#FF2196F3" Text="加入QQ频道" />
                                 </StackPanel>
                             </Button>
 
-                            <Button Classes="flat"
-                                    HorizontalAlignment="Left"
+                            <Button Classes="flat about-link"
+                                    Foreground="#FF2196F3"
                                     Command="{Binding OpenGitHubCommand}">
                                 <StackPanel Orientation="Horizontal" Spacing="8">
-                                    <materialIcons:MaterialIcon Kind="Github" Width="18" Height="18" />
-                                    <TextBlock VerticalAlignment="Center" Text="GitHub" />
+                                    <materialIcons:MaterialIcon Kind="Github" Width="18" Height="18" Foreground="#FF2196F3" />
+                                    <TextBlock VerticalAlignment="Center" FontSize="13" Foreground="#FF2196F3" Text="GitHub" />
                                 </StackPanel>
                             </Button>
 
-                            <Button Classes="flat"
-                                    HorizontalAlignment="Left"
+                            <Button Classes="flat about-link"
+                                    Foreground="#FF2196F3"
                                     Command="{Binding OpenFaqCommand}">
                                 <StackPanel Orientation="Horizontal" Spacing="8">
-                                    <materialIcons:MaterialIcon Kind="Information" Width="18" Height="18" />
-                                    <TextBlock VerticalAlignment="Center" Text="{Binding OpenFaqLoc, Mode=OneWay}" />
+                                    <materialIcons:MaterialIcon Kind="Information" Width="18" Height="18" Foreground="#FF2196F3" />
+                                    <TextBlock VerticalAlignment="Center" FontSize="13" Foreground="#FF2196F3" Text="{Binding OpenFaqLoc, Mode=OneWay}" />
                                 </StackPanel>
                             </Button>
 
-                            <Button Classes="flat"
-                                    HorizontalAlignment="Left"
+                            <Button Classes="flat about-link"
+                                    Foreground="#FF2196F3"
                                     IsVisible="False"
                                     Command="{Binding OpenBackupToolCommand}">
                                 <StackPanel Orientation="Horizontal" Spacing="8">
-                                    <materialIcons:MaterialIcon Kind="Wrench" Width="18" Height="18" />
-                                    <TextBlock VerticalAlignment="Center" Text="{Binding StartBackupToolLoc, Mode=OneWay}" />
+                                    <materialIcons:MaterialIcon Kind="Wrench" Width="18" Height="18" Foreground="#FF2196F3" />
+                                    <TextBlock VerticalAlignment="Center" FontSize="13" Foreground="#FF2196F3" Text="{Binding StartBackupToolLoc, Mode=OneWay}" />
                                 </StackPanel>
                             </Button>
 
-                            <StackPanel Orientation="Horizontal" Spacing="10">
-                                <Button Classes="flat"
-                                        HorizontalAlignment="Left"
+                            <StackPanel Orientation="Horizontal" Spacing="14" VerticalAlignment="Center">
+                                <Button Classes="flat about-link"
+                                        Foreground="#FF2196F3"
                                         Command="{Binding StartOriginalLauncherCommand}">
                                     <StackPanel Orientation="Horizontal" Spacing="8">
-                                        <materialIcons:MaterialIcon Kind="Launch" Width="18" Height="18" />
-                                        <TextBlock VerticalAlignment="Center" Text="{Binding StartOriginalLauncherLoc, Mode=OneWay}" />
+                                        <materialIcons:MaterialIcon Kind="Launch" Width="18" Height="18" Foreground="#FF2196F3" />
+                                        <TextBlock VerticalAlignment="Center" FontSize="13" Foreground="#FF2196F3" Text="{Binding StartOriginalLauncherLoc, Mode=OneWay}" />
                                     </StackPanel>
                                 </Button>
 
                                 <Button Classes="flat"
                                         HorizontalAlignment="Left"
+                                        VerticalAlignment="Center"
+                                        Padding="6,4"
+                                        MinHeight="28"
+                                        Height="30"
+                                        Foreground="#FF9E9E9E"
                                         Command="{Binding OpenAdvancedSettingsCommand}"
                                         ToolTip.Tip="{Binding OpenAdvancedSettingsTipLoc, Mode=OneWay}">
                                     <TextBlock VerticalAlignment="Center"
-                                               Foreground="DarkGray"
-                                               FontSize="11"
+                                               Foreground="#FF9E9E9E"
+                                               FontSize="12"
                                                Text="{Binding OpenAdvancedSettingsLoc, Mode=OneWay}" />
                                 </Button>
                             </StackPanel>
@@ -466,11 +596,12 @@
 
                         <Image Grid.Column="1"
                                Source="avares://XIVLauncherCN.Avalonia/Resources/logo.png"
-                               Width="180"
-                               Height="180"
-                               Margin="12,0,0,0"
-                               VerticalAlignment="Top"
-                               Opacity="0.8"
+                               Width="185"
+                               Height="185"
+                               Margin="8,0,-8,0"
+                               VerticalAlignment="Center"
+                               HorizontalAlignment="Right"
+                               Opacity="0.85"
                                Cursor="Hand"
                                RenderOptions.BitmapInterpolationMode="HighQuality"
                                PointerPressed="LogoImage_OnPointerPressed" />
@@ -480,22 +611,30 @@
         </TabControl>
 
         <!-- Floating Action Buttons -->
-        <materialControls:FloatingButton Classes="Mini Light"
-                                         ToolTip.Tip="{Binding OpenPluginsFolderLoc, Mode=OneWay}"
-                                         VerticalAlignment="Bottom"
-                                         HorizontalAlignment="Right"
-                                         Margin="0,0,64,12"
-                                         Command="{Binding OpenPluginsFolderCommand}">
-            <materialIcons:MaterialIcon Kind="FolderOpen" Width="22" Height="22" />
-        </materialControls:FloatingButton>
+        <StackPanel Orientation="Horizontal"
+                    VerticalAlignment="Bottom"
+                    HorizontalAlignment="Right"
+                    Margin="0,0,14,12"
+                    Spacing="10">
+            <materialControls:FloatingButton Classes="Mini"
+                                             Width="40"
+                                             Height="40"
+                                             Background="#FF2196F3"
+                                             Foreground="White"
+                                             ToolTip.Tip="{Binding OpenPluginsFolderLoc, Mode=OneWay}"
+                                             Command="{Binding OpenPluginsFolderCommand}">
+                <materialIcons:MaterialIcon Kind="FolderOpen" Width="20" Height="20" Foreground="White" />
+            </materialControls:FloatingButton>
 
-        <materialControls:FloatingButton Classes="Mini Light"
-                                         ToolTip.Tip="{Binding SaveSettingsLoc, Mode=OneWay}"
-                                         VerticalAlignment="Bottom"
-                                         HorizontalAlignment="Right"
-                                         Margin="0,0,12,12"
-                                         Command="{Binding AcceptCommand}">
-            <materialIcons:MaterialIcon Kind="Check" Width="22" Height="22" />
-        </materialControls:FloatingButton>
+            <materialControls:FloatingButton Classes="Mini"
+                                             Width="40"
+                                             Height="40"
+                                             Background="#FF2196F3"
+                                             Foreground="White"
+                                             ToolTip.Tip="{Binding SaveSettingsLoc, Mode=OneWay}"
+                                             Command="{Binding AcceptCommand}">
+                <materialIcons:MaterialIcon Kind="Check" Width="20" Height="20" Foreground="White" />
+            </materialControls:FloatingButton>
+        </StackPanel>
     </Grid>
 </UserControl>

@@ -3,19 +3,33 @@
         x:Class="XIVLauncher.Avalonia.Views.AdvancedSettingsWindow"
         Title="{Binding AdvancedSettingsTitleLoc}"
         Icon="avares://XIVLauncherCN.Avalonia/Resources/dalamud_icon.ico"
-        Width="480"
-        SizeToContent="Height"
+        Width="450"
+        Height="250"
         CanResize="False"
+        Background="#FF303030"
+        Foreground="#DDFFFFFF"
+        FontSize="12.5"
+        FontWeight="Medium"
         WindowStartupLocation="CenterOwner">
-    <Grid RowDefinitions="*,Auto" Margin="16" RowSpacing="16">
-        <StackPanel Grid.Row="0" Spacing="10">
+    <Window.Styles>
+        <Style Selector="CheckBox">
+            <Setter Property="FontSize" Value="12.5" />
+            <Setter Property="Foreground" Value="#DDFFFFFF" />
+        </Style>
+    </Window.Styles>
+
+    <Grid RowDefinitions="*,Auto" Margin="14" RowSpacing="12" Background="#FF303030">
+        <StackPanel Grid.Row="0" Spacing="8">
             <StackPanel Orientation="Horizontal" Spacing="8">
                 <CheckBox x:Name="UidCacheCheckBox"
                           IsChecked="{Binding UniqueIdCacheEnabled, Mode=TwoWay}"
                           Content="{Binding EnabledUidCacheLoc}" />
                 <Button Classes="flat"
                         Padding="8,2"
+                        MinHeight="24"
                         VerticalAlignment="Center"
+                        Foreground="#FF9E9E9E"
+                        FontSize="11.5"
                         Command="{Binding ResetCacheCommand}"
                         ToolTip.Tip="{Binding ResetUidCacheTipLoc}"
                         Content="Reset" />
@@ -48,12 +62,17 @@
                     Spacing="8">
             <Button Classes="flat"
                     Content="取消"
+                    Foreground="#FFAAAAAA"
+                    FontSize="12.5"
+                    Height="32"
                     Command="{Binding CancelCommand}"
-                    MinWidth="80" />
+                    MinWidth="78" />
             <Button Content="{Binding CloseLoc}"
+                    FontSize="12.5"
+                    Height="32"
                     Command="{Binding SaveCommand}"
                     IsDefault="True"
-                    MinWidth="80" />
+                    MinWidth="78" />
         </StackPanel>
     </Grid>
 </Window>

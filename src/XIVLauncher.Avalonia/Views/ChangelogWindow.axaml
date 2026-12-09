@@ -4,70 +4,87 @@
         x:Class="XIVLauncher.Avalonia.Views.ChangelogWindow"
         Title="XIVLauncher Update"
         Icon="avares://XIVLauncherCN.Avalonia/Resources/dalamud_icon.ico"
-        Width="550"
-        Height="420"
+        Width="520"
+        Height="390"
         CanResize="False"
+        Background="#FF303030"
+        Foreground="#DDFFFFFF"
+        FontSize="12.5"
+        FontWeight="Medium"
         WindowStartupLocation="CenterScreen">
-    <Grid RowDefinitions="Auto,*,Auto,Auto" Margin="16" RowSpacing="12">
-        <Grid Grid.Row="0" ColumnDefinitions="*,Auto" ColumnSpacing="12">
+    <Grid RowDefinitions="Auto,*,Auto,Auto" Margin="14" RowSpacing="10" Background="#FF303030">
+        <Grid Grid.Row="0" ColumnDefinitions="*,Auto" ColumnSpacing="10">
             <TextBlock x:Name="UpdateNotice"
                        Grid.Column="0"
                        Text="{Binding UpdateNoticeText}"
                        IsVisible="{Binding IsUpdateNoticeVisible}"
                        TextWrapping="Wrap"
+                       FontSize="13"
                        FontWeight="SemiBold"
                        VerticalAlignment="Center" />
 
             <materialIcons:MaterialIcon Grid.Column="1"
                                         Kind="Globe"
-                                        Foreground="DodgerBlue"
+                                        Foreground="#FF2196F3"
                                         Width="28"
                                         Height="28"
                                         VerticalAlignment="Center" />
         </Grid>
 
         <Border Grid.Row="1"
+                Background="#FF282828"
                 BorderThickness="1"
                 BorderBrush="#2AFFFFFF"
                 CornerRadius="4"
                 Padding="10">
             <ScrollViewer VerticalScrollBarVisibility="Auto">
                 <TextBlock x:Name="ChangeLogText"
+                           FontSize="12.5"
+                           Foreground="#DDFFFFFF"
                            Text="{Binding ChangelogText}"
                            TextWrapping="Wrap" />
             </ScrollViewer>
         </Border>
 
         <TextBlock Grid.Row="2"
+                   FontSize="12"
+                   Foreground="#FFAAAAAA"
                    Text="{Binding ChangelogThanksLoc}"
-                   TextWrapping="Wrap"
-                   Opacity="0.85" />
+                   TextWrapping="Wrap" />
 
         <StackPanel Grid.Row="3"
                     Orientation="Horizontal"
                     HorizontalAlignment="Right"
                     Spacing="8">
             <Button Classes="flat"
+                    Padding="8,4"
+                    Height="32"
+                    Foreground="#FF2196F3"
                     Command="{Binding OpenEmailCommand}">
                 <StackPanel Orientation="Horizontal" Spacing="6">
-                    <materialIcons:MaterialIcon Kind="Email" Width="16" Height="16" />
-                    <TextBlock VerticalAlignment="Center" Text="{Binding SendEmailLoc}" />
+                    <materialIcons:MaterialIcon Kind="Email" Width="16" Height="16" Foreground="#FF2196F3" />
+                    <TextBlock VerticalAlignment="Center" FontSize="12.5" Foreground="#FF2196F3" Text="{Binding SendEmailLoc}" />
                 </StackPanel>
             </Button>
 
             <Button x:Name="QqButton"
                     Classes="flat"
+                    Padding="8,4"
+                    Height="32"
+                    Foreground="#FF2196F3"
                     Command="{Binding OpenQQChannelCommand}">
                 <StackPanel Orientation="Horizontal" Spacing="6">
-                    <materialIcons:MaterialIcon Kind="Qqchat" Width="16" Height="16" />
-                    <TextBlock VerticalAlignment="Center" Text="加入QQ频道" />
+                    <materialIcons:MaterialIcon Kind="Qqchat" Width="16" Height="16" Foreground="#FF2196F3" />
+                    <TextBlock VerticalAlignment="Center" FontSize="12.5" Foreground="#FF2196F3" Text="加入QQ频道" />
                 </StackPanel>
             </Button>
 
             <Button Content="{Binding OkLoc}"
+                    FontSize="12.5"
+                    Height="32"
                     Command="{Binding CloseCommand}"
                     IsDefault="True"
-                    MinWidth="84" />
+                    MinWidth="80" />
         </StackPanel>
     </Grid>
 </Window>
