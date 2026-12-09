@@ -45,6 +45,8 @@ namespace XIVLauncher.Accounts
             _setting = setting;
             _dialogService = dialogService;
 
+            MigrateLegacyWeGameSidAccounts();
+
             var credPath = Path.Combine(Paths.RoamingPath, "cred.json");
             this.CredData = new CredData("XIVLauncherCN", credPath);
 
@@ -62,6 +64,46 @@ namespace XIVLauncher.Accounts
             {
                 Log.Error(ex, "Failed to initialize credential type {CredType}", type);
             }
+        }
+
+        /// <summary>
+        /// 旧版本的 WeGameSid 账号类型 (XivAccountType = 2) 已合并入 WeGame。
+        /// 把这些历史记录就地迁移为 WeGame: 回填 LoginAccount、重算 Id、更新 CurrentAccountId。
+        /// 旧 SID 来自进程读取, 多已过期且无法刷新(LoginBySid 不校验会导致进游戏才失败), 直接清空;
+        /// 升级后首次登录会重新抓包换票, 并按新逻辑同时补存 token 与新的 SID。
+        /// </summary>
+        private void MigrateLegacyWeGameSidAccounts()
+        {
+            const int legacyWeGameSid = 2;
+            var migrated = false;
+
+            foreach (var account in Accounts)
+            {
+                if ((int)account.AccountType != legacyWeGameSid)
+                    continue;
+
+                var oldId = account.Id;
+                account.AccountType = XivAccountType.WeGame;
+                if (string.IsNullOrEmpty(account.LoginAccount))
+                    account.LoginAccount = account.SndaId;
+                account.TestSID = null;
+                account.GenerateId();
+
+                if (_setting.CurrentAccountId == oldId)
+                    _setting.CurrentAccountId = account.Id;
+
+                // 用 index (真正的主键) 就地更新, 避免 Id 变化导致 Save() 误插入重复行。
+                lock (this.syncRoot)
+                {
+                    this.db.Update(account);
+                }
+
+                migrated = true;
+                Log.Information("迁移旧 WeGameSid 账号 {OldId} -> {NewId}", oldId, account.Id);
+            }
+
+            if (migrated)
+                Log.Information("旧 WeGameSid 账号迁移完成");
         }
 
         public async Task<string> Encrypt(string text)
@@ -235,6 +277,31 @@ namespace XIVLauncher.Accounts
             else
             {
                 Accounts.Add(account);
+            }
+        }
+
+        /// <summary>
+        /// 抓包换票以 thridUserId 作账号标识新建记录; 而迁移遗留的旧 WeGameSid 账号以 SndaId 作标识、
+        /// 且凭据已被清空(空壳)。二者 SndaId 相同但标识不同, 会并存成重复条目。
+        /// 这里在成功保存/更新账号后, 删除与之同 SndaId、无任何凭据(Password/TestSID 皆空)的其它 WeGame 空壳账号。
+        /// </summary>
+        public void RemoveEmptyWeGameShells(XivAccount keptAccount)
+        {
+            if (keptAccount == null || keptAccount.AccountType != XivAccountType.WeGame || string.IsNullOrEmpty(keptAccount.SndaId))
+                return;
+
+            var shells = Accounts
+                         .Where(a => a.AccountType == XivAccountType.WeGame
+                                     && a.Id != keptAccount.Id
+                                     && a.SndaId == keptAccount.SndaId
+                                     && string.IsNullOrEmpty(a.Password)
+                                     && string.IsNullOrEmpty(a.TestSID))
+                         .ToList();
+
+            foreach (var shell in shells)
+            {
+                Log.Information("清理同 SndaId 空壳 WeGame 账号 {Id}", shell.Id);
+                RemoveAccount(shell);
             }
         }
 

@@ -51,7 +51,6 @@ namespace XIVLauncher.Windows.ViewModel
         private bool _askBeforePatching;
         private bool _keepPatches;
         private bool _enableDalamud;
-        private bool _enableDcTravel;
 
         private bool _isDalamudChannelRelease = true;
         private bool _isDalamudChannelBeta;
@@ -283,12 +282,6 @@ namespace XIVLauncher.Windows.ViewModel
             }
         }
 
-        public bool EnableDcTravel
-        {
-            get => _enableDcTravel;
-            set => SetProperty(ref _enableDcTravel, value);
-        }
-
         public bool IsDalamudChannelRelease
         {
             get => _isDalamudChannelRelease;
@@ -430,7 +423,6 @@ namespace XIVLauncher.Windows.ViewModel
                 DalamudBetaKey = dalamudSettings.DalamudBetaKey ?? string.Empty;
 
                 EnableDalamud = settings.InGameAddonEnabled;
-                EnableDcTravel = settings.EnableDcTravel;
                 OtpServerEnabled = settings.OtpServerEnabled;
                 AdditionalLaunchArgs = settings.AdditionalLaunchArgs;
                 SelectedDpiAwarenessIndex = (int)settings.DpiAwareness.GetValueOrDefault(DpiAwareness.Unaware);
@@ -511,7 +503,6 @@ namespace XIVLauncher.Windows.ViewModel
                 if (currentDalamudChannel != selectedDalamudChannel || currentDalamudStagingKey != selectedDalamudStagingKey)
                     LauncherAppState.DalamudUpdater?.Run(Updates.HaveFeatureFlag(Updates.LeaseFeatureFlags.ForceProxyDalamudAndAssets));
 
-                settings.EnableDcTravel = EnableDcTravel;
                 settings.OtpServerEnabled = OtpServerEnabled;
                 settings.AdditionalLaunchArgs = AdditionalLaunchArgs;
                 settings.DpiAwareness = (DpiAwareness)SelectedDpiAwarenessIndex;

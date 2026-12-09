@@ -89,7 +89,8 @@ namespace XIVLauncher.Windows.ViewModel
             Logining = 0,
             MainPage = 1,
             ScanQrCode = 2,
-            InjectMode = 3
+            InjectMode = 3,
+            Captcha = 4
         }
 
         public MainWindowViewModel(
@@ -121,6 +122,7 @@ namespace XIVLauncher.Windows.ViewModel
             LoginForceQRCommand = new AsyncRelayCommand(() => ExecuteLoginCommandAsync(AfterLoginAction.ForceQR), () => !IsLoggingIn);
             InjectModeSwitchCommand = new RelayCommand(SwitchMode);
             InjectGameCommand = new AsyncRelayCommand(TryInjectGameAsync, () => !IsInjecting);
+            SubmitCaptchaCommand = new RelayCommand(() => _captchaTcs?.TrySetResult(CaptchaCode));
             WorldStatusCommand = new RelayCommand(OpenWorldStatus);
             BackToLoginCommand = new RelayCommand(() => SwitchCard(LoginCard.MainPage));
             BringToFrontCommand = new RelayCommand(BringSelectedProcessToFront);
@@ -144,8 +146,7 @@ namespace XIVLauncher.Windows.ViewModel
                 () => _shellService);
             ReloadHeadlinesRequested += () => _ = News.LoadHeadlinesAsync();
 
-            LoginTypes = new ObservableCollection<GuiLoginType>(
-                GuiLoginType.Get(_settings.ShowWeGameTokenLogin.GetValueOrDefault(false)));
+            LoginTypes = new ObservableCollection<GuiLoginType>(GuiLoginType.Get());
             var initialLoginType = _settings.SelectedLoginType.GetValueOrDefault(LoginType.SdoSlide);
             _selectedLoginType = LoginTypes.FirstOrDefault(x => x.LoginType == initialLoginType) ?? LoginTypes.FirstOrDefault();
 
@@ -192,6 +193,8 @@ namespace XIVLauncher.Windows.ViewModel
                 SettingsMigrator.ApplyDefaults(_settings);
 
                 IsFastLogin = _settings.FastLogin;
+                IsDcTravelEnabled = _settings.EnableDcTravel;
+                IsUseSid = _settings.UseWeGameSid ?? false;
 
                 var savedAccount = AccountManager?.CurrentAccount;
 
@@ -260,28 +263,19 @@ namespace XIVLauncher.Windows.ViewModel
         {
             return savedAccount.AccountType switch
             {
-                XivAccountType.WeGameSid => TryLoginAsync(
-                    LoginType.WeGameSid,
-                    savedAccount.LoginAccount,
-                    savedAccount.TestSID,
-                    IsFastLogin,
-                    IsReadWegameInfo,
-                    AfterLoginAction.Start),
                 XivAccountType.WeGame => TryLoginAsync(
-                    // WeGameToken 不能复用 AutoLoginSessionKey, 必须重新走 LoginByWeGameToken。
-                    // 传空密码, 让 TryLoginAsync 内部从 savedAccount.Password 解出 token。
+                    // 入口统一为 WeGameToken; 是否复用已存 SID 由 Login 内部按"使用SID"(_settings.UseWeGameSid)判定。
+                    // 用 UserName 作标识以便 Login 内部命中已存账号, 复用已保存的 SID 或 token。
                     LoginType.WeGameToken,
-                    savedAccount.LoginAccount,
+                    savedAccount.UserName,
                     null,
-                    IsFastLogin,
-                    IsReadWegameInfo,
+                    true,
                     AfterLoginAction.Start),
                 _ => TryLoginAsync(
                     LoginType.AutoLoginSession,
                     savedAccount.LoginAccount,
                     savedAccount.AutoLoginSessionKey,
                     IsFastLogin,
-                    IsReadWegameInfo,
                     AfterLoginAction.Start),
             };
         }
@@ -347,13 +341,11 @@ namespace XIVLauncher.Windows.ViewModel
                     break;
                 case XivAccountType.WeGame:
                     SelectLoginType(LoginType.WeGameToken);
+                    // "使用SID"是全局设置(_settings.UseWeGameSid), 切换账号不改变它。
                     if (account.Password is not null)
                     {
                         Password = PresudoPassword;
                     }
-                    break;
-                case XivAccountType.WeGameSid:
-                    SelectLoginType(LoginType.WeGameSid);
                     break;
             }
         }
@@ -441,6 +433,7 @@ namespace XIVLauncher.Windows.ViewModel
             StopProcessPolling();
             CancelLogin();
             DisposeLoginCts();
+            dcTravelListener?.Stop();
             _appLifetime.Shutdown();
         }
 
@@ -482,6 +475,8 @@ namespace XIVLauncher.Windows.ViewModel
         public IRelayCommand InjectModeSwitchCommand { get; set; }
 
         public IAsyncRelayCommand InjectGameCommand { get; set; }
+
+        public IRelayCommand SubmitCaptchaCommand { get; set; }
 
         public IRelayCommand WorldStatusCommand { get; }
 
@@ -585,11 +580,40 @@ namespace XIVLauncher.Windows.ViewModel
             set => SetProperty(ref _isFastLogin, value);
         }
 
-        private bool _isReadWegameInfo;
-        public bool IsReadWegameInfo
+        private bool _isDcTravelEnabled;
+        public bool IsDcTravelEnabled
         {
-            get => _isReadWegameInfo;
-            set => SetProperty(ref _isReadWegameInfo, value);
+            get => _isDcTravelEnabled;
+            set
+            {
+                if (SetProperty(ref _isDcTravelEnabled, value))
+                {
+                    // 与"使用SID"互斥: 跨域传送需要用 token 反复刷新 session, 与直接复用 SID 不兼容。
+                    if (value && _isUseSid)
+                    {
+                        _isUseSid = false;
+                        OnPropertyChanged(nameof(IsUseSid));
+                    }
+                }
+            }
+        }
+
+        // "使用SID"登录: 抓 token 换票后保存/复用换出的 SID (LoginBySid), 与"启用跨域传送"互斥, 两者可都不选。
+        private bool _isUseSid;
+        public bool IsUseSid
+        {
+            get => _isUseSid;
+            set
+            {
+                if (SetProperty(ref _isUseSid, value))
+                {
+                    if (value && _isDcTravelEnabled)
+                    {
+                        _isDcTravelEnabled = false;
+                        OnPropertyChanged(nameof(IsDcTravelEnabled));
+                    }
+                }
+            }
         }
 
         private bool _isOtp;
@@ -645,26 +669,17 @@ namespace XIVLauncher.Windows.ViewModel
 
         public bool IsPasswordVisible => CurrentLoginType == LoginType.SdoStatic;
 
-        public bool IsFastLoginVisible => CurrentLoginType != LoginType.WeGameSid;
+        public bool IsFastLoginVisible => true;
 
-        public bool IsReadWeGameVisible => CurrentLoginType is LoginType.WeGameToken or LoginType.WeGameSid;
+        public bool IsUseSidVisible => CurrentLoginType == LoginType.WeGameToken;
 
         public string FastLoginLabel => CurrentLoginType is LoginType.SdoStatic or LoginType.WeGameToken
             ? "保存密码"
             : "快速登录";
 
-        public string ReadWeGameLabel => CurrentLoginType == LoginType.WeGameToken
-            ? "强制重新抓包"
-            : "读取登录信息";
-
-        public string ReadWeGameToolTip => CurrentLoginType == LoginType.WeGameToken
-            ? "勾选后忽略已保存的 token, 强制重新启动 sdologin 抓包"
-            : "从WeGame版FFXIV中读取登录信息";
-
         public string UsernameHint => CurrentLoginType switch
         {
             LoginType.WeGameToken => "SndaId (可留空, 自动抓取)",
-            LoginType.WeGameSid => "从Wegame自动获取的账号",
             _ => "盛趣账号",
         };
 
@@ -675,10 +690,8 @@ namespace XIVLauncher.Windows.ViewModel
             OnPropertyChanged(nameof(IsUsernameVisible));
             OnPropertyChanged(nameof(IsPasswordVisible));
             OnPropertyChanged(nameof(IsFastLoginVisible));
-            OnPropertyChanged(nameof(IsReadWeGameVisible));
+            OnPropertyChanged(nameof(IsUseSidVisible));
             OnPropertyChanged(nameof(FastLoginLabel));
-            OnPropertyChanged(nameof(ReadWeGameLabel));
-            OnPropertyChanged(nameof(ReadWeGameToolTip));
             OnPropertyChanged(nameof(UsernameHint));
             OnPropertyChanged(nameof(PasswordHint));
         }
@@ -760,6 +773,16 @@ namespace XIVLauncher.Windows.ViewModel
             get => _qrCodeBytes;
             set => SetProperty(ref _qrCodeBytes, value);
         }
+
+        private string _captchaCode;
+        public string CaptchaCode
+        {
+            get => _captchaCode;
+            set => SetProperty(ref _captchaCode, value);
+        }
+
+        // Completed by SubmitCaptchaCommand (or cancelled via loginCts) while a staticLogin captcha is shown.
+        private TaskCompletionSource<string> _captchaTcs;
 
         private bool _isInjectMode;
         public bool IsInjectMode

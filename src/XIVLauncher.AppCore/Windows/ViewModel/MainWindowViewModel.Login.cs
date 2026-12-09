@@ -8,13 +8,13 @@ using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
 using CheapLoc;
-using FfxivArgLauncher;
 using Serilog;
 using XIVLauncher.Accounts;
 using XIVLauncher.Common;
 using XIVLauncher.Common.Game;
 using XIVLauncher.Common.Game.Exceptions;
 using XIVLauncher.Common.Game.WeGame;
+using XIVLauncher.Common.Http;
 using XIVLauncher.Common.Util;
 using XIVLauncher.Game;
 using XIVLauncher.Services;
@@ -70,7 +70,7 @@ namespace XIVLauncher.Windows.ViewModel
                         return;
                 }
 
-                await TryLoginAsync(SelectedLoginType?.LoginType ?? LoginType.SdoSlide, Username, Password, IsFastLogin, IsReadWegameInfo, action);
+                await TryLoginAsync(SelectedLoginType?.LoginType ?? LoginType.SdoSlide, Username, Password, IsFastLogin, action);
             }
             catch (Exception ex)
             {
@@ -85,7 +85,6 @@ namespace XIVLauncher.Windows.ViewModel
             string username,
             string password,
             bool doingAutoLogin,
-            bool readWeGameInfo,
             AfterLoginAction action)
         {
             var currentCard = LoginCard.MainPage;
@@ -111,7 +110,7 @@ namespace XIVLauncher.Windows.ViewModel
 
             try
             {
-                await Login(loginType, username, password, doingAutoLogin, readWeGameInfo, action, loginCts).ConfigureAwait(false);
+                await Login(loginType, username, password, doingAutoLogin, action, loginCts).ConfigureAwait(false);
             }
             catch (Exception ex)
             {
@@ -182,65 +181,6 @@ namespace XIVLauncher.Windows.ViewModel
                     _loginCts.Dispose();
                     _loginCts = null;
                 }
-            }
-        }
-
-        private async Task<LoginData> ReadWegameInfo(string username, string targetAreaId, CancellationToken cancellationToken)
-        {
-            try
-            {
-                _shellService.OpenUrl("wegame://StartFor=2000340");
-            }
-            catch (Exception ex)
-            {
-                Log.Error(ex, "Could not Launch WeGame");
-            }
-
-            var pidList = AppUtil.GetGameProcessIds();
-            var argReader = new RemoteArgReader();
-            try
-            {
-                await argReader.Start().ConfigureAwait(false);
-            }
-            catch (Win32Exception ex)
-            {
-                throw new Win32Exception($"{ex.Message}\n 请尝试手动打开{Path.Combine(AppContext.BaseDirectory, "XIVLauncher.ArgReader.exe")},如系统弹窗 Microsoft Defender SmartScreen 阻止了无法识别的应用启动。请选择仍要运行后，重新使用XIVLauncherCN。");
-            }
-
-            while (true)
-            {
-                if (cancellationToken.IsCancellationRequested)
-                {
-                    argReader.Stop(false);
-                    return null;
-                }
-
-                try
-                {
-                    await Task.Delay(1000, cancellationToken).ConfigureAwait(false);
-                }
-                catch (OperationCanceledException)
-                {
-                    argReader.Stop(false);
-                    return null;
-                }
-
-                var newPidList = AppUtil.GetGameProcessIds().Except(pidList);
-                LoginMessage = "请使用WeGame启动需要读取的FFXIV";
-#if DEBUG
-                newPidList = AppUtil.GetGameProcessIds();
-#endif
-                if (!newPidList.Any())
-                    continue;
-
-                var pid = newPidList.First();
-                await argReader.OpenProcess(pid).ConfigureAwait(false);
-                var data = await argReader.ReadArgs().ConfigureAwait(false);
-#if DEBUG
-                LoginMessage = "读取成功";
-#endif
-                argReader.Stop(true);
-                return data;
             }
         }
 
@@ -331,12 +271,13 @@ namespace XIVLauncher.Windows.ViewModel
             }
         }
 
+        public DcTravelListener dcTravelListener { get; private set; } = null;
+
         private async Task Login(
             LoginType loginType,
             string username,
             string inputPassword,
             bool doingAutoLogin,
-            bool readWeGameInfo,
             AfterLoginAction action,
             CancellationTokenSource loginCts)
         {
@@ -387,20 +328,41 @@ namespace XIVLauncher.Windows.ViewModel
 
             if (!doingAutoLogin) _settings.AutologinEnabled = IsAutoLogin;
             _settings.FastLogin = IsFastLogin;
+            _settings.EnableDcTravel = IsDcTravelEnabled;
+            _settings.UseWeGameSid = IsUseSid;
+
+            // 登录入口统一为 WeGameToken; 是否用 SID 完全取决于"使用SID"复选框(持久化在 _settings.UseWeGameSid)。
+            // 与"启用跨域传送"互斥, 决定复用/保存时优先用 SID(LoginBySid) 还是 token(LoginByWeGameToken)。
+            var useSid = IsUseSid;
+
+            if (action == AfterLoginAction.Start && _settings.EnableDcTravel && !_settings.InGameAddonEnabled && !useSid)
+            {
+                var enableDalamudForDcTravel = DialogBuilder
+                    .NewFrom("检测到你启用了跨域传送，但未启用 Dalamud（游戏内插件）。\n跨域传送需要 Dalamud 才能使用，是否现在启用 Dalamud？")
+                    .WithButtons(DialogButtons.YesNo)
+                    .WithIcon(DialogIcon.Question)
+                    .WithCaption("超域传送")
+                    .Show(_dialogService);
+
+                if (enableDalamudForDcTravel == DialogResult.Yes)
+                    _settings.InGameAddonEnabled = true;
+            }
+
             var finalLoginType = loginType;
             var serect = string.Empty;
             inputPassword = (inputPassword == PresudoPassword) ? string.Empty : inputPassword?.Trim();
 
             var accountType = loginType switch
             {
-                LoginType.WeGameSid => XivAccountType.WeGameSid,
-                LoginType.WeGameToken => XivAccountType.WeGame,
+                LoginType.WeGameSid or LoginType.WeGameToken => XivAccountType.WeGame,
                 LoginType.SdoStatic or LoginType.SdoSlide or LoginType.SdoQrCode => XivAccountType.Sdo
             };
 
+            XivAccount savedAccount = null;
+
             try
             {
-                var savedAccount = AccountManager.Accounts.FirstOrDefault(x => x.UserName == username && x.AccountType == accountType);
+                savedAccount = AccountManager.Accounts.FirstOrDefault(x => x.UserName == username && x.AccountType == accountType);
                 switch (loginType)
                 {
                     case LoginType.SdoStatic:
@@ -418,74 +380,10 @@ namespace XIVLauncher.Windows.ViewModel
                         break;
 
                     case LoginType.WeGameSid:
-                        DialogBuilder
-                            .NewFrom("WeGameSid功能即将移除，请选择WeGameToken登录。\n如果确实需要继续使用WeGameSid登录，请去QQ频道中反馈。")
-                            .WithIcon(DialogIcon.Warning)
-                            .WithButtons(DialogButtons.OK)
-                            .WithYesButtonText("确认")
-                            .WithCaption("WeGame Token登录功能说明")
-                            .Show(_dialogService);
-                        if (!_settings.HasAgreeWeGameUsage.GetValueOrDefault(false))
-                        {
-                            var readWeGameUsageAsk = DialogBuilder
-                                .NewFrom(
-                                """
-                        为保障您的账号安全，请在使用本功能前仔细阅读以下内容：
-                        🔐 功能原理说明
-                        本工具通过读取最终幻想14游戏中WeGame平台生成的会话密钥实现快速启动功能，不会对WeGame客户端进行任何修改，也不会获取您的WeGame账号密码等敏感信息。
-                        ⚠️ 注意事项
-                        会话密钥具有较长有效期，建议您：
-                        定期通过WeGame官方客户端登录以刷新密钥
-                        避免在公共/共享设备使用本功能
-                        发现异常登录时立即通过WeGame重置密钥
-                        本工具不会且无法主动更新会话密钥，密钥有效性完全依赖WeGame平台的生成机制
-
-                        点击【确认使用】即表示您已理解：妥善保管设备安全是密钥有效性的最终保障，建议每30天通过官方客户端完整登录一次以保持最佳安全性
-                        """)
-                                .WithIcon(DialogIcon.Warning)
-                                .WithButtons(DialogButtons.YesNo)
-                                .WithYesButtonText("确认使用")
-                                .WithCaption("WeGame SID登录功能说明")
-                                .WithYesCountdown(15)
-                                .Show(_dialogService);
-
-                            if (readWeGameUsageAsk == DialogResult.No)
-                            {
-                                _settings.HasAgreeWeGameUsage = false;
-                                return;
-                            }
-                            else
-                            {
-                                _settings.HasAgreeWeGameUsage = true;
-                            }
-                        }
-
-                        doingAutoLogin = true;
-                        if (!readWeGameInfo && savedAccount != null)
-                        {
-                            serect = await AccountManager.Decrypt(savedAccount.TestSID).ConfigureAwait(false);
-                        }
-
-                        readWeGameInfo = string.IsNullOrEmpty(username) || string.IsNullOrEmpty(serect);
-
-                        if (readWeGameInfo)
-                        {
-                            var loginData = await ReadWegameInfo(username, Area.Areaid, loginCts.Token).ConfigureAwait(false);
-                            if (loginData == null) return;
-                            if (string.IsNullOrEmpty(loginData.SndaID) || string.IsNullOrEmpty(loginData.SessionId))
-                            {
-                                throw new Exception("获取WeGame登录信息失败");
-                            }
-                            username = loginData.SndaID;
-                            serect = loginData.SessionId;
-                            var areaId = loginData.Args.Where(x => x.Contains("AreaID=")).Select(x => x.Split('=')[1]).First();
-                            Area = SdoAreas.FirstOrDefault(x => x.Areaid == areaId);
-                        }
-                        finalLoginType = LoginType.WeGameSid;
-                        break;
-
                     case LoginType.WeGameToken:
                     {
+                        // 合并后的 WeGame 登录: 一律从命名管道抓 token 换票登录, 不再从进程读取 SID。
+                        // useSid 决定登录后保存/复用的是换出的 SID(LoginBySid) 还是 token(LoginByWeGameToken)。
                         if (!_settings.HasAgreeWeGameUsage.GetValueOrDefault(false))
                         {
                             var readWeGameUsageAsk = DialogBuilder
@@ -502,7 +400,7 @@ namespace XIVLauncher.Windows.ViewModel
                                 .WithIcon(DialogIcon.Warning)
                                 .WithButtons(DialogButtons.YesNo)
                                 .WithYesButtonText("确认使用")
-                                .WithCaption("WeGame Token登录功能说明")
+                                .WithCaption("WeGame 登录功能说明")
                                 .WithYesCountdown(5)
                                 .Show(_dialogService);
 
@@ -511,17 +409,28 @@ namespace XIVLauncher.Windows.ViewModel
                                 _settings.HasAgreeWeGameUsage = false;
                                 return;
                             }
-                            else
+                            _settings.HasAgreeWeGameUsage = true;
+                        }
+
+                        // 入口统一为 WeGameToken; 是否用 SID 取决于"使用SID"(useSid, 持久化在 _settings.UseWeGameSid)。
+                        // 复用仅在命中已存账号时发生: 自动登录传入 UserName 能命中; 手动登录用户名留空命中不到 -> 走抓包。
+
+                        // 1) 使用SID 且已存 SID: 直接 LoginBySid 复用, 不抓包也不联网换票(LoginBySid 需要真实 SndaId)。
+                        if (useSid && savedAccount != null && !string.IsNullOrEmpty(savedAccount.TestSID))
+                        {
+                            serect = await AccountManager.Decrypt(savedAccount.TestSID).ConfigureAwait(false);
+                            if (!string.IsNullOrEmpty(serect))
                             {
-                                _settings.HasAgreeWeGameUsage = true;
+                                username = savedAccount.SndaId;
+                                finalLoginType = LoginType.WeGameSid;
+                                break;
                             }
                         }
 
-                        // WeGameToken 走自动抓包, GUI 已隐藏 token 输入框, 这里不再支持手填 token。
-                        // 默认用保存的 token 走 LoginByWeGameToken 刷新出新的 session id;
-                        // 勾选 "强制重新抓包"(GUI 上复用 ReadWeGameInfoCheckBox) 则跳过这步, 直接重抓。
-                        // 注意: AutoLoginSessionKey 对 WeGameToken 登录方式无效, 不要回退到它。
-                        if (!readWeGameInfo && savedAccount?.Password != null)
+                        // 2) 已存 token: 用 token 重新走 LoginByWeGameToken 刷新出新的 session id。
+                        //    抓包模式走这里; "使用SID"但没有已存 SID 时也回退到这里(换票后会补存新 SID)。
+                        //    注意: AutoLoginSessionKey 对 WeGame 登录方式无效, 不要回退到它。
+                        if (savedAccount?.Password != null)
                         {
                             serect = await AccountManager.Decrypt(savedAccount.Password).ConfigureAwait(false);
                             if (!string.IsNullOrEmpty(serect))
@@ -533,6 +442,8 @@ namespace XIVLauncher.Windows.ViewModel
                             }
                         }
 
+                        // 3) 抓包: 从命名管道抓 token, 一律走 LoginByWeGameToken 换票登录。
+                        //    使用SID模式也走这里换票, 成功后把换出的 SID 与 token 一起落盘(见保存块)。
                         var sdologinDir = await EnsureWeGameLauncherPathAsync().ConfigureAwait(false);
                         if (sdologinDir == null) return;
 
@@ -575,8 +486,17 @@ namespace XIVLauncher.Windows.ViewModel
                     case LoginType.SdoSlide:
                         if (savedAccount != null && doingAutoLogin)
                         {
-                            serect = await AccountManager.Decrypt(savedAccount.AutoLoginSessionKey).ConfigureAwait(false);
-                            finalLoginType = LoginType.AutoLoginSession;
+                            // 优先用 keepLoginKey 走 /authen/v2/fastInLogin 免密续期；旧账号无 keepLoginKey 时回退 autoLoginSessionKey。
+                            if (!string.IsNullOrEmpty(savedAccount.KeepLoginKey))
+                            {
+                                serect = await AccountManager.Decrypt(savedAccount.KeepLoginKey).ConfigureAwait(false);
+                                finalLoginType = LoginType.KeepLoginKeySession;
+                            }
+                            else
+                            {
+                                serect = await AccountManager.Decrypt(savedAccount.AutoLoginSessionKey).ConfigureAwait(false);
+                                finalLoginType = LoginType.AutoLoginSession;
+                            }
                         }
                         if (string.IsNullOrEmpty(serect))
                         {
@@ -628,8 +548,7 @@ namespace XIVLauncher.Windows.ViewModel
             {
                 if (loginResult.State == Launcher.LoginState.Ok)
                 {
-                    _settings.EnableDcTravel = false;
-                    if (_settings.EnableDcTravel && _settings.InGameAddonEnabled && loginType != LoginType.WeGameSid)
+                    if (_settings.EnableDcTravel && _settings.InGameAddonEnabled && !useSid)
                     {
                         if (!_settings.HasAgreeDcTravelUsage.GetValueOrDefault(false))
                         {
@@ -660,47 +579,102 @@ namespace XIVLauncher.Windows.ViewModel
                             .Show(_dialogService);
                             _settings.HasAgreeDcTravelUsage = (readDcTravelUsageAsk == DialogResult.Yes);
                         }
+                        if (_settings.HasAgreeDcTravelUsage.GetValueOrDefault(false))
+                        {
+                            Log.Information("[DcTravel] 正在开启......");
+                            await dcTraveler.GetValidCookie().ConfigureAwait(false);
+                            dcTraveler.KeepCookieAlive();
+#if !DEBUG
+                            var encrypt = false;
+#else
+                            var encrypt = false;
+#endif
+                            loginResult.DcTravelPort = ApiHelpers.GetAvailablePort();
+                            dcTravelListener = new DcTravelListener(dcTraveler, loginResult.DcTravelPort, encrypt);
+                            Log.Information("[DcTravel] use port:{Port}", loginResult.DcTravelPort);
+                            _ = dcTravelListener.StartAsync();
+                        }
                     }
 
                     var accountToSave = new XivAccount()
                     {
-                        AutoLogin = loginType == LoginType.WeGameSid || doingAutoLogin,
-                        LoginAccount = loginResult.OauthLogin.InputUserId,
+                        AutoLogin = doingAutoLogin,
+                        // 标识优先用抓包/换票得到的 thridUserId(InputUserId); LoginBySid 复用时它为空, 沿用已存的
+                        // LoginAccount 以保持账号标识稳定(SndaId 兜底)。LoginBySid 需要的真实 SndaId 单独存 SndaId。
+                        LoginAccount = loginResult.OauthLogin.InputUserId ?? savedAccount?.LoginAccount ?? username,
                         SndaId = loginResult.OauthLogin.SndaId,
                     };
 
                     accountToSave.AccountType = loginType switch
                     {
-                        LoginType.WeGameSid => XivAccountType.WeGameSid,
-                        LoginType.WeGameToken => XivAccountType.WeGame,
+                        LoginType.WeGameSid or LoginType.WeGameToken => XivAccountType.WeGame,
                         LoginType.SdoStatic or LoginType.SdoSlide or LoginType.SdoQrCode => XivAccountType.Sdo
                     };
 
                     accountToSave.AreaName = Area.AreaName;
 
-                    // AutoLoginSessionKey 仅对 Sdo 帐号有效; WeGame 帐号下次登录用保存的 token 重新刷新 session,
-                    // WeGameSid 用 TestSID。所以这里只给 Sdo 走 LoginBySessionKey 的快登/DcTravel 续期。
+                    // AutoLoginSessionKey 仅对 Sdo 帐号有效; WeGame 抓包帐号下次登录用保存的 token 重新刷新 session,
+                    // 使用SID模式则用保存的 TestSID。所以这里只给 Sdo 走 LoginBySessionKey 的快登/DcTravel 续期。
                     if (doingAutoLogin && accountToSave.AccountType == XivAccountType.Sdo)
                     {
                         accountToSave.AutoLoginSessionKey = await AccountManager.Encrypt(loginResult.OauthLogin.AutoLoginSessionKey).ConfigureAwait(false);
+                        // keepLoginKey 与 autoLoginSessionKey 并存：优先用前者走 /authen/v2/fastInLogin 续期。
+                        var savedKeepLoginKey = loginResult.OauthLogin.KeepLoginKey;
+                        if (!string.IsNullOrEmpty(savedKeepLoginKey))
+                            accountToSave.KeepLoginKey = await AccountManager.Encrypt(savedKeepLoginKey).ConfigureAwait(false);
+                        if (dcTravelListener != null)
+                        {
+                            dcTravelListener.DcTraveler.RefreshGameSessionIdByAutoLoginFunc = async () =>
+                            {
+                                // Prefer keepLoginKey (/authen/v2/fastInLogin) when present; fall back to autoLoginSessionKey.
+                                var newLoginResult = !string.IsNullOrEmpty(savedKeepLoginKey)
+                                    ? await Launcher.SdoAuth.LoginByKeepLoginKey(username, savedKeepLoginKey, dcTravelListener.DcTraveler).ConfigureAwait(false)
+                                    : await Launcher.SdoAuth.LoginBySessionKey(username, loginResult.OauthLogin.AutoLoginSessionKey, dcTravelListener.DcTraveler).ConfigureAwait(false);
+                                return newLoginResult.OauthLogin.SessionId;
+                            };
+                        }
                         if (finalLoginType == LoginType.SdoStatic)
                         {
                             accountToSave.Password = await AccountManager.Encrypt(serect).ConfigureAwait(false);
                         }
                     }
-                    if (accountToSave.AccountType == XivAccountType.WeGameSid)
-                    {
-                        accountToSave.TestSID = await AccountManager.Encrypt(serect).ConfigureAwait(false);
-                    }
-                    // WeGameToken: 跟 SdoStatic 一样, "保存密码"(doingAutoLogin) 勾选才把抓到的 token 落盘,
-                    // 下次免抓包直接走 LoginByWeGameToken 复用。
+                    // WeGame 帐号: "保存密码"(doingAutoLogin) 勾选时同时保存 SID 与 token,
+                    // 让"使用SID"开关可随时切换而无需重新抓包(复用判定见 Login 开头)。
                     if (accountToSave.AccountType == XivAccountType.WeGame && doingAutoLogin)
                     {
-                        accountToSave.Password = await AccountManager.Encrypt(serect).ConfigureAwait(false);
+                        // 本次登录换出的 SessionId 即为可复用的 SID(LoginBySid / LoginByWeGameToken 均会给出)。
+                        accountToSave.TestSID = await AccountManager.Encrypt(loginResult.OauthLogin.SessionId).ConfigureAwait(false);
+
+                        if (finalLoginType == LoginType.WeGameSid)
+                        {
+                            // 复用已存 SID 登录, 本次没有抓到新 token, 保留原先保存的 token(可能为空)。
+                            accountToSave.Password = savedAccount?.Password;
+                        }
+                        else
+                        {
+                            // 抓包 / 复用 token 登录: serect 即为 token。
+                            accountToSave.Password = await AccountManager.Encrypt(serect).ConfigureAwait(false);
+                        }
+
+                        // 游戏内 DcTravel 续期只在 token 模式(与"使用SID"互斥)下需要:
+                        // 复用本次的 token 重新走 LoginByWeGameToken 拉一份新的 tgt+session,
+                        // 等价于 Sdo 的 LoginBySessionKey 续期。把 token 复制到独立局部,
+                        // 避免被本方法末尾的 serect=null 清掉。
+                        if (!useSid && finalLoginType != LoginType.WeGameSid && dcTravelListener != null)
+                        {
+                            var savedToken = serect;
+                            dcTravelListener.DcTraveler.RefreshGameSessionIdByAutoLoginFunc = async () =>
+                            {
+                                var newLoginResult = await Launcher.SdoAuth.LoginByWeGameToken(username, savedToken, false, dcTravelListener.DcTraveler).ConfigureAwait(false);
+                                return newLoginResult.OauthLogin.SessionId;
+                            };
+                        }
                     }
                     accountToSave.GenerateId();
                     AccountManager.AddAccount(accountToSave);
                     AccountManager.CurrentAccount = accountToSave;
+                    // 抓包换票会以 thridUserId 新建账号, 清掉同 SndaId 的旧空壳(如迁移遗留的旧 WeGameSid)避免重复条目。
+                    AccountManager.RemoveEmptyWeGameShells(accountToSave);
                     AccountManager.Save();
                 }
             }
@@ -719,6 +693,7 @@ namespace XIVLauncher.Windows.ViewModel
             }
             finally
             {
+                dcTravelListener?.Stop();
             }
 
             if (shouldExitLauncher && (_settings.ExitLauncherAfterGameExit ?? true))
@@ -811,6 +786,37 @@ namespace XIVLauncher.Windows.ViewModel
             }
         }
 
+        /// <summary>
+        /// staticLogin captcha (nextAction=8) handler handed to the Common layer. Shows the captcha
+        /// image on the login card (reusing the QR image slot), waits for the user to type a code and
+        /// press submit, then returns it. Cancelling the login (loginCts) unblocks this with null so
+        /// the Common-layer retry loop stops.
+        /// </summary>
+        private async Task<string> SolveCaptchaAsync(byte[] image, CancellationToken cancellationToken)
+        {
+            var tcs = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+            _captchaTcs = tcs;
+            using var registration = cancellationToken.Register(() => tcs.TrySetResult(null));
+
+            await RunOnUiThreadAsync(() =>
+            {
+                CaptchaCode = string.Empty;
+                QrCodeBytes = image;
+                LoginCardTransitionerIndex = (int)LoginCard.Captcha;
+            }).ConfigureAwait(false);
+
+            var code = await tcs.Task.ConfigureAwait(false);
+
+            await RunOnUiThreadAsync(() =>
+            {
+                // Return to the spinner while the Common layer resubmits / finishes (unless cancelled).
+                if (!string.IsNullOrEmpty(code) && LoginCardTransitionerIndex == (int)LoginCard.Captcha)
+                    LoginCardTransitionerIndex = (int)LoginCard.Logining;
+            }).ConfigureAwait(false);
+
+            return code;
+        }
+
         private async Task<Launcher.LoginResult> TryLoginToGame(
             LoginType type,
             LoginType fallbackLoginType,
@@ -831,11 +837,24 @@ namespace XIVLauncher.Windows.ViewModel
                 if (checkResult.State == Launcher.LoginState.NeedsPatchGame || action == AfterLoginAction.UpdateOnly)
                     return checkResult;
 
+                if (type == LoginType.KeepLoginKeySession)
+                {
+                    try
+                    {
+                        return await Launcher.SdoAuth.LoginByKeepLoginKey(username, keepLoginKey: serect, dcTraveler).ConfigureAwait(false);
+                    }
+                    catch (Exception e)
+                    {
+                        Log.Error("LoginByKeepLoginKey failed, fallback to {fallbackLoginType}:{ex}", fallbackLoginType, e);
+                        type = fallbackLoginType;
+                    }
+                }
+
                 if (type == LoginType.AutoLoginSession)
                 {
                     try
                     {
-                        return await Launcher.LoginBySessionKey(username, autoLoginSessionKey: serect, dcTraveler).ConfigureAwait(false);
+                        return await Launcher.SdoAuth.LoginBySessionKey(username, autoLoginSessionKey: serect, dcTraveler).ConfigureAwait(false);
                     }
                     catch (Exception e)
                     {
@@ -847,10 +866,10 @@ namespace XIVLauncher.Windows.ViewModel
                 switch (type)
                 {
                     case LoginType.SdoStatic:
-                        return await Launcher.LoginBySdoStatic(username, password: serect, dcTraveler).ConfigureAwait(false);
+                        return await Launcher.SdoAuth.LoginBySdoStatic(username, password: serect, dcTraveler, image => SolveCaptchaAsync(image, loginCts.Token)).ConfigureAwait(false);
 
                     case LoginType.SdoSlide:
-                        return await Launcher.LoginBySlide(username, autoLogin, loginCts, (code) =>
+                        return await Launcher.SdoAuth.LoginBySlide(username, autoLogin, loginCts, (code) =>
                         {
                             Log.Information("叨鱼确认码:{Code}", code);
                             LoginMessage = $"确认码: {code}";
@@ -859,7 +878,7 @@ namespace XIVLauncher.Windows.ViewModel
                         ).ConfigureAwait(false);
 
                     case LoginType.SdoQrCode:
-                        return await Launcher.LoginByScanQrCode(autoLogin, loginCts, (qrBytes) =>
+                        return await Launcher.SdoAuth.LoginByScanQrCode(autoLogin, loginCts, (qrBytes) =>
                         {
                             QrCodeBytes = qrBytes;
                         },
@@ -867,10 +886,10 @@ namespace XIVLauncher.Windows.ViewModel
                         ).ConfigureAwait(false);
 
                     case LoginType.WeGameToken:
-                        return await Launcher.LoginByWeGameToken(username, token: serect, autoLogin, dcTraveler).ConfigureAwait(false);
+                        return await Launcher.SdoAuth.LoginByWeGameToken(username, token: serect, autoLogin, dcTraveler).ConfigureAwait(false);
 
                     case LoginType.WeGameSid:
-                        return await Launcher.LoginBySid(username, sid: serect).ConfigureAwait(false);
+                        return await Launcher.SdoAuth.LoginBySid(username, sid: serect).ConfigureAwait(false);
 
                     default:
                         throw new Exception($"Known LoginType:{type}");
@@ -893,11 +912,14 @@ namespace XIVLauncher.Windows.ViewModel
                         Log.Information("手动取消登录");
                         return null;
                     }
-                    if (sdoLoginEx.RemoveAutoLoginSessionKey)
+                    if (sdoLoginEx.RemoveAutoLoginSessionKey || sdoLoginEx.RemoveKeepLoginKey)
                     {
-                        Log.Information("快速登录失败,清除SessionKey:{Username}", username);
+                        Log.Information("快速登录失败,清除登录凭据:{Username}", username);
                         var account = AccountManager.Accounts.First(x => x.UserName == username);
-                        account.AutoLoginSessionKey = null;
+                        if (sdoLoginEx.RemoveAutoLoginSessionKey)
+                            account.AutoLoginSessionKey = null;
+                        if (sdoLoginEx.RemoveKeepLoginKey)
+                            account.KeepLoginKey = null;
                         AccountManager.Save(account);
                     }
 

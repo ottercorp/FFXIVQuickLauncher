@@ -64,6 +64,10 @@ namespace XIVLauncher.Settings
         bool EnableDcTravel { get; set; }
 
         bool? HasAgreeDcTravelUsage { get; set; }
+
+        // WeGame 登录是否复用/保存换出的 SID(LoginBySid); 与 EnableDcTravel 互斥。入口统一为 WeGameToken，
+        // 自动登录靠这个持久化值决定走 SID 还是 token。
+        bool? UseWeGameSid { get; set; }
         #endregion
     }
 }

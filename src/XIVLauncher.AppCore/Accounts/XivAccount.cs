@@ -17,8 +17,8 @@ namespace XIVLauncher.Accounts
     public enum XivAccountType
     {
         Sdo,
-        WeGame,
-        WeGameSid
+        WeGame
+        // 注意: 旧版本存在 WeGameSid = 2, 已合并入 WeGame。AccountManager.Load() 会迁移旧记录。
     }
 
     public class XivAccount : IEquatable<XivAccount>
@@ -32,12 +32,11 @@ namespace XIVLauncher.Accounts
          * 盛趣账密     LoginAccount Password
          * 叨鱼扫码     LoginAccount AutoLoginSessionKey
          * 叨鱼滑动     LoginAccount AutoLoginSessionKey
-         * WG手动抓包   ThirdLoginAccount  Token
-         * WG抓SID     SndaId&AreaId SessionID
-         * 
-         * SndaId XivAccountType:WeGame ThirdLoginAccount (AutoLoginSessionKey)
-         * SndaId XivAccountType:WeGameSid AreaName (SessionID)
-         * SndaId XivAccountType:Sdo LoginAccount (AutoLoginSessionKey Password)
+         * WeGame       LoginAccount + Password(token) + TestSID(SID) 同时保存
+         *
+         * XivAccountType:Sdo    LoginAccount (AutoLoginSessionKey Password)
+         * XivAccountType:WeGame LoginAccount + Password(token) 与 TestSID(SID) 同时保存;
+         *                       走 SID 还是 token 由全局设置 App.Settings.UseWeGameSid 决定, 与账号无关。
          */
 
         [Unique]
@@ -53,21 +52,9 @@ namespace XIVLauncher.Accounts
             Debug.Assert(sndaId != null);
             newAccount.AccountType = accountType;
             newAccount.SndaId = sndaId;
-            switch (accountType)
-            {
-                case XivAccountType.WeGameSid:
-                    Debug.Assert(areaName != null);
-                    Debug.Assert(account == null);
-                    newAccount.SndaId = sndaId;
-                    newAccount.AreaName = areaName;
-                    newAccount.TestSID = sessionId;
-                    break;
-                case XivAccountType.Sdo:
-                case XivAccountType.WeGame:
-                    Debug.Assert(account != null);
-                    newAccount.LoginAccount = account;
-                    break;
-            }
+            newAccount.LoginAccount = account;
+            newAccount.AreaName = areaName;
+            newAccount.TestSID = sessionId;
             newAccount.GenerateId();
             return newAccount;
         }
@@ -97,10 +84,8 @@ namespace XIVLauncher.Accounts
         {
             get
             {
-                if (AccountType == XivAccountType.Sdo || AccountType == XivAccountType.WeGame)
-                    return LoginAccount;
-                else
-                    return SndaId.ToString();
+                // 迁移的旧 WeGameSid 记录可能没有 LoginAccount，用 SndaId 兜底。
+                return string.IsNullOrEmpty(LoginAccount) ? SndaId : LoginAccount;
             }
             private set { }
         }
@@ -114,12 +99,19 @@ namespace XIVLauncher.Accounts
 
         // Should be encrypted
         public string AutoLoginSessionKey { get; set; }
+        // Should be encrypted. ULSKLK-... 免密登录令牌，走 /authen/v2/fastInLogin 续期（与 AutoLoginSessionKey 并存）。
+        public string KeepLoginKey { get; set; }
         public string Password { get; set; }
         public string TestSID { get; set; }
         public string NSessionId { get; set; }
 
         [Ignore]
         public bool IsWeGame => (this.AccountType != XivAccountType.Sdo);
+
+        // 该 WeGame 账号是否存有可复用的 SID(供 LoginBySid)。仅作信息用途:
+        // 实际走 SID 还是 token 由全局设置 App.Settings.UseWeGameSid 决定。
+        [Ignore]
+        public bool IsSidLogin => this.AccountType == XivAccountType.WeGame && !string.IsNullOrEmpty(this.TestSID);
         [Ignore]
         public string ThumbnailUrl { get; set; }
         [Ignore]

@@ -283,25 +283,34 @@
                                                 materialDesign:HintAssist.Hint="{Binding PasswordHint}"
                                                 Cursor="IBeam" />
 
-                                            <CheckBox
-                                                Visibility="{Binding IsFastLoginVisible, Converter={StaticResource BoolToVisibilityConverter}}"
-                                                DockPanel.Dock="Top"
-                                                Content="{Binding FastLoginLabel}"
-                                                HorizontalAlignment="Stretch"
-                                                Margin="0,8,0,0"
-                                                VerticalAlignment="Top"
-                                                ToolTip="缓存登录信息,类PC叨鱼快速登录"
-                                                IsChecked="{Binding IsFastLogin}" />
+                                            <StackPanel Orientation="Horizontal"
+                                                        DockPanel.Dock="Top"
+                                                        Margin="0,8,0,0">
+                                                <CheckBox
+                                                    Visibility="{Binding IsFastLoginVisible, Converter={StaticResource BoolToVisibilityConverter}}"
+                                                    Content="{Binding FastLoginLabel}"
+                                                    VerticalAlignment="Center"
+                                                    ToolTip="缓存登录信息,类PC叨鱼快速登录"
+                                                    IsChecked="{Binding IsFastLogin}" />
+
+                                                <CheckBox
+                                                    Visibility="Visible"
+                                                    Content="启用跨域传送"
+                                                    VerticalAlignment="Center"
+                                                    Margin="16,0,0,0"
+                                                    ToolTip="启用跨域传送,可以在登录大厅右键角色进行返回和传送。&#x0a;需要同时启用Dalamud,并安装DcTravel插件。"
+                                                    IsChecked="{Binding IsDcTravelEnabled}" />
+                                            </StackPanel>
 
                                             <CheckBox
-                                                Visibility="{Binding IsReadWeGameVisible, Converter={StaticResource BoolToVisibilityConverter}}"
+                                                Visibility="{Binding IsUseSidVisible, Converter={StaticResource BoolToVisibilityConverter}}"
                                                 DockPanel.Dock="Top"
-                                                Content="{Binding ReadWeGameLabel}"
+                                                Content="使用SID"
                                                 HorizontalAlignment="Stretch"
                                                 Margin="0,8,0,0"
                                                 VerticalAlignment="Top"
-                                                ToolTip="{Binding ReadWeGameToolTip}"
-                                                IsChecked="{Binding IsReadWegameInfo}" />
+                                                ToolTip="勾选后抓包换票登录并保存/复用换出的 SID(需勾选保存密码)。&#x0a;SID 有效期短、不支持跨域传送, 与启用跨域传送互斥。"
+                                                IsChecked="{Binding IsUseSid}" />
 
                                             <StackPanel Orientation="Horizontal"
                                                         HorizontalAlignment="Center"
@@ -486,6 +495,40 @@
                                                     ToolTip="{Binding LoginTooltipLoc}" />
                                             </StackPanel>
                                         </DockPanel>
+
+                                    </materialDesign:TransitionerSlide>
+
+                                    <materialDesign:TransitionerSlide>
+                                        <materialDesign:TransitionerSlide.BackwardWipe>
+                                            <materialDesign:FadeWipe />
+                                        </materialDesign:TransitionerSlide.BackwardWipe>
+
+                                        <StackPanel Margin="30,18,30,18">
+                                            <TextBlock Text="请输入验证码后点击提交"
+                                                       HorizontalAlignment="Stretch"
+                                                       TextAlignment="Center"
+                                                       Margin="0,10,0,0" />
+                                            <Image Width="150" Height="60"
+                                                   Stretch="Uniform"
+                                                   Source="{Binding QrCodeBytes, Converter={StaticResource RawByteArrayToImageSourceConverter}}"
+                                                   Margin="0,10,0,0" />
+                                            <TextBox HorizontalAlignment="Stretch"
+                                                     Margin="0,10,0,0"
+                                                     materialDesign:HintAssist.Hint="验证码"
+                                                     Text="{Binding CaptchaCode, UpdateSourceTrigger=PropertyChanged}" />
+                                            <StackPanel Orientation="Horizontal"
+                                                        HorizontalAlignment="Center"
+                                                        Margin="0,14,0,0">
+                                                <Button Content="提交"
+                                                        Command="{Binding SubmitCaptchaCommand}"
+                                                        Margin="0,0,10,0" Width="90"
+                                                        ToolTip="提交验证码" />
+                                                <Button Content="取消"
+                                                        Command="{Binding BackToLoginCommand}"
+                                                        Width="90"
+                                                        ToolTip="取消登录" />
+                                            </StackPanel>
+                                        </StackPanel>
 
                                     </materialDesign:TransitionerSlide>
                                 </materialDesign:Transitioner>

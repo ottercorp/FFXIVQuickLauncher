@@ -348,19 +348,27 @@
                                          Watermark="{Binding PasswordHint}"
                                          IsVisible="{Binding IsPasswordVisible}" />
 
-                                <CheckBox HorizontalAlignment="Stretch"
-                                          Margin="0,2,0,4"
-                                          Content="{Binding FastLoginLabel}"
-                                          IsChecked="{Binding IsFastLogin}"
-                                          IsVisible="{Binding IsFastLoginVisible}"
-                                          ToolTip.Tip="缓存登录信息,类PC叨鱼快速登录" />
+                                <StackPanel Orientation="Horizontal"
+                                            Spacing="12"
+                                            Margin="0,2,0,4">
+                                    <CheckBox Content="{Binding FastLoginLabel}"
+                                              VerticalAlignment="Center"
+                                              IsChecked="{Binding IsFastLogin}"
+                                              IsVisible="{Binding IsFastLoginVisible}"
+                                              ToolTip.Tip="缓存登录信息,类PC叨鱼快速登录" />
+
+                                    <CheckBox Content="启用跨域传送"
+                                              VerticalAlignment="Center"
+                                              IsChecked="{Binding IsDcTravelEnabled}"
+                                              ToolTip.Tip="启用跨域传送,可以在登录大厅右键角色进行返回和传送。&#x0a;需要同时启用Dalamud,并安装DcTravel插件。" />
+                                </StackPanel>
 
                                 <CheckBox HorizontalAlignment="Stretch"
                                           Margin="0,2,0,4"
-                                          Content="{Binding ReadWeGameLabel}"
-                                          ToolTip.Tip="{Binding ReadWeGameToolTip}"
-                                          IsChecked="{Binding IsReadWegameInfo}"
-                                          IsVisible="{Binding IsReadWeGameVisible}" />
+                                          Content="使用SID"
+                                          ToolTip.Tip="勾选后抓包换票登录并保存/复用换出的 SID(需勾选保存密码)。&#x0a;SID 有效期短、不支持跨域传送, 与启用跨域传送互斥。"
+                                          IsChecked="{Binding IsUseSid}"
+                                          IsVisible="{Binding IsUseSidVisible}" />
                             </StackPanel>
 
                             <StackPanel DockPanel.Dock="Bottom"
@@ -589,6 +597,53 @@
                                 </ListBox>
                             </Border>
                         </DockPanel>
+
+                        <!-- Slide 4: LoginCard.Captcha -->
+                        <StackPanel Margin="24,10"
+                                    Spacing="8"
+                                    VerticalAlignment="Center">
+                            <TextBlock Text="请输入验证码后点击提交"
+                                       HorizontalAlignment="Center"
+                                       FontSize="12" />
+
+                            <Border Background="White"
+                                    CornerRadius="2"
+                                    Padding="4"
+                                    HorizontalAlignment="Center">
+                                <Image Width="150"
+                                       Height="60"
+                                       Stretch="Uniform"
+                                       Source="{Binding QrCodeBytes, Converter={StaticResource RawByteArrayToBitmapConverter}}" />
+                            </Border>
+
+                            <TextBox HorizontalAlignment="Stretch"
+                                     Watermark="验证码"
+                                     Text="{Binding CaptchaCode}" />
+
+                            <StackPanel Orientation="Horizontal"
+                                        HorizontalAlignment="Center"
+                                        Spacing="10"
+                                        Margin="0,4,0,0">
+                                <Button Content="提交"
+                                        Command="{Binding SubmitCaptchaCommand}"
+                                        Width="84"
+                                        Height="28"
+                                        Padding="0"
+                                        Background="#FF2196F3"
+                                        Foreground="White"
+                                        FontSize="12"
+                                        CornerRadius="2"
+                                        ToolTip.Tip="提交验证码" />
+                                <Button Content="取消"
+                                        Command="{Binding BackToLoginCommand}"
+                                        Width="84"
+                                        Height="28"
+                                        Padding="0"
+                                        FontSize="12"
+                                        CornerRadius="2"
+                                        ToolTip.Tip="取消登录" />
+                            </StackPanel>
+                        </StackPanel>
                     </Carousel>
                 </material:Card>
 
