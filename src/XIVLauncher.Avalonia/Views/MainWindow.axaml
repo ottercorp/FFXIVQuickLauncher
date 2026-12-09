@@ -1,14 +1,583 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:material="clr-namespace:Material.Styles.Controls;assembly=Material.Styles"
+        xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
+        xmlns:dialogHost="clr-namespace:DialogHostAvalonia;assembly=DialogHost.Avalonia"
+        xmlns:views="clr-namespace:XIVLauncher.Avalonia.Views"
+        xmlns:behaviors="clr-namespace:XIVLauncher.Avalonia.Behaviors"
+        xmlns:localConverters="clr-namespace:XIVLauncher.Avalonia.Converters"
+        xmlns:viewModel="clr-namespace:XIVLauncher.Windows.ViewModel;assembly=XIVLauncher.AppCore"
+        xmlns:game="clr-namespace:XIVLauncher.Common.Game;assembly=XIVLauncher.Common"
+        mc:Ignorable="d"
         x:Class="XIVLauncher.Avalonia.Views.MainWindow"
-        Title="XIVLauncherCN"
+        x:Name="RootWindow"
+        Title="{Binding WindowTitle}"
         Width="700"
         Height="376"
         CanResize="False"
-        WindowStartupLocation="CenterScreen">
-    <Grid>
-        <TextBlock Text="XIVLauncherCN (Avalonia stub)"
-                   HorizontalAlignment="Center"
-                   VerticalAlignment="Center" />
-    </Grid>
+        WindowStartupLocation="CenterScreen"
+        Icon="avares://XIVLauncherCN.Avalonia/Resources/dalamud_icon.ico"
+        d:DataContext="{d:DesignInstance Type=viewModel:MainWindowViewModel}">
+
+    <Window.Resources>
+        <localConverters:BoolToOpacityConverter x:Key="BoolToOpacityConverter" />
+    </Window.Resources>
+
+    <Window.Styles>
+        <Style Selector="Button.banner-dot">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="3" />
+            <Setter Property="MinWidth" Value="0" />
+            <Setter Property="MinHeight" Value="0" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Background="Transparent" Padding="{TemplateBinding Padding}">
+                        <ContentPresenter Content="{TemplateBinding Content}"
+                                          HorizontalAlignment="Center"
+                                          VerticalAlignment="Center" />
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+
+        <Style Selector="ListBox#NewsListBox ListBoxItem">
+            <Setter Property="Padding" Value="8,4" />
+            <Setter Property="MinHeight" Value="24" />
+            <Setter Property="Cursor" Value="Hand" />
+        </Style>
+
+        <Style Selector="ListBox#InjectProcessListBox ListBoxItem">
+            <Setter Property="Padding" Value="8,5" />
+            <Setter Property="MinHeight" Value="26" />
+        </Style>
+
+        <Style Selector="#LoginFormPanel ComboBox">
+            <Setter Property="MinHeight" Value="28" />
+            <Setter Property="Height" Value="30" />
+            <Setter Property="FontSize" Value="12.5" />
+            <Setter Property="Padding" Value="6,2" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+        </Style>
+
+        <Style Selector="#LoginFormPanel TextBox">
+            <Setter Property="MinHeight" Value="28" />
+            <Setter Property="Height" Value="30" />
+            <Setter Property="FontSize" Value="12.5" />
+            <Setter Property="Padding" Value="4,2" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+        </Style>
+
+        <Style Selector="#LoginFormPanel CheckBox">
+            <Setter Property="MinHeight" Value="22" />
+            <Setter Property="Height" Value="24" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Padding" Value="6,0,0,0" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+        </Style>
+
+        <Style Selector="Button.action-icon-btn">
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="VerticalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Focusable" Value="False" />
+        </Style>
+    </Window.Styles>
+
+    <dialogHost:DialogHost Identifier="MaintenanceQueueDialogHost"
+                           IsOpen="{Binding IsLoadingDialogOpen}"
+                           CloseOnClickAway="False">
+        <dialogHost:DialogHost.DialogContent>
+            <StackPanel Margin="20"
+                        Spacing="12"
+                        MinWidth="220"
+                        MaxWidth="380"
+                        HorizontalAlignment="Center">
+                <TextBlock Text="{Binding LoadingDialogMessage}"
+                           HorizontalAlignment="Center"
+                           TextAlignment="Center"
+                           TextWrapping="Wrap"
+                           FontSize="13" />
+                <ProgressBar Classes="circular"
+                             IsIndeterminate="True"
+                             Width="32"
+                             Height="32"
+                             HorizontalAlignment="Center" />
+                <Button Classes="flat"
+                        IsCancel="True"
+                        HorizontalAlignment="Center"
+                        Command="{Binding CancelQueueCommand}"
+                        Content="{Binding CancelWithShortcutLoc}"
+                        IsVisible="{Binding IsLoadingDialogCancelVisible}" />
+            </StackPanel>
+        </dialogHost:DialogHost.DialogContent>
+
+        <Carousel x:Name="MainPageCarousel"
+                  SelectedIndex="0"
+                  Focusable="False">
+            <Carousel.PageTransition>
+                <CrossFade Duration="0:0:0.18" />
+            </Carousel.PageTransition>
+
+            <!-- Page 0: Main Launcher View -->
+            <Grid Margin="10"
+                  RowDefinitions="240,*"
+                  ColumnDefinitions="408,*">
+
+                <!-- Left Top: Banner Card with Hover Pause/Resume and Dot Bar -->
+                <material:Card Grid.Row="0"
+                               Grid.Column="0"
+                               Padding="0"
+                               CornerRadius="4"
+                               ClipToBounds="True"
+                               behaviors:HoverCommandBehavior.PointerEnteredCommand="{Binding News.PauseRotationCommand}"
+                               behaviors:HoverCommandBehavior.PointerExitedCommand="{Binding News.ResumeRotationCommand}">
+                    <Border CornerRadius="4"
+                            ClipToBounds="True">
+                        <Panel>
+                            <Panel Cursor="Hand"
+                                   PointerPressed="BannerImage_OnPointerPressed">
+                                <Image Source="avares://XIVLauncherCN.Avalonia/Resources/placeholder-news.png"
+                                       Stretch="UniformToFill" />
+                                <Image Source="{Binding News.CurrentBannerImageBytes, Converter={StaticResource RawByteArrayToBitmapConverter}}"
+                                       Stretch="UniformToFill" />
+                            </Panel>
+
+                            <Border CornerRadius="10"
+                                    Background="#B01E1E1E"
+                                    Padding="6,3"
+                                    VerticalAlignment="Bottom"
+                                    HorizontalAlignment="Right"
+                                    Margin="0,0,8,8">
+                                <ItemsControl ItemsSource="{Binding News.BannerDots}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <StackPanel Orientation="Horizontal"
+                                                        Spacing="2" />
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate DataType="viewModel:BannerDotViewModel">
+                                            <Button Classes="banner-dot"
+                                                    Command="{Binding DataContext.News.SelectBannerCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                    CommandParameter="{Binding}"
+                                                    behaviors:HoverCommandBehavior.PointerEnteredCommand="{Binding DataContext.News.SelectBannerCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                    behaviors:HoverCommandBehavior.PointerEnteredCommandParameter="{Binding}">
+                                                <Panel Width="8" Height="8">
+                                                    <Ellipse Fill="#80FFFFFF" />
+                                                    <Ellipse Fill="{DynamicResource PrimaryHueMidBrush}"
+                                                             IsVisible="{Binding IsActive, Mode=OneWay}" />
+                                                </Panel>
+                                            </Button>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </Border>
+                        </Panel>
+                    </Border>
+                </material:Card>
+
+                <!-- Left Bottom: News List Card -->
+                <material:Card Grid.Row="1"
+                               Grid.Column="0"
+                               Margin="0,10,0,0"
+                               Padding="2"
+                               CornerRadius="4"
+                               ClipToBounds="True">
+                    <ListBox x:Name="NewsListBox"
+                             ItemsSource="{Binding News.NewsItems}"
+                             SelectedItem="{Binding News.SelectedNews}"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                             Background="Transparent"
+                             BorderThickness="0"
+                             Tapped="NewsListBox_OnTapped">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate DataType="game:News">
+                                <Grid ColumnDefinitions="Auto,*"
+                                      VerticalAlignment="Center">
+                                    <materialIcons:MaterialIcon Grid.Column="0"
+                                                                Width="16"
+                                                                Height="16"
+                                                                VerticalAlignment="Center"
+                                                                Kind="{Binding Tag, Converter={StaticResource NewsTagToIconKindConverter}}"
+                                                                Foreground="{Binding Tag, Converter={StaticResource NewsTagToBrushConverter}}" />
+                                    <TextBlock Grid.Column="1"
+                                               Text="{Binding Title}"
+                                               VerticalAlignment="Center"
+                                               Margin="10,0,0,0"
+                                               FontSize="12"
+                                               TextTrimming="CharacterEllipsis" />
+                                </Grid>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </material:Card>
+
+                <!-- Right Top: Login / Logging In / QR Code / Inject Mode Card -->
+                <material:Card Grid.Row="0"
+                               Grid.Column="1"
+                               Margin="10,0,0,0"
+                               Padding="0"
+                               CornerRadius="4"
+                               ClipToBounds="True">
+                    <Carousel x:Name="LoginCardCarousel"
+                              SelectedIndex="{Binding LoginCardTransitionerIndex, Mode=OneWay}"
+                              Focusable="False">
+                        <Carousel.PageTransition>
+                            <CrossFade Duration="0:0:0.15" />
+                        </Carousel.PageTransition>
+
+                        <!-- Slide 0: LoginCard.Logining (Logging In Progress) -->
+                        <DockPanel Margin="18,16"
+                                   LastChildFill="True">
+                            <Button DockPanel.Dock="Bottom"
+                                    Content="取消登录"
+                                    Command="{Binding LoginCancelCommand}"
+                                    HorizontalAlignment="Center"
+                                    Width="140"
+                                    Height="32"
+                                    Margin="0,8,0,0"
+                                    ToolTip.Tip="取消登录" />
+
+                            <StackPanel VerticalAlignment="Center"
+                                        HorizontalAlignment="Center"
+                                        Spacing="14">
+                                <TextBlock Text="{Binding IsLoggingInLoc}"
+                                           HorizontalAlignment="Center"
+                                           TextAlignment="Center"
+                                           FontSize="14"
+                                           FontWeight="SemiBold" />
+                                <ProgressBar Classes="circular"
+                                             IsIndeterminate="True"
+                                             Width="32"
+                                             Height="32"
+                                             HorizontalAlignment="Center" />
+                                <TextBlock Text="{Binding LoginMessage}"
+                                           HorizontalAlignment="Center"
+                                           TextAlignment="Center"
+                                           TextWrapping="Wrap"
+                                           FontSize="12"
+                                           Opacity="0.85" />
+                            </StackPanel>
+                        </DockPanel>
+
+                        <!-- Slide 1: LoginCard.MainPage (Login Form) -->
+                        <DockPanel x:Name="LoginFormPanel"
+                                   Margin="14,10"
+                                   LastChildFill="False">
+                            <DockPanel.KeyBindings>
+                                <KeyBinding Gesture="Enter"
+                                            Command="{Binding StartLoginCommand}" />
+                            </DockPanel.KeyBindings>
+
+                            <StackPanel DockPanel.Dock="Top"
+                                        Spacing="5">
+                                <ComboBox HorizontalAlignment="Stretch"
+                                          ItemsSource="{Binding LoginTypes}"
+                                          SelectedItem="{Binding SelectedLoginType}"
+                                          PlaceholderText="选择登录方式">
+                                    <ComboBox.ItemTemplate>
+                                        <DataTemplate DataType="game:GuiLoginType">
+                                            <TextBlock Text="{Binding DisplayName}"
+                                                       TextTrimming="CharacterEllipsis" />
+                                        </DataTemplate>
+                                    </ComboBox.ItemTemplate>
+                                </ComboBox>
+
+                                <ComboBox HorizontalAlignment="Stretch"
+                                          ItemsSource="{Binding SdoAreas}"
+                                          SelectedItem="{Binding Area}"
+                                          PlaceholderText="选择服务器">
+                                    <ComboBox.ItemTemplate>
+                                        <DataTemplate DataType="game:SdoArea">
+                                            <TextBlock Text="{Binding AreaName}"
+                                                       TextTrimming="CharacterEllipsis" />
+                                        </DataTemplate>
+                                    </ComboBox.ItemTemplate>
+                                </ComboBox>
+
+                                <TextBox HorizontalAlignment="Stretch"
+                                         Text="{Binding Username}"
+                                         Watermark="{Binding UsernameHint}"
+                                         Opacity="{Binding IsUsernameVisible, Converter={StaticResource BoolToOpacityConverter}}"
+                                         IsHitTestVisible="{Binding IsUsernameVisible}"
+                                         IsTabStop="{Binding IsUsernameVisible}" />
+
+                                <TextBox HorizontalAlignment="Stretch"
+                                         PasswordChar="●"
+                                         RevealPassword="False"
+                                         Text="{Binding Password}"
+                                         Watermark="{Binding PasswordHint}"
+                                         IsVisible="{Binding IsPasswordVisible}" />
+
+                                <CheckBox HorizontalAlignment="Stretch"
+                                          Content="{Binding FastLoginLabel}"
+                                          IsChecked="{Binding IsFastLogin}"
+                                          IsVisible="{Binding IsFastLoginVisible}"
+                                          ToolTip.Tip="缓存登录信息,类PC叨鱼快速登录" />
+
+                                <CheckBox HorizontalAlignment="Stretch"
+                                          Content="{Binding ReadWeGameLabel}"
+                                          ToolTip.Tip="{Binding ReadWeGameToolTip}"
+                                          IsChecked="{Binding IsReadWegameInfo}"
+                                          IsVisible="{Binding IsReadWeGameVisible}" />
+                            </StackPanel>
+
+                            <Grid DockPanel.Dock="Bottom"
+                                  ColumnDefinitions="*,Auto"
+                                  Margin="0,6,0,0">
+                                <Button Grid.Column="0"
+                                        Content="{Binding LoginLoc}"
+                                        Command="{Binding StartLoginCommand}"
+                                        HorizontalAlignment="Stretch"
+                                        Height="32"
+                                        CornerRadius="4,0,0,4"
+                                        ToolTip.Tip="{Binding LoginTooltipLoc}">
+                                    <Button.ContextMenu>
+                                        <ContextMenu>
+                                            <MenuItem Header="{Binding LoginRepairLoc}"
+                                                      Command="{Binding LoginRepairCommand}" />
+                                            <Separator />
+                                            <MenuItem Header="{Binding LoginNoDalamudLoc}"
+                                                      Command="{Binding LoginNoDalamudCommand}" />
+                                            <MenuItem Header="{Binding LoginNoPluginsLoc}"
+                                                      Command="{Binding LoginNoPluginsCommand}" />
+                                            <MenuItem Header="{Binding LoginNoThirdLoc}"
+                                                      Command="{Binding LoginNoThirdCommand}" />
+                                            <Separator />
+                                            <MenuItem Header="{Binding LoginNoStartLoc}"
+                                                      Command="{Binding LoginNoStartCommand}" />
+                                            <MenuItem Header="Fake start"
+                                                      Command="{Binding FakeStartCommand}"
+                                                      IsVisible="{Binding IsDebugBuild}" />
+                                        </ContextMenu>
+                                    </Button.ContextMenu>
+                                </Button>
+
+                                <Button Grid.Column="1"
+                                        Width="32"
+                                        Height="32"
+                                        Padding="0"
+                                        Margin="1,0,0,0"
+                                        CornerRadius="0,4,4,0"
+                                        ToolTip.Tip="{Binding LaunchOptionsLoc}">
+                                    <materialIcons:MaterialIcon Kind="ChevronDoubleDown"
+                                                                Width="18"
+                                                                Height="18" />
+                                    <Button.Flyout>
+                                        <MenuFlyout Placement="BottomEdgeAlignedRight">
+                                            <MenuItem Header="{Binding LoginRepairLoc}"
+                                                      Command="{Binding LoginRepairCommand}" />
+                                            <Separator />
+                                            <MenuItem Header="{Binding LoginNoDalamudLoc}"
+                                                      Command="{Binding LoginNoDalamudCommand}" />
+                                            <MenuItem Header="{Binding LoginNoPluginsLoc}"
+                                                      Command="{Binding LoginNoPluginsCommand}" />
+                                            <MenuItem Header="{Binding LoginNoThirdLoc}"
+                                                      Command="{Binding LoginNoThirdCommand}" />
+                                            <Separator />
+                                            <MenuItem Header="{Binding LoginNoStartLoc}"
+                                                      Command="{Binding LoginNoStartCommand}" />
+                                            <MenuItem Header="Fake start"
+                                                      Command="{Binding FakeStartCommand}"
+                                                      IsVisible="{Binding IsDebugBuild}" />
+                                        </MenuFlyout>
+                                    </Button.Flyout>
+                                </Button>
+                            </Grid>
+                        </DockPanel>
+
+                        <!-- Slide 2: LoginCard.ScanQrCode -->
+                        <DockPanel Margin="16,12"
+                                   LastChildFill="True">
+                            <TextBlock DockPanel.Dock="Top"
+                                       Text="请使用叨鱼扫描二维码登录"
+                                       HorizontalAlignment="Center"
+                                       FontSize="12"
+                                       Opacity="0.85"
+                                       Margin="0,0,0,8" />
+
+                            <Button DockPanel.Dock="Bottom"
+                                    HorizontalAlignment="Center"
+                                    Height="30"
+                                    Padding="14,0"
+                                    Margin="0,8,0,0"
+                                    ToolTip.Tip="返回登录页面"
+                                    Command="{Binding BackToLoginCommand}">
+                                <StackPanel Orientation="Horizontal"
+                                            Spacing="6"
+                                            VerticalAlignment="Center">
+                                    <materialIcons:MaterialIcon Kind="ArrowLeft"
+                                                                Width="16"
+                                                                Height="16"
+                                                                VerticalAlignment="Center" />
+                                    <TextBlock Text="返回登录"
+                                               FontSize="12"
+                                               VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Button>
+
+                            <Border Background="White"
+                                    CornerRadius="4"
+                                    Padding="6"
+                                    HorizontalAlignment="Center"
+                                    VerticalAlignment="Center">
+                                <Image Width="130"
+                                       Height="130"
+                                       Stretch="Uniform"
+                                       Source="{Binding QrCodeBytes, Converter={StaticResource RawByteArrayToBitmapConverter}}" />
+                            </Border>
+                        </DockPanel>
+
+                        <!-- Slide 3: LoginCard.InjectMode -->
+                        <DockPanel Margin="12,10"
+                                   LastChildFill="True">
+                            <TextBlock DockPanel.Dock="Top"
+                                       Text="选择要注入的进程"
+                                       FontSize="12.5"
+                                       FontWeight="SemiBold"
+                                       Margin="2,0,0,6" />
+
+                            <Grid DockPanel.Dock="Bottom"
+                                  ColumnDefinitions="*,*,Auto"
+                                  Margin="0,8,0,0">
+                                <Button Grid.Column="0"
+                                        Content="带到前台"
+                                        Command="{Binding BringToFrontCommand}"
+                                        HorizontalAlignment="Stretch"
+                                        Height="30"
+                                        Padding="4,0"
+                                        FontSize="12"
+                                        Margin="0,0,6,0"
+                                        ToolTip.Tip="将选中的游戏窗口带到前台" />
+
+                                <Button Grid.Column="1"
+                                        Content="注入"
+                                        Command="{Binding InjectGameCommand}"
+                                        HorizontalAlignment="Stretch"
+                                        Height="30"
+                                        Padding="4,0"
+                                        FontSize="12"
+                                        Margin="0,0,6,0"
+                                        ToolTip.Tip="注入 Dalamud 到选中进程" />
+
+                                <Button Grid.Column="2"
+                                        Classes="outline"
+                                        Width="32"
+                                        Height="30"
+                                        Padding="0"
+                                        Command="{Binding BackToLoginCommand}"
+                                        ToolTip.Tip="返回登录页面">
+                                    <materialIcons:MaterialIcon Kind="ArrowLeft"
+                                                                Width="16"
+                                                                Height="16" />
+                                </Button>
+                            </Grid>
+
+                            <Border BorderBrush="#33FFFFFF"
+                                    BorderThickness="1"
+                                    CornerRadius="4"
+                                    ClipToBounds="True">
+                                <ListBox x:Name="InjectProcessListBox"
+                                         ItemsSource="{Binding FfxivProcessCollection}"
+                                         SelectedItem="{Binding SelectedProcess}"
+                                         Background="Transparent"
+                                         BorderThickness="0">
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate DataType="viewModel:MainWindowViewModel+FfxivProcess">
+                                            <Grid ColumnDefinitions="*,Auto"
+                                                  VerticalAlignment="Center">
+                                                <TextBlock Grid.Column="0"
+                                                           Text="{Binding DisplayName}"
+                                                           FontSize="12"
+                                                           VerticalAlignment="Center"
+                                                           TextTrimming="CharacterEllipsis" />
+                                                <Border Grid.Column="1"
+                                                        Background="#33F44336"
+                                                        CornerRadius="3"
+                                                        Padding="5,1"
+                                                        Margin="6,0,0,0"
+                                                        IsVisible="{Binding HasInjected}">
+                                                    <StackPanel Orientation="Horizontal"
+                                                                Spacing="3"
+                                                                VerticalAlignment="Center">
+                                                        <materialIcons:MaterialIcon Kind="Forbid"
+                                                                                    Width="12"
+                                                                                    Height="12"
+                                                                                    Foreground="#FFEF5350"
+                                                                                    VerticalAlignment="Center" />
+                                                        <TextBlock Text="已注入"
+                                                                   FontSize="10"
+                                                                   Foreground="#FFEF5350"
+                                                                   VerticalAlignment="Center" />
+                                                    </StackPanel>
+                                                </Border>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+                            </Border>
+                        </DockPanel>
+                    </Carousel>
+                </material:Card>
+
+                <!-- Right Bottom: Action Bar -->
+                <material:Card Grid.Row="1"
+                               Grid.Column="1"
+                               Margin="10,10,0,0"
+                               Padding="4"
+                               CornerRadius="4">
+                    <UniformGrid Columns="4"
+                                 VerticalAlignment="Stretch"
+                                 HorizontalAlignment="Stretch">
+                        <Button x:Name="AccountSwitcherButton"
+                                Classes="flat action-icon-btn"
+                                ToolTip.Tip="{Binding OpenAccountSwitcherLoc}"
+                                Click="AccountSwitcherButton_OnClick">
+                            <materialIcons:MaterialIcon Kind="AccountGroup"
+                                                        Width="24"
+                                                        Height="24"
+                                                        Foreground="{DynamicResource PrimaryHueMidBrush}" />
+                        </Button>
+
+                        <Button Classes="flat action-icon-btn"
+                                ToolTip.Tip="注入器模式切换"
+                                Command="{Binding InjectModeSwitchCommand}">
+                            <materialIcons:MaterialIcon Width="24"
+                                                        Height="24"
+                                                        Kind="{Binding IsInjectMode, Converter={StaticResource BoolToMaterialIconKindConverter}, ConverterParameter='Login|Injection'}" />
+                        </Button>
+
+                        <Button Classes="flat action-icon-btn"
+                                ToolTip.Tip="{Binding WorldStatusLoc}"
+                                Command="{Binding WorldStatusCommand}">
+                            <materialIcons:MaterialIcon Kind="Earth"
+                                                        Width="24"
+                                                        Height="24"
+                                                        Foreground="{Binding WorldStatusColor, Converter={StaticResource WorldStatusToBrushConverter}}" />
+                        </Button>
+
+                        <Button Classes="flat action-icon-btn"
+                                ToolTip.Tip="{Binding SettingsLoc}"
+                                Click="OpenSettingsButton_OnClick">
+                            <materialIcons:MaterialIcon Kind="Gear"
+                                                        Width="24"
+                                                        Height="24" />
+                        </Button>
+                    </UniformGrid>
+                </material:Card>
+            </Grid>
+
+            <!-- Page 1: Settings Control -->
+            <views:SettingsControl x:Name="SettingsControl"
+                                   SettingsDismissed="SettingsControl_OnSettingsDismissed"
+                                   CloseMainWindowGracefully="SettingsControl_OnCloseMainWindowGracefully" />
+        </Carousel>
+    </dialogHost:DialogHost>
 </Window>
