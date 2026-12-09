@@ -1,0 +1,14 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="XIVLauncher.Avalonia.Views.MainWindow"
+        Title="XIVLauncherCN"
+        Width="700"
+        Height="376"
+        CanResize="False"
+        WindowStartupLocation="CenterScreen">
+    <Grid>
+        <TextBlock Text="XIVLauncherCN (Avalonia stub)"
+                   HorizontalAlignment="Center"
+                   VerticalAlignment="Center" />
+    </Grid>
+</Window>

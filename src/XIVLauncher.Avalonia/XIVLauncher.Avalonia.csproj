@@ -1,0 +1,116 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <Product>XIVLauncherCN</Product>
+        <AssemblyTitle>XIVLauncherCN.Avalonia</AssemblyTitle>
+        <Description>Custom launcher for the most critically acclaimed MMO's CN server (Avalonia UI).</Description>
+        <VersionPrefix>6.8.1-4</VersionPrefix>
+        <RootNamespace>XIVLauncher.Avalonia</RootNamespace>
+    </PropertyGroup>
+
+    <PropertyGroup>
+        <OutputType>WinExe</OutputType>
+        <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+        <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+        <SupportedOSPlatformVersion>10.0.17763.0</SupportedOSPlatformVersion>
+        <LangVersion>latest</LangVersion>
+        <Deterministic>true</Deterministic>
+        <Nullable>enable</Nullable>
+        <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
+        <AvaloniaUseCompiledBindingsByDefault>false</AvaloniaUseCompiledBindingsByDefault>
+        <OutputPath>..\bin-avalonia\</OutputPath>
+        <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    </PropertyGroup>
+
+    <PropertyGroup>
+        <ApplicationIcon>..\XIVLauncher\Resources\dalamud_icon.ico</ApplicationIcon>
+        <ApplicationManifest>..\XIVLauncher\app.manifest</ApplicationManifest>
+        <PackageId>XIVLauncherCN.Avalonia</PackageId>
+        <Company>ottercorp</Company>
+        <AssemblyName>XIVLauncherCN.Avalonia</AssemblyName>
+    </PropertyGroup>
+
+    <PropertyGroup Condition=" '$(Configuration)' == 'Debug' ">
+        <DefineConstants>TRACE;DEBUG;XL_NOAUTOUPDATE</DefineConstants>
+    </PropertyGroup>
+
+    <PropertyGroup Condition=" '$(Configuration)' == 'ReleaseNoUpdate' ">
+        <DefineConstants>TRACE;XL_NOAUTOUPDATE</DefineConstants>
+    </PropertyGroup>
+
+    <!-- Avalonia embedded assets -->
+    <ItemGroup>
+        <AvaloniaResource Include="..\XIVLauncher\Resources\*.png" Link="Resources\%(Filename)%(Extension)" />
+        <AvaloniaResource Include="..\XIVLauncher\Resources\*.ico" Link="Resources\%(Filename)%(Extension)" />
+        <AvaloniaResource Include="..\XIVLauncher\Resources\*.jpg" Link="Resources\%(Filename)%(Extension)" />
+        <AvaloniaResource Include="..\XIVLauncher\Resources\*.svg" Link="Resources\%(Filename)%(Extension)" />
+    </ItemGroup>
+
+    <!-- Runtime content files -->
+    <ItemGroup>
+        <Content Include="..\XIVLauncher\Resources\aria2c-xl.exe" Link="Resources\aria2c-xl.exe">
+            <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+        </Content>
+        <Content Include="..\XIVLauncher\Resources\CHANGELOG.txt" Link="Resources\CHANGELOG.txt">
+            <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+        </Content>
+        <Content Include="..\XIVLauncher\Resources\COPYING.aria2" Link="Resources\COPYING.aria2">
+            <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+        </Content>
+        <Content Include="..\XIVLauncher\Resources\LICENSE.txt" Link="Resources\LICENSE.txt">
+            <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+        </Content>
+        <Content Include="..\XIVLauncher\Resources\version.dll" Link="Resources\version.dll" Condition="Exists('..\XIVLauncher\Resources\version.dll')">
+            <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+        </Content>
+    </ItemGroup>
+
+    <ItemGroup>
+        <PackageReference Include="Avalonia" Version="11.3.23" />
+        <PackageReference Include="Avalonia.Desktop" Version="11.3.23" />
+        <PackageReference Include="Avalonia.Fonts.Inter" Version="11.3.23" />
+        <PackageReference Include="DialogHost.Avalonia" Version="0.10.4" />
+        <PackageReference Include="Material.Avalonia" Version="3.14.2" />
+        <PackageReference Include="Material.Icons.Avalonia" Version="2.4.1" />
+        <PackageReference Update="Microsoft.CodeAnalysis.NetAnalyzers" Version="9.0.0" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\XIVLauncher.AppCore\XIVLauncher.AppCore.csproj" />
+        <ProjectReference Include="..\XIVLauncher.Common\XIVLauncher.Common.csproj" />
+        <ProjectReference Include="..\XIVLauncher.Common.Windows\XIVLauncher.Common.Windows.csproj" />
+    </ItemGroup>
+
+    <!-- Git -->
+    <Target Name="GetGitHash" BeforeTargets="WriteGitHash" Condition="'$(BuildHash)' == ''">
+        <PropertyGroup>
+            <VerFile>$(IntermediateOutputPath)gitver</VerFile>
+        </PropertyGroup>
+        <Exec Command="git -C &quot;$(ProjectDir.Replace('\','\\'))&quot; describe --tags --long --always --dirty &gt; $(VerFile)" />
+        <ReadLinesFromFile File="$(VerFile)">
+            <Output TaskParameter="Lines" ItemName="GitVersion" />
+        </ReadLinesFromFile>
+        <PropertyGroup>
+            <BuildHash>@(GitVersion)</BuildHash>
+        </PropertyGroup>
+    </Target>
+    <Target Name="WriteGitHash" BeforeTargets="CoreCompile">
+        <PropertyGroup>
+            <CustomAssemblyInfoFile>$(IntermediateOutputPath)CustomAssemblyInfo.cs</CustomAssemblyInfoFile>
+        </PropertyGroup>
+        <ItemGroup>
+            <Compile Include="$(CustomAssemblyInfoFile)" />
+        </ItemGroup>
+        <ItemGroup>
+            <AssemblyAttributes Include="AssemblyMetadata">
+                <_Parameter1>GitHash</_Parameter1>
+                <_Parameter2>$(BuildHash)</_Parameter2>
+            </AssemblyAttributes>
+
+            <AssemblyAttributes Include="AssemblyMetadata">
+                <_Parameter1>BuildOrigin</_Parameter1>
+                <_Parameter2>$(GITHUB_REPOSITORY)</_Parameter2>
+            </AssemblyAttributes>
+        </ItemGroup>
+        <WriteCodeFragment Language="C#" OutputFile="$(CustomAssemblyInfoFile)" AssemblyAttributes="@(AssemblyAttributes)" />
+    </Target>
+</Project>

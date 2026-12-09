@@ -1,0 +1,17 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="XIVLauncher.Avalonia.Views.DalamudLoadingOverlayWindow"
+        Title="Dalamud"
+        Width="340"
+        Height="90"
+        SystemDecorations="None"
+        ShowInTaskbar="False"
+        Topmost="True"
+        CanResize="False"
+        WindowStartupLocation="CenterScreen">
+    <Grid>
+        <TextBlock Text="DalamudLoadingOverlayWindow (Avalonia stub)"
+                   HorizontalAlignment="Center"
+                   VerticalAlignment="Center" />
+    </Grid>
+</Window>

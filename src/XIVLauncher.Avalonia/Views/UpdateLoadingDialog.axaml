@@ -1,0 +1,15 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="XIVLauncher.Avalonia.Views.UpdateLoadingDialog"
+        Title="XIVLauncher Update"
+        Width="340"
+        Height="140"
+        SystemDecorations="None"
+        CanResize="False"
+        WindowStartupLocation="CenterScreen">
+    <Grid>
+        <TextBlock Text="UpdateLoadingDialog (Avalonia stub)"
+                   HorizontalAlignment="Center"
+                   VerticalAlignment="Center" />
+    </Grid>
+</Window>

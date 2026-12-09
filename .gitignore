@@ -292,3 +292,6 @@ src/XIVLauncher.Core/build
 
 # ApkalluCaller (Rust) build output staged into XL Resources
 src/XIVLauncher/Resources/version.dll
+
+# Avalonia build output
+src/bin-avalonia/

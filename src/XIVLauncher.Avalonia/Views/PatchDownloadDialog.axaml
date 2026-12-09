@@ -1,0 +1,14 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="XIVLauncher.Avalonia.Views.PatchDownloadDialog"
+        Title="Patch Download"
+        Width="480"
+        Height="280"
+        CanResize="False"
+        WindowStartupLocation="CenterScreen">
+    <Grid>
+        <TextBlock Text="PatchDownloadDialog (Avalonia stub)"
+                   HorizontalAlignment="Center"
+                   VerticalAlignment="Center" />
+    </Grid>
+</Window>

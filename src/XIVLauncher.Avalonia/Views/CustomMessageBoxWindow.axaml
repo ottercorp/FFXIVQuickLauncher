@@ -1,0 +1,28 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="XIVLauncher.Avalonia.Views.CustomMessageBoxWindow"
+        Title="{Binding Caption}"
+        Width="480"
+        MinHeight="180"
+        SizeToContent="Height"
+        CanResize="False"
+        WindowStartupLocation="CenterOwner">
+    <StackPanel Margin="16" Spacing="12">
+        <TextBlock Text="{Binding MessageText}" TextWrapping="Wrap" />
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+            <Button Content="{Binding Button1Text}"
+                    Command="{Binding Button1Command}"
+                    IsVisible="{Binding IsButton1Visible}"
+                    IsEnabled="{Binding IsButton1Enabled}"
+                    IsDefault="{Binding IsButton1Default}" />
+            <Button Content="{Binding Button2Text}"
+                    Command="{Binding Button2Command}"
+                    IsVisible="{Binding IsButton2Visible}"
+                    IsDefault="{Binding IsButton2Default}" />
+            <Button Content="{Binding Button3Text}"
+                    Command="{Binding Button3Command}"
+                    IsVisible="{Binding IsButton3Visible}"
+                    IsDefault="{Binding IsButton3Default}" />
+        </StackPanel>
+    </StackPanel>
+</Window>

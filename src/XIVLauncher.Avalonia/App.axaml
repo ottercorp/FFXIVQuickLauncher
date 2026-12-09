@@ -1,0 +1,41 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:themes="clr-namespace:Material.Styles.Themes;assembly=Material.Styles"
+             xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
+             xmlns:dialogHostAvalonia="clr-namespace:DialogHostAvalonia;assembly=DialogHost.Avalonia"
+             xmlns:converters="clr-namespace:XIVLauncher.Avalonia.Converters"
+             x:Class="XIVLauncher.Avalonia.App"
+             RequestedThemeVariant="Dark">
+
+    <Application.Styles>
+        <themes:MaterialTheme BaseTheme="Dark" PrimaryColor="Blue" SecondaryColor="Blue" />
+        <materialIcons:MaterialIconStyles />
+        <dialogHostAvalonia:DialogHostStyles />
+
+        <Style Selector=":is(TopLevel)">
+            <Setter Property="FontFamily" Value="Microsoft YaHei UI, Segoe UI, Inter" />
+        </Style>
+    </Application.Styles>
+
+    <Application.Resources>
+        <ResourceDictionary>
+            <LinearGradientBrush x:Key="UaBrush" StartPoint="0%,0%" EndPoint="100%,1.2%">
+                <GradientStop Color="#FF0057B7" Offset="0.5" />
+                <GradientStop Color="#FFFFD700" Offset="0.5" />
+            </LinearGradientBrush>
+
+            <converters:ByteArrayToBitmapConverter x:Key="ByteArrayToBitmapConverter" />
+            <converters:RawByteArrayToBitmapConverter x:Key="RawByteArrayToBitmapConverter" />
+            <converters:WorldStatusToBrushConverter x:Key="WorldStatusToBrushConverter" />
+            <converters:BoolToMaterialIconKindConverter x:Key="BoolToMaterialIconKindConverter" />
+            <converters:NewsTagToIconKindConverter x:Key="NewsTagToIconKindConverter" />
+            <converters:NewsTagToBrushConverter x:Key="NewsTagToBrushConverter" />
+            <converters:DialogIconToIconKindConverter x:Key="DialogIconToIconKindConverter" />
+            <converters:DialogIconToBrushConverter x:Key="DialogIconToBrushConverter" />
+            <converters:DialogIconToVisibilityConverter x:Key="DialogIconToVisibilityConverter" />
+            <converters:DalamudOverlayStateToVisibilityConverter x:Key="DalamudOverlayStateToVisibilityConverter" />
+            <converters:PatchSlotStateToBrushConverter x:Key="PatchSlotStateToBrushConverter" />
+            <converters:InvertBoolConverter x:Key="InvertBoolConverter" />
+        </ResourceDictionary>
+    </Application.Resources>
+</Application>

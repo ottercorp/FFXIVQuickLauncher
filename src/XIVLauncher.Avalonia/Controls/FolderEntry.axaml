@@ -1,0 +1,17 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:XIVLauncher.Avalonia.Controls"
+             x:Class="XIVLauncher.Avalonia.Controls.FolderEntry"
+             x:Name="Root">
+    <DockPanel LastChildFill="True">
+        <Button DockPanel.Dock="Right"
+                Margin="5,0,0,0"
+                Padding="0"
+                Width="35"
+                Click="BrowseFolder_OnClick"
+                Content="..." />
+        <TextBox HorizontalAlignment="Stretch"
+                 Text="{Binding Text, ElementName=Root, Mode=TwoWay}"
+                 TextChanged="TextBox_OnTextChanged" />
+    </DockPanel>
+</UserControl>

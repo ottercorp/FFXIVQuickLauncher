@@ -1,0 +1,14 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="XIVLauncher.Avalonia.Views.AdvancedSettingsWindow"
+        Title="Advanced Settings"
+        Width="480"
+        Height="360"
+        CanResize="False"
+        WindowStartupLocation="CenterOwner">
+    <Grid>
+        <TextBlock Text="AdvancedSettingsWindow (Avalonia stub)"
+                   HorizontalAlignment="Center"
+                   VerticalAlignment="Center" />
+    </Grid>
+</Window>

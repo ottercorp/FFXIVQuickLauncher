@@ -1,0 +1,13 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="XIVLauncher.Avalonia.Views.AccountSwitcherWindow"
+        Title="Account Switcher"
+        Width="320"
+        Height="240"
+        CanResize="False">
+    <Grid>
+        <TextBlock Text="AccountSwitcherWindow (Avalonia stub)"
+                   HorizontalAlignment="Center"
+                   VerticalAlignment="Center" />
+    </Grid>
+</Window>
