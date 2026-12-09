@@ -33,12 +33,6 @@ namespace XIVLauncher
         public static byte[]? GlobalSteamTicket { get; set; }
 
         /// <summary>
-        /// When true, prevents launching the real FFXIV game executable during login/launch flows.
-        /// Used for safe UI verification without spawning the game process.
-        /// </summary>
-        public static bool DryRunSkipGameLaunch { get; set; }
-
-        /// <summary>
         /// Registers CheapLoc localization strings for the XIVLauncher.AppCore assembly.
         /// CheapLoc indexes dictionaries by Assembly.GetCallingAssembly(), so NoInlining ensures
         /// the call is attributed to XIVLauncher.AppCore rather than the calling UI shell assembly.

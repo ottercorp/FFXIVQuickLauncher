@@ -148,8 +148,7 @@ namespace XIVLauncher.Windows.ViewModel
             //    return false;
 #endif
 
-            if (!LauncherAppState.DryRunSkipGameLaunch)
-                HideRequested?.Invoke();
+            HideRequested?.Invoke();
 
             while (true)
             {
@@ -390,24 +389,6 @@ namespace XIVLauncher.Windows.ViewModel
 
         public async Task<Process> StartGameAndAddon(Launcher.LoginResult loginResult, bool isSteam, bool forceNoDalamud, bool noThird, bool noPlugins)
         {
-            if (LauncherAppState.DryRunSkipGameLaunch)
-            {
-                Log.Information("Dry-run mode: skipped launching real game executable.");
-                _dialogService.Show(
-                    "Dry-run mode: skipped launching real game executable.",
-                    "XIVLauncher Dry-Run",
-                    DialogButtons.OK,
-                    DialogIcon.Information,
-                    showHelpLinks: false,
-                    showDiscordLink: false);
-                await RunOnUiThreadAsync(() =>
-                {
-                    IsLoggingIn = false;
-                    ActivateRequested?.Invoke();
-                }).ConfigureAwait(false);
-                return null;
-            }
-
             var stopwatch = new Stopwatch();
             stopwatch.Start();
             var dalamudLauncher = new DalamudLauncher(new WindowsDalamudRunner(), LauncherAppState.DalamudUpdater, _settings.InGameAddonLoadMethod.GetValueOrDefault(DalamudLoadMethod.DllInject),

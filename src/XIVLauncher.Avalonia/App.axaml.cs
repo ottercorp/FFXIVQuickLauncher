@@ -67,9 +67,6 @@ namespace XIVLauncher.Avalonia
             [CommandLine.Option("clientlang", Required = false, HelpText = "Client language to use.")]
             public ClientLanguage? ClientLanguage { get; set; }
 
-            [CommandLine.Option("allow-game-launch", Required = false, HelpText = "Allow launching the FFXIV game executable.")]
-            public bool AllowGameLaunch { get; set; }
-
             [CommandLine.Option("software-render", Required = false, HelpText = "Force software rendering.")]
             public bool SoftwareRender { get; set; }
 
@@ -207,9 +204,6 @@ namespace XIVLauncher.Avalonia
         {
             AvaloniaServiceRegistry.Initialize(desktop);
 
-            // TODO(avalonia-verification): default to false once Avalonia verification is complete
-            LauncherAppState.DryRunSkipGameLaunch = !args.Contains("--allow-game-launch");
-
             try
             {
                 LogInit.Setup(
@@ -218,10 +212,6 @@ namespace XIVLauncher.Avalonia
 
                 Log.Information("========================================================");
                 Log.Information("Starting an Avalonia session(v{Version} - {Hash})", AppUtil.GetAssemblyVersion(), AppUtil.GetGitHash());
-                if (LauncherAppState.DryRunSkipGameLaunch)
-                {
-                    Log.Information("DryRunSkipGameLaunch is enabled (pass --allow-game-launch to launch the real game).");
-                }
 
                 SerilogEventSink.Instance.LogLine += OnSerilogLogLine;
             }
