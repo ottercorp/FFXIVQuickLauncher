@@ -2,7 +2,10 @@
 
 using System;
 using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
 using Serilog;
+using XIVLauncher.Common.Addon;
 using XIVLauncher.Services;
 using XIVLauncher.Windows.ViewModel;
 
@@ -60,6 +63,62 @@ namespace XIVLauncher.Avalonia.Views
         private void OnCloseMainWindowRequested(object? sender, EventArgs e)
         {
             CloseMainWindowGracefully?.Invoke(this, EventArgs.Empty);
+        }
+
+        private void AddonCheckBox_OnClick(object? sender, RoutedEventArgs e)
+        {
+            ViewModel?.SaveAddonListCommand.Execute(null);
+        }
+
+        private void AddonName_OnPointerPressed(object? sender, PointerPressedEventArgs e)
+        {
+            if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+                return;
+
+            if (sender is Control { DataContext: AddonEntry entry })
+            {
+                ViewModel?.EditAddonCommand.Execute(entry);
+                e.Handled = true;
+            }
+        }
+
+        private void I18nCta_OnPointerPressed(object? sender, PointerPressedEventArgs e)
+        {
+            if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+                return;
+
+            ViewModel?.OpenI18nCommand.Execute(null);
+            e.Handled = true;
+        }
+
+        private void VersionText_OnPointerPressed(object? sender, PointerPressedEventArgs e)
+        {
+            if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+                return;
+
+            ViewModel?.ShowChangelogCommand.Execute(null);
+            e.Handled = true;
+        }
+
+        private void LicenseText_OnPointerPressed(object? sender, PointerPressedEventArgs e)
+        {
+            if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+                return;
+
+            ViewModel?.OpenLicenseCommand.Execute(null);
+            e.Handled = true;
+        }
+
+        private void LogoImage_OnPointerPressed(object? sender, PointerPressedEventArgs e)
+        {
+            if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+                return;
+
+            if (ViewModel?.LogoClickCommand.CanExecute(null) == true)
+            {
+                ViewModel.LogoClickCommand.Execute(null);
+                e.Handled = true;
+            }
         }
     }
 }
