@@ -1,14 +1,35 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:materialControls="clr-namespace:Material.Styles.Controls;assembly=Material.Styles"
+        xmlns:behaviors="clr-namespace:XIVLauncher.Avalonia.Behaviors"
         x:Class="XIVLauncher.Avalonia.Views.IntegrityCheckProgressWindow"
-        Title="Integrity Check"
-        Width="420"
-        Height="160"
+        Title="Integrity check progress"
+        Icon="avares://XIVLauncherCN.Avalonia/Resources/dalamud_icon.ico"
+        Width="300"
+        SizeToContent="Height"
+        SystemDecorations="None"
+        TransparencyLevelHint="Transparent"
+        Background="Transparent"
         CanResize="False"
-        WindowStartupLocation="CenterScreen">
-    <Grid>
-        <TextBlock Text="IntegrityCheckProgressWindow (Avalonia stub)"
-                   HorizontalAlignment="Center"
-                   VerticalAlignment="Center" />
-    </Grid>
+        WindowStartupLocation="CenterScreen"
+        behaviors:WindowDragBehavior.EnableDrag="True">
+    <materialControls:Card Margin="8" Padding="16">
+        <StackPanel Spacing="10">
+            <TextBlock Text="{Binding IntegrityCheckRunningLoc}"
+                       HorizontalAlignment="Center"
+                       TextAlignment="Center" />
+
+            <ProgressBar Classes="circular"
+                         IsIndeterminate="True"
+                         Width="36"
+                         Height="36"
+                         HorizontalAlignment="Center" />
+
+            <TextBlock x:Name="InfoTextBlock"
+                       Text="{Binding InfoText}"
+                       HorizontalAlignment="Center"
+                       TextAlignment="Center"
+                       TextTrimming="CharacterEllipsis" />
+        </StackPanel>
+    </materialControls:Card>
 </Window>

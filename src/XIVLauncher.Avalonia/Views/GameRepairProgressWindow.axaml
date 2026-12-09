@@ -1,14 +1,61 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:materialControls="clr-namespace:Material.Styles.Controls;assembly=Material.Styles"
+        xmlns:behaviors="clr-namespace:XIVLauncher.Avalonia.Behaviors"
+        xmlns:viewModel="clr-namespace:XIVLauncher.Windows.ViewModel;assembly=XIVLauncher.AppCore"
         x:Class="XIVLauncher.Avalonia.Views.GameRepairProgressWindow"
-        Title="Game Repair Progress"
-        Width="480"
-        Height="260"
+        Title="Integrity check progress"
+        Icon="avares://XIVLauncherCN.Avalonia/Resources/dalamud_icon.ico"
+        Width="340"
+        SizeToContent="Height"
+        SystemDecorations="None"
+        TransparencyLevelHint="Transparent"
+        Background="Transparent"
         CanResize="False"
-        WindowStartupLocation="CenterScreen">
-    <Grid>
-        <TextBlock Text="GameRepairProgressWindow (Avalonia stub)"
-                   HorizontalAlignment="Center"
-                   VerticalAlignment="Center" />
-    </Grid>
+        WindowStartupLocation="CenterScreen"
+        behaviors:WindowDragBehavior.EnableDrag="True">
+    <materialControls:Card Margin="8" Padding="16">
+        <StackPanel Spacing="8">
+            <TextBlock Text="{Binding CurrentStepText}"
+                       HorizontalAlignment="Center"
+                       TextAlignment="Center"
+                       Margin="0,0,0,6" />
+
+            <ItemsControl ItemsSource="{Binding ProgressSlots}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="viewModel:RepairProgressSlotViewModel">
+                        <StackPanel Spacing="4" Margin="0,0,0,6">
+                            <ProgressBar Minimum="0"
+                                         Maximum="100"
+                                         Value="{Binding ProgressValue, Mode=OneWay}"
+                                         IsIndeterminate="{Binding IsIndeterminate, Mode=OneWay}"
+                                         Height="6" />
+                            <TextBlock Text="{Binding InfoText}"
+                                       HorizontalAlignment="Center"
+                                       TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <TextBlock Text="{Binding StatusText}"
+                       HorizontalAlignment="Center"
+                       TextAlignment="Center" />
+            <TextBlock Text="{Binding SpeedText}"
+                       HorizontalAlignment="Center"
+                       TextAlignment="Center"
+                       Opacity="0.85" />
+            <TextBlock Text="{Binding EstimatedTimeText}"
+                       HorizontalAlignment="Center"
+                       TextAlignment="Center"
+                       Opacity="0.85" />
+
+            <Button Content="{Binding CancelWithShortcutLoc}"
+                    Command="{Binding CancelCommand}"
+                    IsEnabled="{Binding IsCancelEnabled}"
+                    HorizontalAlignment="Center"
+                    MinWidth="90"
+                    Margin="0,6,0,0" />
+        </StackPanel>
+    </materialControls:Card>
 </Window>

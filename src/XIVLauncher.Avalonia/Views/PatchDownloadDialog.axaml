@@ -1,14 +1,57 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:materialControls="clr-namespace:Material.Styles.Controls;assembly=Material.Styles"
+        xmlns:behaviors="clr-namespace:XIVLauncher.Avalonia.Behaviors"
+        xmlns:viewModel="clr-namespace:XIVLauncher.Windows.ViewModel;assembly=XIVLauncher.AppCore"
         x:Class="XIVLauncher.Avalonia.Views.PatchDownloadDialog"
-        Title="Patch Download"
-        Width="480"
-        Height="280"
+        Title="XIVLauncher Update"
+        Icon="avares://XIVLauncherCN.Avalonia/Resources/dalamud_icon.ico"
+        Width="360"
+        SizeToContent="Height"
+        SystemDecorations="None"
+        TransparencyLevelHint="Transparent"
+        Background="Transparent"
         CanResize="False"
-        WindowStartupLocation="CenterScreen">
-    <Grid>
-        <TextBlock Text="PatchDownloadDialog (Avalonia stub)"
-                   HorizontalAlignment="Center"
-                   VerticalAlignment="Center" />
-    </Grid>
+        WindowStartupLocation="CenterScreen"
+        behaviors:WindowDragBehavior.EnableDrag="True">
+    <materialControls:Card Margin="8" Padding="16">
+        <StackPanel Spacing="8">
+            <TextBlock Text="{Binding PatchProgressText}"
+                       HorizontalAlignment="Center"
+                       TextAlignment="Center"
+                       Margin="0,0,0,6" />
+
+            <ItemsControl ItemsSource="{Binding ProgressSlots}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="viewModel:PatchProgressSlotViewModel">
+                        <StackPanel Spacing="4" Margin="0,0,0,8">
+                            <TextBlock Text="{Binding InfoText}"
+                                       HorizontalAlignment="Center"
+                                       TextTrimming="CharacterEllipsis" />
+                            <ProgressBar Minimum="0"
+                                         Maximum="100"
+                                         Value="{Binding ProgressValue, Mode=OneWay}"
+                                         IsIndeterminate="{Binding IsIndeterminate, Mode=OneWay}"
+                                         Foreground="{Binding State, Converter={StaticResource PatchSlotStateToBrushConverter}, ConverterParameter=Foreground}"
+                                         Background="{Binding State, Converter={StaticResource PatchSlotStateToBrushConverter}, ConverterParameter=Background}"
+                                         BorderBrush="{Binding State, Converter={StaticResource PatchSlotStateToBrushConverter}, ConverterParameter=BorderBrush}" />
+                        </StackPanel>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <TextBlock Text="{Binding InstallingText}"
+                       HorizontalAlignment="Center"
+                       TextAlignment="Center" />
+            <ProgressBar IsIndeterminate="True"
+                         Margin="0,0,0,6" />
+
+            <TextBlock Text="{Binding BytesLeftText}"
+                       Foreground="#A9A9A9"
+                       TextAlignment="Center" />
+            <TextBlock Text="{Binding TimeLeftText}"
+                       Foreground="#A9A9A9"
+                       TextAlignment="Center" />
+        </StackPanel>
+    </materialControls:Card>
 </Window>

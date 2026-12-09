@@ -1,14 +1,59 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         x:Class="XIVLauncher.Avalonia.Views.AdvancedSettingsWindow"
-        Title="Advanced Settings"
+        Title="{Binding AdvancedSettingsTitleLoc}"
+        Icon="avares://XIVLauncherCN.Avalonia/Resources/dalamud_icon.ico"
         Width="480"
-        Height="360"
+        SizeToContent="Height"
         CanResize="False"
         WindowStartupLocation="CenterOwner">
-    <Grid>
-        <TextBlock Text="AdvancedSettingsWindow (Avalonia stub)"
-                   HorizontalAlignment="Center"
-                   VerticalAlignment="Center" />
+    <Grid RowDefinitions="*,Auto" Margin="16" RowSpacing="16">
+        <StackPanel Grid.Row="0" Spacing="10">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <CheckBox x:Name="UidCacheCheckBox"
+                          IsChecked="{Binding UniqueIdCacheEnabled, Mode=TwoWay}"
+                          Content="{Binding EnabledUidCacheLoc}" />
+                <Button Classes="flat"
+                        Padding="8,2"
+                        VerticalAlignment="Center"
+                        Command="{Binding ResetCacheCommand}"
+                        ToolTip.Tip="{Binding ResetUidCacheTipLoc}"
+                        Content="Reset" />
+            </StackPanel>
+
+            <CheckBox x:Name="ExitLauncherAfterGameExitCheckbox"
+                      IsChecked="{Binding ExitLauncherAfterGameExit, Mode=TwoWay}"
+                      Content="{Binding ExitLauncherAfterGameExitLoc}" />
+
+            <CheckBox x:Name="TreatNonZeroExitCodeAsFailureCheckbox"
+                      IsChecked="{Binding TreatNonZeroExitCodeAsFailure, Mode=TwoWay}"
+                      Content="{Binding TreatNonZeroExitCodeAsFailureLoc}" />
+
+            <CheckBox x:Name="ForceNorthAmericaCheckbox"
+                      IsChecked="{Binding ForceNorthAmerica, Mode=TwoWay}"
+                      Content="{Binding ForceNorthAmericaLoc}" />
+
+            <CheckBox x:Name="EnableBetaCheckBox"
+                      IsChecked="{Binding EnableBeta, Mode=TwoWay}"
+                      Content="接收Beta版更新" />
+
+            <CheckBox x:Name="EnableVerboseLogCheckBox"
+                      IsChecked="{Binding EnableVerboseLog, Mode=TwoWay}"
+                      Content="将Log等级调整为Verbose" />
+        </StackPanel>
+
+        <StackPanel Grid.Row="1"
+                    Orientation="Horizontal"
+                    HorizontalAlignment="Right"
+                    Spacing="8">
+            <Button Classes="flat"
+                    Content="取消"
+                    Command="{Binding CancelCommand}"
+                    MinWidth="80" />
+            <Button Content="{Binding CloseLoc}"
+                    Command="{Binding SaveCommand}"
+                    IsDefault="True"
+                    MinWidth="80" />
+        </StackPanel>
     </Grid>
 </Window>

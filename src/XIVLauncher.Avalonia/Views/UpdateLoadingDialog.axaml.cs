@@ -10,6 +10,10 @@ namespace XIVLauncher.Avalonia.Views
         public UpdateLoadingDialog()
         {
             InitializeComponent();
+
+            AutoLoginDisclaimer.IsVisible = App.Settings?.AutologinEnabled ?? false;
+            ResetUidCacheDisclaimer.IsVisible = App.Settings?.UniqueIdCacheEnabled ?? false;
+
             DataContext = new UpdateLoadingDialogViewModel();
         }
     }

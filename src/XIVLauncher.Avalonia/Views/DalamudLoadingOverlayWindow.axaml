@@ -1,17 +1,50 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:materialControls="clr-namespace:Material.Styles.Controls;assembly=Material.Styles"
+        xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
+        xmlns:behaviors="clr-namespace:XIVLauncher.Avalonia.Behaviors"
         x:Class="XIVLauncher.Avalonia.Views.DalamudLoadingOverlayWindow"
-        Title="Dalamud"
-        Width="340"
-        Height="90"
+        Title="XIVLauncher Update"
+        Icon="avares://XIVLauncherCN.Avalonia/Resources/dalamud_icon.ico"
+        Width="260"
+        SizeToContent="Height"
         SystemDecorations="None"
+        TransparencyLevelHint="Transparent"
+        Background="Transparent"
         ShowInTaskbar="False"
         Topmost="True"
         CanResize="False"
-        WindowStartupLocation="CenterScreen">
-    <Grid>
-        <TextBlock Text="DalamudLoadingOverlayWindow (Avalonia stub)"
-                   HorizontalAlignment="Center"
-                   VerticalAlignment="Center" />
-    </Grid>
+        WindowStartupLocation="Manual"
+        behaviors:WindowDragBehavior.EnableDrag="True">
+    <materialControls:Card Margin="8" Padding="16">
+        <StackPanel Spacing="10">
+            <TextBlock HorizontalAlignment="Center"
+                       TextAlignment="Center"
+                       Text="{Binding DalamudUpdateLoc}"
+                       IsVisible="{Binding OverlayState, Converter={StaticResource DalamudOverlayStateToVisibilityConverter}, ConverterParameter=Invert}" />
+
+            <materialIcons:MaterialIcon Kind="About"
+                                        Width="30"
+                                        Height="30"
+                                        HorizontalAlignment="Center"
+                                        Foreground="White"
+                                        IsVisible="{Binding OverlayState, Converter={StaticResource DalamudOverlayStateToVisibilityConverter}}" />
+
+            <ProgressBar Minimum="0"
+                         Maximum="100"
+                         Value="{Binding ProgressValue, Mode=OneWay}"
+                         IsIndeterminate="{Binding IsIndeterminate, Mode=OneWay}"
+                         IsVisible="{Binding IsProgressVisible}"
+                         Margin="0,6,0,0" />
+
+            <TextBlock Foreground="#A9A9A9"
+                       TextAlignment="Center"
+                       TextWrapping="Wrap"
+                       Text="{Binding ProgressText}" />
+
+            <TextBlock Foreground="#A9A9A9"
+                       TextAlignment="Center"
+                       Text="{Binding PercentageText}" />
+        </StackPanel>
+    </materialControls:Card>
 </Window>

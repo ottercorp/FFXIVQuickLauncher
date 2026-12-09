@@ -1,14 +1,56 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="clr-namespace:XIVLauncher.Avalonia.Controls"
         x:Class="XIVLauncher.Avalonia.Views.GenericAddonSetupWindow"
-        Title="Generic Addon Setup"
-        Width="440"
-        Height="280"
+        Title="{Binding GenericAddonSetupTitleLoc}"
+        Icon="avares://XIVLauncherCN.Avalonia/Resources/dalamud_icon.ico"
+        Width="480"
+        SizeToContent="Height"
         CanResize="False"
         WindowStartupLocation="CenterOwner">
-    <Grid>
-        <TextBlock Text="GenericAddonSetupWindow (Avalonia stub)"
-                   HorizontalAlignment="Center"
-                   VerticalAlignment="Center" />
+    <Grid RowDefinitions="*,Auto" Margin="16" RowSpacing="16">
+        <StackPanel Grid.Row="0" Spacing="10">
+            <TextBlock Text="{Binding GenericAddonSetupDescriptionLoc}"
+                       TextWrapping="Wrap" />
+
+            <controls:FileEntry x:Name="PathEntry"
+                                Description="Select an Addon file"
+                                Text="{Binding Path, Mode=TwoWay}"
+                                Filters="EXE File, *.exe;Powershell Script, *.ps1;Shell Script, *.bat" />
+
+            <TextBlock Text="{Binding CommandLineParametersLoc}"
+                       Margin="0,4,0,0" />
+
+            <TextBox x:Name="CommandLineTextBox"
+                     Text="{Binding CommandLine, Mode=TwoWay}" />
+
+            <CheckBox x:Name="AdminCheckBox"
+                      Content="{Binding RunAsAdminLoc}"
+                      IsChecked="{Binding RunAsAdmin, Mode=TwoWay}"
+                      Margin="0,4,0,0" />
+
+            <CheckBox x:Name="RunOnCloseCheckBox"
+                      Content="{Binding RunOnCloseLoc}"
+                      IsChecked="{Binding RunOnClose, Mode=TwoWay}" />
+
+            <CheckBox x:Name="KillCheckBox"
+                      Content="{Binding KillAfterCloseLoc}"
+                      IsChecked="{Binding KillAfterClose, Mode=TwoWay}"
+                      IsEnabled="{Binding IsKillAfterCloseEnabled}" />
+        </StackPanel>
+
+        <StackPanel Grid.Row="1"
+                    Orientation="Horizontal"
+                    HorizontalAlignment="Right"
+                    Spacing="8">
+            <Button Classes="flat"
+                    Content="取消"
+                    Command="{Binding CancelCommand}"
+                    MinWidth="80" />
+            <Button Content="{Binding OkLoc}"
+                    Command="{Binding SaveCommand}"
+                    IsDefault="True"
+                    MinWidth="80" />
+        </StackPanel>
     </Grid>
 </Window>

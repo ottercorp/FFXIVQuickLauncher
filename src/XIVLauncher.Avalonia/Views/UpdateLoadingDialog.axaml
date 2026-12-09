@@ -1,15 +1,42 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:materialControls="clr-namespace:Material.Styles.Controls;assembly=Material.Styles"
+        xmlns:behaviors="clr-namespace:XIVLauncher.Avalonia.Behaviors"
         x:Class="XIVLauncher.Avalonia.Views.UpdateLoadingDialog"
         Title="XIVLauncher Update"
-        Width="340"
-        Height="140"
+        Icon="avares://XIVLauncherCN.Avalonia/Resources/dalamud_icon.ico"
+        Width="290"
+        SizeToContent="Height"
         SystemDecorations="None"
+        TransparencyLevelHint="Transparent"
+        Background="Transparent"
         CanResize="False"
-        WindowStartupLocation="CenterScreen">
-    <Grid>
-        <TextBlock Text="UpdateLoadingDialog (Avalonia stub)"
-                   HorizontalAlignment="Center"
-                   VerticalAlignment="Center" />
-    </Grid>
+        WindowStartupLocation="CenterScreen"
+        behaviors:WindowDragBehavior.EnableDrag="True">
+    <materialControls:Card x:Name="UpdateLoadingCard" Margin="8" Padding="16">
+        <StackPanel Spacing="10">
+            <TextBlock Text="{Binding UpdateCheckLoc}"
+                       HorizontalAlignment="Center"
+                       TextAlignment="Center" />
+
+            <ProgressBar Classes="circular"
+                         IsIndeterminate="True"
+                         Width="36"
+                         Height="36"
+                         HorizontalAlignment="Center"
+                         Margin="0,12,0,12" />
+
+            <TextBlock x:Name="AutoLoginDisclaimer"
+                       Text="{Binding AutoLoginHintLoc}"
+                       Foreground="#A9A9A9"
+                       TextAlignment="Center"
+                       TextWrapping="Wrap" />
+
+            <TextBlock x:Name="ResetUidCacheDisclaimer"
+                       Text="{Binding ResetUidCacheHintLoc}"
+                       Foreground="#A9A9A9"
+                       TextAlignment="Center"
+                       TextWrapping="Wrap" />
+        </StackPanel>
+    </materialControls:Card>
 </Window>

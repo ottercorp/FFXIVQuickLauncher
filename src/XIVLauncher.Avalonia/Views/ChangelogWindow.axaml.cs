@@ -1,5 +1,7 @@
 #nullable enable
 
+using System;
+using System.Runtime.InteropServices;
 using Avalonia.Controls;
 using XIVLauncher.Windows.ViewModel;
 
@@ -20,7 +22,7 @@ namespace XIVLauncher.Avalonia.Views
 
             ViewModel = new ChangeLogWindowViewModel();
             ViewModel.IsUpdateNoticeVisible = isUpdateNotice;
-            ViewModel.RequestClose += (_, _) => Close();
+            ViewModel.RequestClose += OnViewModelRequestClose;
             DataContext = ViewModel;
         }
 
@@ -28,5 +30,29 @@ namespace XIVLauncher.Avalonia.Views
         {
             ViewModel.UpdateVersion(version);
         }
+
+        protected override void OnOpened(EventArgs e)
+        {
+            base.OnOpened(e);
+
+            if (OperatingSystem.IsWindows())
+            {
+                _ = MessageBeep(0x00000040u);
+            }
+        }
+
+        private void OnViewModelRequestClose(object? sender, EventArgs e)
+        {
+            Close();
+        }
+
+        protected override void OnClosed(EventArgs e)
+        {
+            ViewModel.RequestClose -= OnViewModelRequestClose;
+            base.OnClosed(e);
+        }
+
+        [DllImport("user32.dll")]
+        private static extern bool MessageBeep(uint uType);
     }
 }

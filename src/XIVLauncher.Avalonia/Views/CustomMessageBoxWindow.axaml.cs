@@ -1,8 +1,10 @@
 #nullable enable
 
 using System;
+using System.Runtime.InteropServices;
 using Avalonia.Controls;
 using Avalonia.Input;
+using XIVLauncher.Services;
 using XIVLauncher.Windows.ViewModel;
 
 namespace XIVLauncher.Avalonia.Views
@@ -28,6 +30,20 @@ namespace XIVLauncher.Avalonia.Views
             _viewModel.RequestClose += OnViewModelRequestClose;
         }
 
+        protected override void OnOpened(EventArgs e)
+        {
+            base.OnOpened(e);
+
+            PlayIconSound(_viewModel.Icon);
+
+            if (_viewModel.IsButton1Default && _viewModel.IsButton1Visible)
+                Button1.Focus();
+            else if (_viewModel.IsButton2Default && _viewModel.IsButton2Visible)
+                Button2.Focus();
+            else if (_viewModel.IsButton3Default && _viewModel.IsButton3Visible)
+                Button3.Focus();
+        }
+
         private void OnViewModelRequestClose(object? sender, EventArgs e)
         {
             Close(_viewModel.Result);
@@ -50,5 +66,25 @@ namespace XIVLauncher.Avalonia.Views
             _viewModel.Dispose();
             base.OnClosed(e);
         }
+
+        private static void PlayIconSound(DialogIcon icon)
+        {
+            if (!OperatingSystem.IsWindows() || icon == DialogIcon.None)
+                return;
+
+            var soundType = icon switch
+            {
+                DialogIcon.Error => 0x00000010u,
+                DialogIcon.Question => 0x00000020u,
+                DialogIcon.Warning => 0x00000030u,
+                DialogIcon.Information => 0x00000040u,
+                _ => 0x00000000u,
+            };
+
+            _ = MessageBeep(soundType);
+        }
+
+        [DllImport("user32.dll")]
+        private static extern bool MessageBeep(uint uType);
     }
 }

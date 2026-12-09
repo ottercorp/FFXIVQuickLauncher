@@ -1,14 +1,73 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
         x:Class="XIVLauncher.Avalonia.Views.ChangelogWindow"
-        Title="XIVLauncher Changelog"
-        Width="520"
+        Title="XIVLauncher Update"
+        Icon="avares://XIVLauncherCN.Avalonia/Resources/dalamud_icon.ico"
+        Width="550"
         Height="420"
         CanResize="False"
         WindowStartupLocation="CenterScreen">
-    <Grid>
-        <TextBlock Text="ChangelogWindow (Avalonia stub)"
-                   HorizontalAlignment="Center"
-                   VerticalAlignment="Center" />
+    <Grid RowDefinitions="Auto,*,Auto,Auto" Margin="16" RowSpacing="12">
+        <Grid Grid.Row="0" ColumnDefinitions="*,Auto" ColumnSpacing="12">
+            <TextBlock x:Name="UpdateNotice"
+                       Grid.Column="0"
+                       Text="{Binding UpdateNoticeText}"
+                       IsVisible="{Binding IsUpdateNoticeVisible}"
+                       TextWrapping="Wrap"
+                       FontWeight="SemiBold"
+                       VerticalAlignment="Center" />
+
+            <materialIcons:MaterialIcon Grid.Column="1"
+                                        Kind="Globe"
+                                        Foreground="DodgerBlue"
+                                        Width="28"
+                                        Height="28"
+                                        VerticalAlignment="Center" />
+        </Grid>
+
+        <Border Grid.Row="1"
+                BorderThickness="1"
+                BorderBrush="#2AFFFFFF"
+                CornerRadius="4"
+                Padding="10">
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <TextBlock x:Name="ChangeLogText"
+                           Text="{Binding ChangelogText}"
+                           TextWrapping="Wrap" />
+            </ScrollViewer>
+        </Border>
+
+        <TextBlock Grid.Row="2"
+                   Text="{Binding ChangelogThanksLoc}"
+                   TextWrapping="Wrap"
+                   Opacity="0.85" />
+
+        <StackPanel Grid.Row="3"
+                    Orientation="Horizontal"
+                    HorizontalAlignment="Right"
+                    Spacing="8">
+            <Button Classes="flat"
+                    Command="{Binding OpenEmailCommand}">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <materialIcons:MaterialIcon Kind="Email" Width="16" Height="16" />
+                    <TextBlock VerticalAlignment="Center" Text="{Binding SendEmailLoc}" />
+                </StackPanel>
+            </Button>
+
+            <Button x:Name="QqButton"
+                    Classes="flat"
+                    Command="{Binding OpenQQChannelCommand}">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <materialIcons:MaterialIcon Kind="Qqchat" Width="16" Height="16" />
+                    <TextBlock VerticalAlignment="Center" Text="加入QQ频道" />
+                </StackPanel>
+            </Button>
+
+            <Button Content="{Binding OkLoc}"
+                    Command="{Binding CloseCommand}"
+                    IsDefault="True"
+                    MinWidth="84" />
+        </StackPanel>
     </Grid>
 </Window>
