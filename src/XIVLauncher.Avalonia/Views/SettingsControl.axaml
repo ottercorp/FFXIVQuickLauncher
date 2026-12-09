@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:assists="clr-namespace:Material.Styles.Assists;assembly=Material.Styles"
              xmlns:materialControls="clr-namespace:Material.Styles.Controls;assembly=Material.Styles"
              xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
              xmlns:addon="clr-namespace:XIVLauncher.Common.Addon;assembly=XIVLauncher.Common"
@@ -75,6 +76,7 @@
                                  HorizontalAlignment="Left"
                                  Margin="0,8,0,0"
                                  Text="{Binding AdditionalLaunchArgs, Mode=TwoWay}"
+                                 assists:TextFieldAssist.Label="{Binding AdditionalArgumentsLoc, Mode=OneWay}"
                                  Watermark="{Binding AdditionalArgumentsLoc, Mode=OneWay}"
                                  UseFloatingWatermark="True" />
 
@@ -276,6 +278,7 @@
                                 <TextBox Width="320"
                                          HorizontalAlignment="Left"
                                          Text="{Binding DalamudBetaKey, Mode=TwoWay}"
+                                         assists:TextFieldAssist.Label="{Binding InGameAddonUpdateChannelStagingKeyLoc, Mode=OneWay}"
                                          Watermark="{Binding InGameAddonUpdateChannelStagingKeyLoc, Mode=OneWay}"
                                          UseFloatingWatermark="True" />
                                 <TextBlock HorizontalAlignment="Left"

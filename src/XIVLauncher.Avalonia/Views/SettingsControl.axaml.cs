@@ -75,9 +75,10 @@ namespace XIVLauncher.Avalonia.Views
             if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
                 return;
 
-            if (sender is Control { DataContext: AddonEntry entry })
+            if (sender is Control { DataContext: AddonEntry entry } &&
+                ViewModel?.EditAddonCommand.CanExecute(entry) == true)
             {
-                ViewModel?.EditAddonCommand.Execute(entry);
+                ViewModel.EditAddonCommand.Execute(entry);
                 e.Handled = true;
             }
         }
@@ -96,8 +97,11 @@ namespace XIVLauncher.Avalonia.Views
             if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
                 return;
 
-            ViewModel?.ShowChangelogCommand.Execute(null);
-            e.Handled = true;
+            if (ViewModel?.ShowChangelogCommand.CanExecute(null) == true)
+            {
+                ViewModel.ShowChangelogCommand.Execute(null);
+                e.Handled = true;
+            }
         }
 
         private void LicenseText_OnPointerPressed(object? sender, PointerPressedEventArgs e)

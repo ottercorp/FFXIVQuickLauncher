@@ -91,8 +91,8 @@ namespace XIVLauncher.Windows.ViewModel
             SetupLoc();
 
             AcceptCommand = new AsyncRelayCommand(SaveAsync);
-            AddAddonCommand = new RelayCommand(AddAddon);
-            EditAddonCommand = new RelayCommand<AddonEntry>(EditAddon);
+            AddAddonCommand = new AsyncRelayCommand(AddAddonAsync);
+            EditAddonCommand = new AsyncRelayCommand<AddonEntry>(EditAddonAsync);
             RemoveAddonCommand = new RelayCommand(RemoveAddon, () => SelectedAddon != null);
             SaveAddonListCommand = new RelayCommand(PersistAddonList);
             RunIntegrityCheckCommand = new AsyncRelayCommand(RunIntegrityCheckAsync, () => IsRunIntegrityCheckPossible);
@@ -107,9 +107,9 @@ namespace XIVLauncher.Windows.ViewModel
             OpenI18nCommand = new RelayCommand(OpenI18n);
             OpenOtpLearnMoreCommand = new RelayCommand(OpenOtpLearnMore);
 
-            OpenFirstTimeSetupCommand = new RelayCommand(OpenFirstTimeSetup);
-            OpenAdvancedSettingsCommand = new RelayCommand(OpenAdvancedSettings);
-            ShowChangelogCommand = new RelayCommand(ShowChangelog);
+            OpenFirstTimeSetupCommand = new AsyncRelayCommand(OpenFirstTimeSetupAsync);
+            OpenAdvancedSettingsCommand = new AsyncRelayCommand(OpenAdvancedSettingsAsync);
+            ShowChangelogCommand = new AsyncRelayCommand(ShowChangelogAsync);
             LogoClickCommand = new AsyncRelayCommand(HandleLogoClickAsync);
         }
 
@@ -121,8 +121,8 @@ namespace XIVLauncher.Windows.ViewModel
         private IUiDispatcher UiDispatcher => _uiDispatcherOverride ?? AppServices.Dispatcher;
 
         public IAsyncRelayCommand AcceptCommand { get; }
-        public IRelayCommand AddAddonCommand { get; }
-        public IRelayCommand<AddonEntry> EditAddonCommand { get; }
+        public IAsyncRelayCommand AddAddonCommand { get; }
+        public IAsyncRelayCommand<AddonEntry> EditAddonCommand { get; }
         public IRelayCommand RemoveAddonCommand { get; }
         public IRelayCommand SaveAddonListCommand { get; }
         public IAsyncRelayCommand RunIntegrityCheckCommand { get; }
@@ -137,9 +137,9 @@ namespace XIVLauncher.Windows.ViewModel
         public IRelayCommand OpenI18nCommand { get; }
         public IRelayCommand OpenOtpLearnMoreCommand { get; }
 
-        public IRelayCommand OpenFirstTimeSetupCommand { get; }
-        public IRelayCommand OpenAdvancedSettingsCommand { get; }
-        public IRelayCommand ShowChangelogCommand { get; }
+        public IAsyncRelayCommand OpenFirstTimeSetupCommand { get; }
+        public IAsyncRelayCommand OpenAdvancedSettingsCommand { get; }
+        public IAsyncRelayCommand ShowChangelogCommand { get; }
         public IAsyncRelayCommand LogoClickCommand { get; }
 
         public ObservableCollection<AddonEntry> AddonList { get; } = new();
@@ -611,9 +611,9 @@ namespace XIVLauncher.Windows.ViewModel
             }
         }
 
-        private void AddAddon()
+        private async Task AddAddonAsync()
         {
-            var result = WindowService.ShowGenericAddonSetup();
+            var result = await WindowService.ShowGenericAddonSetupAsync();
             if (result != null && !string.IsNullOrEmpty(result.Path))
             {
                 AddonList.Add(new AddonEntry
@@ -625,7 +625,7 @@ namespace XIVLauncher.Windows.ViewModel
             }
         }
 
-        private void EditAddon(AddonEntry entry)
+        private async Task EditAddonAsync(AddonEntry entry)
         {
             entry ??= SelectedAddon;
             if (entry?.Addon is not GenericAddon genericAddon)
@@ -635,7 +635,7 @@ namespace XIVLauncher.Windows.ViewModel
             if (index < 0)
                 return;
 
-            var result = WindowService.ShowGenericAddonSetup(genericAddon);
+            var result = await WindowService.ShowGenericAddonSetupAsync(genericAddon);
             if (result != null)
             {
                 var updated = new AddonEntry
@@ -815,21 +815,21 @@ namespace XIVLauncher.Windows.ViewModel
             ShellService.OpenUrl("https://goatcorp.github.io/faq/mobile_otp");
         }
 
-        private void OpenFirstTimeSetup()
+        private async Task OpenFirstTimeSetupAsync()
         {
-            var wasCompleted = WindowService.ShowFirstTimeSetup();
+            var wasCompleted = await WindowService.ShowFirstTimeSetupAsync();
             Log.Debug($"WasCompleted: {wasCompleted}");
             Load();
         }
 
-        private void OpenAdvancedSettings()
+        private Task OpenAdvancedSettingsAsync()
         {
-            WindowService.ShowAdvancedSettings();
+            return WindowService.ShowAdvancedSettingsAsync();
         }
 
-        private void ShowChangelog()
+        private Task ShowChangelogAsync()
         {
-            WindowService.ShowChangelog();
+            return WindowService.ShowChangelogAsync();
         }
 
         private async Task HandleLogoClickAsync()
@@ -846,7 +846,7 @@ namespace XIVLauncher.Windows.ViewModel
             switch (result)
             {
                 case DialogResult.Yes:
-                    OpenFirstTimeSetup();
+                    await OpenFirstTimeSetupAsync();
                     break;
                 case DialogResult.No:
                     try

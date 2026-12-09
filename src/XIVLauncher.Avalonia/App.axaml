@@ -1,6 +1,7 @@
 <Application xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:themes="clr-namespace:Material.Styles.Themes;assembly=Material.Styles"
+             xmlns:materialControls="clr-namespace:Material.Styles.Controls;assembly=Material.Styles"
              xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
              xmlns:dialogHostAvalonia="clr-namespace:DialogHostAvalonia;assembly=DialogHost.Avalonia"
              xmlns:converters="clr-namespace:XIVLauncher.Avalonia.Converters"
@@ -14,6 +15,15 @@
 
         <Style Selector=":is(TopLevel)">
             <Setter Property="FontFamily" Value="Microsoft YaHei UI, Segoe UI, Inter" />
+        </Style>
+
+        <!-- Ensure primary blue buttons and FloatingButtons render crisp White text/icons -->
+        <Style Selector="Button:not(.flat):not(.Flat):not(.outline):not(.Outline):not(.icon):not(.banner-dot)">
+            <Setter Property="Foreground" Value="White" />
+        </Style>
+
+        <Style Selector="materialControls|FloatingButton">
+            <Setter Property="Foreground" Value="White" />
         </Style>
     </Application.Styles>
 

@@ -11,6 +11,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Avalonia.Media;
+using Avalonia.Styling;
 using CheapLoc;
 using CommandLine;
 using Config.Net;
@@ -172,6 +173,10 @@ namespace XIVLauncher.Avalonia
             var materialTheme = Styles.OfType<MaterialTheme>().FirstOrDefault();
             if (materialTheme != null)
             {
+                // Force MaterialThemeBase.OnResourcedAccessed() to initialize InternalResources and
+                // _currentTheme from XAML properties before overriding ForegroundColor to White.
+                ((IResourceNode)materialTheme).TryGetResource("MaterialPrimaryMidBrush", ThemeVariant.Dark, out _);
+
                 var current = materialTheme.CurrentTheme;
                 var theme = Theme.Create(Theme.Dark, current.PrimaryMid.Color, current.SecondaryMid.Color);
                 theme.PrimaryLight = new ColorPair(current.PrimaryLight.Color, Colors.White);
