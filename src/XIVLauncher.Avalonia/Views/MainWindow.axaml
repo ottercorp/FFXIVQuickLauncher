@@ -14,9 +14,10 @@
         x:Class="XIVLauncher.Avalonia.Views.MainWindow"
         x:Name="RootWindow"
         Title="{Binding WindowTitle}"
-        Width="700"
-        Height="376"
+        Width="684"
+        Height="336"
         CanResize="False"
+        Background="#FF303030"
         WindowStartupLocation="CenterScreen"
         Icon="avares://XIVLauncherCN.Avalonia/Resources/dalamud_icon.ico"
         d:DataContext="{d:DesignInstance Type=viewModel:MainWindowViewModel}">
@@ -29,7 +30,7 @@
         <Style Selector="Button.banner-dot">
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="BorderThickness" Value="0" />
-            <Setter Property="Padding" Value="3" />
+            <Setter Property="Padding" Value="0" />
             <Setter Property="MinWidth" Value="0" />
             <Setter Property="MinHeight" Value="0" />
             <Setter Property="Cursor" Value="Hand" />
@@ -45,44 +46,52 @@
         </Style>
 
         <Style Selector="ListBox#NewsListBox ListBoxItem">
-            <Setter Property="Padding" Value="8,4" />
-            <Setter Property="MinHeight" Value="24" />
+            <Setter Property="Padding" Value="12,0,8,0" />
+            <Setter Property="MinHeight" Value="30" />
+            <Setter Property="Height" Value="31" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
             <Setter Property="Cursor" Value="Hand" />
         </Style>
 
         <Style Selector="ListBox#InjectProcessListBox ListBoxItem">
-            <Setter Property="Padding" Value="8,5" />
-            <Setter Property="MinHeight" Value="26" />
+            <Setter Property="Padding" Value="8,4" />
+            <Setter Property="MinHeight" Value="24" />
         </Style>
 
         <Style Selector="#LoginFormPanel ComboBox">
-            <Setter Property="MinHeight" Value="28" />
-            <Setter Property="Height" Value="30" />
-            <Setter Property="FontSize" Value="12.5" />
-            <Setter Property="Padding" Value="6,2" />
+            <Setter Property="MinHeight" Value="26" />
+            <Setter Property="Height" Value="28" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="Padding" Value="0,2,0,3" />
+            <Setter Property="BorderBrush" Value="#66FFFFFF" />
+            <Setter Property="BorderThickness" Value="0,0,0,1" />
             <Setter Property="VerticalContentAlignment" Value="Center" />
         </Style>
 
         <Style Selector="#LoginFormPanel TextBox">
-            <Setter Property="MinHeight" Value="28" />
-            <Setter Property="Height" Value="30" />
-            <Setter Property="FontSize" Value="12.5" />
-            <Setter Property="Padding" Value="4,2" />
+            <Setter Property="MinHeight" Value="26" />
+            <Setter Property="Height" Value="28" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="Padding" Value="0,2,0,3" />
+            <Setter Property="BorderBrush" Value="#66FFFFFF" />
+            <Setter Property="BorderThickness" Value="0,0,0,1" />
             <Setter Property="VerticalContentAlignment" Value="Center" />
         </Style>
 
         <Style Selector="#LoginFormPanel CheckBox">
-            <Setter Property="MinHeight" Value="22" />
-            <Setter Property="Height" Value="24" />
-            <Setter Property="FontSize" Value="12" />
+            <Setter Property="MinHeight" Value="20" />
+            <Setter Property="Height" Value="22" />
+            <Setter Property="FontSize" Value="12.5" />
             <Setter Property="Padding" Value="6,0,0,0" />
             <Setter Property="VerticalContentAlignment" Value="Center" />
         </Style>
 
         <Style Selector="Button.action-icon-btn">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
             <Setter Property="Padding" Value="0" />
-            <Setter Property="HorizontalAlignment" Value="Stretch" />
-            <Setter Property="VerticalAlignment" Value="Stretch" />
+            <Setter Property="MinWidth" Value="0" />
+            <Setter Property="MinHeight" Value="0" />
             <Setter Property="HorizontalContentAlignment" Value="Center" />
             <Setter Property="VerticalContentAlignment" Value="Center" />
             <Setter Property="Cursor" Value="Hand" />
@@ -127,18 +136,20 @@
 
             <!-- Page 0: Main Launcher View -->
             <Grid Margin="10"
-                  RowDefinitions="240,*"
-                  ColumnDefinitions="408,*">
+                  RowDefinitions="212,10,*"
+                  ColumnDefinitions="399,10,255">
 
                 <!-- Left Top: Banner Card with Hover Pause/Resume and Dot Bar -->
                 <material:Card Grid.Row="0"
                                Grid.Column="0"
+                               Height="212"
                                Padding="0"
-                               CornerRadius="4"
+                               CornerRadius="2"
+                               Background="#FF424242"
                                ClipToBounds="True"
                                behaviors:HoverCommandBehavior.PointerEnteredCommand="{Binding News.PauseRotationCommand}"
                                behaviors:HoverCommandBehavior.PointerExitedCommand="{Binding News.ResumeRotationCommand}">
-                    <Border CornerRadius="4"
+                    <Border CornerRadius="2"
                             ClipToBounds="True">
                         <Panel>
                             <Panel Cursor="Hand"
@@ -149,51 +160,63 @@
                                        Stretch="UniformToFill" />
                             </Panel>
 
-                            <Border CornerRadius="10"
-                                    Background="#B01E1E1E"
-                                    Padding="6,3"
-                                    VerticalAlignment="Bottom"
-                                    HorizontalAlignment="Right"
-                                    Margin="0,0,8,8">
-                                <ItemsControl ItemsSource="{Binding News.BannerDots}">
-                                    <ItemsControl.ItemsPanel>
-                                        <ItemsPanelTemplate>
-                                            <StackPanel Orientation="Horizontal"
-                                                        Spacing="2" />
-                                        </ItemsPanelTemplate>
-                                    </ItemsControl.ItemsPanel>
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate DataType="viewModel:BannerDotViewModel">
-                                            <Button Classes="banner-dot"
-                                                    Command="{Binding DataContext.News.SelectBannerCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                                                    CommandParameter="{Binding}"
-                                                    behaviors:HoverCommandBehavior.PointerEnteredCommand="{Binding DataContext.News.SelectBannerCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                                                    behaviors:HoverCommandBehavior.PointerEnteredCommandParameter="{Binding}">
-                                                <Panel Width="8" Height="8">
-                                                    <Ellipse Fill="#80FFFFFF" />
-                                                    <Ellipse Fill="{DynamicResource PrimaryHueMidBrush}"
-                                                             IsVisible="{Binding IsActive, Mode=OneWay}" />
-                                                </Panel>
-                                            </Button>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
-                            </Border>
+                            <ItemsControl ItemsSource="{Binding News.BannerDots}"
+                                          VerticalAlignment="Bottom"
+                                          HorizontalAlignment="Right"
+                                          Margin="0,0,8,6">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <StackPanel Orientation="Horizontal"
+                                                    Spacing="5" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="viewModel:BannerDotViewModel">
+                                        <Button Classes="banner-dot"
+                                                Command="{Binding DataContext.News.SelectBannerCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                CommandParameter="{Binding}"
+                                                behaviors:HoverCommandBehavior.PointerEnteredCommand="{Binding DataContext.News.SelectBannerCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                behaviors:HoverCommandBehavior.PointerEnteredCommandParameter="{Binding}">
+                                            <Panel Width="12" Height="12">
+                                                <Ellipse Width="12"
+                                                         Height="12"
+                                                         Stroke="#CCFFFFFF"
+                                                         StrokeThickness="1.5"
+                                                         Fill="Transparent"
+                                                         IsVisible="{Binding IsActive, Mode=OneWay, Converter={StaticResource InvertBoolConverter}}" />
+                                                <Ellipse Width="12"
+                                                         Height="12"
+                                                         Stroke="#FF2196F3"
+                                                         StrokeThickness="1.5"
+                                                         Fill="Transparent"
+                                                         IsVisible="{Binding IsActive, Mode=OneWay}" />
+                                                <Ellipse Width="6"
+                                                         Height="6"
+                                                         Fill="#FF2196F3"
+                                                         HorizontalAlignment="Center"
+                                                         VerticalAlignment="Center"
+                                                         IsVisible="{Binding IsActive, Mode=OneWay}" />
+                                            </Panel>
+                                        </Button>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
                         </Panel>
                     </Border>
                 </material:Card>
 
                 <!-- Left Bottom: News List Card -->
-                <material:Card Grid.Row="1"
+                <material:Card Grid.Row="2"
                                Grid.Column="0"
-                               Margin="0,10,0,0"
-                               Padding="2"
-                               CornerRadius="4"
+                               Padding="0"
+                               CornerRadius="2"
+                               Background="#FF424242"
                                ClipToBounds="True">
                     <ListBox x:Name="NewsListBox"
                              ItemsSource="{Binding News.NewsItems}"
                              SelectedItem="{Binding News.SelectedNews}"
                              ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                             ScrollViewer.VerticalScrollBarVisibility="Auto"
                              Background="Transparent"
                              BorderThickness="0"
                              Tapped="NewsListBox_OnTapped">
@@ -204,14 +227,16 @@
                                     <materialIcons:MaterialIcon Grid.Column="0"
                                                                 Width="16"
                                                                 Height="16"
+                                                                Opacity="0.8"
                                                                 VerticalAlignment="Center"
                                                                 Kind="{Binding Tag, Converter={StaticResource NewsTagToIconKindConverter}}"
                                                                 Foreground="{Binding Tag, Converter={StaticResource NewsTagToBrushConverter}}" />
                                     <TextBlock Grid.Column="1"
                                                Text="{Binding Title}"
                                                VerticalAlignment="Center"
-                                               Margin="10,0,0,0"
-                                               FontSize="12"
+                                               Margin="12,0,0,0"
+                                               FontSize="13"
+                                               Foreground="#EEFFFFFF"
                                                TextTrimming="CharacterEllipsis" />
                                 </Grid>
                             </DataTemplate>
@@ -221,10 +246,11 @@
 
                 <!-- Right Top: Login / Logging In / QR Code / Inject Mode Card -->
                 <material:Card Grid.Row="0"
-                               Grid.Column="1"
-                               Margin="10,0,0,0"
+                               Grid.Column="2"
+                               Height="212"
                                Padding="0"
-                               CornerRadius="4"
+                               CornerRadius="2"
+                               Background="#FF424242"
                                ClipToBounds="True">
                     <Carousel x:Name="LoginCardCarousel"
                               SelectedIndex="{Binding LoginCardTransitionerIndex, Mode=OneWay}"
@@ -234,7 +260,7 @@
                         </Carousel.PageTransition>
 
                         <!-- Slide 0: LoginCard.Logining (Logging In Progress) -->
-                        <DockPanel Margin="18,16"
+                        <DockPanel Margin="24,14"
                                    LastChildFill="True">
                             <Button DockPanel.Dock="Bottom"
                                     Content="取消登录"
@@ -242,21 +268,22 @@
                                     HorizontalAlignment="Center"
                                     Width="140"
                                     Height="32"
+                                    CornerRadius="2"
                                     Margin="0,8,0,0"
                                     ToolTip.Tip="取消登录" />
 
                             <StackPanel VerticalAlignment="Center"
                                         HorizontalAlignment="Center"
-                                        Spacing="14">
+                                        Spacing="10">
                                 <TextBlock Text="{Binding IsLoggingInLoc}"
                                            HorizontalAlignment="Center"
                                            TextAlignment="Center"
-                                           FontSize="14"
+                                           FontSize="13.5"
                                            FontWeight="SemiBold" />
                                 <ProgressBar Classes="circular"
                                              IsIndeterminate="True"
-                                             Width="32"
-                                             Height="32"
+                                             Width="30"
+                                             Height="30"
                                              HorizontalAlignment="Center" />
                                 <TextBlock Text="{Binding LoginMessage}"
                                            HorizontalAlignment="Center"
@@ -269,7 +296,7 @@
 
                         <!-- Slide 1: LoginCard.MainPage (Login Form) -->
                         <DockPanel x:Name="LoginFormPanel"
-                                   Margin="14,10"
+                                   Margin="24,10,24,10"
                                    LastChildFill="False">
                             <DockPanel.KeyBindings>
                                 <KeyBinding Gesture="Enter"
@@ -277,8 +304,9 @@
                             </DockPanel.KeyBindings>
 
                             <StackPanel DockPanel.Dock="Top"
-                                        Spacing="5">
+                                        Spacing="0">
                                 <ComboBox HorizontalAlignment="Stretch"
+                                          Margin="0,0,0,6"
                                           ItemsSource="{Binding LoginTypes}"
                                           SelectedItem="{Binding SelectedLoginType}"
                                           PlaceholderText="选择登录方式">
@@ -291,6 +319,7 @@
                                 </ComboBox>
 
                                 <ComboBox HorizontalAlignment="Stretch"
+                                          Margin="0,0,0,6"
                                           ItemsSource="{Binding SdoAreas}"
                                           SelectedItem="{Binding Area}"
                                           PlaceholderText="选择服务器">
@@ -303,6 +332,7 @@
                                 </ComboBox>
 
                                 <TextBox HorizontalAlignment="Stretch"
+                                         Margin="0,0,0,4"
                                          Text="{Binding Username}"
                                          Watermark="{Binding UsernameHint}"
                                          Opacity="{Binding IsUsernameVisible, Converter={StaticResource BoolToOpacityConverter}}"
@@ -310,6 +340,8 @@
                                          IsTabStop="{Binding IsUsernameVisible}" />
 
                                 <TextBox HorizontalAlignment="Stretch"
+                                         Margin="0,0,0,4"
+                                         Height="26"
                                          PasswordChar="●"
                                          RevealPassword="False"
                                          Text="{Binding Password}"
@@ -317,27 +349,35 @@
                                          IsVisible="{Binding IsPasswordVisible}" />
 
                                 <CheckBox HorizontalAlignment="Stretch"
+                                          Margin="0,2,0,4"
                                           Content="{Binding FastLoginLabel}"
                                           IsChecked="{Binding IsFastLogin}"
                                           IsVisible="{Binding IsFastLoginVisible}"
                                           ToolTip.Tip="缓存登录信息,类PC叨鱼快速登录" />
 
                                 <CheckBox HorizontalAlignment="Stretch"
+                                          Margin="0,2,0,4"
                                           Content="{Binding ReadWeGameLabel}"
                                           ToolTip.Tip="{Binding ReadWeGameToolTip}"
                                           IsChecked="{Binding IsReadWegameInfo}"
                                           IsVisible="{Binding IsReadWeGameVisible}" />
                             </StackPanel>
 
-                            <Grid DockPanel.Dock="Bottom"
-                                  ColumnDefinitions="*,Auto"
-                                  Margin="0,6,0,0">
-                                <Button Grid.Column="0"
-                                        Content="{Binding LoginLoc}"
-                                        Command="{Binding StartLoginCommand}"
-                                        HorizontalAlignment="Stretch"
+                            <StackPanel DockPanel.Dock="Bottom"
+                                        Orientation="Horizontal"
+                                        HorizontalAlignment="Center"
+                                        VerticalAlignment="Bottom"
                                         Height="32"
-                                        CornerRadius="4,0,0,4"
+                                        Margin="0,0,0,2">
+                                <Button Content="{Binding LoginLoc}"
+                                        Command="{Binding StartLoginCommand}"
+                                        Width="84"
+                                        Height="32"
+                                        Padding="0"
+                                        Background="#FF2196F3"
+                                        Foreground="White"
+                                        FontSize="13"
+                                        CornerRadius="2,0,0,2"
                                         ToolTip.Tip="{Binding LoginTooltipLoc}">
                                     <Button.ContextMenu>
                                         <ContextMenu>
@@ -360,16 +400,21 @@
                                     </Button.ContextMenu>
                                 </Button>
 
-                                <Button Grid.Column="1"
-                                        Width="32"
+                                <Border Width="1"
+                                        Height="32"
+                                        Background="#33000000" />
+
+                                <Button Width="20"
                                         Height="32"
                                         Padding="0"
-                                        Margin="1,0,0,0"
-                                        CornerRadius="0,4,4,0"
+                                        Background="#FF2196F3"
+                                        Foreground="White"
+                                        CornerRadius="0,2,2,0"
                                         ToolTip.Tip="{Binding LaunchOptionsLoc}">
                                     <materialIcons:MaterialIcon Kind="ChevronDoubleDown"
-                                                                Width="18"
-                                                                Height="18" />
+                                                                Width="15"
+                                                                Height="15"
+                                                                Foreground="White" />
                                     <Button.Flyout>
                                         <MenuFlyout Placement="BottomEdgeAlignedRight">
                                             <MenuItem Header="{Binding LoginRepairLoc}"
@@ -390,32 +435,49 @@
                                         </MenuFlyout>
                                     </Button.Flyout>
                                 </Button>
-                            </Grid>
+
+                                <Button x:Name="AccountSwitcherButton"
+                                        Width="48"
+                                        Height="32"
+                                        Padding="0"
+                                        Margin="8,0,0,0"
+                                        Background="#FF2196F3"
+                                        Foreground="White"
+                                        CornerRadius="2"
+                                        ToolTip.Tip="{Binding OpenAccountSwitcherLoc}"
+                                        Click="AccountSwitcherButton_OnClick">
+                                    <materialIcons:MaterialIcon Kind="AccountGroup"
+                                                                Width="18"
+                                                                Height="18"
+                                                                Foreground="White" />
+                                </Button>
+                            </StackPanel>
                         </DockPanel>
 
                         <!-- Slide 2: LoginCard.ScanQrCode -->
-                        <DockPanel Margin="16,12"
+                        <DockPanel Margin="24,8"
                                    LastChildFill="True">
                             <TextBlock DockPanel.Dock="Top"
                                        Text="请使用叨鱼扫描二维码登录"
                                        HorizontalAlignment="Center"
-                                       FontSize="12"
+                                       FontSize="11.5"
                                        Opacity="0.85"
-                                       Margin="0,0,0,8" />
+                                       Margin="0,0,0,4" />
 
                             <Button DockPanel.Dock="Bottom"
                                     HorizontalAlignment="Center"
-                                    Height="30"
-                                    Padding="14,0"
-                                    Margin="0,8,0,0"
+                                    Height="28"
+                                    Padding="12,0"
+                                    CornerRadius="2"
+                                    Margin="0,6,0,0"
                                     ToolTip.Tip="返回登录页面"
                                     Command="{Binding BackToLoginCommand}">
                                 <StackPanel Orientation="Horizontal"
                                             Spacing="6"
                                             VerticalAlignment="Center">
                                     <materialIcons:MaterialIcon Kind="ArrowLeft"
-                                                                Width="16"
-                                                                Height="16"
+                                                                Width="15"
+                                                                Height="15"
                                                                 VerticalAlignment="Center" />
                                     <TextBlock Text="返回登录"
                                                FontSize="12"
@@ -424,19 +486,19 @@
                             </Button>
 
                             <Border Background="White"
-                                    CornerRadius="4"
-                                    Padding="6"
+                                    CornerRadius="2"
+                                    Padding="4"
                                     HorizontalAlignment="Center"
                                     VerticalAlignment="Center">
-                                <Image Width="130"
-                                       Height="130"
+                                <Image Width="126"
+                                       Height="126"
                                        Stretch="Uniform"
                                        Source="{Binding QrCodeBytes, Converter={StaticResource RawByteArrayToBitmapConverter}}" />
                             </Border>
                         </DockPanel>
 
                         <!-- Slide 3: LoginCard.InjectMode -->
-                        <DockPanel Margin="12,10"
+                        <DockPanel Margin="16,10"
                                    LastChildFill="True">
                             <TextBlock DockPanel.Dock="Top"
                                        Text="选择要注入的进程"
@@ -446,13 +508,14 @@
 
                             <Grid DockPanel.Dock="Bottom"
                                   ColumnDefinitions="*,*,Auto"
-                                  Margin="0,8,0,0">
+                                  Margin="0,6,0,0">
                                 <Button Grid.Column="0"
                                         Content="带到前台"
                                         Command="{Binding BringToFrontCommand}"
                                         HorizontalAlignment="Stretch"
-                                        Height="30"
+                                        Height="28"
                                         Padding="4,0"
+                                        CornerRadius="2"
                                         FontSize="12"
                                         Margin="0,0,6,0"
                                         ToolTip.Tip="将选中的游戏窗口带到前台" />
@@ -461,28 +524,30 @@
                                         Content="注入"
                                         Command="{Binding InjectGameCommand}"
                                         HorizontalAlignment="Stretch"
-                                        Height="30"
+                                        Height="28"
                                         Padding="4,0"
+                                        CornerRadius="2"
                                         FontSize="12"
                                         Margin="0,0,6,0"
                                         ToolTip.Tip="注入 Dalamud 到选中进程" />
 
                                 <Button Grid.Column="2"
                                         Classes="outline"
-                                        Width="32"
-                                        Height="30"
+                                        Width="30"
+                                        Height="28"
                                         Padding="0"
+                                        CornerRadius="2"
                                         Command="{Binding BackToLoginCommand}"
                                         ToolTip.Tip="返回登录页面">
                                     <materialIcons:MaterialIcon Kind="ArrowLeft"
-                                                                Width="16"
-                                                                Height="16" />
+                                                                Width="15"
+                                                                Height="15" />
                                 </Button>
                             </Grid>
 
                             <Border BorderBrush="#33FFFFFF"
                                     BorderThickness="1"
-                                    CornerRadius="4"
+                                    CornerRadius="2"
                                     ClipToBounds="True">
                                 <ListBox x:Name="InjectProcessListBox"
                                          ItemsSource="{Binding FfxivProcessCollection}"
@@ -500,7 +565,7 @@
                                                            TextTrimming="CharacterEllipsis" />
                                                 <Border Grid.Column="1"
                                                         Background="#33F44336"
-                                                        CornerRadius="3"
+                                                        CornerRadius="2"
                                                         Padding="5,1"
                                                         Margin="6,0,0,0"
                                                         IsVisible="{Binding HasInjected}">
@@ -527,51 +592,46 @@
                     </Carousel>
                 </material:Card>
 
-                <!-- Right Bottom: Action Bar -->
-                <material:Card Grid.Row="1"
-                               Grid.Column="1"
-                               Margin="10,10,0,0"
-                               Padding="4"
-                               CornerRadius="4">
-                    <UniformGrid Columns="4"
-                                 VerticalAlignment="Stretch"
-                                 HorizontalAlignment="Stretch">
-                        <Button x:Name="AccountSwitcherButton"
-                                Classes="flat action-icon-btn"
-                                ToolTip.Tip="{Binding OpenAccountSwitcherLoc}"
-                                Click="AccountSwitcherButton_OnClick">
-                            <materialIcons:MaterialIcon Kind="AccountGroup"
-                                                        Width="24"
-                                                        Height="24"
-                                                        Foreground="{DynamicResource PrimaryHueMidBrush}" />
-                        </Button>
+                <!-- Right Bottom: 3-Icon Action Bar (transparent on window background, no Card) -->
+                <StackPanel Grid.Row="2"
+                            Grid.Column="2"
+                            Orientation="Horizontal"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center"
+                            Spacing="22">
+                    <Button Classes="flat action-icon-btn"
+                            Width="48"
+                            Height="48"
+                            ToolTip.Tip="注入器模式切换"
+                            Command="{Binding InjectModeSwitchCommand}">
+                        <materialIcons:MaterialIcon Width="38"
+                                                    Height="38"
+                                                    Foreground="#FF2196F3"
+                                                    Kind="{Binding IsInjectMode, Converter={StaticResource BoolToMaterialIconKindConverter}, ConverterParameter='Login|Needle'}" />
+                    </Button>
 
-                        <Button Classes="flat action-icon-btn"
-                                ToolTip.Tip="注入器模式切换"
-                                Command="{Binding InjectModeSwitchCommand}">
-                            <materialIcons:MaterialIcon Width="24"
-                                                        Height="24"
-                                                        Kind="{Binding IsInjectMode, Converter={StaticResource BoolToMaterialIconKindConverter}, ConverterParameter='Login|Injection'}" />
-                        </Button>
+                    <Button Classes="flat action-icon-btn"
+                            Width="48"
+                            Height="48"
+                            ToolTip.Tip="{Binding WorldStatusLoc}"
+                            Command="{Binding WorldStatusCommand}">
+                        <materialIcons:MaterialIcon Kind="Earth"
+                                                    Width="38"
+                                                    Height="38"
+                                                    Foreground="{Binding WorldStatusColor, Converter={StaticResource WorldStatusToBrushConverter}}" />
+                    </Button>
 
-                        <Button Classes="flat action-icon-btn"
-                                ToolTip.Tip="{Binding WorldStatusLoc}"
-                                Command="{Binding WorldStatusCommand}">
-                            <materialIcons:MaterialIcon Kind="Earth"
-                                                        Width="24"
-                                                        Height="24"
-                                                        Foreground="{Binding WorldStatusColor, Converter={StaticResource WorldStatusToBrushConverter}}" />
-                        </Button>
-
-                        <Button Classes="flat action-icon-btn"
-                                ToolTip.Tip="{Binding SettingsLoc}"
-                                Click="OpenSettingsButton_OnClick">
-                            <materialIcons:MaterialIcon Kind="Gear"
-                                                        Width="24"
-                                                        Height="24" />
-                        </Button>
-                    </UniformGrid>
-                </material:Card>
+                    <Button Classes="flat action-icon-btn"
+                            Width="48"
+                            Height="48"
+                            ToolTip.Tip="{Binding SettingsLoc}"
+                            Click="OpenSettingsButton_OnClick">
+                        <materialIcons:MaterialIcon Kind="Cog"
+                                                    Width="38"
+                                                    Height="38"
+                                                    Foreground="#FF2196F3" />
+                    </Button>
+                </StackPanel>
             </Grid>
 
             <!-- Page 1: Settings Control -->

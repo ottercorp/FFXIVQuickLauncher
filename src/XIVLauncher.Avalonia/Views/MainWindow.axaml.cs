@@ -96,8 +96,8 @@ namespace XIVLauncher.Avalonia.Views
                     PreserveWindowPosition.RestorePosition(handle, Model?.GetSavedWindowPlacement());
                 }
 
-                Width = 700;
-                Height = 376;
+                Width = 684;
+                Height = 336;
             }
             catch (Exception ex)
             {

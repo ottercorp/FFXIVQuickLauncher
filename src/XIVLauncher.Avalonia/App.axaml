@@ -15,6 +15,7 @@
 
         <Style Selector=":is(TopLevel)">
             <Setter Property="FontFamily" Value="Microsoft YaHei UI, Segoe UI, Inter" />
+            <Setter Property="FontSize" Value="13" />
         </Style>
 
         <!-- Ensure primary blue buttons and FloatingButtons render crisp White text/icons -->
@@ -25,10 +26,26 @@
         <Style Selector="materialControls|FloatingButton">
             <Setter Property="Foreground" Value="White" />
         </Style>
+
+        <!-- Match WPF MaterialDesignThemes crisp bottom underline on standard TextBox & ComboBox -->
+        <Style Selector="TextBox:not(.outline):not(.Outline):not(.filled):not(.Filled)">
+            <Setter Property="BorderBrush" Value="#89FFFFFF" />
+            <Setter Property="BorderThickness" Value="0,0,0,1" />
+        </Style>
+
+        <Style Selector="ComboBox:not(.outline):not(.Outline):not(.filled):not(.Filled)">
+            <Setter Property="BorderBrush" Value="#89FFFFFF" />
+            <Setter Property="BorderThickness" Value="0,0,0,1" />
+        </Style>
     </Application.Styles>
 
     <Application.Resources>
         <ResourceDictionary>
+            <!-- Match WPF MaterialDesignThemes Dark surface palette -->
+            <SolidColorBrush x:Key="MaterialDesignPaper" Color="#FF303030" />
+            <SolidColorBrush x:Key="MaterialDesignCardBackground" Color="#FF424242" />
+            <SolidColorBrush x:Key="MaterialDesignTextBoxBorder" Color="#89FFFFFF" />
+
             <!-- Override Material.Avalonia Blue foregrounds to crisp White (matching WPF MaterialDesignThemes) -->
             <SolidColorBrush x:Key="PrimaryHueLightForegroundBrush" Color="White" />
             <SolidColorBrush x:Key="PrimaryHueMidForegroundBrush" Color="White" />
