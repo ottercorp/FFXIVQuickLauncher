@@ -64,7 +64,7 @@ public static class PreserveWindowPosition
             return;
 
         var placement = savedPlacement.Value;
-        placement.length = Marshal.SizeOf(typeof(WindowPlacement));
+        placement.length = Marshal.SizeOf<WindowPlacement>();
         placement.flags = 0;
         placement.showCmd = (placement.showCmd == SW_SHOWMINIMIZED ? SW_SHOWNORMAL : placement.showCmd);
 

@@ -1,8 +1,8 @@
 using Serilog;
 using System;
 using System.Buffers.Binary;
-using System.Collections.Generic;
-using System.Linq;
+using System.Diagnostics;
+using System.IO;
 using System.Net;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
@@ -10,17 +10,12 @@ using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics.X86;
 using System.Security.Cryptography;
 using System.Text;
-using System.Threading.Tasks;
-using Microsoft.Win32;
-using System.IO;
-using DeviceId;
-using System.Management;
 
 namespace XIVLauncher.Common
 {
-    internal class SdoUtils
+    internal partial class SdoUtils
     {
-        private static Lazy<string> deviceId = new(() => string.Join(":", GetMacAddress(), GetCPUId(), GetDiskSerialNumber()));
+        private static readonly Lazy<string> deviceId = new(() => string.Join(":", GetMacAddress(), GetCPUId(), GetDiskSerialNumber()));
 
         public static string GetDeviceId()
         {
@@ -29,27 +24,25 @@ namespace XIVLauncher.Common
 
         public static string GetMD5(byte[] payload)
         {
-            var check = MD5.Create();
-            var md5Bytes = check.ComputeHash(payload);
-            return BitConverter.ToString(md5Bytes).Replace("-", string.Empty).ToUpper();
+            var md5Bytes = MD5.HashData(payload);
+            return Convert.ToHexString(md5Bytes);
         }
 
         private static string GetCPUId()
         {
             if (RuntimeInformation.IsOSPlatform(OSPlatform.Linux))
             {
-                var processorId = new DeviceIdBuilder().OnLinux(linux => linux.AddCpuInfo()).ToString();
-                return GetMD5(ASCIIEncoding.ASCII.GetBytes(processorId));
+                var processorId = GetLinuxCpuInfo();
+                return GetMD5(Encoding.ASCII.GetBytes(processorId));
             }
 
             if (RuntimeInformation.IsOSPlatform(OSPlatform.OSX))
             {
-                // return String.Empty;
-                var processorId = new DeviceIdBuilder().OnMac(mac => mac.AddPlatformSerialNumber()).ToString();
-                return GetMD5(ASCIIEncoding.ASCII.GetBytes(processorId));
+                var processorId = GetMacPlatformSerialNumber();
+                return GetMD5(Encoding.ASCII.GetBytes(processorId));
             }
 
-            var result = String.Empty;
+            var result = string.Empty;
             try
             {
                 if (X86Base.IsSupported)
@@ -82,21 +75,21 @@ namespace XIVLauncher.Common
         {
             if (RuntimeInformation.IsOSPlatform(OSPlatform.Linux))
             {
-                var macId = new DeviceIdBuilder().OnLinux(linux => linux.AddMachineId()).ToString();
-                return GetMD5(ASCIIEncoding.ASCII.GetBytes(macId));
+                var macId = GetLinuxMachineId();
+                return GetMD5(Encoding.ASCII.GetBytes(macId));
             }
 
             if (RuntimeInformation.IsOSPlatform(OSPlatform.OSX))
             {
-                var macId = new DeviceIdBuilder().OnMac(mac => mac.AddPlatformSerialNumber().AddSystemDriveSerialNumber()).ToString();
-                return GetMD5(ASCIIEncoding.ASCII.GetBytes(macId));
+                var macId = GetMacCompositeMachineId();
+                return GetMD5(Encoding.ASCII.GetBytes(macId));
             }
 
-            var result = String.Empty;
+            var result = string.Empty;
             try
             {
                 var macAddress = WINGetAdaptersInfo.GetAdapters();
-                return GetMD5(ASCIIEncoding.ASCII.GetBytes(macAddress));
+                return GetMD5(Encoding.ASCII.GetBytes(macAddress));
             }
             catch
             {
@@ -109,18 +102,18 @@ namespace XIVLauncher.Common
         {
             if (RuntimeInformation.IsOSPlatform(OSPlatform.Linux))
             {
-                return new DeviceIdBuilder().OnLinux(linux => linux.AddMachineId()).ToString();
+                return GetLinuxMachineId();
             }
 
             if (RuntimeInformation.IsOSPlatform(OSPlatform.OSX))
             {
-                return new DeviceIdBuilder().OnMac(mac => mac.AddPlatformSerialNumber().AddSystemDriveSerialNumber()).ToString();
+                return GetMacCompositeMachineId();
             }
 
-            var result = String.Empty;
+            var result = string.Empty;
             try
             {
-                return  WINGetAdaptersInfo.GetAdapters();
+                return WINGetAdaptersInfo.GetAdapters();
             }
             catch
             {
@@ -131,8 +124,6 @@ namespace XIVLauncher.Common
 
         public static string GetHostName()
         {
-            // 给盛趣一些MacBook和SteamDick震撼
-            // 不会返回一个 张二狗的MacBook吧？实名上网？
             return Environment.MachineName;
         }
 
@@ -171,20 +162,14 @@ namespace XIVLauncher.Common
         private static string GetDiskSerialRaw()
         {
             if (RuntimeInformation.IsOSPlatform(OSPlatform.Linux))
-                return new DeviceIdBuilder().OnLinux(linux => linux.AddSystemDriveSerialNumber()).ToString();
+                return GetLinuxSystemDriveSerial();
 
             if (RuntimeInformation.IsOSPlatform(OSPlatform.OSX))
-                return new DeviceIdBuilder().OnMac(mac => mac.AddSystemDriveSerialNumber()).ToString();
+                return GetMacSystemDriveSerial();
 
             try
             {
-                ManagementObjectSearcher getPartitionsOnDisk = new
-                    ManagementObjectSearcher("select * from Win32_DiskDrive");
-                foreach (ManagementObject mo in getPartitionsOnDisk.Get())
-                {
-                    if (mo["Index"].ToString() != "0") continue;
-                    return mo["SerialNumber"].ToString();
-                }
+                return GetWindowsPhysicalDriveSerial();
             }
             catch
             {
@@ -195,39 +180,263 @@ namespace XIVLauncher.Common
 
         private static string GetDiskSerialNumber()
         {
-            if (RuntimeInformation.IsOSPlatform(OSPlatform.Linux))
-            {
-                var diskId = new DeviceIdBuilder().OnLinux(linux => linux.AddSystemDriveSerialNumber()).ToString();
-                return GetMD5(ASCIIEncoding.ASCII.GetBytes(diskId));
-            }
+            var raw = GetDiskSerialRaw();
+            return string.IsNullOrEmpty(raw) ? string.Empty : GetMD5(Encoding.ASCII.GetBytes(raw));
+        }
 
-            if (RuntimeInformation.IsOSPlatform(OSPlatform.OSX))
-            {
-                var diskId = new DeviceIdBuilder().OnMac(mac => mac.AddSystemDriveSerialNumber()).ToString();
-                return GetMD5(ASCIIEncoding.ASCII.GetBytes(diskId));
-            }
+        private static string GetWindowsPhysicalDriveSerial()
+        {
+            const uint fileShareRead = 0x00000001;
+            const uint fileShareWrite = 0x00000002;
+            const uint openExisting = 3;
+            const uint ioctlStorageQueryProperty = 0x002D1400;
 
-            var result = String.Empty;
+            var handle = CreateFileW(
+                @"\\.\PhysicalDrive0",
+                0,
+                fileShareRead | fileShareWrite,
+                IntPtr.Zero,
+                openExisting,
+                0,
+                IntPtr.Zero);
+
+            if (handle == IntPtr.Zero || handle == new IntPtr(-1))
+                return string.Empty;
+
             try
             {
-                ManagementObjectSearcher getPartitionsOnDisk = new
-                    ManagementObjectSearcher("select * from Win32_DiskDrive");
-
-                string hardDiskID = "";
-                foreach (ManagementObject mo in getPartitionsOnDisk.Get())
+                var query = new STORAGE_PROPERTY_QUERY
                 {
-                    if (mo["Index"].ToString() != "0") continue;
-                    hardDiskID = mo["SerialNumber"].ToString();
-                    break;
+                    PropertyId = 0, // StorageDeviceProperty
+                    QueryType = 0,  // PropertyStandardQuery
+                };
+
+                var buffer = new byte[1024];
+                if (!DeviceIoControl(
+                    handle,
+                    ioctlStorageQueryProperty,
+                    ref query,
+                    (uint)Marshal.SizeOf<STORAGE_PROPERTY_QUERY>(),
+                    buffer,
+                    (uint)buffer.Length,
+                    out var bytesReturned,
+                    IntPtr.Zero))
+                {
+                    return string.Empty;
                 }
-                result = GetMD5(ASCIIEncoding.ASCII.GetBytes(hardDiskID));
+
+                if (bytesReturned < 28)
+                    return string.Empty;
+
+                var serialOffset = BinaryPrimitives.ReadUInt32LittleEndian(buffer.AsSpan(24, 4));
+                if (serialOffset == 0 || serialOffset >= bytesReturned)
+                    return string.Empty;
+
+                var start = (int)serialOffset;
+                var end = start;
+                var limit = (int)bytesReturned;
+                while (end < limit && buffer[end] != 0)
+                    end++;
+
+                return Encoding.ASCII.GetString(buffer, start, end - start).Trim();
+            }
+            finally
+            {
+                _ = CloseHandle(handle);
+            }
+        }
+
+        private static string GetLinuxCpuInfo()
+        {
+            try
+            {
+                if (File.Exists("/proc/cpuinfo"))
+                {
+                    foreach (var line in File.ReadLines("/proc/cpuinfo"))
+                    {
+                        if (line.StartsWith("model name", StringComparison.OrdinalIgnoreCase) ||
+                            line.StartsWith("Hardware", StringComparison.OrdinalIgnoreCase))
+                        {
+                            var sep = line.IndexOf(':');
+                            if (sep >= 0 && sep + 1 < line.Length)
+                                return line[(sep + 1)..].Trim();
+                        }
+                    }
+                }
             }
             catch
             {
-                Log.Error("Failed to get DiskSerialNumber");
+                // Ignore and fall back.
             }
-            return result;
+
+            return Environment.MachineName;
         }
+
+        private static string GetLinuxMachineId()
+        {
+            try
+            {
+                if (File.Exists("/etc/machine-id"))
+                    return File.ReadAllText("/etc/machine-id").Trim();
+
+                if (File.Exists("/var/lib/dbus/machine-id"))
+                    return File.ReadAllText("/var/lib/dbus/machine-id").Trim();
+            }
+            catch
+            {
+                // Ignore and fall back.
+            }
+
+            return Environment.MachineName;
+        }
+
+        private static string GetLinuxSystemDriveSerial()
+        {
+            try
+            {
+                string[] candidates =
+                {
+                    "/sys/block/nvme0n1/device/serial",
+                    "/sys/block/sda/device/serial",
+                    "/sys/block/vda/device/serial",
+                    "/sys/class/dmi/id/product_uuid",
+                };
+
+                foreach (var candidate in candidates)
+                {
+                    if (File.Exists(candidate))
+                    {
+                        var text = File.ReadAllText(candidate).Trim();
+                        if (!string.IsNullOrEmpty(text))
+                            return text;
+                    }
+                }
+            }
+            catch
+            {
+                // Ignore permission errors on DMI nodes.
+            }
+
+            return GetLinuxMachineId();
+        }
+
+        private static string GetMacPlatformSerialNumber()
+        {
+            try
+            {
+                using var process = Process.Start(new ProcessStartInfo
+                {
+                    FileName = "/usr/sbin/ioreg",
+                    Arguments = "-rd1 -c IOPlatformExpertDevice",
+                    RedirectStandardOutput = true,
+                    UseShellExecute = false,
+                    CreateNoWindow = true,
+                });
+
+                if (process != null)
+                {
+                    var output = process.StandardOutput.ReadToEnd();
+                    process.WaitForExit(2000);
+
+                    const string marker = "\"IOPlatformSerialNumber\" = \"";
+                    var idx = output.IndexOf(marker, StringComparison.Ordinal);
+                    if (idx >= 0)
+                    {
+                        var start = idx + marker.Length;
+                        var end = output.IndexOf('"', start);
+                        if (end > start)
+                            return output[start..end];
+                    }
+                }
+            }
+            catch
+            {
+                // Ignore and fall back.
+            }
+
+            return Environment.MachineName;
+        }
+
+        private static string GetMacSystemDriveSerial()
+        {
+            try
+            {
+                using var process = Process.Start(new ProcessStartInfo
+                {
+                    FileName = "/usr/sbin/diskutil",
+                    Arguments = "info /",
+                    RedirectStandardOutput = true,
+                    UseShellExecute = false,
+                    CreateNoWindow = true,
+                });
+
+                if (process != null)
+                {
+                    var output = process.StandardOutput.ReadToEnd();
+                    process.WaitForExit(2000);
+
+                    foreach (var line in output.Split('\n'))
+                    {
+                        if (line.Contains("Volume UUID:", StringComparison.OrdinalIgnoreCase) ||
+                            line.Contains("Disk / Partition UUID:", StringComparison.OrdinalIgnoreCase))
+                        {
+                            var idx = line.IndexOf(':');
+                            if (idx >= 0 && idx + 1 < line.Length)
+                            {
+                                var value = line[(idx + 1)..].Trim();
+                                if (!string.IsNullOrEmpty(value))
+                                    return value;
+                            }
+                        }
+                    }
+                }
+            }
+            catch
+            {
+                // Ignore and fall back.
+            }
+
+            return GetMacPlatformSerialNumber();
+        }
+
+        private static string GetMacCompositeMachineId()
+        {
+            return $"{GetMacPlatformSerialNumber()}:{GetMacSystemDriveSerial()}";
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct STORAGE_PROPERTY_QUERY
+        {
+            public uint PropertyId;
+            public uint QueryType;
+            public uint AdditionalParameters;
+        }
+
+        [LibraryImport("kernel32.dll", SetLastError = true, StringMarshalling = StringMarshalling.Utf16)]
+        private static partial IntPtr CreateFileW(
+            string lpFileName,
+            uint dwDesiredAccess,
+            uint dwShareMode,
+            IntPtr lpSecurityAttributes,
+            uint dwCreationDisposition,
+            uint dwFlagsAndAttributes,
+            IntPtr hTemplateFile);
+
+        [LibraryImport("kernel32.dll", SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static partial bool DeviceIoControl(
+            IntPtr hDevice,
+            uint dwIoControlCode,
+            ref STORAGE_PROPERTY_QUERY lpInBuffer,
+            uint nInBufferSize,
+            [Out] byte[] lpOutBuffer,
+            uint nOutBufferSize,
+            out uint lpBytesReturned,
+            IntPtr lpOverlapped);
+
+        [LibraryImport("kernel32.dll", SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static partial bool CloseHandle(IntPtr hObject);
     }
 
     internal class WINGetAdaptersInfo
@@ -279,7 +488,7 @@ namespace XIVLauncher.Common
 
         public static string GetAdapters()
         {
-            long structSize = Marshal.SizeOf(typeof(IP_ADAPTER_INFO));
+            long structSize = Marshal.SizeOf<IP_ADAPTER_INFO>();
             IntPtr pArray = Marshal.AllocHGlobal((int)new IntPtr(structSize));
             var macAddress = string.Empty;
             int ret = GetAdaptersInfo(pArray, ref structSize);
@@ -287,11 +496,10 @@ namespace XIVLauncher.Common
             {
                 pArray = Marshal.ReAllocHGlobal(pArray, new IntPtr(structSize));
                 ret = GetAdaptersInfo(pArray, ref structSize);
-            } // if
+            }
 
             if (ret == 0)
             {
-                // Call Succeeded
                 var entry = Marshal.PtrToStructure<IP_ADAPTER_INFO>(pArray);
                 var mac = new string[entry.AddressLength];
                 for (int i = 0; i < entry.AddressLength; i++)
@@ -300,13 +508,13 @@ namespace XIVLauncher.Common
                 }
                 macAddress = string.Join("-", mac);
                 Marshal.FreeHGlobal(pArray);
-            } // if
+            }
             else
             {
                 Marshal.FreeHGlobal(pArray);
                 throw new InvalidOperationException("GetAdaptersInfo failed: " + ret);
             }
             return macAddress;
-        } // GetAdapters
+        }
     }
 }

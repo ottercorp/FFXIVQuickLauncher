@@ -1,5 +1,4 @@
 using Serilog;
-using SharpCompress.Common;
 using System;
 using System.Buffers.Text;
 using System.Collections.Concurrent;

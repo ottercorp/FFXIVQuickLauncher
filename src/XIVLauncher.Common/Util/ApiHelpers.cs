@@ -16,6 +16,7 @@ public static class ApiHelpers
         listener.Stop();
         return port;
     }
+
     public static long GetUnixMillis()
     {
         return (long)DateTime.UtcNow.Subtract(new DateTime(1970, 1, 1)).TotalMilliseconds;
@@ -89,20 +90,5 @@ public static class ApiHelpers
 
         if (!res)
             throw new InvalidOperationException($"Could not add header - {key}: {value}");
-    }
-
-    /// <summary>
-    /// Gets an attribute on an enum.
-    /// </summary>
-    /// <typeparam name="TAttribute">The type of attribute to get.</typeparam>
-    /// <param name="value">The enum value that has an attached attribute.</param>
-    /// <returns>The attached attribute, if any.</returns>
-    public static TAttribute? GetAttribute<TAttribute>(this Enum value)
-        where TAttribute : Attribute
-    {
-        var type = value.GetType();
-        var memInfo = type.GetMember(value.ToString());
-        var attributes = memInfo[0].GetCustomAttributes(typeof(TAttribute), false);
-        return (attributes.Length > 0) ? (TAttribute)attributes[0] : null;
     }
 }

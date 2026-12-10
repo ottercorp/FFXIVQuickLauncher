@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
-using System.Management;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
@@ -57,12 +56,16 @@ namespace XIVLauncher
 
         public static string GetAssemblyVersion()
         {
-            var assembly = Assembly.GetEntryAssembly() ?? Assembly.GetExecutingAssembly();
-            if (string.IsNullOrEmpty(assembly.Location))
-                return assembly.GetName().Version?.ToString() ?? string.Empty;
+            var processPath = Environment.ProcessPath;
+            if (!string.IsNullOrEmpty(processPath))
+            {
+                var fvi = FileVersionInfo.GetVersionInfo(processPath);
+                if (!string.IsNullOrEmpty(fvi.FileVersion))
+                    return fvi.FileVersion;
+            }
 
-            var fvi = FileVersionInfo.GetVersionInfo(assembly.Location);
-            return fvi.FileVersion;
+            var assembly = Assembly.GetEntryAssembly() ?? Assembly.GetExecutingAssembly();
+            return assembly.GetName().Version?.ToString() ?? string.Empty;
         }
 
         public static string GetFromResources(string resourceName)

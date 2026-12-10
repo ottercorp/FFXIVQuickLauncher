@@ -1,6 +1,6 @@
 using System;
 using System.Diagnostics;
-using System.Reflection;
+using System.Runtime.CompilerServices;
 using Microsoft.Win32.SafeHandles;
 
 namespace XIVLauncher.Common;
@@ -15,14 +15,11 @@ public class ExistingProcess : Process
         SetHandle(handle);
     }
 
+    [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "SetProcessHandle")]
+    private static extern void SetProcessHandleInternal(Process process, SafeProcessHandle handle);
+
     private void SetHandle(IntPtr handle)
     {
-        var baseType = GetType().BaseType;
-        if (baseType == null)
-            return;
-
-        var setProcessHandleMethod = baseType.GetMethod("SetProcessHandle",
-            BindingFlags.NonPublic | BindingFlags.Instance);
-        setProcessHandleMethod?.Invoke(this, new object[] { new SafeProcessHandle(handle, true) });
+        SetProcessHandleInternal(this, new SafeProcessHandle(handle, true));
     }
 }

@@ -123,7 +123,7 @@ public static class PlatformHelpers
     {
         Log.Information("[DUPDATE] Extracting 7z dalamud fastly.");
 
-        using (var archive = ArchiveFactory.Open(path))
+        using (var archive = ArchiveFactory.OpenArchive(path))
         {
             var reader = archive.ExtractAllEntries();
 

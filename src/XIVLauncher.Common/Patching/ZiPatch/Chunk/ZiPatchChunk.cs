@@ -1,7 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Reflection;
 using System.Threading;
 using XIVLauncher.Common.Patching.Util;
 using XIVLauncher.Common.Patching.ZiPatch.Util;
@@ -11,10 +10,7 @@ namespace XIVLauncher.Common.Patching.ZiPatch.Chunk
     public abstract class ZiPatchChunk
     {
         public static string Type { get; protected set; }
-        // Hack: C# doesn't let you get static fields from instances.
-        public virtual string ChunkType => (string) GetType()
-            .GetField("Type", BindingFlags.Static | BindingFlags.FlattenHierarchy | BindingFlags.Public)
-            ?.GetValue(null);
+        public abstract string ChunkType { get; }
 
         public long Offset { get; protected set; }
         public long Size { get; protected set; }

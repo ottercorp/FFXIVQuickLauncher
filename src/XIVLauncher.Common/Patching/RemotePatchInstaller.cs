@@ -194,7 +194,7 @@ public class RemotePatchInstaller
     {
         Thread.Sleep(500);
 
-        foreach (var repository in Enum.GetValues(typeof(Repository)).Cast<Repository>())
+        foreach (var repository in Enum.GetValues<Repository>())
         {
             // We haven't installed a patch for this repository yet
             if (!repository.GetVerFile(gamePath).Exists)

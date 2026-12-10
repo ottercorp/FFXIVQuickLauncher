@@ -89,8 +89,7 @@ public class IndexedZiPatchInstaller : IDisposable
         {
             public UInt32 PrivilegeCount;
 
-            [MarshalAs(UnmanagedType.ByValArray, SizeConst = 1)]
-            public LUID_AND_ATTRIBUTES[] Privileges;
+            public LUID_AND_ATTRIBUTES Privileges;
         }
 
         #endregion
@@ -136,16 +135,13 @@ public class IndexedZiPatchInstaller : IDisposable
             TOKEN_PRIVILEGES tp = new()
             {
                 PrivilegeCount = 1,
-                Privileges =
-                [
-                    new()
-                    {
-                        Luid = luid,
-                        Attributes = bEnablePrivilege ? SE_PRIVILEGE_ENABLED : 0,
-                    }
-                ],
+                Privileges = new()
+                {
+                    Luid = luid,
+                    Attributes = bEnablePrivilege ? SE_PRIVILEGE_ENABLED : 0,
+                },
             };
-            if (!AdjustTokenPrivileges(hToken, false, ref tp, Marshal.SizeOf(tp), IntPtr.Zero, IntPtr.Zero))
+            if (!AdjustTokenPrivileges(hToken, false, ref tp, Marshal.SizeOf<TOKEN_PRIVILEGES>(), IntPtr.Zero, IntPtr.Zero))
                 throw new Win32Exception(Marshal.GetLastWin32Error(), "AdjustTokenPrivileges failed.");
 
             if (Marshal.GetLastWin32Error() == ERROR_NOT_ALL_ASSIGNED)

@@ -185,10 +185,10 @@ namespace XIVLauncher.Common.Game
             {
                 public UInt32 PrivilegeCount;
                 public UInt32 Control;
-                [MarshalAs(UnmanagedType.ByValArray, SizeConst = 1)]
-                public LUID_AND_ATTRIBUTES[] Privilege;
+                public LUID_AND_ATTRIBUTES Privilege;
             }
 
+            [StructLayout(LayoutKind.Sequential)]
             public struct LUID_AND_ATTRIBUTES
             {
                 public LUID Luid;
@@ -199,8 +199,7 @@ namespace XIVLauncher.Common.Game
             public struct TOKEN_PRIVILEGES
             {
                 public UInt32 PrivilegeCount;
-                [MarshalAs(UnmanagedType.ByValArray, SizeConst = 1)]
-                public LUID_AND_ATTRIBUTES[] Privileges;
+                public LUID_AND_ATTRIBUTES Privileges;
             }
             #endregion
 
@@ -479,11 +478,12 @@ namespace XIVLauncher.Common.Game
             {
                 PrivilegeCount = 1,
                 Control = PInvoke.PRIVILEGE_SET_ALL_NECESSARY,
-                Privilege = new PInvoke.LUID_AND_ATTRIBUTES[1]
+                Privilege = new PInvoke.LUID_AND_ATTRIBUTES
+                {
+                    Luid = luidDebugPrivilege,
+                    Attributes = PInvoke.SE_PRIVILEGE_ENABLED,
+                },
             };
-
-            RequiredPrivileges.Privilege[0].Luid = luidDebugPrivilege;
-            RequiredPrivileges.Privilege[0].Attributes = PInvoke.SE_PRIVILEGE_ENABLED;
 
             if (!PInvoke.PrivilegeCheck(TokenHandle, ref RequiredPrivileges, out bool bResult))
             {
@@ -495,11 +495,12 @@ namespace XIVLauncher.Common.Game
                 var TokenPrivileges = new PInvoke.TOKEN_PRIVILEGES
                 {
                     PrivilegeCount = 1,
-                    Privileges = new PInvoke.LUID_AND_ATTRIBUTES[1]
+                    Privileges = new PInvoke.LUID_AND_ATTRIBUTES
+                    {
+                        Luid = luidDebugPrivilege,
+                        Attributes = PInvoke.SE_PRIVILEGE_REMOVED,
+                    },
                 };
-
-                TokenPrivileges.Privileges[0].Luid = luidDebugPrivilege;
-                TokenPrivileges.Privileges[0].Attributes = PInvoke.SE_PRIVILEGE_REMOVED;
 
                 if (!PInvoke.AdjustTokenPrivileges(TokenHandle, false, ref TokenPrivileges, 0, IntPtr.Zero, 0))
                 {
