@@ -11,16 +11,13 @@
     </PropertyGroup>
     <PropertyGroup>
         <OutputType>Exe</OutputType>
-        <TargetFramework>net10.0-windows</TargetFramework>
-        <UseWPF>true</UseWPF>
+        <TargetFramework>net10.0</TargetFramework>
         <LangVersion>12</LangVersion>
         <Deterministic>true</Deterministic>
+        <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
         <OutputPath>..\bin\</OutputPath>
         <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
     </PropertyGroup>
-    <ItemGroup Label="Assets">
-        <Resource Include="Resources/*.*" />
-    </ItemGroup>
     <PropertyGroup>
         <ApplicationIcon>Resources/icon.ico</ApplicationIcon>
     </PropertyGroup>

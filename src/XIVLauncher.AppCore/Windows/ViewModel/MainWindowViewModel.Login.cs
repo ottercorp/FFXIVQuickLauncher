@@ -14,7 +14,6 @@ using XIVLauncher.Common;
 using XIVLauncher.Common.Game;
 using XIVLauncher.Common.Game.Exceptions;
 using XIVLauncher.Common.Game.WeGame;
-using XIVLauncher.Common.Http;
 using XIVLauncher.Common.Util;
 using XIVLauncher.Game;
 using XIVLauncher.Services;
@@ -271,8 +270,6 @@ namespace XIVLauncher.Windows.ViewModel
             }
         }
 
-        public DcTravelListener dcTravelListener { get; private set; } = null;
-
         private async Task Login(
             LoginType loginType,
             string username,
@@ -328,25 +325,10 @@ namespace XIVLauncher.Windows.ViewModel
 
             if (!doingAutoLogin) _settings.AutologinEnabled = IsAutoLogin;
             _settings.FastLogin = IsFastLogin;
-            _settings.EnableDcTravel = IsDcTravelEnabled;
             _settings.UseWeGameSid = IsUseSid;
 
             // 登录入口统一为 WeGameToken; 是否用 SID 完全取决于"使用SID"复选框(持久化在 _settings.UseWeGameSid)。
-            // 与"启用跨域传送"互斥, 决定复用/保存时优先用 SID(LoginBySid) 还是 token(LoginByWeGameToken)。
             var useSid = IsUseSid;
-
-            if (action == AfterLoginAction.Start && _settings.EnableDcTravel && !_settings.InGameAddonEnabled && !useSid)
-            {
-                var enableDalamudForDcTravel = DialogBuilder
-                    .NewFrom("检测到你启用了跨域传送，但未启用 Dalamud（游戏内插件）。\n跨域传送需要 Dalamud 才能使用，是否现在启用 Dalamud？")
-                    .WithButtons(DialogButtons.YesNo)
-                    .WithIcon(DialogIcon.Question)
-                    .WithCaption("超域传送")
-                    .Show(_dialogService);
-
-                if (enableDalamudForDcTravel == DialogResult.Yes)
-                    _settings.InGameAddonEnabled = true;
-            }
 
             var finalLoginType = loginType;
             var serect = string.Empty;
@@ -525,8 +507,7 @@ namespace XIVLauncher.Windows.ViewModel
                 }
             }
 
-            var dcTraveler = new DcTraveler(string.Empty);
-            var loginResult = await TryLoginToGame(finalLoginType, loginType, username, serect, doingAutoLogin, dcTraveler, action, loginCts).ConfigureAwait(false);
+            var loginResult = await TryLoginToGame(finalLoginType, loginType, username, serect, doingAutoLogin, action, loginCts).ConfigureAwait(false);
 
             if (loginResult == null)
                 return;
@@ -548,54 +529,6 @@ namespace XIVLauncher.Windows.ViewModel
             {
                 if (loginResult.State == Launcher.LoginState.Ok)
                 {
-                    if (_settings.EnableDcTravel && _settings.InGameAddonEnabled && !useSid)
-                    {
-                        if (!_settings.HasAgreeDcTravelUsage.GetValueOrDefault(false))
-                        {
-                            var readDcTravelUsageAsk = DialogBuilder
-                                .NewFrom(
-                                """
-                                请在使用本功能前仔细阅读以下内容：
-                                🔐 功能原理说明
-                                本功能通过模拟正常浏览器登录行为，登录官网超域传送页面，获取临时会话凭证（Cookie），模拟网页请求，从而进行超越传送/返回。
-                                此过程仅在本地完成，不会上传您的凭据至任何第三方服务器（包括本工具开发者的服务器）。技术原理上和本启动器是相同的。         
-                                ⚠️ 注意事项
-                                本工具的操作不会超出官方超域传送网站的范畴，一切操作皆遵循用户行为。
-                                但是由于程序的不稳定性和官方API的变更可能，因此存在传送失败的可能性。
-                                如传送失败，请登录官方超域传送服务网站进行人工操作。一切角色状态和操作结果以官方网站为准。
-                                在刷新切换大区过程中，若开启了本工具的自动登录功能，那么可能会因为自动登录而在叨鱼App中产生新的登录记录，这属于正常现象。
-                                ⚠️ 声明:
-                                本工具不会将Cookie写入本地硬盘或其他永久性存储设备。所有Cookie信息仅临时存储于内存中，并在程序关闭时自动注销Cookie。
-                                使用本工具即表示您同意授权工具访问您的账号。请确保仅在可信任环境下使用，并使用手机叨鱼App开启相关安全设置。
-                                尽管采取加密措施，Cookie 数据在传输过程中仍存在被拦截的理论风险。建议仅在安全网络环境和信任设备下使用本工具。
-                        
-                                点击【确认使用】即表示您已理解本内容以及盛趣《超域传送服务须知》并知晓当传送失败时应该怎么做。
-                                """)
-                            .WithIcon(DialogIcon.Warning)
-                            .WithButtons(DialogButtons.YesNo)
-                            .WithYesButtonText("确认使用")
-                            .WithCaption("超域传送")
-                            .WithYesCountdown(20)
-                            .Show(_dialogService);
-                            _settings.HasAgreeDcTravelUsage = (readDcTravelUsageAsk == DialogResult.Yes);
-                        }
-                        if (_settings.HasAgreeDcTravelUsage.GetValueOrDefault(false))
-                        {
-                            Log.Information("[DcTravel] 正在开启......");
-                            await dcTraveler.GetValidCookie().ConfigureAwait(false);
-                            dcTraveler.KeepCookieAlive();
-#if !DEBUG
-                            var encrypt = false;
-#else
-                            var encrypt = false;
-#endif
-                            loginResult.DcTravelPort = ApiHelpers.GetAvailablePort();
-                            dcTravelListener = new DcTravelListener(dcTraveler, loginResult.DcTravelPort, encrypt);
-                            Log.Information("[DcTravel] use port:{Port}", loginResult.DcTravelPort);
-                            _ = dcTravelListener.StartAsync();
-                        }
-                    }
-
                     var accountToSave = new XivAccount()
                     {
                         AutoLogin = doingAutoLogin,
@@ -614,7 +547,7 @@ namespace XIVLauncher.Windows.ViewModel
                     accountToSave.AreaName = Area.AreaName;
 
                     // AutoLoginSessionKey 仅对 Sdo 帐号有效; WeGame 抓包帐号下次登录用保存的 token 重新刷新 session,
-                    // 使用SID模式则用保存的 TestSID。所以这里只给 Sdo 走 LoginBySessionKey 的快登/DcTravel 续期。
+                    // 使用SID模式则用保存的 TestSID。
                     if (doingAutoLogin && accountToSave.AccountType == XivAccountType.Sdo)
                     {
                         accountToSave.AutoLoginSessionKey = await AccountManager.Encrypt(loginResult.OauthLogin.AutoLoginSessionKey).ConfigureAwait(false);
@@ -622,17 +555,6 @@ namespace XIVLauncher.Windows.ViewModel
                         var savedKeepLoginKey = loginResult.OauthLogin.KeepLoginKey;
                         if (!string.IsNullOrEmpty(savedKeepLoginKey))
                             accountToSave.KeepLoginKey = await AccountManager.Encrypt(savedKeepLoginKey).ConfigureAwait(false);
-                        if (dcTravelListener != null)
-                        {
-                            dcTravelListener.DcTraveler.RefreshGameSessionIdByAutoLoginFunc = async () =>
-                            {
-                                // Prefer keepLoginKey (/authen/v2/fastInLogin) when present; fall back to autoLoginSessionKey.
-                                var newLoginResult = !string.IsNullOrEmpty(savedKeepLoginKey)
-                                    ? await Launcher.SdoAuth.LoginByKeepLoginKey(username, savedKeepLoginKey, dcTravelListener.DcTraveler).ConfigureAwait(false)
-                                    : await Launcher.SdoAuth.LoginBySessionKey(username, loginResult.OauthLogin.AutoLoginSessionKey, dcTravelListener.DcTraveler).ConfigureAwait(false);
-                                return newLoginResult.OauthLogin.SessionId;
-                            };
-                        }
                         if (finalLoginType == LoginType.SdoStatic)
                         {
                             accountToSave.Password = await AccountManager.Encrypt(serect).ConfigureAwait(false);
@@ -655,20 +577,6 @@ namespace XIVLauncher.Windows.ViewModel
                             // 抓包 / 复用 token 登录: serect 即为 token。
                             accountToSave.Password = await AccountManager.Encrypt(serect).ConfigureAwait(false);
                         }
-
-                        // 游戏内 DcTravel 续期只在 token 模式(与"使用SID"互斥)下需要:
-                        // 复用本次的 token 重新走 LoginByWeGameToken 拉一份新的 tgt+session,
-                        // 等价于 Sdo 的 LoginBySessionKey 续期。把 token 复制到独立局部,
-                        // 避免被本方法末尾的 serect=null 清掉。
-                        if (!useSid && finalLoginType != LoginType.WeGameSid && dcTravelListener != null)
-                        {
-                            var savedToken = serect;
-                            dcTravelListener.DcTraveler.RefreshGameSessionIdByAutoLoginFunc = async () =>
-                            {
-                                var newLoginResult = await Launcher.SdoAuth.LoginByWeGameToken(username, savedToken, false, dcTravelListener.DcTraveler).ConfigureAwait(false);
-                                return newLoginResult.OauthLogin.SessionId;
-                            };
-                        }
                     }
                     accountToSave.GenerateId();
                     AccountManager.AddAccount(accountToSave);
@@ -686,15 +594,7 @@ namespace XIVLauncher.Windows.ViewModel
             await AccountManager.CredProvider.ClearCache().ConfigureAwait(false);
             serect = null;
 
-            bool shouldExitLauncher;
-            try
-            {
-                shouldExitLauncher = await TryProcessLoginResult(loginResult, false, action).ConfigureAwait(false);
-            }
-            finally
-            {
-                dcTravelListener?.Stop();
-            }
+            bool shouldExitLauncher = await TryProcessLoginResult(loginResult, false, action).ConfigureAwait(false);
 
             if (shouldExitLauncher && (_settings.ExitLauncherAfterGameExit ?? true))
                 _appLifetime.Exit(0);
@@ -823,7 +723,6 @@ namespace XIVLauncher.Windows.ViewModel
             string username,
             string serect,
             bool autoLogin,
-            DcTraveler dcTraveler,
             AfterLoginAction action,
             CancellationTokenSource loginCts)
         {
@@ -841,7 +740,7 @@ namespace XIVLauncher.Windows.ViewModel
                 {
                     try
                     {
-                        return await Launcher.SdoAuth.LoginByKeepLoginKey(username, keepLoginKey: serect, dcTraveler).ConfigureAwait(false);
+                        return await Launcher.SdoAuth.LoginByKeepLoginKey(username, keepLoginKey: serect, null).ConfigureAwait(false);
                     }
                     catch (Exception e)
                     {
@@ -854,7 +753,7 @@ namespace XIVLauncher.Windows.ViewModel
                 {
                     try
                     {
-                        return await Launcher.SdoAuth.LoginBySessionKey(username, autoLoginSessionKey: serect, dcTraveler).ConfigureAwait(false);
+                        return await Launcher.SdoAuth.LoginBySessionKey(username, autoLoginSessionKey: serect, null).ConfigureAwait(false);
                     }
                     catch (Exception e)
                     {
@@ -866,7 +765,7 @@ namespace XIVLauncher.Windows.ViewModel
                 switch (type)
                 {
                     case LoginType.SdoStatic:
-                        return await Launcher.SdoAuth.LoginBySdoStatic(username, password: serect, dcTraveler, image => SolveCaptchaAsync(image, loginCts.Token)).ConfigureAwait(false);
+                        return await Launcher.SdoAuth.LoginBySdoStatic(username, password: serect, null, image => SolveCaptchaAsync(image, loginCts.Token)).ConfigureAwait(false);
 
                     case LoginType.SdoSlide:
                         return await Launcher.SdoAuth.LoginBySlide(username, autoLogin, loginCts, (code) =>
@@ -874,7 +773,7 @@ namespace XIVLauncher.Windows.ViewModel
                             Log.Information("叨鱼确认码:{Code}", code);
                             LoginMessage = $"确认码: {code}";
                         },
-                        dcTraveler
+                        null
                         ).ConfigureAwait(false);
 
                     case LoginType.SdoQrCode:
@@ -882,11 +781,11 @@ namespace XIVLauncher.Windows.ViewModel
                         {
                             QrCodeBytes = qrBytes;
                         },
-                        dcTraveler
+                        null
                         ).ConfigureAwait(false);
 
                     case LoginType.WeGameToken:
-                        return await Launcher.SdoAuth.LoginByWeGameToken(username, token: serect, autoLogin, dcTraveler).ConfigureAwait(false);
+                        return await Launcher.SdoAuth.LoginByWeGameToken(username, token: serect, autoLogin, null).ConfigureAwait(false);
 
                     case LoginType.WeGameSid:
                         return await Launcher.SdoAuth.LoginBySid(username, sid: serect).ConfigureAwait(false);

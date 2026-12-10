@@ -18,11 +18,15 @@ using System.Threading.Tasks;
 using System.Web;
 using XIVLauncher.Common.Addon;
 using XIVLauncher.Common.Game.Exceptions;
-using XIVLauncher.Common.Http;
 using static System.Net.Mime.MediaTypeNames;
 
 namespace XIVLauncher.Common.Game
 {
+    [AttributeUsage(AttributeTargets.Method)]
+    internal sealed class HttpRpcAttribute : Attribute
+    {
+    }
+
     public class DcTraveleApiException : Exception
     {
         public bool IsNetworkTimeout { get; set; } = false;

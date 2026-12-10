@@ -4,9 +4,9 @@ using System.CommandLine.Parsing;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
-using System.Windows;
 using Serilog;
 using Serilog.Events;
 using XIVLauncher.Common;
@@ -15,7 +15,7 @@ using XIVLauncher.Common.Patching.Rpc.Implementations;
 
 namespace XIVLauncher.PatchInstaller.Commands;
 
-public class RpcCommand
+public partial class RpcCommand
 {
     public static readonly Command Command = new("rpc") { IsHidden = true };
 
@@ -68,8 +68,25 @@ public class RpcCommand
         }
         catch (Exception ex)
         {
-            MessageBox.Show("Patcher init failed.\n\n" + ex, "XIVLauncherCN", MessageBoxButton.OK, MessageBoxImage.Error);
+            ShowErrorDialog("Patcher init failed.\n\n" + ex, "XIVLauncherCN");
             throw;
         }
     }
+
+    private static void ShowErrorDialog(string message, string title)
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            const uint mbOk = 0x00000000u;
+            const uint mbIconError = 0x00000010u;
+            MessageBoxW(IntPtr.Zero, message, title, mbOk | mbIconError);
+        }
+        else
+        {
+            Console.Error.WriteLine($"{title}: {message}");
+        }
+    }
+
+    [LibraryImport("user32.dll", EntryPoint = "MessageBoxW", StringMarshalling = StringMarshalling.Utf16)]
+    private static partial int MessageBoxW(IntPtr hWnd, string lpText, string lpCaption, uint uType);
 }

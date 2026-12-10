@@ -9,11 +9,5 @@ namespace XIVLauncher.Common.PatcherIpc
         InstallOk,
         InstallFailed,
         Finish,
-
-//for ArgReader
-        OpenProcess,
-        ReadArgs,
-        ArgReadFail,
-        ArgReadOk,
     }
 }

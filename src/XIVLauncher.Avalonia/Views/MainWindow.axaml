@@ -356,17 +356,12 @@
                                               IsChecked="{Binding IsFastLogin}"
                                               IsVisible="{Binding IsFastLoginVisible}"
                                               ToolTip.Tip="缓存登录信息,类PC叨鱼快速登录" />
-
-                                    <CheckBox Content="启用跨域传送"
-                                              VerticalAlignment="Center"
-                                              IsChecked="{Binding IsDcTravelEnabled}"
-                                              ToolTip.Tip="启用跨域传送,可以在登录大厅右键角色进行返回和传送。&#x0a;需要同时启用Dalamud,并安装DcTravel插件。" />
                                 </StackPanel>
 
                                 <CheckBox HorizontalAlignment="Stretch"
                                           Margin="0,2,0,4"
                                           Content="使用SID"
-                                          ToolTip.Tip="勾选后抓包换票登录并保存/复用换出的 SID(需勾选保存密码)。&#x0a;SID 有效期短、不支持跨域传送, 与启用跨域传送互斥。"
+                                          ToolTip.Tip="勾选后抓包换票登录并保存/复用换出的 SID(需勾选保存密码)。"
                                           IsChecked="{Binding IsUseSid}"
                                           IsVisible="{Binding IsUseSidVisible}" />
                             </StackPanel>

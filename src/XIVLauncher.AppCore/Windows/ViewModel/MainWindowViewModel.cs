@@ -193,7 +193,6 @@ namespace XIVLauncher.Windows.ViewModel
                 SettingsMigrator.ApplyDefaults(_settings);
 
                 IsFastLogin = _settings.FastLogin;
-                IsDcTravelEnabled = _settings.EnableDcTravel;
                 IsUseSid = _settings.UseWeGameSid ?? false;
 
                 var savedAccount = AccountManager?.CurrentAccount;
@@ -433,7 +432,6 @@ namespace XIVLauncher.Windows.ViewModel
             StopProcessPolling();
             CancelLogin();
             DisposeLoginCts();
-            dcTravelListener?.Stop();
             _appLifetime.Shutdown();
         }
 
@@ -580,40 +578,12 @@ namespace XIVLauncher.Windows.ViewModel
             set => SetProperty(ref _isFastLogin, value);
         }
 
-        private bool _isDcTravelEnabled;
-        public bool IsDcTravelEnabled
-        {
-            get => _isDcTravelEnabled;
-            set
-            {
-                if (SetProperty(ref _isDcTravelEnabled, value))
-                {
-                    // 与"使用SID"互斥: 跨域传送需要用 token 反复刷新 session, 与直接复用 SID 不兼容。
-                    if (value && _isUseSid)
-                    {
-                        _isUseSid = false;
-                        OnPropertyChanged(nameof(IsUseSid));
-                    }
-                }
-            }
-        }
-
-        // "使用SID"登录: 抓 token 换票后保存/复用换出的 SID (LoginBySid), 与"启用跨域传送"互斥, 两者可都不选。
+        // "使用SID"登录: 抓 token 换票后保存/复用换出的 SID (LoginBySid)。
         private bool _isUseSid;
         public bool IsUseSid
         {
             get => _isUseSid;
-            set
-            {
-                if (SetProperty(ref _isUseSid, value))
-                {
-                    if (value && _isDcTravelEnabled)
-                    {
-                        _isDcTravelEnabled = false;
-                        OnPropertyChanged(nameof(IsDcTravelEnabled));
-                    }
-                }
-            }
+            set => SetProperty(ref _isUseSid, value);
         }
 
         private bool _isOtp;

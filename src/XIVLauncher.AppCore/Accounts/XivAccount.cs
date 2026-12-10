@@ -1,17 +1,6 @@
-using AdysTech.CredentialManager;
-using Newtonsoft.Json;
-using Serilog;
 using System;
-using System.ComponentModel;
-using System.Net;
-using System.Threading.Tasks;
-using Newtonsoft.Json.Linq;
-using SQLite;
-using System.Security.Cryptography;
-using System.IO;
-using System.Linq;
 using System.Diagnostics;
-using System.Security.Principal;
+using SQLite;
 namespace XIVLauncher.Accounts
 {
     public enum XivAccountType
@@ -132,24 +121,6 @@ namespace XIVLauncher.Accounts
         public string FindCharacterThumb()
         {
             return null;
-        }
-
-        private const string URL = "https://xivapi.com/";
-
-        public static async Task<JObject> GetCharacterSearch(string name, string world)
-        {
-            return await Get("character/search" + $"?name={name}&server={world}");
-        }
-
-        public static async Task<dynamic> Get(string endpoint)
-        {
-            using var client = new WebClient();
-
-            var result = await client.DownloadStringTaskAsync(URL + endpoint);
-
-            var parsedObject = JObject.Parse(result);
-
-            return parsedObject;
         }
     }
 }

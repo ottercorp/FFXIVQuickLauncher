@@ -1,12 +1,10 @@
 ﻿#nullable enable
 
 using System;
+using System.Buffers.Binary;
 using System.Collections.ObjectModel;
-using System.Drawing;
-using System.Drawing.Imaging;
 using System.IO;
 using System.Linq;
-using System.Reflection;
 using System.Threading.Tasks;
 using CheapLoc;
 using CommunityToolkit.Mvvm.Input;
@@ -158,7 +156,7 @@ namespace XIVLauncher.Windows.ViewModel
 
             try
             {
-                var thumbnailPath = Assembly.GetEntryAssembly()?.Location;
+                var thumbnailPath = Environment.ProcessPath;
 
                 if (!string.IsNullOrEmpty(entry.Account.ThumbnailUrl) && entry.ProfileImageBytes is { Length: > 0 } profileBytes)
                 {
@@ -166,8 +164,9 @@ namespace XIVLauncher.Windows.ViewModel
                     Directory.CreateDirectory(thumbnailDirectory);
 
                     var safeId = SanitizeFileName(entry.Account.Id);
-                    thumbnailPath = Path.Combine(thumbnailDirectory, $"{safeId}.ico");
-                    ProfileIconHelper.SavePngBytesAsIcon(profileBytes, thumbnailPath);
+                    var customIconPath = Path.Combine(thumbnailDirectory, $"{safeId}.ico");
+                    if (ProfileIconHelper.SavePngBytesAsIcon(profileBytes, customIconPath))
+                        thumbnailPath = customIconPath;
                 }
 
                 var parentDir = new DirectoryInfo(Environment.CurrentDirectory).Parent;
@@ -226,54 +225,43 @@ namespace XIVLauncher.Windows.ViewModel
 
     internal static class ProfileIconHelper
     {
-        // https://stackoverflow.com/questions/11434673/bitmap-save-to-save-an-icon-actually-saves-a-png
-        public static void SavePngBytesAsIcon(byte[] imageBytes, string filePath)
+        private static ReadOnlySpan<byte> PngSignature => new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A };
+
+        public static bool SavePngBytesAsIcon(byte[] imageBytes, string filePath)
         {
-            using var ms = new MemoryStream(imageBytes);
-            using var sourceBitmap = new Bitmap(ms);
-            using var fs = new FileStream(filePath, FileMode.Create);
+            // PNG header: 8-byte signature + IHDR chunk (4 len + 4 "IHDR" + 4 width + 4 height)
+            if (imageBytes.Length < 24 || !imageBytes.AsSpan(0, 8).SequenceEqual(PngSignature))
+                return false;
 
-            // ICO header
+            var width = BinaryPrimitives.ReadInt32BigEndian(imageBytes.AsSpan(16, 4));
+            var height = BinaryPrimitives.ReadInt32BigEndian(imageBytes.AsSpan(20, 4));
+            if (width <= 0 || height <= 0)
+                return false;
+
+            using var fs = new FileStream(filePath, FileMode.Create, FileAccess.Write);
+
+            // ICO header (6 bytes)
             fs.WriteByte(0); fs.WriteByte(0);
             fs.WriteByte(1); fs.WriteByte(0);
             fs.WriteByte(1); fs.WriteByte(0);
 
-            // Image size
-            fs.WriteByte((byte)sourceBitmap.Width);
-            fs.WriteByte((byte)sourceBitmap.Height);
-            // Palette
-            fs.WriteByte(0);
-            // Reserved
-            fs.WriteByte(0);
-            // Number of color planes
-            fs.WriteByte(0); fs.WriteByte(0);
-            // Bits per pixel
-            fs.WriteByte(32); fs.WriteByte(0);
+            // Directory entry (16 bytes): width/height 0 means 256 in ICO format
+            fs.WriteByte(width >= 256 ? (byte)0 : (byte)width);
+            fs.WriteByte(height >= 256 ? (byte)0 : (byte)height);
+            fs.WriteByte(0); // Palette
+            fs.WriteByte(0); // Reserved
+            fs.WriteByte(0); fs.WriteByte(0); // Color planes
+            fs.WriteByte(32); fs.WriteByte(0); // Bits per pixel
 
-            // Data size, will be written after the data
-            fs.WriteByte(0);
-            fs.WriteByte(0);
-            fs.WriteByte(0);
-            fs.WriteByte(0);
+            Span<byte> dword = stackalloc byte[4];
+            BinaryPrimitives.WriteInt32LittleEndian(dword, imageBytes.Length);
+            fs.Write(dword);
 
-            // Offset to image data, fixed at 22
-            fs.WriteByte(22);
-            fs.WriteByte(0);
-            fs.WriteByte(0);
-            fs.WriteByte(0);
+            BinaryPrimitives.WriteInt32LittleEndian(dword, 22);
+            fs.Write(dword);
 
-            // Writing actual data
-            sourceBitmap.Save(fs, ImageFormat.Png);
-
-            // Getting data length (file length minus header)
-            var len = fs.Length - 22;
-
-            // Write it in the correct place
-            fs.Seek(14, SeekOrigin.Begin);
-            fs.WriteByte((byte)len);
-            fs.WriteByte((byte)(len >> 8));
-            fs.WriteByte((byte)(len >> 16));
-            fs.WriteByte((byte)(len >> 24));
+            fs.Write(imageBytes, 0, imageBytes.Length);
+            return true;
         }
     }
 }
