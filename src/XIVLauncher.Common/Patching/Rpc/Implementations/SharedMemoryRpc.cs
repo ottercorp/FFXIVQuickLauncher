@@ -2,18 +2,17 @@ using System;
 using System.Text;
 using Newtonsoft.Json;
 using Serilog;
-using SharedMemory;
 using XIVLauncher.Common.PatcherIpc;
 
 namespace XIVLauncher.Common.Patching.Rpc.Implementations;
 
 public class SharedMemoryRpc : IRpc, IDisposable
 {
-    private readonly RpcBuffer rpcBuffer;
+    private readonly PipeRpcBuffer rpcBuffer;
 
-    public SharedMemoryRpc(string channelName)
+    public SharedMemoryRpc(string channelName, bool isServer = true)
     {
-        this.rpcBuffer = new RpcBuffer(channelName, RemoteCallHandler);
+        this.rpcBuffer = new PipeRpcBuffer(channelName, isServer, RemoteCallHandler);
     }
 
     private void RemoteCallHandler(ulong msgId, byte[] payload)

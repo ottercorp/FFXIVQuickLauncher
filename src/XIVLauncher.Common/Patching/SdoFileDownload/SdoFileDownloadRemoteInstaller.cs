@@ -1,4 +1,3 @@
-using SharedMemory;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -8,6 +7,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using XIVLauncher.Common.Game;
+using XIVLauncher.Common.Patching.Rpc;
 
 #nullable enable
 
@@ -16,7 +16,7 @@ namespace XIVLauncher.Common.Patching.SdoFileDownload;
 public class SdoFileDownloadRemoteInstaller : ISdoFileDownloadInstaller
 {
     private readonly Process? workerProcess;
-    private readonly RpcBuffer subprocessBuffer;
+    private readonly PipeRpcBuffer subprocessBuffer;
     private int cancellationTokenCounter = 1;
     private long lastProgressUpdateCounter = 0;
     private bool isDisposed = false;
@@ -27,7 +27,7 @@ public class SdoFileDownloadRemoteInstaller : ISdoFileDownloadInstaller
     public SdoFileDownloadRemoteInstaller(string? workerExecutablePath, bool asAdmin)
     {
         var rpcChannelName = "RemoteSdoFileDownloadInstaller" + Guid.NewGuid();
-        this.subprocessBuffer = new(rpcChannelName, RpcResponseHandler);
+        this.subprocessBuffer = new(rpcChannelName, isServer: true, RpcResponseHandler);
 
         if (workerExecutablePath != null)
         {
@@ -289,7 +289,7 @@ public class SdoFileDownloadRemoteInstaller : ISdoFileDownloadInstaller
     {
         private readonly object progressUpdateSync = new();
         private readonly Process parentProcess;
-        private readonly RpcBuffer subprocessBuffer;
+        private readonly PipeRpcBuffer subprocessBuffer;
         private readonly Dictionary<int, CancellationTokenSource> cancellationTokenSources = new();
         private SdoFileDownloadLocalInstaller? instance = null;
         private long progressUpdateCounter = 0;
@@ -297,7 +297,7 @@ public class SdoFileDownloadRemoteInstaller : ISdoFileDownloadInstaller
         public WorkerSubprocessBody(int monitorProcessId, string channelName)
         {
             this.parentProcess = Process.GetProcessById(monitorProcessId);
-            this.subprocessBuffer = new(channelName, async (_, data) =>
+            this.subprocessBuffer = new(channelName, isServer: false, async (_, data) =>
             {
                 using var reader = new BinaryReader(new MemoryStream(data));
                 var cancelSourceId = reader.ReadInt32();

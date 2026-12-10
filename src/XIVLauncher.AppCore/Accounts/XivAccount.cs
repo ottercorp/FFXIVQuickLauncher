@@ -1,6 +1,5 @@
 using System;
 using System.Diagnostics;
-using SQLite;
 namespace XIVLauncher.Accounts
 {
     public enum XivAccountType
@@ -28,9 +27,6 @@ namespace XIVLauncher.Accounts
          *                       走 SID 还是 token 由全局设置 App.Settings.UseWeGameSid 决定, 与账号无关。
          */
 
-        [Unique]
-        [AutoIncrement]
-        [PrimaryKey]
         public int index { get; set; }
 
         public string Id { get; set; }
@@ -55,7 +51,6 @@ namespace XIVLauncher.Accounts
 
         public string SndaId { get; set; }
         // for Account Manager
-        [Ignore]
         public string DisplayName
         {
             get
@@ -68,7 +63,6 @@ namespace XIVLauncher.Accounts
         }
 
         // for Input Box
-        [Ignore]
         public string UserName
         {
             get
@@ -94,18 +88,13 @@ namespace XIVLauncher.Accounts
         public string TestSID { get; set; }
         public string NSessionId { get; set; }
 
-        [Ignore]
         public bool IsWeGame => (this.AccountType != XivAccountType.Sdo);
 
         // 该 WeGame 账号是否存有可复用的 SID(供 LoginBySid)。仅作信息用途:
         // 实际走 SID 还是 token 由全局设置 App.Settings.UseWeGameSid 决定。
-        [Ignore]
         public bool IsSidLogin => this.AccountType == XivAccountType.WeGame && !string.IsNullOrEmpty(this.TestSID);
-        [Ignore]
         public string ThumbnailUrl { get; set; }
-        [Ignore]
         public string ChosenCharacterName { get; set; }
-        [Ignore]
         public string ChosenCharacterWorld { get; set; }
 
         public override int GetHashCode()

@@ -1,12 +1,13 @@
 #nullable enable
 using System;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.IO;
 using System.Linq;
+using Microsoft.Data.Sqlite;
 using Serilog;
 using XIVLauncher.Common;
 using XIVLauncher.Settings;
-using SQLite;
 using XIVLauncher.Accounts.Cred;
 using XIVLauncher.Accounts.Cred.CredProviders;
 using System.Threading.Tasks;
@@ -17,7 +18,7 @@ namespace XIVLauncher.Accounts
     {
         private readonly object syncRoot = new();
 
-        private SQLiteConnection? db;
+        private SqliteConnection? db;
 
         public ObservableCollection<XivAccount> Accounts;
 
@@ -95,7 +96,9 @@ namespace XIVLauncher.Accounts
                 // 用 index (真正的主键) 就地更新, 避免 Id 变化导致 Save() 误插入重复行。
                 lock (this.syncRoot)
                 {
-                    this.db.Update(account);
+                    using var tx = this.db!.BeginTransaction();
+                    UpdateAccount(account, tx);
+                    tx.Commit();
                 }
 
                 migrated = true;
@@ -312,15 +315,21 @@ namespace XIVLauncher.Accounts
 
             lock (this.syncRoot)
             {
-
-                this.db.RunInTransaction(() =>
+                using var tx = this.db!.BeginTransaction();
+                using var cmd = this.db.CreateCommand();
+                cmd.Transaction = tx;
+                if (account.index > 0)
                 {
-                    var record = this.db.Table<XivAccount>().FirstOrDefault(a => a.Id == account.Id);
-                    if (record != null)
-                    {
-                        this.db.Delete(account);
-                    }
-                });
+                    cmd.CommandText = @"DELETE FROM ""XivAccount"" WHERE ""Id"" = $id OR ""index"" = $index;";
+                    cmd.Parameters.AddWithValue("$index", account.index);
+                }
+                else
+                {
+                    cmd.CommandText = @"DELETE FROM ""XivAccount"" WHERE ""Id"" = $id;";
+                }
+                cmd.Parameters.AddWithValue("$id", (object?)account.Id ?? DBNull.Value);
+                cmd.ExecuteNonQuery();
+                tx.Commit();
             }
         }
 
@@ -332,20 +341,30 @@ namespace XIVLauncher.Accounts
         {
             lock (this.syncRoot)
             {
+                using var tx = this.db!.BeginTransaction();
 
-                this.db.RunInTransaction(() =>
+                int? existingIndex = null;
+                using (var findCmd = this.db.CreateCommand())
                 {
-                    var record = this.db.Table<XivAccount>().FirstOrDefault(a => a.Id == account.Id);
-                    if (record == null)
-                    {
-                        this.db.Insert(account);
-                    }
-                    else
-                    {
-                        record = account;
-                        this.db.Update(record);
-                    }
-                });
+                    findCmd.Transaction = tx;
+                    findCmd.CommandText = @"SELECT ""index"" FROM ""XivAccount"" WHERE ""Id"" = $id LIMIT 1;";
+                    findCmd.Parameters.AddWithValue("$id", (object?)account.Id ?? DBNull.Value);
+                    var result = findCmd.ExecuteScalar();
+                    if (result != null && result != DBNull.Value)
+                        existingIndex = Convert.ToInt32(result);
+                }
+
+                if (existingIndex == null)
+                {
+                    InsertAccount(account, tx);
+                }
+                else
+                {
+                    account.index = existingIndex.Value;
+                    UpdateAccount(account, tx);
+                }
+
+                tx.Commit();
             }
         }
 
@@ -359,9 +378,177 @@ namespace XIVLauncher.Accounts
 
         public void SetupDb()
         {
-            this.db = new SQLiteConnection(DatabasePath,
-                   SQLiteOpenFlags.ReadWrite | SQLiteOpenFlags.Create | SQLiteOpenFlags.FullMutex);
-            this.db.CreateTable<XivAccount>();
+            this.db?.Dispose();
+            this.db = new SqliteConnection($"Data Source={DatabasePath};Mode=ReadWriteCreate;Pooling=False");
+            this.db.Open();
+
+            using (var cmd = this.db.CreateCommand())
+            {
+                cmd.CommandText =
+                    """
+                    CREATE TABLE IF NOT EXISTS "XivAccount" (
+                        "index" INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        "Id" TEXT,
+                        "SndaId" TEXT,
+                        "UserDefinedName" TEXT,
+                        "AccountType" INTEGER NOT NULL DEFAULT 0,
+                        "LoginAccount" TEXT,
+                        "AreaName" TEXT,
+                        "AutoLogin" INTEGER NOT NULL DEFAULT 0,
+                        "AutoLoginSessionKey" TEXT,
+                        "KeepLoginKey" TEXT,
+                        "Password" TEXT,
+                        "TestSID" TEXT,
+                        "NSessionId" TEXT
+                    );
+                    """;
+                cmd.ExecuteNonQuery();
+            }
+
+            EnsureAccountColumns();
+        }
+
+        private void EnsureAccountColumns()
+        {
+            var existingColumns = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            using (var cmd = this.db!.CreateCommand())
+            {
+                cmd.CommandText = @"PRAGMA table_info(""XivAccount"");";
+                using var reader = cmd.ExecuteReader();
+                while (reader.Read())
+                {
+                    if (!reader.IsDBNull(1))
+                        existingColumns.Add(reader.GetString(1));
+                }
+            }
+
+            var requiredColumns = new (string Name, string Definition)[]
+            {
+                ("Id", "TEXT"),
+                ("SndaId", "TEXT"),
+                ("UserDefinedName", "TEXT"),
+                ("AccountType", "INTEGER NOT NULL DEFAULT 0"),
+                ("LoginAccount", "TEXT"),
+                ("AreaName", "TEXT"),
+                ("AutoLogin", "INTEGER NOT NULL DEFAULT 0"),
+                ("AutoLoginSessionKey", "TEXT"),
+                ("KeepLoginKey", "TEXT"),
+                ("Password", "TEXT"),
+                ("TestSID", "TEXT"),
+                ("NSessionId", "TEXT"),
+            };
+
+            foreach (var (name, def) in requiredColumns)
+            {
+                if (existingColumns.Contains(name))
+                    continue;
+
+                using var alterCmd = this.db.CreateCommand();
+                alterCmd.CommandText = $"ALTER TABLE \"XivAccount\" ADD COLUMN \"{name}\" {def};";
+                alterCmd.ExecuteNonQuery();
+            }
+        }
+
+        private List<XivAccount> LoadAllAccounts()
+        {
+            var list = new List<XivAccount>();
+            using var cmd = this.db!.CreateCommand();
+            cmd.CommandText =
+                """
+                SELECT "index", "Id", "SndaId", "UserDefinedName", "AccountType", "LoginAccount",
+                       "AreaName", "AutoLogin", "AutoLoginSessionKey", "KeepLoginKey",
+                       "Password", "TestSID", "NSessionId"
+                FROM "XivAccount";
+                """;
+
+            using var reader = cmd.ExecuteReader();
+            while (reader.Read())
+            {
+                var account = new XivAccount
+                {
+                    index = reader.GetInt32(0),
+                    Id = reader.IsDBNull(1) ? null : reader.GetString(1),
+                    SndaId = reader.IsDBNull(2) ? null : reader.GetString(2),
+                    UserDefinedName = reader.IsDBNull(3) ? null : reader.GetString(3),
+                    AccountType = (XivAccountType)reader.GetInt32(4),
+                    LoginAccount = reader.IsDBNull(5) ? null : reader.GetString(5),
+                    AreaName = reader.IsDBNull(6) ? null : reader.GetString(6),
+                    AutoLogin = !reader.IsDBNull(7) && reader.GetInt32(7) != 0,
+                    AutoLoginSessionKey = reader.IsDBNull(8) ? null : reader.GetString(8),
+                    KeepLoginKey = reader.IsDBNull(9) ? null : reader.GetString(9),
+                    Password = reader.IsDBNull(10) ? null : reader.GetString(10),
+                    TestSID = reader.IsDBNull(11) ? null : reader.GetString(11),
+                    NSessionId = reader.IsDBNull(12) ? null : reader.GetString(12),
+                };
+                list.Add(account);
+            }
+
+            return list;
+        }
+
+        private void InsertAccount(XivAccount account, SqliteTransaction tx)
+        {
+            using var cmd = this.db!.CreateCommand();
+            cmd.Transaction = tx;
+            cmd.CommandText =
+                """
+                INSERT INTO "XivAccount" (
+                    "Id", "SndaId", "UserDefinedName", "AccountType", "LoginAccount",
+                    "AreaName", "AutoLogin", "AutoLoginSessionKey", "KeepLoginKey",
+                    "Password", "TestSID", "NSessionId"
+                ) VALUES (
+                    $id, $sndaId, $userDefinedName, $accountType, $loginAccount,
+                    $areaName, $autoLogin, $autoLoginSessionKey, $keepLoginKey,
+                    $password, $testSid, $nSessionId
+                );
+                SELECT last_insert_rowid();
+                """;
+            BindAccountParameters(cmd, account);
+            var insertedId = cmd.ExecuteScalar();
+            if (insertedId != null && insertedId != DBNull.Value)
+                account.index = Convert.ToInt32(insertedId);
+        }
+
+        private void UpdateAccount(XivAccount account, SqliteTransaction tx)
+        {
+            using var cmd = this.db!.CreateCommand();
+            cmd.Transaction = tx;
+            cmd.CommandText =
+                """
+                UPDATE "XivAccount" SET
+                    "Id" = $id,
+                    "SndaId" = $sndaId,
+                    "UserDefinedName" = $userDefinedName,
+                    "AccountType" = $accountType,
+                    "LoginAccount" = $loginAccount,
+                    "AreaName" = $areaName,
+                    "AutoLogin" = $autoLogin,
+                    "AutoLoginSessionKey" = $autoLoginSessionKey,
+                    "KeepLoginKey" = $keepLoginKey,
+                    "Password" = $password,
+                    "TestSID" = $testSid,
+                    "NSessionId" = $nSessionId
+                WHERE "index" = $index;
+                """;
+            BindAccountParameters(cmd, account);
+            cmd.Parameters.AddWithValue("$index", account.index);
+            cmd.ExecuteNonQuery();
+        }
+
+        private static void BindAccountParameters(SqliteCommand cmd, XivAccount account)
+        {
+            cmd.Parameters.AddWithValue("$id", (object?)account.Id ?? DBNull.Value);
+            cmd.Parameters.AddWithValue("$sndaId", (object?)account.SndaId ?? DBNull.Value);
+            cmd.Parameters.AddWithValue("$userDefinedName", (object?)account.UserDefinedName ?? DBNull.Value);
+            cmd.Parameters.AddWithValue("$accountType", (int)account.AccountType);
+            cmd.Parameters.AddWithValue("$loginAccount", (object?)account.LoginAccount ?? DBNull.Value);
+            cmd.Parameters.AddWithValue("$areaName", (object?)account.AreaName ?? DBNull.Value);
+            cmd.Parameters.AddWithValue("$autoLogin", account.AutoLogin ? 1 : 0);
+            cmd.Parameters.AddWithValue("$autoLoginSessionKey", (object?)account.AutoLoginSessionKey ?? DBNull.Value);
+            cmd.Parameters.AddWithValue("$keepLoginKey", (object?)account.KeepLoginKey ?? DBNull.Value);
+            cmd.Parameters.AddWithValue("$password", (object?)account.Password ?? DBNull.Value);
+            cmd.Parameters.AddWithValue("$testSid", (object?)account.TestSID ?? DBNull.Value);
+            cmd.Parameters.AddWithValue("$nSessionId", (object?)account.NSessionId ?? DBNull.Value);
         }
 
         public void Load()
@@ -374,15 +561,17 @@ namespace XIVLauncher.Accounts
             {
                 Log.Error(ex, "Failed to load VFS database, starting fresh");
 
+                this.db?.Dispose();
+                this.db = null;
+
                 if (File.Exists(DatabasePath))
                     File.Delete(DatabasePath);
 
                 this.SetupDb();
-
             }
 
             // If the file is corrupted, this will be null anyway
-            Accounts ??= new ObservableCollection<XivAccount>(this.db.Table<XivAccount>());
+            Accounts ??= new ObservableCollection<XivAccount>(LoadAllAccounts());
 
             var invalidAccounts = Accounts
                 .Where(account => string.IsNullOrEmpty(account.UserName) || string.IsNullOrEmpty(account.Id))

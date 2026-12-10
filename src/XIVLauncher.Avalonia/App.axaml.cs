@@ -13,7 +13,6 @@ using Avalonia.Markup.Xaml;
 using Avalonia.Media;
 using Avalonia.Styling;
 using CheapLoc;
-using Config.Net;
 using Material.Colors;
 using Material.Styles.Themes;
 using Newtonsoft.Json;
@@ -32,7 +31,6 @@ using XIVLauncher.Common.Windows;
 using XIVLauncher.PlatformAbstractions;
 using XIVLauncher.Services;
 using XIVLauncher.Settings;
-using XIVLauncher.Settings.Parsers;
 using XIVLauncher.Support;
 using XIVLauncher.Xaml;
 
@@ -489,13 +487,7 @@ namespace XIVLauncher.Avalonia
 
         private void SetupSettings()
         {
-            Settings = new ConfigurationBuilder<ILauncherSettingsV3>()
-                .UseCommandLineArgs()
-                .UseJsonFile(GetConfigPath("launcher"))
-                .UseTypeParser(new DirectoryInfoParser())
-                .UseTypeParser(new AddonListParser())
-                .UseTypeParser(new CommonJsonParser<PreserveWindowPosition.WindowPlacement>())
-                .Build();
+            Settings = new JsonLauncherSettingsV3(GetConfigPath("launcher"));
 
             if (Settings.EnableVerboseLog.GetValueOrDefault(false))
             {

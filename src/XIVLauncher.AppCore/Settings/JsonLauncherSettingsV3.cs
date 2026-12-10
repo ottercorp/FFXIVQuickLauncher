@@ -1,0 +1,751 @@
+#nullable enable
+
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
+using Serilog;
+using XIVLauncher.Accounts.Cred;
+using XIVLauncher.Common;
+using XIVLauncher.Common.Addon;
+using XIVLauncher.Common.Dalamud;
+using XIVLauncher.Common.Game;
+using XIVLauncher.Common.Game.Patch.Acquisition;
+using XIVLauncher.Xaml;
+
+namespace XIVLauncher.Settings
+{
+    [JsonSourceGenerationOptions(IncludeFields = true)]
+    [JsonSerializable(typeof(List<AddonEntry>))]
+    [JsonSerializable(typeof(PreserveWindowPosition.WindowPlacement))]
+    internal sealed partial class SettingsJsonContext : JsonSerializerContext
+    {
+    }
+
+    /// <summary>
+    /// NativeAOT-compatible implementation of <see cref="ILauncherSettingsV3"/> backed by a flat JSON file
+    /// compatible with legacy Config.Net.Json (<c>launcherConfigV3.json</c>).
+    /// </summary>
+    public sealed class JsonLauncherSettingsV3 : ILauncherSettingsV3
+    {
+        private readonly string _configPath;
+        private readonly object _syncRoot = new();
+        private readonly JsonObject _root;
+
+        public JsonLauncherSettingsV3(string configPath)
+        {
+            _configPath = configPath ?? throw new ArgumentNullException(nameof(configPath));
+
+            var dir = Path.GetDirectoryName(_configPath);
+            if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir))
+                Directory.CreateDirectory(dir);
+
+            if (File.Exists(_configPath))
+            {
+                var content = File.ReadAllText(_configPath);
+                if (!string.IsNullOrWhiteSpace(content))
+                {
+                    var parsed = JsonNode.Parse(content);
+                    _root = parsed as JsonObject ?? throw new InvalidDataException("Settings root must be a JSON object.");
+                    return;
+                }
+            }
+
+            _root = new JsonObject();
+        }
+
+        public DirectoryInfo GamePath
+        {
+            get => GetDirectoryInfo(nameof(GamePath))!;
+            set => SetDirectoryInfo(nameof(GamePath), value);
+        }
+
+        public bool AutologinEnabled
+        {
+            get => GetBool(nameof(AutologinEnabled)) ?? false;
+            set => SetBool(nameof(AutologinEnabled), value);
+        }
+
+        public List<AddonEntry> AddonList
+        {
+            get => GetAddonList(nameof(AddonList))!;
+            set => SetAddonList(nameof(AddonList), value);
+        }
+
+        public bool UniqueIdCacheEnabled
+        {
+            get => GetBool(nameof(UniqueIdCacheEnabled)) ?? false;
+            set => SetBool(nameof(UniqueIdCacheEnabled), value);
+        }
+
+        public string AdditionalLaunchArgs
+        {
+            get => GetString(nameof(AdditionalLaunchArgs))!;
+            set => SetString(nameof(AdditionalLaunchArgs), value);
+        }
+
+        public bool InGameAddonEnabled
+        {
+            get => GetBool(nameof(InGameAddonEnabled)) ?? false;
+            set => SetBool(nameof(InGameAddonEnabled), value);
+        }
+
+        public DalamudLoadMethod? InGameAddonLoadMethod
+        {
+            get => GetEnum(nameof(InGameAddonLoadMethod), ParseDalamudLoadMethod);
+            set => SetEnum(nameof(InGameAddonLoadMethod), value, FormatDalamudLoadMethod);
+        }
+
+        public bool OtpServerEnabled
+        {
+            get => GetBool(nameof(OtpServerEnabled)) ?? false;
+            set => SetBool(nameof(OtpServerEnabled), value);
+        }
+
+        public ClientLanguage? Language
+        {
+            get => GetEnum(nameof(Language), ParseClientLanguage);
+            set => SetEnum(nameof(Language), value, FormatClientLanguage);
+        }
+
+        public LauncherLanguage? LauncherLanguage
+        {
+            get => GetEnum(nameof(LauncherLanguage), ParseLauncherLanguage);
+            set => SetEnum(nameof(LauncherLanguage), value, FormatLauncherLanguage);
+        }
+
+        public string CurrentAccountId
+        {
+            get => GetString(nameof(CurrentAccountId))!;
+            set => SetString(nameof(CurrentAccountId), value);
+        }
+
+        public bool? EncryptArguments
+        {
+            get => GetBool(nameof(EncryptArguments));
+            set => SetBool(nameof(EncryptArguments), value);
+        }
+
+        public bool? EncryptArgumentsV2
+        {
+            get => GetBool(nameof(EncryptArgumentsV2));
+            set => SetBool(nameof(EncryptArgumentsV2), value);
+        }
+
+        public DirectoryInfo PatchPath
+        {
+            get => GetDirectoryInfo(nameof(PatchPath))!;
+            set => SetDirectoryInfo(nameof(PatchPath), value);
+        }
+
+        public bool? AskBeforePatchInstall
+        {
+            get => GetBool(nameof(AskBeforePatchInstall));
+            set => SetBool(nameof(AskBeforePatchInstall), value);
+        }
+
+        public long SpeedLimitBytes
+        {
+            get => GetInt64(nameof(SpeedLimitBytes)) ?? 0L;
+            set => SetInt64(nameof(SpeedLimitBytes), value);
+        }
+
+        public decimal DalamudInjectionDelayMs
+        {
+            get => GetDecimal(nameof(DalamudInjectionDelayMs)) ?? 0m;
+            set => SetDecimal(nameof(DalamudInjectionDelayMs), value);
+        }
+
+        public bool? KeepPatches
+        {
+            get => GetBool(nameof(KeepPatches));
+            set => SetBool(nameof(KeepPatches), value);
+        }
+
+        public bool? HasComplainedAboutAdmin
+        {
+            get => GetBool(nameof(HasComplainedAboutAdmin));
+            set => SetBool(nameof(HasComplainedAboutAdmin), value);
+        }
+
+        public bool? HasComplainedAboutGShadeDxgi
+        {
+            get => GetBool(nameof(HasComplainedAboutGShadeDxgi));
+            set => SetBool(nameof(HasComplainedAboutGShadeDxgi), value);
+        }
+
+        public bool? HasComplainedAboutNoOtp
+        {
+            get => GetBool(nameof(HasComplainedAboutNoOtp));
+            set => SetBool(nameof(HasComplainedAboutNoOtp), value);
+        }
+
+        public string LastVersion
+        {
+            get => GetString(nameof(LastVersion))!;
+            set => SetString(nameof(LastVersion), value);
+        }
+
+        public AcquisitionMethod? PatchAcquisitionMethod
+        {
+            get => GetEnum(nameof(PatchAcquisitionMethod), ParseAcquisitionMethod);
+            set => SetEnum(nameof(PatchAcquisitionMethod), value, FormatAcquisitionMethod);
+        }
+
+        public bool? HasShownAutoLaunchDisclaimer
+        {
+            get => GetBool(nameof(HasShownAutoLaunchDisclaimer));
+            set => SetBool(nameof(HasShownAutoLaunchDisclaimer), value);
+        }
+
+        public string AcceptLanguage
+        {
+            get => GetString(nameof(AcceptLanguage))!;
+            set => SetString(nameof(AcceptLanguage), value);
+        }
+
+        public DpiAwareness? DpiAwareness
+        {
+            get => GetEnum(nameof(DpiAwareness), ParseDpiAwareness);
+            set => SetEnum(nameof(DpiAwareness), value, FormatDpiAwareness);
+        }
+
+        public int? VersionUpgradeLevel
+        {
+            get => GetInt32(nameof(VersionUpgradeLevel));
+            set => SetInt32(nameof(VersionUpgradeLevel), value);
+        }
+
+        public bool? TreatNonZeroExitCodeAsFailure
+        {
+            get => GetBool(nameof(TreatNonZeroExitCodeAsFailure));
+            set => SetBool(nameof(TreatNonZeroExitCodeAsFailure), value);
+        }
+
+        public bool? ExitLauncherAfterGameExit
+        {
+            get => GetBool(nameof(ExitLauncherAfterGameExit));
+            set => SetBool(nameof(ExitLauncherAfterGameExit), value);
+        }
+
+        public bool? IsFt
+        {
+            get => GetBool(nameof(IsFt));
+            set => SetBool(nameof(IsFt), value);
+        }
+
+        public string DalamudRolloutBucket
+        {
+            get => GetString(nameof(DalamudRolloutBucket))!;
+            set => SetString(nameof(DalamudRolloutBucket), value);
+        }
+
+        public bool? AutoStartSteam
+        {
+            get => GetBool(nameof(AutoStartSteam));
+            set => SetBool(nameof(AutoStartSteam), value);
+        }
+
+        public bool? ForceNorthAmerica
+        {
+            get => GetBool(nameof(ForceNorthAmerica));
+            set => SetBool(nameof(ForceNorthAmerica), value);
+        }
+
+        public PreserveWindowPosition.WindowPlacement? MainWindowPlacement
+        {
+            get => GetWindowPlacement(nameof(MainWindowPlacement));
+            set => SetWindowPlacement(nameof(MainWindowPlacement), value);
+        }
+
+        public LoginType? SelectedLoginType
+        {
+            get => GetEnum(nameof(SelectedLoginType), ParseLoginType);
+            set => SetEnum(nameof(SelectedLoginType), value, FormatLoginType);
+        }
+
+        public int? SelectedServer
+        {
+            get => GetInt32(nameof(SelectedServer));
+            set => SetInt32(nameof(SelectedServer), value);
+        }
+
+        public bool FastLogin
+        {
+            get => GetBool(nameof(FastLogin)) ?? false;
+            set => SetBool(nameof(FastLogin), value);
+        }
+
+        public bool EnableInjector
+        {
+            get => GetBool(nameof(EnableInjector)) ?? false;
+            set => SetBool(nameof(EnableInjector), value);
+        }
+
+        public bool? EnableBeta
+        {
+            get => GetBool(nameof(EnableBeta));
+            set => SetBool(nameof(EnableBeta), value);
+        }
+
+        public bool? HasAgreeWeGameUsage
+        {
+            get => GetBool(nameof(HasAgreeWeGameUsage));
+            set => SetBool(nameof(HasAgreeWeGameUsage), value);
+        }
+
+        public bool? ShowWeGameTokenLogin
+        {
+            get => GetBool(nameof(ShowWeGameTokenLogin));
+            set => SetBool(nameof(ShowWeGameTokenLogin), value);
+        }
+
+        public string WeGameLauncherPath
+        {
+            get => GetString(nameof(WeGameLauncherPath))!;
+            set => SetString(nameof(WeGameLauncherPath), value);
+        }
+
+        public CredType? CredType
+        {
+            get => GetEnum(nameof(CredType), ParseCredType);
+            set => SetEnum(nameof(CredType), value, FormatCredType);
+        }
+
+        public bool? EnableVerboseLog
+        {
+            get => GetBool(nameof(EnableVerboseLog));
+            set => SetBool(nameof(EnableVerboseLog), value);
+        }
+
+        public bool? UseWeGameSid
+        {
+            get => GetBool(nameof(UseWeGameSid));
+            set => SetBool(nameof(UseWeGameSid), value);
+        }
+
+        private string? GetString(string key)
+        {
+            lock (_syncRoot)
+            {
+                if (!_root.TryGetPropertyValue(key, out var node) || node == null)
+                    return null;
+
+                return node is JsonValue val && val.TryGetValue<string>(out var s) ? s : node.ToString();
+            }
+        }
+
+        private void SetString(string key, string? value)
+        {
+            lock (_syncRoot)
+            {
+                _root[key] = value != null ? JsonValue.Create(value) : null;
+                SaveLocked();
+            }
+        }
+
+        private bool? GetBool(string key)
+        {
+            lock (_syncRoot)
+            {
+                if (!_root.TryGetPropertyValue(key, out var node) || node is not JsonValue val)
+                    return null;
+
+                if (val.TryGetValue<bool>(out var b))
+                    return b;
+                if (val.TryGetValue<string>(out var s) && bool.TryParse(s, out var bs))
+                    return bs;
+                if (val.TryGetValue<int>(out var i))
+                    return i != 0;
+                return null;
+            }
+        }
+
+        private void SetBool(string key, bool? value)
+        {
+            lock (_syncRoot)
+            {
+                _root[key] = value.HasValue ? JsonValue.Create(value.Value) : null;
+                SaveLocked();
+            }
+        }
+
+        private int? GetInt32(string key)
+        {
+            lock (_syncRoot)
+            {
+                if (!_root.TryGetPropertyValue(key, out var node) || node is not JsonValue val)
+                    return null;
+
+                if (val.TryGetValue<int>(out var i))
+                    return i;
+                if (val.TryGetValue<long>(out var l))
+                    return checked((int)l);
+                if (val.TryGetValue<string>(out var s) && int.TryParse(s, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed))
+                    return parsed;
+                return null;
+            }
+        }
+
+        private void SetInt32(string key, int? value)
+        {
+            lock (_syncRoot)
+            {
+                _root[key] = value.HasValue ? JsonValue.Create(value.Value) : null;
+                SaveLocked();
+            }
+        }
+
+        private long? GetInt64(string key)
+        {
+            lock (_syncRoot)
+            {
+                if (!_root.TryGetPropertyValue(key, out var node) || node is not JsonValue val)
+                    return null;
+
+                if (val.TryGetValue<long>(out var l))
+                    return l;
+                if (val.TryGetValue<int>(out var i))
+                    return i;
+                if (val.TryGetValue<string>(out var s) && long.TryParse(s, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed))
+                    return parsed;
+                return null;
+            }
+        }
+
+        private void SetInt64(string key, long value)
+        {
+            lock (_syncRoot)
+            {
+                _root[key] = JsonValue.Create(value);
+                SaveLocked();
+            }
+        }
+
+        private decimal? GetDecimal(string key)
+        {
+            lock (_syncRoot)
+            {
+                if (!_root.TryGetPropertyValue(key, out var node) || node is not JsonValue val)
+                    return null;
+
+                if (val.TryGetValue<decimal>(out var d))
+                    return d;
+                if (val.TryGetValue<double>(out var dbl))
+                    return (decimal)dbl;
+                if (val.TryGetValue<string>(out var s) && decimal.TryParse(s, NumberStyles.Number, CultureInfo.InvariantCulture, out var parsed))
+                    return parsed;
+                return null;
+            }
+        }
+
+        private void SetDecimal(string key, decimal value)
+        {
+            lock (_syncRoot)
+            {
+                _root[key] = JsonValue.Create(value);
+                SaveLocked();
+            }
+        }
+
+        private DirectoryInfo? GetDirectoryInfo(string key)
+        {
+            var path = GetString(key);
+            if (string.IsNullOrWhiteSpace(path))
+                return null;
+
+            try
+            {
+                return new DirectoryInfo(path);
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        private void SetDirectoryInfo(string key, DirectoryInfo? value)
+        {
+            SetString(key, value?.FullName);
+        }
+
+        private List<AddonEntry>? GetAddonList(string key)
+        {
+            lock (_syncRoot)
+            {
+                if (!_root.TryGetPropertyValue(key, out var node) || node == null)
+                    return null;
+
+                try
+                {
+                    if (node is JsonValue val && val.TryGetValue<string>(out var raw))
+                    {
+                        return string.IsNullOrWhiteSpace(raw)
+                            ? null
+                            : JsonSerializer.Deserialize(raw, SettingsJsonContext.Default.ListAddonEntry);
+                    }
+
+                    return node.Deserialize(SettingsJsonContext.Default.ListAddonEntry);
+                }
+                catch (Exception ex)
+                {
+                    Log.Warning(ex, "Failed to deserialize {Key} from settings", key);
+                    return null;
+                }
+            }
+        }
+
+        private void SetAddonList(string key, List<AddonEntry>? value)
+        {
+            lock (_syncRoot)
+            {
+                if (value == null)
+                {
+                    _root[key] = null;
+                }
+                else
+                {
+                    var raw = JsonSerializer.Serialize(value, SettingsJsonContext.Default.ListAddonEntry);
+                    _root[key] = JsonValue.Create(raw);
+                }
+
+                SaveLocked();
+            }
+        }
+
+        private PreserveWindowPosition.WindowPlacement? GetWindowPlacement(string key)
+        {
+            lock (_syncRoot)
+            {
+                if (!_root.TryGetPropertyValue(key, out var node) || node == null)
+                    return null;
+
+                try
+                {
+                    if (node is JsonValue val && val.TryGetValue<string>(out var raw))
+                    {
+                        return string.IsNullOrWhiteSpace(raw)
+                            ? null
+                            : JsonSerializer.Deserialize(raw, SettingsJsonContext.Default.WindowPlacement);
+                    }
+
+                    return node.Deserialize(SettingsJsonContext.Default.WindowPlacement);
+                }
+                catch (Exception ex)
+                {
+                    Log.Warning(ex, "Failed to deserialize {Key} from settings", key);
+                    return null;
+                }
+            }
+        }
+
+        private void SetWindowPlacement(string key, PreserveWindowPosition.WindowPlacement? value)
+        {
+            lock (_syncRoot)
+            {
+                if (!value.HasValue)
+                {
+                    _root[key] = null;
+                }
+                else
+                {
+                    var raw = JsonSerializer.Serialize(value.Value, SettingsJsonContext.Default.WindowPlacement);
+                    _root[key] = JsonValue.Create(raw);
+                }
+
+                SaveLocked();
+            }
+        }
+
+        private T? GetEnum<T>(string key, Func<string, T?> parser) where T : struct, Enum
+        {
+            lock (_syncRoot)
+            {
+                if (!_root.TryGetPropertyValue(key, out var node) || node is not JsonValue val)
+                    return null;
+
+                if (val.TryGetValue<string>(out var s))
+                    return string.IsNullOrWhiteSpace(s) ? null : parser(s.Trim());
+
+                if (val.TryGetValue<int>(out var i))
+                    return parser(i.ToString(CultureInfo.InvariantCulture));
+
+                return null;
+            }
+        }
+
+        private void SetEnum<T>(string key, T? value, Func<T, string> formatter) where T : struct, Enum
+        {
+            lock (_syncRoot)
+            {
+                _root[key] = value.HasValue ? JsonValue.Create(formatter(value.Value)) : null;
+                SaveLocked();
+            }
+        }
+
+        private void SaveLocked()
+        {
+            using var ms = new MemoryStream();
+            using (var writer = new Utf8JsonWriter(ms, new JsonWriterOptions { Indented = true }))
+            {
+                _root.WriteTo(writer);
+            }
+
+            var json = Encoding.UTF8.GetString(ms.GetBuffer(), 0, (int)ms.Length);
+            var tempPath = _configPath + ".tmp";
+            try
+            {
+                File.WriteAllText(tempPath, json);
+                File.Move(tempPath, _configPath, overwrite: true);
+            }
+            catch
+            {
+                File.WriteAllText(_configPath, json);
+            }
+        }
+
+        private static DalamudLoadMethod? ParseDalamudLoadMethod(string value) => value.ToLowerInvariant() switch
+        {
+            "entrypoint" or "0" => DalamudLoadMethod.EntryPoint,
+            "dllinject" or "1" => DalamudLoadMethod.DllInject,
+            "aclonly" or "2" => DalamudLoadMethod.ACLonly,
+            _ => null,
+        };
+
+        private static string FormatDalamudLoadMethod(DalamudLoadMethod value) => value switch
+        {
+            DalamudLoadMethod.EntryPoint => nameof(DalamudLoadMethod.EntryPoint),
+            DalamudLoadMethod.DllInject => nameof(DalamudLoadMethod.DllInject),
+            DalamudLoadMethod.ACLonly => nameof(DalamudLoadMethod.ACLonly),
+            _ => value.ToString(),
+        };
+
+        private static ClientLanguage? ParseClientLanguage(string value) => value.ToLowerInvariant() switch
+        {
+            "japanese" or "0" => ClientLanguage.Japanese,
+            "english" or "1" => ClientLanguage.English,
+            "german" or "2" => ClientLanguage.German,
+            "french" or "3" => ClientLanguage.French,
+            "chinesesimplified" or "4" => ClientLanguage.ChineseSimplified,
+            _ => null,
+        };
+
+        private static string FormatClientLanguage(ClientLanguage value) => value switch
+        {
+            ClientLanguage.Japanese => nameof(ClientLanguage.Japanese),
+            ClientLanguage.English => nameof(ClientLanguage.English),
+            ClientLanguage.German => nameof(ClientLanguage.German),
+            ClientLanguage.French => nameof(ClientLanguage.French),
+            ClientLanguage.ChineseSimplified => nameof(ClientLanguage.ChineseSimplified),
+            _ => value.ToString(),
+        };
+
+        private static global::XIVLauncher.Common.LauncherLanguage? ParseLauncherLanguage(string value) => value.ToLowerInvariant() switch
+        {
+            "japanese" or "0" => global::XIVLauncher.Common.LauncherLanguage.Japanese,
+            "english" or "1" => global::XIVLauncher.Common.LauncherLanguage.English,
+            "german" or "2" => global::XIVLauncher.Common.LauncherLanguage.German,
+            "french" or "3" => global::XIVLauncher.Common.LauncherLanguage.French,
+            "italian" or "4" => global::XIVLauncher.Common.LauncherLanguage.Italian,
+            "spanish" or "5" => global::XIVLauncher.Common.LauncherLanguage.Spanish,
+            "portuguese" or "6" => global::XIVLauncher.Common.LauncherLanguage.Portuguese,
+            "korean" or "7" => global::XIVLauncher.Common.LauncherLanguage.Korean,
+            "norwegian" or "8" => global::XIVLauncher.Common.LauncherLanguage.Norwegian,
+            "russian" or "9" => global::XIVLauncher.Common.LauncherLanguage.Russian,
+            "simplifiedchinese" or "10" => global::XIVLauncher.Common.LauncherLanguage.SimplifiedChinese,
+            "traditionalchinese" or "11" => global::XIVLauncher.Common.LauncherLanguage.TraditionalChinese,
+            "swedish" or "12" => global::XIVLauncher.Common.LauncherLanguage.Swedish,
+            _ => null,
+        };
+
+        private static string FormatLauncherLanguage(global::XIVLauncher.Common.LauncherLanguage value) => value switch
+        {
+            global::XIVLauncher.Common.LauncherLanguage.Japanese => nameof(global::XIVLauncher.Common.LauncherLanguage.Japanese),
+            global::XIVLauncher.Common.LauncherLanguage.English => nameof(global::XIVLauncher.Common.LauncherLanguage.English),
+            global::XIVLauncher.Common.LauncherLanguage.German => nameof(global::XIVLauncher.Common.LauncherLanguage.German),
+            global::XIVLauncher.Common.LauncherLanguage.French => nameof(global::XIVLauncher.Common.LauncherLanguage.French),
+            global::XIVLauncher.Common.LauncherLanguage.Italian => nameof(global::XIVLauncher.Common.LauncherLanguage.Italian),
+            global::XIVLauncher.Common.LauncherLanguage.Spanish => nameof(global::XIVLauncher.Common.LauncherLanguage.Spanish),
+            global::XIVLauncher.Common.LauncherLanguage.Portuguese => nameof(global::XIVLauncher.Common.LauncherLanguage.Portuguese),
+            global::XIVLauncher.Common.LauncherLanguage.Korean => nameof(global::XIVLauncher.Common.LauncherLanguage.Korean),
+            global::XIVLauncher.Common.LauncherLanguage.Norwegian => nameof(global::XIVLauncher.Common.LauncherLanguage.Norwegian),
+            global::XIVLauncher.Common.LauncherLanguage.Russian => nameof(global::XIVLauncher.Common.LauncherLanguage.Russian),
+            global::XIVLauncher.Common.LauncherLanguage.SimplifiedChinese => nameof(global::XIVLauncher.Common.LauncherLanguage.SimplifiedChinese),
+            global::XIVLauncher.Common.LauncherLanguage.TraditionalChinese => nameof(global::XIVLauncher.Common.LauncherLanguage.TraditionalChinese),
+            global::XIVLauncher.Common.LauncherLanguage.Swedish => nameof(global::XIVLauncher.Common.LauncherLanguage.Swedish),
+            _ => value.ToString(),
+        };
+
+        private static AcquisitionMethod? ParseAcquisitionMethod(string value) => value.ToLowerInvariant() switch
+        {
+            "netdownloader" or "0" => AcquisitionMethod.NetDownloader,
+            "aria" or "1" => AcquisitionMethod.Aria,
+            _ => null,
+        };
+
+        private static string FormatAcquisitionMethod(AcquisitionMethod value) => value switch
+        {
+            AcquisitionMethod.NetDownloader => nameof(AcquisitionMethod.NetDownloader),
+            AcquisitionMethod.Aria => nameof(AcquisitionMethod.Aria),
+            _ => value.ToString(),
+        };
+
+        private static DpiAwareness? ParseDpiAwareness(string value) => value.ToLowerInvariant() switch
+        {
+            "aware" or "0" => Common.DpiAwareness.Aware,
+            "unaware" or "1" => Common.DpiAwareness.Unaware,
+            _ => null,
+        };
+
+        private static string FormatDpiAwareness(DpiAwareness value) => value switch
+        {
+            Common.DpiAwareness.Aware => nameof(Common.DpiAwareness.Aware),
+            Common.DpiAwareness.Unaware => nameof(Common.DpiAwareness.Unaware),
+            _ => value.ToString(),
+        };
+
+        private static LoginType? ParseLoginType(string value) => value.ToLowerInvariant() switch
+        {
+            "sdostatic" or "0" => LoginType.SdoStatic,
+            "sdoslide" or "1" => LoginType.SdoSlide,
+            "sdoqrcode" or "2" => LoginType.SdoQrCode,
+            "wegametoken" or "3" => LoginType.WeGameToken,
+            "wegamesid" or "4" => LoginType.WeGameSid,
+            "autologinsession" or "5" => LoginType.AutoLoginSession,
+            "keeploginkeysession" or "6" => LoginType.KeepLoginKeySession,
+            _ => null,
+        };
+
+        private static string FormatLoginType(LoginType value) => value switch
+        {
+            LoginType.SdoStatic => nameof(LoginType.SdoStatic),
+            LoginType.SdoSlide => nameof(LoginType.SdoSlide),
+            LoginType.SdoQrCode => nameof(LoginType.SdoQrCode),
+            LoginType.WeGameToken => nameof(LoginType.WeGameToken),
+            LoginType.WeGameSid => nameof(LoginType.WeGameSid),
+            LoginType.AutoLoginSession => nameof(LoginType.AutoLoginSession),
+            LoginType.KeepLoginKeySession => nameof(LoginType.KeepLoginKeySession),
+            _ => value.ToString(),
+        };
+
+        private static CredType? ParseCredType(string value) => value.ToLowerInvariant() switch
+        {
+            "noencryption" or "0" => Accounts.Cred.CredType.NoEncryption,
+            "windowscredmanager" or "1" => Accounts.Cred.CredType.WindowsCredManager,
+            "windowshello" or "2" => Accounts.Cred.CredType.WindowsHello,
+            _ => null,
+        };
+
+        private static string FormatCredType(CredType value) => value switch
+        {
+            Accounts.Cred.CredType.NoEncryption => nameof(Accounts.Cred.CredType.NoEncryption),
+            Accounts.Cred.CredType.WindowsCredManager => nameof(Accounts.Cred.CredType.WindowsCredManager),
+            Accounts.Cred.CredType.WindowsHello => nameof(Accounts.Cred.CredType.WindowsHello),
+            _ => value.ToString(),
+        };
+    }
+}

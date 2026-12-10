@@ -45,7 +45,7 @@ public partial class RpcCommand
 
         try
         {
-            var installer = new RemotePatchInstaller(new SharedMemoryRpc(this.channelName));
+            var installer = new RemotePatchInstaller(new SharedMemoryRpc(this.channelName, isServer: false));
             installer.Start();
 
             while (true)
