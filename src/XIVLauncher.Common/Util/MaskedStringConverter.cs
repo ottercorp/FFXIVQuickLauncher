@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using XIVLauncher.Common.Serialization;
 
 namespace XIVLauncher.Common.Util
 {
@@ -9,7 +10,7 @@ namespace XIVLauncher.Common.Util
     {
         public override string? Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
         {
-            return reader.TokenType == JsonTokenType.Null ? null : reader.GetString();
+            return LenientStringConverter.ReadTokenAsString(ref reader);
         }
 
         public override void Write(Utf8JsonWriter writer, string value, JsonSerializerOptions options)
@@ -51,8 +52,12 @@ namespace XIVLauncher.Common.Util
                 if (reader.TokenType == JsonTokenType.EndArray)
                     break;
 
-                if (reader.TokenType == JsonTokenType.String)
-                    list.Add(reader.GetString()!);
+                if (reader.TokenType == JsonTokenType.Null)
+                    continue;
+
+                var item = LenientStringConverter.ReadTokenAsString(ref reader);
+                if (item != null)
+                    list.Add(item);
             }
 
             return list;
