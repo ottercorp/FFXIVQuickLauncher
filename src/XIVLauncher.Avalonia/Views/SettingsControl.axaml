@@ -153,8 +153,8 @@
                                  BorderThickness="0,0,0,1"
                                  Text="{Binding AdditionalLaunchArgs, Mode=TwoWay}"
                                  assists:TextFieldAssist.Label="{Binding AdditionalArgumentsLoc, Mode=OneWay}"
-                                 Watermark="{Binding AdditionalArgumentsLoc, Mode=OneWay}"
-                                 UseFloatingWatermark="True" />
+                                 PlaceholderText="{Binding AdditionalArgumentsLoc, Mode=OneWay}"
+                                 UseFloatingPlaceholder="True" />
 
                         <TextBlock HorizontalAlignment="Left"
                                    Margin="0,10,0,0"
@@ -387,8 +387,8 @@
                                          BorderThickness="0,0,0,1"
                                          Text="{Binding DalamudBetaKey, Mode=TwoWay}"
                                          assists:TextFieldAssist.Label="{Binding InGameAddonUpdateChannelStagingKeyLoc, Mode=OneWay}"
-                                         Watermark="{Binding InGameAddonUpdateChannelStagingKeyLoc, Mode=OneWay}"
-                                         UseFloatingWatermark="True" />
+                                         PlaceholderText="{Binding InGameAddonUpdateChannelStagingKeyLoc, Mode=OneWay}"
+                                         UseFloatingPlaceholder="True" />
                                 <TextBlock HorizontalAlignment="Left"
                                            Foreground="#FFAAAAAA"
                                            FontSize="11.5"

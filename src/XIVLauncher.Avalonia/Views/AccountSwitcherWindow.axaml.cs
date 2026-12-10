@@ -19,6 +19,7 @@ namespace XIVLauncher.Avalonia.Views
 
         private Point _dragStartPoint;
         private ListBoxItem? _draggedItem;
+        private PointerPressedEventArgs? _dragTriggerEvent;
         private int _draggedIndex = -1;
         private bool _isDragging;
         private bool _closing;
@@ -91,6 +92,7 @@ namespace XIVLauncher.Avalonia.Views
 
             _dragStartPoint = e.GetPosition(AccountListBox);
             _draggedItem = item;
+            _dragTriggerEvent = e;
             _draggedIndex = AccountListBox.IndexFromContainer(item);
             _isDragging = false;
             item.IsSelected = true;
@@ -98,7 +100,7 @@ namespace XIVLauncher.Avalonia.Views
 
         private async void AccountListBox_OnPointerMoved(object? sender, PointerEventArgs e)
         {
-            if (_draggedItem == null || _isDragging || _draggedIndex < 0)
+            if (_draggedItem == null || _isDragging || _draggedIndex < 0 || _dragTriggerEvent == null)
                 return;
 
             var props = e.GetCurrentPoint(AccountListBox).Properties;
@@ -125,7 +127,7 @@ namespace XIVLauncher.Avalonia.Views
             {
                 var data = new DataTransfer();
                 data.Add(DataTransferItem.Create(DragDataFormat, entry.Account.Id ?? string.Empty));
-                await DragDrop.DoDragDropAsync(e, data, DragDropEffects.Move);
+                await DragDrop.DoDragDropAsync(_dragTriggerEvent, data, DragDropEffects.Move);
             }
             finally
             {
@@ -185,6 +187,7 @@ namespace XIVLauncher.Avalonia.Views
         private void ResetDragState()
         {
             _draggedItem = null;
+            _dragTriggerEvent = null;
             _draggedIndex = -1;
             _isDragging = false;
         }

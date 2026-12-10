@@ -334,7 +334,7 @@
                                 <TextBox HorizontalAlignment="Stretch"
                                          Margin="0,0,0,4"
                                          Text="{Binding Username}"
-                                         Watermark="{Binding UsernameHint}"
+                                         PlaceholderText="{Binding UsernameHint}"
                                          Opacity="{Binding IsUsernameVisible, Converter={StaticResource BoolToOpacityConverter}}"
                                          IsHitTestVisible="{Binding IsUsernameVisible}"
                                          IsTabStop="{Binding IsUsernameVisible}" />
@@ -345,7 +345,7 @@
                                          PasswordChar="●"
                                          RevealPassword="False"
                                          Text="{Binding Password}"
-                                         Watermark="{Binding PasswordHint}"
+                                         PlaceholderText="{Binding PasswordHint}"
                                          IsVisible="{Binding IsPasswordVisible}" />
 
                                 <StackPanel Orientation="Horizontal"
@@ -617,7 +617,7 @@
                             </Border>
 
                             <TextBox HorizontalAlignment="Stretch"
-                                     Watermark="验证码"
+                                     PlaceholderText="验证码"
                                      Text="{Binding CaptchaCode}" />
 
                             <StackPanel Orientation="Horizontal"

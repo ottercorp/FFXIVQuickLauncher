@@ -34,31 +34,31 @@
             <Setter Property="VerticalContentAlignment" Value="Center" />
 
             <!-- Compact standard TextBox without floating watermark (override Material.Avalonia 56px default) -->
-            <Style Selector="^[UseFloatingWatermark=False] /template/ Panel#PART_TextFieldPanel">
+            <Style Selector="^[UseFloatingPlaceholder=False] /template/ Panel#PART_TextFieldPanel">
                 <Setter Property="MinHeight" Value="26" />
             </Style>
-            <Style Selector="^[UseFloatingWatermark=False] /template/ Panel#PART_TextContainer">
+            <Style Selector="^[UseFloatingPlaceholder=False] /template/ Panel#PART_TextContainer">
                 <Setter Property="Margin" Value="0,3,4,4" />
                 <Setter Property="VerticalAlignment" Value="Center" />
             </Style>
 
             <!-- Compact standard TextBox with floating watermark -->
-            <Style Selector="^[UseFloatingWatermark=True] /template/ Panel#PART_TextFieldPanel">
+            <Style Selector="^[UseFloatingPlaceholder=True] /template/ Panel#PART_TextFieldPanel">
                 <Setter Property="MinHeight" Value="38" />
             </Style>
-            <Style Selector="^[UseFloatingWatermark=True] /template/ Panel#PART_TextContainer">
+            <Style Selector="^[UseFloatingPlaceholder=True] /template/ Panel#PART_TextContainer">
                 <Setter Property="Margin" Value="0,15,4,4" />
                 <Setter Property="VerticalAlignment" Value="Bottom" />
             </Style>
-            <Style Selector="^[UseFloatingWatermark=True] /template/ TextBlock#PART_LabelText">
+            <Style Selector="^[UseFloatingPlaceholder=True] /template/ TextBlock#PART_LabelText">
                 <Setter Property="FontSize" Value="13" />
             </Style>
-            <Style Selector="^[UseFloatingWatermark=True]:empty:not(:focus-within) /template/ Border#PART_LabelRootBorder">
+            <Style Selector="^[UseFloatingPlaceholder=True]:empty:not(:focus-within) /template/ Border#PART_LabelRootBorder">
                 <Setter Property="Margin" Value="0,15,1,1" />
                 <Setter Property="RenderTransform" Value="scale(1)" />
             </Style>
-            <Style Selector="^[UseFloatingWatermark=True]:focus-within /template/ Border#PART_LabelRootBorder,
-                             ^[UseFloatingWatermark=True]:not(:empty) /template/ Border#PART_LabelRootBorder">
+            <Style Selector="^[UseFloatingPlaceholder=True]:focus-within /template/ Border#PART_LabelRootBorder,
+                             ^[UseFloatingPlaceholder=True]:not(:empty) /template/ Border#PART_LabelRootBorder">
                 <Setter Property="Margin" Value="0,1,1,1" />
                 <Setter Property="RenderTransform" Value="scale(0.8)" />
             </Style>

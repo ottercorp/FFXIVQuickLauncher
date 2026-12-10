@@ -11,7 +11,7 @@
         Title="Account Switcher"
         Icon="avares://XIVLauncherCN/Resources/dalamud_icon.ico"
         WindowStartupLocation="CenterScreen"
-        SystemDecorations="None"
+        WindowDecorations="None"
         TransparencyLevelHint="Transparent"
         Background="Transparent"
         ShowInTaskbar="False"

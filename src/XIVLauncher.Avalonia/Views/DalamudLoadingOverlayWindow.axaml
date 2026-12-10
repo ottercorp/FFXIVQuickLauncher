@@ -8,7 +8,7 @@
         Icon="avares://XIVLauncherCN/Resources/dalamud_icon.ico"
         Width="260"
         SizeToContent="Height"
-        SystemDecorations="None"
+        WindowDecorations="None"
         TransparencyLevelHint="Transparent"
         Background="Transparent"
         ShowInTaskbar="False"
