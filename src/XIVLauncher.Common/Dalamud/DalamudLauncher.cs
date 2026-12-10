@@ -4,10 +4,11 @@ using System.Diagnostics;
 using System.IO;
 using System.Net;
 using System.Text;
+using System.Text.Json;
 using System.Threading;
-using Newtonsoft.Json;
 using Serilog;
 using XIVLauncher.Common.PlatformAbstractions;
+using XIVLauncher.Common.Serialization;
 using XIVLauncher.Common.Util;
 
 namespace XIVLauncher.Common.Dalamud
@@ -230,7 +231,7 @@ namespace XIVLauncher.Common.Dalamud
             using var client = new WebClient();
 
             var versionInfoJson = client.DownloadString(GetVersionInfoUrl(track, rolloutBucket));
-            var remoteVersionInfo = JsonConvert.DeserializeObject<DalamudVersionInfo>(versionInfoJson);
+            var remoteVersionInfo = JsonSerializer.Deserialize(versionInfoJson, CommonJsonContext.Default.DalamudVersionInfo);
 
             if (Repository.Ffxiv.GetVer(gamePath) != remoteVersionInfo.SupportedGameVer)
                 return false;

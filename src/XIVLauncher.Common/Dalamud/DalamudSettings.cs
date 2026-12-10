@@ -1,8 +1,10 @@
 using System;
 using System.IO;
-using Newtonsoft.Json;
-using Newtonsoft.Json.Linq;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using Serilog;
+using XIVLauncher.Common.Serialization;
 
 namespace XIVLauncher.Common.Dalamud
 {
@@ -42,7 +44,9 @@ namespace XIVLauncher.Common.Dalamud
 
             try
             {
-                deserialized = File.Exists(configPath) ? JsonConvert.DeserializeObject<DalamudSettings>(File.ReadAllText(configPath)) : new DalamudSettings();
+                deserialized = File.Exists(configPath)
+                    ? JsonSerializer.Deserialize(File.ReadAllText(configPath), CommonJsonContext.Default.DalamudSettings)
+                    : new DalamudSettings();
             }
             catch (Exception ex)
             {
@@ -59,12 +63,12 @@ namespace XIVLauncher.Common.Dalamud
             Directory.CreateDirectory(configFolder.FullName);
 
             var configPath = GetConfigPath(configFolder);
-            var configJson = new JObject();
+            var configJson = new JsonObject();
 
             try
             {
                 if (File.Exists(configPath))
-                    configJson = JObject.Parse(File.ReadAllText(configPath));
+                    configJson = JsonNode.Parse(File.ReadAllText(configPath)) as JsonObject ?? new JsonObject();
             }
             catch (Exception ex)
             {
@@ -73,14 +77,20 @@ namespace XIVLauncher.Common.Dalamud
 
             var normalizedUpdateChannel = NormalizeDalamudBetaKind(updateChannel);
 
-            configJson[nameof(DalamudBetaKind)] = normalizedUpdateChannel == ReleaseChannel ? JValue.CreateNull() : new JValue(normalizedUpdateChannel);
+            configJson[nameof(DalamudBetaKind)] = normalizedUpdateChannel == ReleaseChannel ? null : JsonValue.Create(normalizedUpdateChannel);
 
             if (!string.IsNullOrWhiteSpace(stagingKey))
-                configJson[nameof(DalamudBetaKey)] = new JValue(stagingKey.Trim());
+                configJson[nameof(DalamudBetaKey)] = JsonValue.Create(stagingKey.Trim());
             else if (IsStagingChannel(normalizedUpdateChannel))
-                configJson[nameof(DalamudBetaKey)] = JValue.CreateNull();
+                configJson[nameof(DalamudBetaKey)] = null;
 
-            File.WriteAllText(configPath, configJson.ToString(Formatting.Indented));
+            using var ms = new MemoryStream();
+            using (var writer = new Utf8JsonWriter(ms, new JsonWriterOptions { Indented = true }))
+            {
+                configJson.WriteTo(writer);
+            }
+
+            File.WriteAllText(configPath, Encoding.UTF8.GetString(ms.GetBuffer(), 0, (int)ms.Length));
         }
     }
 }

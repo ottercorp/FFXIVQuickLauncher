@@ -2,12 +2,13 @@
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
-using Newtonsoft.Json;
 using Serilog;
 using XIVLauncher.Common.Dalamud;
 using XIVLauncher.Common.PlatformAbstractions;
+using XIVLauncher.Common.Serialization;
 using XIVLauncher.Common.Unix.Compatibility;
 
 namespace XIVLauncher.Common.Unix;
@@ -111,7 +112,7 @@ public class UnixDalamudRunner : IDalamudRunner
 
         try
         {
-            var dalamudConsoleOutput = JsonConvert.DeserializeObject<DalamudConsoleOutput>(output);
+            var dalamudConsoleOutput = JsonSerializer.Deserialize(output, CommonJsonContext.Default.DalamudConsoleOutput);
             var unixPid = compatibility.GetUnixProcessId(dalamudConsoleOutput.Pid);
 
             if (unixPid == 0)
@@ -125,7 +126,7 @@ public class UnixDalamudRunner : IDalamudRunner
                 $"Got game process handle {gameProcess.Handle} with Unix pid {gameProcess.Id} and Wine pid {dalamudConsoleOutput.Pid}");
             return gameProcess;
         }
-        catch (JsonReaderException ex)
+        catch (JsonException ex)
         {
             Log.Error(ex, $"Couldn't parse Dalamud output: {output}");
             return null;

@@ -2,13 +2,14 @@ using System;
 using System.Diagnostics.CodeAnalysis;
 using System.Net;
 using System.Net.Http;
+using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Threading.Tasks;
 using CheapLoc;
-using Newtonsoft.Json;
 using Serilog;
 using Velopack;
 using XIVLauncher.Common.Util;
+using XIVLauncher.Serialization;
 using XIVLauncher.Services;
 
 #nullable enable
@@ -187,7 +188,7 @@ namespace XIVLauncher
                 client.DefaultRequestHeaders.Add("User-Agent", PlatformHelpers.GetVersion());
 
                 var text = await client.GetStringAsync(NEWS_URL).ConfigureAwait(false);
-                newsData = JsonConvert.DeserializeObject<ErrorNewsData>(text);
+                newsData = JsonSerializer.Deserialize(text, AppCoreJsonContext.Default.ErrorNewsData);
             }
             catch (Exception newsEx)
             {

@@ -18,6 +18,7 @@ using System.Threading.Tasks;
 using System.Web;
 using XIVLauncher.Common.Addon;
 using XIVLauncher.Common.Game.Exceptions;
+using XIVLauncher.Common.Serialization;
 using static System.Net.Mime.MediaTypeNames;
 
 namespace XIVLauncher.Common.Game
@@ -341,7 +342,7 @@ namespace XIVLauncher.Common.Game
             var data = await GetRequestData("api/orderserivce/queryGroupListTravelSource", ApiType.Travel, new Dictionary<string, string>() { { "appId", "100001900" } });
             if (data["resultCode"].GetValue<int>() != 0)
                 throw new DcTraveleApiException($"Failed to query group list travel source, resultCode: {data["resultCode"].GetValue<int>()}, message: {data["resultMessage"].GetValue<string>()}");
-            var areaList = JsonSerializer.Deserialize<List<Area>>(JsonNode.Parse(data["groupList"].GetValue<string>()));
+            var areaList = JsonSerializer.Deserialize(data["groupList"].GetValue<string>(), CommonJsonContext.Default.ListArea);
             foreach (var item in areaList)
             {
                 item.SetAreaForGroup();
@@ -356,7 +357,7 @@ namespace XIVLauncher.Common.Game
             var data = await GetRequestData("api/orderserivce/queryGroupListTravelTarget", ApiType.Travel, new Dictionary<string, string>() { { "appId", "100001900" }, { "areaId", $"{areaId}" }, { "groupId", $"{groupId}" } });
             if (data["resultCode"].GetValue<int>() != 0)
                 throw new DcTraveleApiException($"Failed to query group list travel target, resultCode: {data["resultCode"].GetValue<int>()}, message: {data["resultMessage"].GetValue<string>()}");
-            var areaList = JsonSerializer.Deserialize<List<Area>>(JsonNode.Parse(data["groupList"].GetValue<string>()));
+            var areaList = JsonSerializer.Deserialize(data["groupList"].GetValue<string>(), CommonJsonContext.Default.ListArea);
             foreach (var item in areaList)
             {
                 item.SetAreaForGroup();
@@ -385,7 +386,7 @@ namespace XIVLauncher.Common.Game
             var data = await GetRequestData("api/gmallgateway/queryRoleList4Migration", ApiType.Travel, new Dictionary<string, string>() { { "appId", "100001900" }, { "areaId", $"{areaId}" }, { "groupId", $"{groupId}" } });
             if (data["resultCode"].GetValue<int>() != 0)
                 throw new DcTraveleApiException($"Failed to query role list, resultCode: {data["resultCode"].GetValue<int>()}, message: {data["resultMessage"].GetValue<string>()}");
-            var characterList = JsonSerializer.Deserialize<List<Character>>(JsonNode.Parse(data["roleList"].GetValue<string>()));
+            var characterList = JsonSerializer.Deserialize(data["roleList"].GetValue<string>(), CommonJsonContext.Default.ListCharacter);
             foreach (var character in characterList)
             {
                 character.AreaId = areaId;

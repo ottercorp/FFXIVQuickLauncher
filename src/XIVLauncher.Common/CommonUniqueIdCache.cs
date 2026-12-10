@@ -2,8 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using Newtonsoft.Json;
+using System.Text.Json;
 using XIVLauncher.Common.PlatformAbstractions;
+using XIVLauncher.Common.Serialization;
 
 namespace XIVLauncher.PlatformAbstractions
 {
@@ -29,7 +30,7 @@ namespace XIVLauncher.PlatformAbstractions
             if (configFile is null)
                 return;
 
-            File.WriteAllText(configFile.FullName, JsonConvert.SerializeObject(_cache, Formatting.Indented));
+            File.WriteAllText(configFile.FullName, JsonSerializer.Serialize(_cache, CommonIndentedJsonContext.Default.ListUniqueIdCacheEntry));
         }
 
         public void Load()
@@ -43,7 +44,7 @@ namespace XIVLauncher.PlatformAbstractions
                 return;
             }
 
-            _cache = JsonConvert.DeserializeObject<List<UniqueIdCacheEntry>>(File.ReadAllText(configFile.FullName)) ?? new List<UniqueIdCacheEntry>();
+            _cache = JsonSerializer.Deserialize(File.ReadAllText(configFile.FullName), CommonJsonContext.Default.ListUniqueIdCacheEntry) ?? new List<UniqueIdCacheEntry>();
         }
 
         public void Reset()

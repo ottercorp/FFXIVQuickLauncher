@@ -9,13 +9,14 @@ using System.IO.Compression;
 using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
-using Newtonsoft.Json;
 using Serilog;
 using XIVLauncher.Common.Game;
 using XIVLauncher.Common.Patching.IndexedZiPatch;
+using XIVLauncher.Common.Serialization;
 
 namespace XIVLauncher.PatchInstaller.Commands;
 
@@ -178,7 +179,7 @@ public class IndexCreateIntegrityCommand
         }
 
         result.Hashes = new SortedDictionary<string, string>(result.Hashes, new PathDepthComparer()).ToDictionary(x => x.Key, x => x.Value);
-        Console.WriteLine(JsonConvert.SerializeObject(result, Formatting.Indented));
+        Console.WriteLine(JsonSerializer.Serialize(result, CommonIndentedJsonContext.Default.IntegrityCheckResult));
 
         return 0;
     }

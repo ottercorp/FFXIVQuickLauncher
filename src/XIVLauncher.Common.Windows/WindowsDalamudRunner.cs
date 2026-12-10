@@ -5,12 +5,13 @@ using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Text.Json;
 using Microsoft.Win32.SafeHandles;
-using Newtonsoft.Json;
 using PInvoke;
 using Serilog;
 using XIVLauncher.Common.Dalamud;
 using XIVLauncher.Common.PlatformAbstractions;
+using XIVLauncher.Common.Serialization;
 
 namespace XIVLauncher.Common.Windows;
 
@@ -188,7 +189,7 @@ public class WindowsDalamudRunner : IDalamudRunner
             try
             {
                 Log.Verbose("=> Dalamud.Injector output: {Output}", output);
-                var dalamudConsoleOutput = JsonConvert.DeserializeObject<DalamudConsoleOutput>(output);
+                var dalamudConsoleOutput = JsonSerializer.Deserialize(output, CommonJsonContext.Default.DalamudConsoleOutput);
 
                 if (dalamudConsoleOutput.Handle == 0)
                 {
@@ -214,7 +215,7 @@ public class WindowsDalamudRunner : IDalamudRunner
                 if (gameProcess.Id != dalamudConsoleOutput.Pid)
                     Log.Warning($"=> Internal Process ID {gameProcess.Id} does not match Dalamud provided one {dalamudConsoleOutput.Pid}");
             }
-            catch (JsonReaderException ex)
+            catch (JsonException ex)
             {
                 Log.Error(ex, $"=> Couldn't parse Dalamud output: {output}");
                 return null;

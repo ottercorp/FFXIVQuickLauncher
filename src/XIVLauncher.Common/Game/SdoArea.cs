@@ -1,11 +1,12 @@
-using Newtonsoft.Json;
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Text;
+using System.Text.Json;
 using System.Threading.Tasks;
+using XIVLauncher.Common.Serialization;
 using XIVLauncher.Common.Util;
 
 namespace XIVLauncher.Common.Game
@@ -61,7 +62,7 @@ namespace XIVLauncher.Common.Game
 			json = json.Substring(0, json.Length - 1);
 			//json = $"{{\"servers\":{json}}}";
 			//Console.WriteLine(json);
-			return JsonConvert.DeserializeObject<SdoArea[]>(json); ;
+			return JsonSerializer.Deserialize(json, CommonJsonContext.Default.SdoAreaArray);
 		}
 	}
 }

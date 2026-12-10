@@ -474,7 +474,7 @@ namespace XIVLauncher.Windows.ViewModel
                                                   Area.AreaLobby,
                                                   Area.AreaGm,
                                                   Area.AreaConfigUpload,
-                                                  Convert.ToBase64String(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(loginResult.Areas))),
+                                                  Convert.ToBase64String(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(loginResult.Areas, XIVLauncher.Common.Serialization.CommonJsonContext.Default.SdoAreaArray))),
                                                   _settings.AdditionalLaunchArgs,
                                                   _settings.GamePath,
                                                   _settings.EncryptArgumentsV2.GetValueOrDefault(true),

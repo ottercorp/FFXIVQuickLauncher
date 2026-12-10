@@ -8,11 +8,12 @@ using System.IO;
 using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Security.Cryptography;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
-using Newtonsoft.Json;
 using Serilog;
 using XIVLauncher.Common.Game;
+using XIVLauncher.Common.Serialization;
 
 namespace XIVLauncher.PatchInstaller.Commands;
 
@@ -77,7 +78,7 @@ public class CheckIntegrityCommand
         }
         else
         {
-            icr = JsonConvert.DeserializeObject<IntegrityCheck.IntegrityCheckResult>(this.integrityFilePath);
+            icr = JsonSerializer.Deserialize(this.integrityFilePath, CommonJsonContext.Default.IntegrityCheckResult)!;
         }
 
         var fileCounter = 0;

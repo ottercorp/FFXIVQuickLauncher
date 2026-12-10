@@ -8,6 +8,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using XIVLauncher.Common.Game;
 using XIVLauncher.Common.Patching.Rpc;
+using XIVLauncher.Common.Serialization;
 
 #nullable enable
 
@@ -258,12 +259,12 @@ public class SdoFileDownloadRemoteInstaller : ISdoFileDownloadInstaller
 
     private static void WriteIntegrityCheckResult(BinaryWriter writer, IntegrityCheck.IntegrityCheckResult remoteIntegrity)
     {
-        writer.Write(JsonSerializer.Serialize(remoteIntegrity));
+        writer.Write(JsonSerializer.Serialize(remoteIntegrity, CommonJsonContext.Default.IntegrityCheckResult));
     }
 
     private static IntegrityCheck.IntegrityCheckResult ReadIntegrityCheckResult(BinaryReader reader)
     {
-        return JsonSerializer.Deserialize<IntegrityCheck.IntegrityCheckResult>(reader.ReadString())
+        return JsonSerializer.Deserialize(reader.ReadString(), CommonJsonContext.Default.IntegrityCheckResult)
                ?? throw new InvalidDataException("Failed to deserialize integrity check result.");
     }
 

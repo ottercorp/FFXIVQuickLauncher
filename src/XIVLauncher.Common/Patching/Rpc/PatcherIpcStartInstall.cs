@@ -1,5 +1,5 @@
-using Newtonsoft.Json;
 using System.IO;
+using System.Text.Json.Serialization;
 
 namespace XIVLauncher.Common.PatcherIpc
 {

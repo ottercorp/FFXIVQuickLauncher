@@ -1,5 +1,5 @@
 using System.IO;
-using Newtonsoft.Json.Linq;
+using System.Text.Json;
 
 namespace XIVLauncher.Common.Game.WeGame
 {
@@ -31,8 +31,10 @@ namespace XIVLauncher.Common.Game.WeGame
             if (!File.Exists(marker)) return false;
             try
             {
-                var json = JObject.Parse(File.ReadAllText(marker));
-                return (int?)json["game_id"] == FfxivWeGameGameId;
+                using var doc = JsonDocument.Parse(File.ReadAllText(marker));
+                return doc.RootElement.TryGetProperty("game_id", out var gameIdProp) &&
+                       gameIdProp.TryGetInt32(out var gameId) &&
+                       gameId == FfxivWeGameGameId;
             }
             catch
             {

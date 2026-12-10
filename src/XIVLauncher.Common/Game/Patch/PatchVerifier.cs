@@ -7,10 +7,11 @@ using System.IO.Compression;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
-using Newtonsoft.Json;
 using Serilog;
 using XIVLauncher.Common.Game.Exceptions;
 using XIVLauncher.Common.Patching;
@@ -18,6 +19,7 @@ using XIVLauncher.Common.Patching.IndexedZiPatch;
 using XIVLauncher.Common.Patching.SdoFileDownload;
 using XIVLauncher.Common.Patching.Util;
 using XIVLauncher.Common.PlatformAbstractions;
+using XIVLauncher.Common.Serialization;
 using XIVLauncher.Common.Util;
 
 namespace XIVLauncher.Common.Game.Patch
@@ -117,48 +119,48 @@ namespace XIVLauncher.Common.Game.Patch
             public long Total { get; }
         }
 
-        private class VerifyVersions
+        public class VerifyVersions
         {
-            [JsonProperty("boot")]
+            [JsonPropertyName("boot")]
             public string Boot { get; set; }
 
-            [JsonProperty("bootRevision")]
+            [JsonPropertyName("bootRevision")]
             public int BootRevision { get; set; }
 
-            [JsonProperty("game")]
+            [JsonPropertyName("game")]
             public string Game { get; set; }
 
-            [JsonProperty("gameRevision")]
+            [JsonPropertyName("gameRevision")]
             public int GameRevision { get; set; }
 
-            [JsonProperty("ex1")]
+            [JsonPropertyName("ex1")]
             public string Ex1 { get; set; }
 
-            [JsonProperty("ex1Revision")]
+            [JsonPropertyName("ex1Revision")]
             public int Ex1Revision { get; set; }
 
-            [JsonProperty("ex2")]
+            [JsonPropertyName("ex2")]
             public string Ex2 { get; set; }
 
-            [JsonProperty("ex2Revision")]
+            [JsonPropertyName("ex2Revision")]
             public int Ex2Revision { get; set; }
 
-            [JsonProperty("ex3")]
+            [JsonPropertyName("ex3")]
             public string Ex3 { get; set; }
 
-            [JsonProperty("ex3Revision")]
+            [JsonPropertyName("ex3Revision")]
             public int Ex3Revision { get; set; }
 
-            [JsonProperty("ex4")]
+            [JsonPropertyName("ex4")]
             public string Ex4 { get; set; }
 
-            [JsonProperty("ex4Revision")]
+            [JsonPropertyName("ex4Revision")]
             public int Ex4Revision { get; set; }
 
-            [JsonProperty("ex5")]
+            [JsonPropertyName("ex5")]
             public string Ex5 { get; set; }
 
-            [JsonProperty("ex5Revision")]
+            [JsonPropertyName("ex5Revision")]
             public int Ex5Revision { get; set; }
         }
 
@@ -769,7 +771,7 @@ namespace XIVLauncher.Common.Game.Patch
             var latestVersionJson = await _client.GetStringAsync(BASE_URL + "latest.json").ConfigureAwait(false);
             _cancellationTokenSource.Token.ThrowIfCancellationRequested();
 
-            var latestVersion = JsonConvert.DeserializeObject<VerifyVersions>(latestVersionJson);
+            var latestVersion = JsonSerializer.Deserialize(latestVersionJson, CommonJsonContext.Default.VerifyVersions);
 
             PatchSetIndex++;
             await this.GetRepoMeta(Repository.Ffxiv, latestVersion.Game, metaFolder, latestVersion.GameRevision).ConfigureAwait(false);

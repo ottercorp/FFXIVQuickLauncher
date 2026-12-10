@@ -9,6 +9,7 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using XIVLauncher.Common.Serialization;
 using XIVLauncher.Common.Util;
 
 namespace XIVLauncher.Common.Game
@@ -112,13 +113,7 @@ namespace XIVLauncher.Common.Game
 
                 var responseText = await response.Content.ReadAsStringAsync();
 
-                // Parse the JSON response into a dictionary
-                var options = new JsonSerializerOptions
-                {
-                    PropertyNameCaseInsensitive = true
-                };
-
-                var versionMapping = JsonSerializer.Deserialize<Dictionary<string, VersionInfo>>(responseText, options);
+                var versionMapping = JsonSerializer.Deserialize(responseText, CommonJsonContext.Default.DictionaryStringVersionInfo);
 
                 return versionMapping;
             }

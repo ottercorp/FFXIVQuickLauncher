@@ -1,9 +1,10 @@
 ﻿using System.IO;
-using Newtonsoft.Json;
+using System.Text.Json;
+using XIVLauncher.Common.Serialization;
 
 namespace XIVLauncher.Common.Dalamud
 {
-    internal class DalamudVersionInfo
+    public class DalamudVersionInfo
     {
         public string AssemblyVersion { get; set; }
         public string SupportedGameVer { get; set; }
@@ -14,6 +15,6 @@ namespace XIVLauncher.Common.Dalamud
         public string Hash { get; set;}
 
         public static DalamudVersionInfo Load(FileInfo file) =>
-            JsonConvert.DeserializeObject<DalamudVersionInfo>(File.ReadAllText(file.FullName));
+            JsonSerializer.Deserialize(File.ReadAllText(file.FullName), CommonJsonContext.Default.DalamudVersionInfo);
     }
 }

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
@@ -10,11 +11,13 @@ using System.Net.Security;
 
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Threading;
 using System.Threading.Tasks;
-using Newtonsoft.Json;
 using Serilog;
 using XIVLauncher.Common.Game.Exceptions;
+using XIVLauncher.Common.Serialization;
 using XIVLauncher.Common.Util;
 
 namespace XIVLauncher.Common.Game
@@ -559,7 +562,17 @@ namespace XIVLauncher.Common.Game
         {
             // captchaInfo is compact JSON {"picCode":"xxxx"} with a trailing newline (matches capture);
             // password is empty because the server still holds the staticLogin creds keyed by guid.
-            var captchaInfo = JsonConvert.SerializeObject(new { picCode }) + "\n";
+            string captchaInfo;
+            using (var ms = new MemoryStream())
+            {
+                using (var writer = new Utf8JsonWriter(ms))
+                {
+                    writer.WriteStartObject();
+                    writer.WriteString("picCode", picCode);
+                    writer.WriteEndObject();
+                }
+                captchaInfo = Encoding.UTF8.GetString(ms.GetBuffer(), 0, (int)ms.Length) + "\n";
+            }
             return await this.GetJsonAsSdoClient("checkCodeLogin.json", new List<(string, object)>()
             {
                 ("guid", guid),
@@ -689,82 +702,78 @@ namespace XIVLauncher.Common.Game
 
         public class SdoLoginResult
         {
-            [JsonProperty("error_type")]
+            [JsonPropertyName("error_type")]
             public int ErrorType;
 
-            [JsonProperty("return_code")]
+            [JsonPropertyName("return_code")]
             public int ReturnCode;
 
-            [JsonProperty("data")]
+            [JsonPropertyName("data")]
             public SdoLoginData Data;
 
             public class SdoLoginData
             {
-                [JsonProperty("failReason")]
+                [JsonPropertyName("failReason")]
                 public string FailReason;
 
-                [JsonProperty("nextAction")]
+                [JsonPropertyName("nextAction")]
                 public int NextAction;
 
-                [JsonProperty("checkCodeUrl")]
+                [JsonPropertyName("checkCodeUrl")]
                 public string CheckCodeUrl;
 
-                [JsonProperty("guid")]
+                [JsonPropertyName("guid")]
                 public string Guid;
 
-                [JsonProperty("pushMsgSerialNum")]
+                [JsonPropertyName("pushMsgSerialNum")]
                 public string PushMsgSerialNum;
 
-                [JsonProperty("pushMsgSessionKey")]
+                [JsonPropertyName("pushMsgSessionKey")]
                 public string PushMsgSessionKey;
 
-                [JsonProperty("dynamicKey")]
+                [JsonPropertyName("dynamicKey")]
                 public string DynamicKey;
 
-                [JsonConverter(typeof(MaskMiddleConverter))]
-                [JsonProperty("ticket")]
+                [JsonConverter(typeof(MaskMiddleStringConverter))]
+                [JsonPropertyName("ticket")]
                 public string Ticket;
 
-                [JsonConverter(typeof(MaskMiddleConverter))]
-                [JsonProperty("sndaId")]
+                [JsonConverter(typeof(MaskMiddleStringConverter))]
+                [JsonPropertyName("sndaId")]
                 public string SndaId;
 
-                [JsonConverter(typeof(MaskMiddleConverter))]
-                [JsonProperty("tgt")]
+                [JsonConverter(typeof(MaskMiddleStringConverter))]
+                [JsonPropertyName("tgt")]
                 public string Tgt;
 
-                [JsonConverter(typeof(MaskMiddleConverter))]
-                [JsonProperty("autoLoginSessionKey")]
+                [JsonConverter(typeof(MaskMiddleStringConverter))]
+                [JsonPropertyName("autoLoginSessionKey")]
                 public string AutoLoginSessionKey;
 
                 // ULSKLK-...: 免密登录令牌（keepLoginFlag=1 时随各登录响应下发），供 /authen/v2/fastInLogin 续用。
-                [JsonConverter(typeof(MaskMiddleConverter))]
-                [JsonProperty("keepLoginKey")]
+                [JsonConverter(typeof(MaskMiddleStringConverter))]
+                [JsonPropertyName("keepLoginKey")]
                 public string KeepLoginKey;
 
-                [JsonProperty("autoLoginMaxAge")]
+                [JsonPropertyName("autoLoginMaxAge")]
                 public int AutoLoginMaxAge;
 
-                [JsonConverter(typeof(MaskMiddleConverter))]
-                [JsonProperty("inputUserId")]
+                [JsonConverter(typeof(MaskMiddleStringConverter))]
+                [JsonPropertyName("inputUserId")]
                 public string InputUserId;
 
-                [JsonConverter(typeof(MaskMiddleConverter))]
-                [JsonProperty("accountArray")]
+                [JsonConverter(typeof(MaskMiddleStringListConverter))]
+                [JsonPropertyName("accountArray")]
                 public List<string> AccountArray;
 
-                [JsonConverter(typeof(MaskMiddleConverter))]
-                [JsonProperty("sndaIdArray")]
+                [JsonConverter(typeof(MaskMiddleStringListConverter))]
+                [JsonPropertyName("sndaIdArray")]
                 public List<string> SndaIdArray;
             }
 
             public string ToLog()
             {
-                var settings = new JsonSerializerSettings
-                {
-                    NullValueHandling = NullValueHandling.Ignore
-                };
-                return JsonConvert.SerializeObject(this, Formatting.Indented, settings);
+                return JsonSerializer.Serialize(this, CommonLogJsonContext.Default.SdoLoginResult);
             }
 
             public override string ToString() => ToLog();
@@ -937,12 +946,12 @@ namespace XIVLauncher.Common.Game
             SdoLoginResult result;
             try
             {
-                result = JsonConvert.DeserializeObject<SdoLoginResult>(reply) ?? new SdoLoginResult();
+                result = JsonSerializer.Deserialize(reply, CommonJsonContext.Default.SdoLoginResult) ?? new SdoLoginResult();
             }
-            catch (JsonReaderException ex)
+            catch (JsonException ex)
             {
                 // JSON-looking yet unparseable: a genuine content problem, not a host problem — surface it.
-                throw new JsonReaderException($"{ex.Message}\n {reply}");
+                throw new JsonException($"{ex.Message}\n {reply}", ex);
             }
 
             // Guarantee Data is non-null so downstream (which reads result.Data.*) never NREs on a sparse response.

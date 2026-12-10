@@ -35,13 +35,7 @@ public class CredData
         {
             if (File.Exists(filename))
             {
-                var options = new JsonSerializerOptions
-                {
-                    IncludeFields = true,
-                    PropertyNameCaseInsensitive = true
-                };
-
-                var data = JsonSerializer.Deserialize<CredData>(File.ReadAllText(filename), options);
+                var data = JsonSerializer.Deserialize(File.ReadAllText(filename), XIVLauncher.Serialization.AppCoreJsonContext.Default.CredData);
                 PackageName = data.PackageName;
                 Account = data.Account;
                 PasswordProtectedKey = data.PasswordProtectedKey;
@@ -60,7 +54,7 @@ public class CredData
         this.Account = EncryptionHelper.GetRandomHexString(8);
         this.LoginSalt = EncryptionHelper.GenerateSalt();
         Log.Information($"[Cred] Make new keys");
-        var text = JsonSerializer.Serialize<CredData>(this);
+        var text = JsonSerializer.Serialize(this, XIVLauncher.Serialization.AppCoreJsonContext.Default.CredData);
         File.WriteAllText(filename, text);
         Log.Information($"[Cred] Save keys from {filename}");
     }

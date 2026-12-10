@@ -8,9 +8,9 @@ using System.IO.Compression;
 using System.Linq;
 using System.Net.Http;
 using System.Security.Cryptography;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
-using Newtonsoft.Json;
 using Serilog;
 using XIVLauncher.Common;
 using XIVLauncher.Common.Game;
@@ -20,6 +20,7 @@ using XIVLauncher.Common.Patching.IndexedZiPatch;
 using XIVLauncher.Common.Patching.ZiPatch;
 using XIVLauncher.Common.Patching.ZiPatch.Util;
 using XIVLauncher.Common.PlatformAbstractions;
+using XIVLauncher.Common.Serialization;
 using XIVLauncher.PlatformAbstractions;
 
 namespace XIVLauncher.PatchInstaller.Commands;
@@ -104,7 +105,7 @@ public class IndexUpdateCommand
 
         var lr = await la.CheckGameUpdate(area, this.settings.GamePath, false);
         gamePatchList = lr.PendingPatches;
-        File.WriteAllText(gamePatchListFile.FullName, JsonConvert.SerializeObject(gamePatchList, Formatting.Indented));
+        File.WriteAllText(gamePatchListFile.FullName, JsonSerializer.Serialize(gamePatchList, CommonIndentedJsonContext.Default.PatchListEntryArray));
 
         var indexSources = gamePatchList.GroupBy(x => x.GetRepoName() switch
         {
@@ -384,7 +385,7 @@ public class IndexUpdateCommand
 
         try
         {
-            if (JsonConvert.DeserializeObject<PatchListEntry[]>(File.ReadAllText(path.FullName)) is { } r)
+            if (JsonSerializer.Deserialize(File.ReadAllText(path.FullName), CommonJsonContext.Default.PatchListEntryArray) is { } r)
             {
                 Log.Information($"Using cached file file: {path}");
                 entries = r;

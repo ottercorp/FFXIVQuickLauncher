@@ -1,6 +1,5 @@
 using System;
 using System.Text;
-using Newtonsoft.Json;
 using Serilog;
 using XIVLauncher.Common.PatcherIpc;
 
@@ -20,13 +19,13 @@ public class SharedMemoryRpc : IRpc, IDisposable
         var json = IpcHelpers.Base64Decode(Encoding.ASCII.GetString(payload));
         Log.Information("[SHMEMRPC] IPC({0}): {1}", msgId, json);
 
-        var msg = JsonConvert.DeserializeObject<PatcherIpcEnvelope>(json, IpcHelpers.JsonSettings);
+        var msg = IpcHelpers.DeserializeEnvelope(json);
         MessageReceived?.Invoke(msg);
     }
 
     public void SendMessage(PatcherIpcEnvelope envelope)
     {
-        var json = IpcHelpers.Base64Encode(JsonConvert.SerializeObject(envelope, IpcHelpers.JsonSettings));
+        var json = IpcHelpers.Base64Encode(IpcHelpers.SerializeEnvelope(envelope));
         this.rpcBuffer.RemoteRequest(Encoding.ASCII.GetBytes(json));
     }
 

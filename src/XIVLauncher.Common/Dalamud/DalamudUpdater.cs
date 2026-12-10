@@ -8,10 +8,11 @@ using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 using System.Threading.Tasks;
-using Newtonsoft.Json;
 using Serilog;
 using XIVLauncher.Common.PlatformAbstractions;
+using XIVLauncher.Common.Serialization;
 using XIVLauncher.Common.Util;
 
 #nullable enable
@@ -187,8 +188,17 @@ namespace XIVLauncher.Common.Dalamud
             if (versionInfoStaging == null)
                 return null;
 
-            var data = new { code = settings.DalamudBetaKey };
-            var jsonData = JsonConvert.SerializeObject(data);
+            string jsonData;
+            using (var ms = new MemoryStream())
+            {
+                using (var writer = new Utf8JsonWriter(ms))
+                {
+                    writer.WriteStartObject();
+                    writer.WriteString("code", settings.DalamudBetaKey);
+                    writer.WriteEndObject();
+                }
+                jsonData = Encoding.UTF8.GetString(ms.GetBuffer(), 0, (int)ms.Length);
+            }
             var content = new StringContent(jsonData, Encoding.UTF8, "application/json");
 
             var response = await client.PostAsync(ServerAddress.MainAddress + "/Dalamud/Check/StgCode", content).ConfigureAwait(false);
@@ -212,7 +222,7 @@ namespace XIVLauncher.Common.Dalamud
 
             response.EnsureSuccessStatusCode();
 
-            return JsonConvert.DeserializeObject<DalamudVersionInfo>(await response.Content.ReadAsStringAsync().ConfigureAwait(false));
+            return JsonSerializer.Deserialize(await response.Content.ReadAsStringAsync().ConfigureAwait(false), CommonJsonContext.Default.DalamudVersionInfo);
         }
 
         private async Task UpdateDalamud()
@@ -240,7 +250,7 @@ namespace XIVLauncher.Common.Dalamud
                 Log.Information("[DUPDATE] Using release version ({Hash})", remoteVersionInfo.AssemblyVersion);
             }
 
-            var versionInfoJson = JsonConvert.SerializeObject(remoteVersionInfo);
+            var versionInfoJson = JsonSerializer.Serialize(remoteVersionInfo, CommonJsonContext.Default.DalamudVersionInfo);
 
             onlineHash = remoteVersionInfo.Hash;
 
@@ -416,7 +426,7 @@ namespace XIVLauncher.Common.Dalamud
             {
                 Log.Verbose("[DUPDATE] Checking integrity of {Directory}", directory.FullName);
 
-                var hashes = JsonConvert.DeserializeObject<Dictionary<string, string>>(hashesJson);
+                var hashes = JsonSerializer.Deserialize(hashesJson, CommonJsonContext.Default.DictionaryStringString);
 
                 foreach (var hash in hashes)
                 {

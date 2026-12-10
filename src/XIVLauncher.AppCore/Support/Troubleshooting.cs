@@ -1,13 +1,14 @@
 using System;
 using System.Linq;
 using System.Text;
+using System.Text.Json;
 using System.Threading.Tasks;
-using Newtonsoft.Json;
 using Serilog;
 using XIVLauncher.Common;
 using XIVLauncher.Common.Dalamud;
 using XIVLauncher.Common.Game;
 using XIVLauncher.Common.Util;
+using XIVLauncher.Serialization;
 
 namespace XIVLauncher.Support
 {
@@ -41,7 +42,7 @@ namespace XIVLauncher.Support
                     Info = exception.ToString(),
                 };
 
-                var encodedPayload = Convert.ToBase64String(Encoding.UTF8.GetBytes(JsonConvert.SerializeObject(payload)));
+                var encodedPayload = Convert.ToBase64String(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(payload, AppCoreJsonContext.Default.ExceptionPayload)));
                 Log.Information($"LASTEXCEPTION:{encodedPayload}");
             }
             catch (Exception)
@@ -121,7 +122,7 @@ namespace XIVLauncher.Support
                 IndexIntegrity = integrity
             };
 
-            return JsonConvert.SerializeObject(payload);
+            return JsonSerializer.Serialize(payload, AppCoreJsonContext.Default.TroubleshootingPayload);
         }
 
         /// <summary>
@@ -141,7 +142,7 @@ namespace XIVLauncher.Support
             }
         }
 
-        private class ExceptionPayload
+        internal class ExceptionPayload
         {
             public DateTime When { get; set; }
 
@@ -150,7 +151,7 @@ namespace XIVLauncher.Support
             public string Context { get; set; }
         }
 
-        private class TroubleshootingPayload
+        internal class TroubleshootingPayload
         {
             public DateTime When { get; set; }
 

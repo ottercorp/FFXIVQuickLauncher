@@ -15,7 +15,6 @@ using Avalonia.Styling;
 using CheapLoc;
 using Material.Colors;
 using Material.Styles.Themes;
-using Newtonsoft.Json;
 using Serilog;
 using Serilog.Events;
 using Velopack;
@@ -25,6 +24,7 @@ using XIVLauncher.Avalonia.Views;
 using XIVLauncher.Common;
 using XIVLauncher.Common.Dalamud;
 using XIVLauncher.Common.Game;
+using XIVLauncher.Common.Serialization;
 using XIVLauncher.Common.Support;
 using XIVLauncher.Common.Util;
 using XIVLauncher.Common.Windows;
@@ -635,7 +635,7 @@ namespace XIVLauncher.Avalonia
             var result = IntegrityCheck.RunIntegrityCheckAsync(new DirectoryInfo(path), null).GetAwaiter().GetResult();
             var saveIntegrityPath = Path.Combine(Paths.RoamingPath, $"{result.GameVersion}.json");
 
-            File.WriteAllText(saveIntegrityPath, JsonConvert.SerializeObject(result));
+            File.WriteAllText(saveIntegrityPath, System.Text.Json.JsonSerializer.Serialize(result, CommonJsonContext.Default.IntegrityCheckResult));
 
             ShowDialogOrFallback($"Successfully hashed {result.Hashes.Count} files to {path}.", "Hello Franz", DialogIcon.Information);
             Environment.Exit(0);

@@ -11,6 +11,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Threading;
 using System.Threading.Tasks;
+using XIVLauncher.Common.Serialization;
 using XIVLauncher.Common.Util;
 using System.Net;
 
@@ -20,7 +21,7 @@ namespace XIVLauncher.Common.Dalamud
     {
         private const string ASSET_STORE_URL = ServerAddress.MainAddress + "/Dalamud/Asset/Meta";
 
-        internal class AssetInfo
+        public class AssetInfo
         {
             [JsonPropertyName("version")]
             public int Version { get; set; }
@@ -269,7 +270,7 @@ namespace XIVLauncher.Common.Dalamud
                 Log.Error(ex, "[DASSET] Could not read asset.ver");
             }
 
-            var remoteVer = JsonSerializer.Deserialize<AssetInfo>(await client.GetStringAsync(ASSET_STORE_URL),new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+            var remoteVer = JsonSerializer.Deserialize(await client.GetStringAsync(ASSET_STORE_URL), CommonJsonContext.Default.AssetInfo);
 
             Log.Verbose("[DASSET] Ver check - local:{0} remote:{1}", localVer, remoteVer.Version);
 

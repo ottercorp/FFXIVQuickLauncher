@@ -1,77 +1,77 @@
-using Newtonsoft.Json;
 using System;
 using System.Collections.Generic;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 
-public class MaskMiddleConverter : JsonConverter
+namespace XIVLauncher.Common.Util
 {
-    public override bool CanConvert(Type objectType)
+    public sealed class MaskMiddleStringConverter : JsonConverter<string>
     {
-        return objectType == typeof(string) || objectType == typeof(List<string>);
+        public override string? Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+        {
+            return reader.TokenType == JsonTokenType.Null ? null : reader.GetString();
+        }
+
+        public override void Write(Utf8JsonWriter writer, string value, JsonSerializerOptions options)
+        {
+            if (value == null)
+            {
+                writer.WriteNullValue();
+                return;
+            }
+
+            writer.WriteStringValue(MaskString(value));
+        }
+
+        internal static string MaskString(string input)
+        {
+            if (string.IsNullOrEmpty(input) || input.Length <= 2)
+            {
+                return input.Length == 1 ? "*" : new string('*', input.Length);
+            }
+
+            int maskLength = input.Length - 2;
+            return $"{input[0]}{new string('*', maskLength)}{input[input.Length - 1]}";
+        }
     }
 
-    public override object ReadJson(JsonReader reader, Type objectType, object existingValue, JsonSerializer serializer)
+    public sealed class MaskMiddleStringListConverter : JsonConverter<List<string>>
     {
-        if (objectType == typeof(List<string>))
+        public override List<string>? Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
         {
-            var list = new List<string>();
-            if (reader.TokenType == JsonToken.StartArray)
-            {
-                while (reader.Read())
-                {
-                    if (reader.TokenType == JsonToken.EndArray)
-                        break;
+            if (reader.TokenType == JsonTokenType.Null)
+                return null;
 
-                    if (reader.TokenType == JsonToken.String)
-                    {
-                        list.Add((string)reader.Value);
-                    }
-                }
+            if (reader.TokenType != JsonTokenType.StartArray)
+                throw new JsonException($"Unexpected token type: {reader.TokenType}");
+
+            var list = new List<string>();
+            while (reader.Read())
+            {
+                if (reader.TokenType == JsonTokenType.EndArray)
+                    break;
+
+                if (reader.TokenType == JsonTokenType.String)
+                    list.Add(reader.GetString()!);
             }
+
             return list;
         }
 
-        // 反序列化单个字符串
-        if (reader.TokenType == JsonToken.String)
+        public override void Write(Utf8JsonWriter writer, List<string> value, JsonSerializerOptions options)
         {
-            return reader.Value;
-        }
-
-        throw new JsonSerializationException($"Unexpected token type: {reader.TokenType}");
-    }
-
-    public override void WriteJson(JsonWriter writer, object value, JsonSerializer serializer)
-    {
-        if (value == null)
-        {
-            writer.WriteNull();
-            return;
-        }
-
-        if (value is string str)
-        {
-            string masked = MaskString(str);
-            writer.WriteValue(masked);
-        }
-        else if (value is List<string> list)
-        {
-            writer.WriteStartArray();
-            foreach (var item in list)
+            if (value == null)
             {
-                writer.WriteValue(MaskString(item));
+                writer.WriteNullValue();
+                return;
+            }
+
+            writer.WriteStartArray();
+            foreach (var item in value)
+            {
+                writer.WriteStringValue(item == null ? null : MaskMiddleStringConverter.MaskString(item));
             }
             writer.WriteEndArray();
         }
-    }
-
-    private string MaskString(string input)
-    {
-        if (string.IsNullOrEmpty(input) || input.Length <= 2)
-        {
-            // 长度不足时返回原字符串或全部替换为*
-            return input.Length == 1 ? "*" : new string('*', input.Length);
-        }
-
-        int maskLength = input.Length - 2;
-        return $"{input[0]}{new string('*', maskLength)}{input[input.Length - 1]}";
     }
 }
