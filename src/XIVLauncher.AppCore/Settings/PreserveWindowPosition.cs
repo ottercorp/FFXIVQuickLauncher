@@ -55,8 +55,8 @@ public static class PreserveWindowPosition
         AppServices.Platform.RestoreWindowPlacement(hwnd, savedPlacement);
     }
 
-    public static WindowPlacement SaveWindowPosition(IntPtr hwnd)
+    public static WindowPlacement? SaveWindowPosition(IntPtr hwnd)
     {
-        return AppServices.Platform.SaveWindowPlacement(hwnd) ?? default;
+        return AppServices.Platform.SaveWindowPlacement(hwnd);
     }
 }

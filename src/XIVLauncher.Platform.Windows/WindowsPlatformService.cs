@@ -27,6 +27,7 @@ public sealed partial class WindowsPlatformService : IPlatformService
     private const int SW_RESTORE = 9;
     private const int SW_SHOWNORMAL = 1;
     private const int SW_SHOWMINIMIZED = 2;
+    private const int SW_SHOWMAXIMIZED = 3;
     private const int GWL_EXSTYLE = -20;
     private const long WS_EX_TOOLWINDOW = 0x00000080L;
     private const int VK_SHIFT = 0x10;
@@ -145,9 +146,15 @@ public sealed partial class WindowsPlatformService : IPlatformService
             return;
 
         var placement = savedPlacement.Value;
+        if (placement.normalPosition.Right <= placement.normalPosition.Left ||
+            placement.normalPosition.Bottom <= placement.normalPosition.Top)
+        {
+            return;
+        }
+
         placement.length = Marshal.SizeOf<PreserveWindowPosition.WindowPlacement>();
         placement.flags = 0;
-        placement.showCmd = placement.showCmd == SW_SHOWMINIMIZED ? SW_SHOWNORMAL : placement.showCmd;
+        placement.showCmd = placement.showCmd == SW_SHOWMAXIMIZED ? SW_SHOWMAXIMIZED : SW_SHOWNORMAL;
 
         _ = SetWindowPlacement(hwnd, &placement);
     }
@@ -158,7 +165,16 @@ public sealed partial class WindowsPlatformService : IPlatformService
             return null;
 
         PreserveWindowPosition.WindowPlacement wp = default;
-        _ = GetWindowPlacement(hwnd, &wp);
+        wp.length = Marshal.SizeOf<PreserveWindowPosition.WindowPlacement>();
+        if (!GetWindowPlacement(hwnd, &wp))
+            return null;
+
+        if (wp.normalPosition.Right <= wp.normalPosition.Left ||
+            wp.normalPosition.Bottom <= wp.normalPosition.Top)
+        {
+            return null;
+        }
+
         return wp;
     }
 

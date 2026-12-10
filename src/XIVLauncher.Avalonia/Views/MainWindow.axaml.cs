@@ -107,9 +107,9 @@ namespace XIVLauncher.Avalonia.Views
             try
             {
                 var handle = TryGetPlatformHandle()?.Handle ?? IntPtr.Zero;
-                if (handle != IntPtr.Zero)
+                if (handle != IntPtr.Zero && PreserveWindowPosition.SaveWindowPosition(handle) is { } placement)
                 {
-                    Model.SaveWindowPlacement(PreserveWindowPosition.SaveWindowPosition(handle));
+                    Model.SaveWindowPlacement(placement);
                 }
             }
             catch (Exception ex)
