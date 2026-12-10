@@ -1,5 +1,6 @@
 using System;
 using System.Runtime.InteropServices;
+using XIVLauncher.Services;
 
 namespace XIVLauncher.Xaml;
 
@@ -49,31 +50,13 @@ public static class PreserveWindowPosition
         public Rect normalPosition;
     }
 
-    [DllImport("user32.dll")]
-    private static extern bool SetWindowPlacement(IntPtr hWnd, [In] ref WindowPlacement lpwndpl);
-
-    [DllImport("user32.dll")]
-    private static extern bool GetWindowPlacement(IntPtr hWnd, out WindowPlacement lpwndpl);
-
-    private const int SW_SHOWNORMAL = 1;
-    private const int SW_SHOWMINIMIZED = 2;
-
     public static void RestorePosition(IntPtr hwnd, WindowPlacement? savedPlacement)
     {
-        if (savedPlacement == null || hwnd == IntPtr.Zero)
-            return;
-
-        var placement = savedPlacement.Value;
-        placement.length = Marshal.SizeOf<WindowPlacement>();
-        placement.flags = 0;
-        placement.showCmd = (placement.showCmd == SW_SHOWMINIMIZED ? SW_SHOWNORMAL : placement.showCmd);
-
-        SetWindowPlacement(hwnd, ref placement);
+        AppServices.Platform.RestoreWindowPlacement(hwnd, savedPlacement);
     }
 
     public static WindowPlacement SaveWindowPosition(IntPtr hwnd)
     {
-        GetWindowPlacement(hwnd, out var wp);
-        return wp;
+        return AppServices.Platform.SaveWindowPlacement(hwnd) ?? default;
     }
 }

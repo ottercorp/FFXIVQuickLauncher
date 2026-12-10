@@ -4,7 +4,6 @@ using System;
 using System.Web;
 using CheapLoc;
 using CommunityToolkit.Mvvm.Input;
-using Microsoft.Win32;
 using Serilog;
 using XIVLauncher.Common;
 using XIVLauncher.Services;
@@ -78,19 +77,7 @@ namespace XIVLauncher.Windows.ViewModel
 
         private void OpenEmail()
         {
-            // Try getting the Windows 10 "build", e.g. 1909
-            var releaseId = "???";
-            try
-            {
-                releaseId = Registry.GetValue(@"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows NT\CurrentVersion",
-                    "ReleaseId", "")?.ToString() ?? string.Empty;
-            }
-            catch
-            {
-                // ignored
-            }
-
-            var os = HttpUtility.HtmlEncode($"{Environment.OSVersion} - {releaseId} ({Environment.Version})");
+            var os = HttpUtility.HtmlEncode(AppServices.Platform.GetOsReleaseInfo());
             var lang = HttpUtility.HtmlEncode(
                 (LauncherAppState.Settings?.LauncherLanguage.GetValueOrDefault(LauncherLanguage.English) ?? LauncherLanguage.English)
                 .ToString());

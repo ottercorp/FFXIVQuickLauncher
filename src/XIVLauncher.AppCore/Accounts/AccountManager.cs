@@ -240,9 +240,8 @@ namespace XIVLauncher.Accounts
             switch (type)
             {
                 case CredType.WindowsCredManager:
-                    return new CredentialManager(this.CredData);
                 case CredType.WindowsHello:
-                    return new WindowsHello(this.CredData);
+                    return AppServices.Platform.CreateCredProvider(type, this.CredData);
                 case CredType.NoEncryption:
                     return new NoCred(this.CredData);
             }

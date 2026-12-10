@@ -24,10 +24,10 @@ using XIVLauncher.Avalonia.Views;
 using XIVLauncher.Common;
 using XIVLauncher.Common.Dalamud;
 using XIVLauncher.Common.Game;
+using XIVLauncher.Common.PlatformAbstractions;
 using XIVLauncher.Common.Serialization;
 using XIVLauncher.Common.Support;
 using XIVLauncher.Common.Util;
-using XIVLauncher.Common.Windows;
 using XIVLauncher.PlatformAbstractions;
 using XIVLauncher.Services;
 using XIVLauncher.Settings;
@@ -175,7 +175,7 @@ namespace XIVLauncher.Avalonia
             set => LauncherAppState.Settings = value;
         }
 
-        public static WindowsSteam? Steam
+        public static ISteam? Steam
         {
             get => LauncherAppState.Steam;
             set => LauncherAppState.Steam = value;
@@ -396,9 +396,9 @@ namespace XIVLauncher.Avalonia
 
             try
             {
-                Steam = new WindowsSteam();
+                Steam = AppServices.Platform.CreateSteam();
 
-                if (Settings != null && Settings.AutoStartSteam.GetValueOrDefault(false))
+                if (Steam != null && Settings != null && Settings.AutoStartSteam.GetValueOrDefault(false))
                     Steam.KickoffAsyncStartup(Settings.IsFt.GetValueOrDefault(false) ? Constants.STEAM_FT_APP_ID : Constants.STEAM_APP_ID);
             }
             catch (Exception ex)

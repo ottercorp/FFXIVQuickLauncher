@@ -1,7 +1,6 @@
 #nullable enable
 
 using System;
-using System.Runtime.InteropServices;
 using Avalonia.Controls;
 using Avalonia.Input;
 using XIVLauncher.Services;
@@ -69,22 +68,7 @@ namespace XIVLauncher.Avalonia.Views
 
         private static void PlayIconSound(DialogIcon icon)
         {
-            if (!OperatingSystem.IsWindows() || icon == DialogIcon.None)
-                return;
-
-            var soundType = icon switch
-            {
-                DialogIcon.Error => 0x00000010u,
-                DialogIcon.Question => 0x00000020u,
-                DialogIcon.Warning => 0x00000030u,
-                DialogIcon.Information => 0x00000040u,
-                _ => 0x00000000u,
-            };
-
-            _ = MessageBeep(soundType);
+            AppServices.Platform.PlaySystemSound(icon);
         }
-
-        [DllImport("user32.dll")]
-        private static extern bool MessageBeep(uint uType);
     }
 }

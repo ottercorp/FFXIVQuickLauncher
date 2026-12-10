@@ -3,8 +3,9 @@ using System.ComponentModel;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading.Tasks;
+using XIVLauncher.Accounts.Cred;
 
-namespace XIVLauncher.Accounts.Cred.CredProviders;
+namespace XIVLauncher.Platform.Windows.CredProviders;
 
 public partial class CredentialManager : ICredProvider
 {
@@ -12,7 +13,7 @@ public partial class CredentialManager : ICredProvider
     public string GetDescription() => "使用系统自带的凭据管理器";
 
     private CredData Cred { get; init; }
-    private EncryptionHelper EncryptionHelper;
+    private EncryptionHelper? EncryptionHelper;
 
     public CredentialManager(CredData cred)
     {

@@ -4,7 +4,7 @@ using System.Runtime.CompilerServices;
 using CheapLoc;
 using XIVLauncher.Accounts;
 using XIVLauncher.Common.Dalamud;
-using XIVLauncher.Common.Windows;
+using XIVLauncher.Common.PlatformAbstractions;
 using XIVLauncher.PlatformAbstractions;
 using XIVLauncher.Settings;
 
@@ -24,7 +24,7 @@ namespace XIVLauncher
 
         public static DalamudUpdater? DalamudUpdater { get; set; }
 
-        public static WindowsSteam? Steam { get; set; }
+        public static ISteam? Steam { get; set; }
 
         public static CommonUniqueIdCache? UniqueIdCache { get; set; }
 

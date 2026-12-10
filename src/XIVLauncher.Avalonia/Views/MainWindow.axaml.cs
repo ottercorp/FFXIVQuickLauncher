@@ -1,7 +1,6 @@
 #nullable enable
 
 using System;
-using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -10,6 +9,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Serilog;
 using XIVLauncher.Common.Game;
+using XIVLauncher.Services;
 using XIVLauncher.Windows.ViewModel;
 using XIVLauncher.Xaml;
 
@@ -17,12 +17,6 @@ namespace XIVLauncher.Avalonia.Views
 {
     public partial class MainWindow : Window
     {
-        private const int VK_SHIFT = 0x10;
-        private const int VK_CONTROL = 0x11;
-
-        [DllImport("user32.dll")]
-        private static extern short GetAsyncKeyState(int vKey);
-
         private bool _everShown;
         private bool _positionRestored;
 
@@ -54,14 +48,8 @@ namespace XIVLauncher.Avalonia.Views
 
         public void Initialize(bool startInInjectMode = false)
         {
-            var isShiftHeld = false;
-            var isControlHeld = false;
-
-            if (OperatingSystem.IsWindows())
-            {
-                isShiftHeld = (GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0;
-                isControlHeld = (GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0;
-            }
+            var isShiftHeld = AppServices.Platform.IsShiftKeyPressed();
+            var isControlHeld = AppServices.Platform.IsControlKeyPressed();
 
             if (Model != null)
             {

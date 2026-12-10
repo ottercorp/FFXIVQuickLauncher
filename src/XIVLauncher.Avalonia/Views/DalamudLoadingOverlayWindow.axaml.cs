@@ -1,7 +1,6 @@
 #nullable enable
 
 using System;
-using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Threading;
@@ -13,9 +12,6 @@ namespace XIVLauncher.Avalonia.Views
 {
     public partial class DalamudLoadingOverlayWindow : Window, IDalamudLoadingOverlay
     {
-        private const int GwlExStyle = -20;
-        private const long WsExToolWindow = 0x00000080L;
-
         private readonly DalamudLoadingOverlayViewModel _viewModel;
         private volatile bool _isClosed;
 
@@ -40,13 +36,10 @@ namespace XIVLauncher.Avalonia.Views
 
             Position = new PixelPoint(0, 0);
 
-            if (OperatingSystem.IsWindows())
+            var handle = TryGetPlatformHandle()?.Handle ?? IntPtr.Zero;
+            if (handle != IntPtr.Zero)
             {
-                var handle = TryGetPlatformHandle()?.Handle ?? IntPtr.Zero;
-                if (handle != IntPtr.Zero)
-                {
-                    ApplyToolWindowStyle(handle);
-                }
+                AppServices.Platform.HideWindowFromTaskSwitcher(handle);
             }
         }
 
@@ -124,30 +117,5 @@ namespace XIVLauncher.Avalonia.Views
             _viewModel.RequestClose -= ViewModelOnRequestClose;
             _viewModel.Dispose();
         }
-
-        private static void ApplyToolWindowStyle(IntPtr hwnd)
-        {
-            var exStyle = GetWindowLongAuto(hwnd, GwlExStyle).ToInt64();
-            exStyle |= WsExToolWindow;
-            _ = SetWindowLongAuto(hwnd, GwlExStyle, new IntPtr(exStyle));
-        }
-
-        private static IntPtr GetWindowLongAuto(IntPtr hwnd, int index)
-            => IntPtr.Size == 4 ? new IntPtr(GetWindowLong32(hwnd, index)) : GetWindowLongPtr64(hwnd, index);
-
-        private static IntPtr SetWindowLongAuto(IntPtr hwnd, int index, IntPtr value)
-            => IntPtr.Size == 4 ? new IntPtr(SetWindowLong32(hwnd, index, value.ToInt32())) : SetWindowLongPtr64(hwnd, index, value);
-
-        [DllImport("user32.dll", EntryPoint = "GetWindowLong")]
-        private static extern int GetWindowLong32(IntPtr hWnd, int nIndex);
-
-        [DllImport("user32.dll", EntryPoint = "GetWindowLongPtr")]
-        private static extern IntPtr GetWindowLongPtr64(IntPtr hWnd, int nIndex);
-
-        [DllImport("user32.dll", EntryPoint = "SetWindowLong")]
-        private static extern int SetWindowLong32(IntPtr hWnd, int nIndex, int dwNewLong);
-
-        [DllImport("user32.dll", EntryPoint = "SetWindowLongPtr")]
-        private static extern IntPtr SetWindowLongPtr64(IntPtr hWnd, int nIndex, IntPtr dwNewLong);
     }
 }

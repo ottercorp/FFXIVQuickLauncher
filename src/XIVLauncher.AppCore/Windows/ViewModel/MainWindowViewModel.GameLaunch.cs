@@ -21,7 +21,6 @@ using XIVLauncher.Common.Game.Patch.Acquisition;
 using XIVLauncher.Common.Game.Patch.PatchList;
 using XIVLauncher.Common.PlatformAbstractions;
 using XIVLauncher.Common.Util;
-using XIVLauncher.Common.Windows;
 using XIVLauncher.Game;
 using XIVLauncher.PlatformAbstractions;
 using XIVLauncher.Services;
@@ -391,7 +390,7 @@ namespace XIVLauncher.Windows.ViewModel
         {
             var stopwatch = new Stopwatch();
             stopwatch.Start();
-            var dalamudLauncher = new DalamudLauncher(new WindowsDalamudRunner(), LauncherAppState.DalamudUpdater, _settings.InGameAddonLoadMethod.GetValueOrDefault(DalamudLoadMethod.DllInject),
+            var dalamudLauncher = new DalamudLauncher(AppServices.Platform.CreateDalamudRunner(), LauncherAppState.DalamudUpdater, _settings.InGameAddonLoadMethod.GetValueOrDefault(DalamudLoadMethod.DllInject),
                 _settings.GamePath,
                 new DirectoryInfo(Paths.RoamingPath),
                 new DirectoryInfo(Paths.RoamingPath),
@@ -404,11 +403,11 @@ namespace XIVLauncher.Windows.ViewModel
 
             var dalamudOk = false;
 
-            var dalamudCompatCheck = new WindowsDalamudCompatibilityCheck();
+            var dalamudCompatCheck = AppServices.Platform.CreateDalamudCompatibilityCheck();
 
             try
             {
-                dalamudCompatCheck.EnsureCompatibility();
+                dalamudCompatCheck?.EnsureCompatibility();
             }
             catch (IDalamudCompatibilityCheck.NoRedistsException ex)
             {
@@ -457,7 +456,7 @@ namespace XIVLauncher.Windows.ViewModel
                 }
             }
 
-            var gameRunner = new WindowsGameRunner(dalamudLauncher, dalamudOk, LauncherAppState.DalamudUpdater.Runtime);
+            var gameRunner = AppServices.Platform.CreateGameRunner(dalamudLauncher, dalamudOk, LauncherAppState.DalamudUpdater.Runtime);
             stopwatch.Stop();
             if (stopwatch.Elapsed > TimeSpan.FromMinutes(5))
             {

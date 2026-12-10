@@ -15,6 +15,7 @@ namespace XIVLauncher.Services
         private static IShortcutService? _shortcut;
         private static IChangelogPresenter? _changelog;
         private static IWindowService? _windows;
+        private static IPlatformService _platform = new DefaultPlatformService();
 
         public static bool IsInitialized { get; private set; }
 
@@ -27,6 +28,7 @@ namespace XIVLauncher.Services
         public static IShortcutService Shortcut => _shortcut ?? throw NotInitializedException(nameof(Shortcut));
         public static IChangelogPresenter Changelog => _changelog ?? throw NotInitializedException(nameof(Changelog));
         public static IWindowService Windows => _windows ?? throw NotInitializedException(nameof(Windows));
+        public static IPlatformService Platform => _platform;
 
         public static void Initialize(
             IDialogService dialog,
@@ -37,7 +39,8 @@ namespace XIVLauncher.Services
             IShellService shell,
             IShortcutService shortcut,
             IChangelogPresenter changelog,
-            IWindowService windows)
+            IWindowService windows,
+            IPlatformService? platform = null)
         {
             _dialog = dialog ?? throw new ArgumentNullException(nameof(dialog));
             _dispatcher = dispatcher ?? throw new ArgumentNullException(nameof(dispatcher));
@@ -48,6 +51,7 @@ namespace XIVLauncher.Services
             _shortcut = shortcut ?? throw new ArgumentNullException(nameof(shortcut));
             _changelog = changelog ?? throw new ArgumentNullException(nameof(changelog));
             _windows = windows ?? throw new ArgumentNullException(nameof(windows));
+            _platform = platform ?? new DefaultPlatformService();
             IsInitialized = true;
         }
 

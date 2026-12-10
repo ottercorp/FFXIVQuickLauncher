@@ -13,7 +13,6 @@ using XIVLauncher.Common;
 using XIVLauncher.Common.Dalamud;
 using XIVLauncher.Common.PlatformAbstractions;
 using XIVLauncher.Common.Util;
-using XIVLauncher.Common.Windows;
 using XIVLauncher.Services;
 using XIVLauncher.Support;
 
@@ -298,7 +297,7 @@ namespace XIVLauncher.Windows.ViewModel
                 return false;
             }
 
-            var dalamudLauncher = new DalamudLauncher(new WindowsDalamudRunner(), LauncherAppState.DalamudUpdater, DalamudLoadMethod.DllInject,
+            var dalamudLauncher = new DalamudLauncher(AppServices.Platform.CreateDalamudRunner(), LauncherAppState.DalamudUpdater, DalamudLoadMethod.DllInject,
                 gamePath,
                 new DirectoryInfo(Paths.RoamingPath),
                 new DirectoryInfo(Paths.RoamingPath),
@@ -311,11 +310,11 @@ namespace XIVLauncher.Windows.ViewModel
 
             var dalamudOk = false;
 
-            var dalamudCompatCheck = new WindowsDalamudCompatibilityCheck();
+            var dalamudCompatCheck = AppServices.Platform.CreateDalamudCompatibilityCheck();
 
             try
             {
-                dalamudCompatCheck.EnsureCompatibility();
+                dalamudCompatCheck?.EnsureCompatibility();
             }
             catch (IDalamudCompatibilityCheck.NoRedistsException ex)
             {

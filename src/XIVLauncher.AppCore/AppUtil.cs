@@ -7,12 +7,10 @@ using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using CheapLoc;
-using Microsoft.Win32;
 using Serilog;
 using XIVLauncher.Common;
 using XIVLauncher.Common.Game.Patch;
 using XIVLauncher.Common.Util;
-using XIVLauncher.Common.Windows;
 using XIVLauncher.PlatformAbstractions;
 using XIVLauncher.Services;
 
@@ -127,57 +125,7 @@ namespace XIVLauncher
 
             try
             {
-                var foundVersions = new Dictionary<string, SeVersion>();
-
-                // foreach (var path in GetCommonPaths(CN_1, CN_2, GN, RN))
-                // {
-                //     if (!Directory.Exists(path) || !GameHelpers.IsValidGamePath(path) || foundVersions.ContainsKey(path))
-                //         continue;
-                //
-                //     var baseVersion = Repository.Ffxiv.GetVer(new DirectoryInfo(path));
-                //     foundVersions.Add(path, SeVersion.Parse(baseVersion));
-                // }
-
-                foreach (var registryView in new RegistryView[] { RegistryView.Registry32, RegistryView.Registry64 })
-                {
-                    using (var hklm = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, registryView))
-                    {
-                        // Should return "C:\Program Files (x86)\company\game\boot\ffxivboot.exe" if installed with default options.
-                        using (var subkey = hklm.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\{2B41E132-07DF-4925-A3D3-F2D1765CCDFE}"))
-                        {
-                            if (subkey != null && subkey.GetValue("DisplayIcon", null) is string path)
-                            {
-                                // DisplayIcon includes "boot\ffxivboot.exe", need to remove it
-                                path = Directory.GetParent(path).FullName;
-
-                                if (Directory.Exists(path) && GameHelpers.IsValidGamePath(path) && !foundVersions.ContainsKey(path))
-                                {
-                                    var baseVersion = Repository.Ffxiv.GetVer(new DirectoryInfo(path));
-                                    foundVersions.Add(path, SeVersion.Parse(baseVersion));
-                                }
-                            }
-                        }
-
-                        // Should return "C:\Program Files (x86)\Steam\steamapps\common\game Online" if installed with default options.
-                        // foreach (var steamAppId in ValidSteamAppIds)
-                        // {
-                        using (var subkey = hklm.OpenSubKey($@"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\最终幻想14"))
-                        {
-                            if (subkey != null && subkey.GetValue("InstallLocation", null) is string path)
-                            {
-                                if (Directory.Exists(path) && GameHelpers.IsValidGamePath(path) && !foundVersions.ContainsKey(path))
-                                {
-                                    // InstallLocation is the root path of the game (the one containing boot and game) itself
-                                    var baseVersion = Repository.Ffxiv.GetVer(new DirectoryInfo(path));
-                                    foundVersions.Add(path, SeVersion.Parse(baseVersion));
-                                }
-                            }
-                        }
-                        // }
-                    }
-                }
-
-                return foundVersions.Count == 0 ? defaultPath : foundVersions.OrderByDescending(x => x.Value).First().Key;
+                return AppServices.Platform.TryDetectGamePath() ?? defaultPath;
             }
             catch (Exception)
             {
@@ -199,11 +147,10 @@ namespace XIVLauncher
             {
                 while (true)
                 {
-                    using var restartManager = new WindowsRestartManager();
-                    restartManager.Register(files: PatchVerifier.GetRelevantFiles(Path.Combine(CommonSettings.Instance.GamePath.FullName, "game")));
-                    List<WindowsRestartManager.RmProcessInfo> programs = restartManager.GetInterferingProcesses(out _);
+                    var programs = AppServices.Platform.GetInterferingProcesses(
+                        PatchVerifier.GetRelevantFiles(Path.Combine(CommonSettings.Instance.GamePath.FullName, "game")));
 
-                    if (!programs.Any())
+                    if (programs.Count == 0)
                         break;
 
                     switch (DialogBuilder
@@ -212,16 +159,15 @@ namespace XIVLauncher
                                 programs
                                     .Select(x =>
                                     {
-                                        var process = x.Process;
-                                        if (process == null)
-                                            return $"{x.AppName} ({x.UniqueProcess.dwProcessId})";
+                                        if (x.ModuleName == null && x.WindowTitle == null)
+                                            return $"{x.AppName} ({x.ProcessId})";
 
-                                        string exeName = process.MainModule?.ModuleName ?? "??";
-                                        string title = process.MainWindowTitle;
+                                        string exeName = x.ModuleName ?? "??";
+                                        string title = x.WindowTitle ?? string.Empty;
                                         if (string.IsNullOrEmpty(title) || title == x.AppName)
-                                            return $"{x.AppName} ({x.UniqueProcess.dwProcessId}: {exeName})";
+                                            return $"{x.AppName} ({x.ProcessId}: {exeName})";
 
-                                        return $"{x.AppName} ({x.UniqueProcess.dwProcessId}: {exeName}, \"{title}\")";
+                                        return $"{x.AppName} ({x.ProcessId}: {exeName}, \"{title}\")";
                                     })))
                             .WithIcon(DialogIcon.Information)
                             .WithButtons(DialogButtons.YesNoCancel)
@@ -276,31 +222,9 @@ namespace XIVLauncher
             return prcesses;
         }
 
-        [DllImport("user32.dll")]
-        private static extern bool SetForegroundWindow(IntPtr hWnd);
-
-        [DllImport("user32.dll")]
-        private static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
         public static void BringProcessMainWindowToFront(int pid)
         {
-            try
-            {
-                var process = Process.GetProcessById(pid);
-                if (process != null)
-                {
-                    var hWnd = process.MainWindowHandle;
-                    if (hWnd != IntPtr.Zero)
-                    {
-                        ShowWindow(hWnd, 9);
-                        SetForegroundWindow(hWnd);
-                    }
-                }
-            }
-            catch (Exception ex)
-            {
-                Log.Error($"Fail to bring {pid} to front,{ex}");
-            }
-
+            AppServices.Platform.BringProcessMainWindowToFront(pid);
         }
     }
 }

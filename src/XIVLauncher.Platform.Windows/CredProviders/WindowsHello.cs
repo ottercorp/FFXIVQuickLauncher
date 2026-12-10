@@ -5,15 +5,15 @@ using System.Text;
 using System.Threading.Tasks;
 using Windows.Security.Credentials;
 using Windows.Security.Cryptography;
+using XIVLauncher.Accounts.Cred;
 
-namespace XIVLauncher.Accounts.Cred.CredProviders;
+namespace XIVLauncher.Platform.Windows.CredProviders;
 // https://github.com/timokoessler/2FAGuard/blob/6be544ed50b782493a30be9e9e2dcef719767e40/Guard.Core/Security/WindowsHello.cs
 
-public class WindowsHello : ICredProvider
+public partial class WindowsHello : ICredProvider
 {
     private CredData Cred { get; init; }
-    //private KeyCredentialRetrievalResult CachedCredResult;
-    private EncryptionHelper EncryptionHelper;
+    private EncryptionHelper? EncryptionHelper;
 
     public WindowsHello(CredData cred)
     {
@@ -70,7 +70,6 @@ public class WindowsHello : ICredProvider
         {
             credResult = await KeyCredentialManager.RequestCreateAsync(CredName, KeyCredentialCreationOption.FailIfExists);
         }
-        //}
 
         if (credResult.Status != KeyCredentialStatus.Success)
         {
@@ -119,13 +118,13 @@ public class WindowsHello : ICredProvider
         {
             for (int currentTry = 0; currentTry < maxTries; currentTry++)
             {
-                IntPtr hwnd = FindWindow(className, IntPtr.Zero);
+                IntPtr hwnd = FindWindowW(className, IntPtr.Zero);
                 if (hwnd != IntPtr.Zero)
                 {
                     SetForegroundWindow(hwnd);
-                    return; // Exit the loop if successfully found and focused the window
+                    return;
                 }
-                await Task.Delay(500); // Retry after a delay if the window is not found
+                await Task.Delay(500);
             }
         }
         catch (Exception ex)
@@ -134,15 +133,16 @@ public class WindowsHello : ICredProvider
         }
     }
 
-    public async Task ClearCache()
+    public Task ClearCache()
     {
         this.EncryptionHelper = null;
+        return Task.CompletedTask;
     }
 
-    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
-    private static extern IntPtr FindWindow(string lpClassName, IntPtr ZeroOnly);
+    [LibraryImport("user32.dll", StringMarshalling = StringMarshalling.Utf16)]
+    private static partial IntPtr FindWindowW(string lpClassName, IntPtr zeroOnly);
 
-    [DllImport("user32.dll")]
+    [LibraryImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool SetForegroundWindow(IntPtr hWnd);
+    private static partial bool SetForegroundWindow(IntPtr hWnd);
 }

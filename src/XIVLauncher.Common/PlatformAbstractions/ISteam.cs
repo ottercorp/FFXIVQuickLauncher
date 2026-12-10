@@ -6,6 +6,8 @@ namespace XIVLauncher.Common.PlatformAbstractions;
 public interface ISteam
 {
     void Initialize(uint appId);
+    Task? AsyncStartTask => null;
+    void KickoffAsyncStartup(uint appid) {}
     bool IsValid { get; }
     bool BLoggedOn { get; }
     bool BOverlayNeedsPresent { get; }

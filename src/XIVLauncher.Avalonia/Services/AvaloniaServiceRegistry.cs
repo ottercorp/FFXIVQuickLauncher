@@ -61,9 +61,10 @@ namespace XIVLauncher.Avalonia.Services
             var filePicker = new AvaloniaFilePickerService(dispatcher, windowAccessor);
             var clipboard = new AvaloniaClipboardService(dispatcher, windowAccessor);
             var shell = new AvaloniaShellService();
-            var shortcut = new AvaloniaShortcutService();
+            var shortcut = PlatformRegistration.CreateShortcutService();
             var changelog = new AvaloniaChangelogPresenter(dispatcher, windowAccessor);
             var windows = new AvaloniaWindowService(dispatcher, changelog, windowAccessor);
+            var platform = PlatformRegistration.CreatePlatformService();
 
             AppServices.Initialize(
                 dialog,
@@ -74,7 +75,8 @@ namespace XIVLauncher.Avalonia.Services
                 shell,
                 shortcut,
                 changelog,
-                windows);
+                windows,
+                platform);
         }
 
         private static Window? ResolveDefaultMainWindow()

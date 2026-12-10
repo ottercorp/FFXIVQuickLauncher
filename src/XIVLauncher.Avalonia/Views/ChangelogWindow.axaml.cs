@@ -1,8 +1,8 @@
 #nullable enable
 
 using System;
-using System.Runtime.InteropServices;
 using Avalonia.Controls;
+using XIVLauncher.Services;
 using XIVLauncher.Windows.ViewModel;
 
 namespace XIVLauncher.Avalonia.Views
@@ -34,11 +34,7 @@ namespace XIVLauncher.Avalonia.Views
         protected override void OnOpened(EventArgs e)
         {
             base.OnOpened(e);
-
-            if (OperatingSystem.IsWindows())
-            {
-                _ = MessageBeep(0x00000040u);
-            }
+            AppServices.Platform.PlaySystemSound(DialogIcon.Information);
         }
 
         private void OnViewModelRequestClose(object? sender, EventArgs e)
@@ -51,8 +47,5 @@ namespace XIVLauncher.Avalonia.Views
             ViewModel.RequestClose -= OnViewModelRequestClose;
             base.OnClosed(e);
         }
-
-        [DllImport("user32.dll")]
-        private static extern bool MessageBeep(uint uType);
     }
 }

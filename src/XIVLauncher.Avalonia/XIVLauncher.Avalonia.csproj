@@ -9,9 +9,12 @@
 
     <PropertyGroup>
         <OutputType>WinExe</OutputType>
-        <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
-        <RuntimeIdentifier>win-x64</RuntimeIdentifier>
-        <SupportedOSPlatformVersion>10.0.17763.0</SupportedOSPlatformVersion>
+        <EnableWindowsPlatform Condition="'$(EnableWindowsPlatform)' == ''">$([MSBuild]::IsOSPlatform('Windows'))</EnableWindowsPlatform>
+        <TargetFramework Condition="'$(EnableWindowsPlatform)' == 'true'">net10.0-windows10.0.19041.0</TargetFramework>
+        <TargetFramework Condition="'$(EnableWindowsPlatform)' != 'true'">net10.0</TargetFramework>
+        <IsWindowsTarget>$(TargetFramework.Contains('-windows'))</IsWindowsTarget>
+        <RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == '' and '$(IsWindowsTarget)' == 'true'">win-x64</RuntimeIdentifier>
+        <SupportedOSPlatformVersion Condition="'$(IsWindowsTarget)' == 'true'">10.0.17763.0</SupportedOSPlatformVersion>
         <LangVersion>latest</LangVersion>
         <Deterministic>true</Deterministic>
         <Nullable>enable</Nullable>
@@ -25,10 +28,14 @@
 
     <PropertyGroup>
         <ApplicationIcon>Resources\dalamud_icon.ico</ApplicationIcon>
-        <ApplicationManifest>app.manifest</ApplicationManifest>
+        <ApplicationManifest Condition="'$(IsWindowsTarget)' == 'true'">app.manifest</ApplicationManifest>
         <PackageId>XIVLauncherCN</PackageId>
         <Company>ottercorp</Company>
         <AssemblyName>XIVLauncherCN</AssemblyName>
+    </PropertyGroup>
+
+    <PropertyGroup Condition="'$(IsWindowsTarget)' == 'true'">
+        <DefineConstants>$(DefineConstants);WINDOWS</DefineConstants>
     </PropertyGroup>
 
     <PropertyGroup Condition=" '$(Configuration)' == 'Debug' ">
@@ -49,7 +56,7 @@
 
     <!-- Runtime content files -->
     <ItemGroup>
-        <Content Include="Resources\aria2c-xl.exe">
+        <Content Include="Resources\aria2c-xl.exe" Condition="'$(IsWindowsTarget)' == 'true'">
             <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
         </Content>
         <Content Include="Resources\CHANGELOG.txt">
@@ -61,7 +68,7 @@
         <Content Include="Resources\LICENSE.txt">
             <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
         </Content>
-        <Content Include="Resources\version.dll" Condition="'$(SkipApkalluCaller)' != 'true' or Exists('Resources\version.dll')">
+        <Content Include="Resources\version.dll" Condition="'$(IsWindowsTarget)' == 'true' and ('$(SkipApkalluCaller)' != 'true' or Exists('Resources\version.dll'))">
             <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
         </Content>
     </ItemGroup>
@@ -79,7 +86,7 @@
     <ItemGroup>
         <ProjectReference Include="..\XIVLauncher.AppCore\XIVLauncher.AppCore.csproj" />
         <ProjectReference Include="..\XIVLauncher.Common\XIVLauncher.Common.csproj" />
-        <ProjectReference Include="..\XIVLauncher.Common.Windows\XIVLauncher.Common.Windows.csproj" />
+        <ProjectReference Include="..\XIVLauncher.Platform.Windows\XIVLauncher.Platform.Windows.csproj" Condition="'$(IsWindowsTarget)' == 'true'" />
     </ItemGroup>
 
     <!-- Git -->
@@ -127,7 +134,7 @@
 
     <Target Name="BuildApkalluCaller"
             BeforeTargets="BeforeBuild"
-            Condition="'$(SkipApkalluCaller)' != 'true'">
+            Condition="'$(SkipApkalluCaller)' != 'true' and '$(IsWindowsTarget)' == 'true'">
         <Error Condition="!Exists('$(ApkalluCallerDir)\Cargo.toml')"
                Text="ApkalluCaller submodule not initialized. Run 'git submodule update --init --recursive' from the repo root, or pass /p:SkipApkalluCaller=true to skip (WeGame token capture will be unavailable)." />
 
