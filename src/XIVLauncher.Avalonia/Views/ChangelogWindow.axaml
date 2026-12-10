@@ -1,6 +1,8 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
+        xmlns:viewModel="clr-namespace:XIVLauncher.Windows.ViewModel;assembly=XIVLauncher.AppCore"
+        x:DataType="viewModel:ChangeLogWindowViewModel"
         x:Class="XIVLauncher.Avalonia.Views.ChangelogWindow"
         Title="XIVLauncher Update"
         Icon="avares://XIVLauncherCN/Resources/dalamud_icon.ico"

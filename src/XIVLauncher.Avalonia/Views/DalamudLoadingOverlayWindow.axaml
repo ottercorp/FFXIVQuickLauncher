@@ -3,6 +3,8 @@
         xmlns:materialControls="clr-namespace:Material.Styles.Controls;assembly=Material.Styles"
         xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
         xmlns:behaviors="clr-namespace:XIVLauncher.Avalonia.Behaviors"
+        xmlns:viewModel="clr-namespace:XIVLauncher.Windows.ViewModel;assembly=XIVLauncher.AppCore"
+        x:DataType="viewModel:DalamudLoadingOverlayViewModel"
         x:Class="XIVLauncher.Avalonia.Views.DalamudLoadingOverlayWindow"
         Title="XIVLauncher Update"
         Icon="avares://XIVLauncherCN/Resources/dalamud_icon.ico"

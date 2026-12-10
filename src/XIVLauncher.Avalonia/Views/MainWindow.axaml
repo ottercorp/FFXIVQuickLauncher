@@ -13,6 +13,7 @@
         mc:Ignorable="d"
         x:Class="XIVLauncher.Avalonia.Views.MainWindow"
         x:Name="RootWindow"
+        x:DataType="viewModel:MainWindowViewModel"
         Title="{Binding WindowTitle}"
         Width="684"
         Height="336"
@@ -171,11 +172,12 @@
                                     </ItemsPanelTemplate>
                                 </ItemsControl.ItemsPanel>
                                 <ItemsControl.ItemTemplate>
-                                    <DataTemplate DataType="viewModel:BannerDotViewModel">
+                                    <DataTemplate DataType="viewModel:BannerDotViewModel"
+                                                  x:DataType="viewModel:BannerDotViewModel">
                                         <Button Classes="banner-dot"
-                                                Command="{Binding DataContext.News.SelectBannerCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                Command="{Binding #RootWindow.((viewModel:MainWindowViewModel)DataContext).News.SelectBannerCommand}"
                                                 CommandParameter="{Binding}"
-                                                behaviors:HoverCommandBehavior.PointerEnteredCommand="{Binding DataContext.News.SelectBannerCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                behaviors:HoverCommandBehavior.PointerEnteredCommand="{Binding #RootWindow.((viewModel:MainWindowViewModel)DataContext).News.SelectBannerCommand}"
                                                 behaviors:HoverCommandBehavior.PointerEnteredCommandParameter="{Binding}">
                                             <Panel Width="12" Height="12">
                                                 <Ellipse Width="12"
@@ -221,7 +223,8 @@
                              BorderThickness="0"
                              Tapped="NewsListBox_OnTapped">
                         <ListBox.ItemTemplate>
-                            <DataTemplate DataType="game:News">
+                            <DataTemplate DataType="game:News"
+                                          x:DataType="game:News">
                                 <Grid ColumnDefinitions="Auto,*"
                                       VerticalAlignment="Center">
                                     <materialIcons:MaterialIcon Grid.Column="0"
@@ -311,7 +314,8 @@
                                           SelectedItem="{Binding SelectedLoginType}"
                                           PlaceholderText="选择登录方式">
                                     <ComboBox.ItemTemplate>
-                                        <DataTemplate DataType="game:GuiLoginType">
+                                        <DataTemplate DataType="game:GuiLoginType"
+                                                      x:DataType="game:GuiLoginType">
                                             <TextBlock Text="{Binding DisplayName}"
                                                        TextTrimming="CharacterEllipsis" />
                                         </DataTemplate>
@@ -324,7 +328,8 @@
                                           SelectedItem="{Binding Area}"
                                           PlaceholderText="选择服务器">
                                     <ComboBox.ItemTemplate>
-                                        <DataTemplate DataType="game:SdoArea">
+                                        <DataTemplate DataType="game:SdoArea"
+                                                      x:DataType="game:SdoArea">
                                             <TextBlock Text="{Binding AreaName}"
                                                        TextTrimming="CharacterEllipsis" />
                                         </DataTemplate>
@@ -558,7 +563,8 @@
                                          Background="Transparent"
                                          BorderThickness="0">
                                     <ListBox.ItemTemplate>
-                                        <DataTemplate DataType="viewModel:MainWindowViewModel+FfxivProcess">
+                                        <DataTemplate DataType="viewModel:MainWindowViewModel+FfxivProcess"
+                                                      x:DataType="viewModel:MainWindowViewModel+FfxivProcess">
                                             <Grid ColumnDefinitions="*,Auto"
                                                   VerticalAlignment="Center">
                                                 <TextBlock Grid.Column="0"

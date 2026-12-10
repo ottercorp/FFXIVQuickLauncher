@@ -2,7 +2,8 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:controls="clr-namespace:XIVLauncher.Avalonia.Controls"
              x:Class="XIVLauncher.Avalonia.Controls.FolderEntry"
-             x:Name="Root">
+             x:Name="Root"
+             x:DataType="controls:FolderEntry">
     <DockPanel LastChildFill="True">
         <Button DockPanel.Dock="Right"
                 Margin="6,0,0,0"

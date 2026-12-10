@@ -2,6 +2,8 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:materialControls="clr-namespace:Material.Styles.Controls;assembly=Material.Styles"
         xmlns:behaviors="clr-namespace:XIVLauncher.Avalonia.Behaviors"
+        xmlns:viewModel="clr-namespace:XIVLauncher.Windows.ViewModel;assembly=XIVLauncher.AppCore"
+        x:DataType="viewModel:IntegrityCheckProgressWindowViewModel"
         x:Class="XIVLauncher.Avalonia.Views.IntegrityCheckProgressWindow"
         Title="Integrity check progress"
         Icon="avares://XIVLauncherCN/Resources/dalamud_icon.ico"

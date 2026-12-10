@@ -1,6 +1,8 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:controls="clr-namespace:XIVLauncher.Avalonia.Controls"
+        xmlns:viewModel="clr-namespace:XIVLauncher.Windows.ViewModel;assembly=XIVLauncher.AppCore"
+        x:DataType="viewModel:GenericAddonSetupWindowViewModel"
         x:Class="XIVLauncher.Avalonia.Views.GenericAddonSetupWindow"
         Title="{Binding GenericAddonSetupTitleLoc}"
         Icon="avares://XIVLauncherCN/Resources/dalamud_icon.ico"

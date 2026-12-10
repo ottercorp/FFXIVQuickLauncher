@@ -7,6 +7,7 @@
         xmlns:viewModel="clr-namespace:XIVLauncher.Windows.ViewModel;assembly=XIVLauncher.AppCore"
         mc:Ignorable="d"
         d:DataContext="{d:DesignInstance viewModel:AccountSwitcherViewModel}"
+        x:DataType="viewModel:AccountSwitcherViewModel"
         x:Class="XIVLauncher.Avalonia.Views.AccountSwitcherWindow"
         Title="Account Switcher"
         Icon="avares://XIVLauncherCN/Resources/dalamud_icon.ico"
@@ -71,7 +72,8 @@
             </ListBox.Styles>
 
             <ListBox.ItemTemplate>
-                <DataTemplate DataType="accounts:AccountSwitcherEntry">
+                <DataTemplate DataType="accounts:AccountSwitcherEntry"
+                              x:DataType="accounts:AccountSwitcherEntry">
                     <Grid ColumnDefinitions="Auto,*,Auto" Height="48">
                         <Image Grid.Column="0"
                                Width="48"

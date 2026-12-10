@@ -20,14 +20,30 @@ namespace XIVLauncher.Avalonia.Converters
             {
                 var parts = param.Split('|');
                 if (parts.Length == 2
-                    && Enum.TryParse<MaterialIconKind>(parts[0].Trim(), ignoreCase: true, out var trueKind)
-                    && Enum.TryParse<MaterialIconKind>(parts[1].Trim(), ignoreCase: true, out var falseKind))
+                    && TryParseIconKind(parts[0], out var trueKind)
+                    && TryParseIconKind(parts[1], out var falseKind))
                 {
                     return flag ? trueKind : falseKind;
                 }
             }
 
             return AvaloniaProperty.UnsetValue;
+        }
+
+        private static bool TryParseIconKind(string name, out MaterialIconKind kind)
+        {
+            switch (name.Trim().ToLowerInvariant())
+            {
+                case "login":
+                    kind = MaterialIconKind.Login;
+                    return true;
+                case "needle":
+                    kind = MaterialIconKind.Needle;
+                    return true;
+                default:
+                    kind = default;
+                    return false;
+            }
         }
 
         public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)

@@ -3,6 +3,7 @@
         xmlns:materialControls="clr-namespace:Material.Styles.Controls;assembly=Material.Styles"
         xmlns:behaviors="clr-namespace:XIVLauncher.Avalonia.Behaviors"
         xmlns:viewModel="clr-namespace:XIVLauncher.Windows.ViewModel;assembly=XIVLauncher.AppCore"
+        x:DataType="viewModel:GameRepairProgressWindowViewModel"
         x:Class="XIVLauncher.Avalonia.Views.GameRepairProgressWindow"
         Title="Integrity check progress"
         Icon="avares://XIVLauncherCN/Resources/dalamud_icon.ico"
