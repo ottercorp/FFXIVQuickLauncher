@@ -2,7 +2,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         x:Class="XIVLauncher.Avalonia.Views.AdvancedSettingsWindow"
         Title="{Binding AdvancedSettingsTitleLoc}"
-        Icon="avares://XIVLauncherCN.Avalonia/Resources/dalamud_icon.ico"
+        Icon="avares://XIVLauncherCN/Resources/dalamud_icon.ico"
         Width="450"
         Height="250"
         CanResize="False"

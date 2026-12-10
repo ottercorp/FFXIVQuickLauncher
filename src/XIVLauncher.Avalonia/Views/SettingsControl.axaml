@@ -579,7 +579,7 @@
                         </StackPanel>
 
                         <Image Grid.Column="1"
-                               Source="avares://XIVLauncherCN.Avalonia/Resources/logo.png"
+                               Source="avares://XIVLauncherCN/Resources/logo.png"
                                Width="185"
                                Height="185"
                                Margin="8,0,-8,0"

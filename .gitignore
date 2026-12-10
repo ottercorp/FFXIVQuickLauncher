@@ -283,15 +283,13 @@ paket-files/
 .vscode/
 
 # XL Debug dirs
-src/XIVLauncher/XIVLauncher/app-*
-src/XIVLauncher/XIVLauncher
 src/Update.exe
 
 # XLCore build directory
 src/XIVLauncher.Core/build
 
 # ApkalluCaller (Rust) build output staged into XL Resources
-src/XIVLauncher/Resources/version.dll
+src/XIVLauncher.Avalonia/Resources/version.dll
 
 # Avalonia build output
 src/bin-avalonia/

@@ -12,7 +12,7 @@ namespace XIVLauncher
 {
     /// <summary>
     /// Shared runtime application state accessible by both UI-agnostic AppCore
-    /// and platform UI shells (WPF, Avalonia).
+    /// and the Avalonia UI shell.
     /// </summary>
     public static class LauncherAppState
     {

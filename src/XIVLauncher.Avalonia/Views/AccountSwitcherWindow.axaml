@@ -9,7 +9,7 @@
         d:DataContext="{d:DesignInstance viewModel:AccountSwitcherViewModel}"
         x:Class="XIVLauncher.Avalonia.Views.AccountSwitcherWindow"
         Title="Account Switcher"
-        Icon="avares://XIVLauncherCN.Avalonia/Resources/dalamud_icon.ico"
+        Icon="avares://XIVLauncherCN/Resources/dalamud_icon.ico"
         WindowStartupLocation="CenterScreen"
         SystemDecorations="None"
         TransparencyLevelHint="Transparent"

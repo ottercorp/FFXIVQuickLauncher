@@ -4,7 +4,7 @@
         xmlns:behaviors="clr-namespace:XIVLauncher.Avalonia.Behaviors"
         x:Class="XIVLauncher.Avalonia.Views.IntegrityCheckProgressWindow"
         Title="Integrity check progress"
-        Icon="avares://XIVLauncherCN.Avalonia/Resources/dalamud_icon.ico"
+        Icon="avares://XIVLauncherCN/Resources/dalamud_icon.ico"
         Width="300"
         SizeToContent="Height"
         SystemDecorations="None"

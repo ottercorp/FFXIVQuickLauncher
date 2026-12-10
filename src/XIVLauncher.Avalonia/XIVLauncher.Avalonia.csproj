@@ -1,8 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
     <PropertyGroup>
         <Product>XIVLauncherCN</Product>
-        <AssemblyTitle>XIVLauncherCN.Avalonia</AssemblyTitle>
-        <Description>Custom launcher for the most critically acclaimed MMO's CN server (Avalonia UI).</Description>
+        <AssemblyTitle>XIVLauncherCN</AssemblyTitle>
+        <Description>Custom launcher for the most critically acclaimed MMO's CN server.</Description>
         <VersionPrefix>6.8.1-4</VersionPrefix>
         <RootNamespace>XIVLauncher.Avalonia</RootNamespace>
     </PropertyGroup>
@@ -17,16 +17,16 @@
         <Nullable>enable</Nullable>
         <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
         <AvaloniaUseCompiledBindingsByDefault>false</AvaloniaUseCompiledBindingsByDefault>
-        <OutputPath>..\bin-avalonia\</OutputPath>
+        <OutputPath>..\bin\</OutputPath>
         <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
     </PropertyGroup>
 
     <PropertyGroup>
-        <ApplicationIcon>..\XIVLauncher\Resources\dalamud_icon.ico</ApplicationIcon>
-        <ApplicationManifest>..\XIVLauncher\app.manifest</ApplicationManifest>
-        <PackageId>XIVLauncherCN.Avalonia</PackageId>
+        <ApplicationIcon>Resources\dalamud_icon.ico</ApplicationIcon>
+        <ApplicationManifest>app.manifest</ApplicationManifest>
+        <PackageId>XIVLauncherCN</PackageId>
         <Company>ottercorp</Company>
-        <AssemblyName>XIVLauncherCN.Avalonia</AssemblyName>
+        <AssemblyName>XIVLauncherCN</AssemblyName>
     </PropertyGroup>
 
     <PropertyGroup Condition=" '$(Configuration)' == 'Debug' ">
@@ -39,27 +39,27 @@
 
     <!-- Avalonia embedded assets -->
     <ItemGroup>
-        <AvaloniaResource Include="..\XIVLauncher\Resources\*.png" Link="Resources\%(Filename)%(Extension)" />
-        <AvaloniaResource Include="..\XIVLauncher\Resources\*.ico" Link="Resources\%(Filename)%(Extension)" />
-        <AvaloniaResource Include="..\XIVLauncher\Resources\*.jpg" Link="Resources\%(Filename)%(Extension)" />
-        <AvaloniaResource Include="..\XIVLauncher\Resources\*.svg" Link="Resources\%(Filename)%(Extension)" />
+        <AvaloniaResource Include="Resources\*.png" />
+        <AvaloniaResource Include="Resources\*.ico" />
+        <AvaloniaResource Include="Resources\*.jpg" />
+        <AvaloniaResource Include="Resources\*.svg" />
     </ItemGroup>
 
     <!-- Runtime content files -->
     <ItemGroup>
-        <Content Include="..\XIVLauncher\Resources\aria2c-xl.exe" Link="Resources\aria2c-xl.exe">
+        <Content Include="Resources\aria2c-xl.exe">
             <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
         </Content>
-        <Content Include="..\XIVLauncher\Resources\CHANGELOG.txt" Link="Resources\CHANGELOG.txt">
+        <Content Include="Resources\CHANGELOG.txt">
             <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
         </Content>
-        <Content Include="..\XIVLauncher\Resources\COPYING.aria2" Link="Resources\COPYING.aria2">
+        <Content Include="Resources\COPYING.aria2">
             <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
         </Content>
-        <Content Include="..\XIVLauncher\Resources\LICENSE.txt" Link="Resources\LICENSE.txt">
+        <Content Include="Resources\LICENSE.txt">
             <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
         </Content>
-        <Content Include="..\XIVLauncher\Resources\version.dll" Link="Resources\version.dll" Condition="Exists('..\XIVLauncher\Resources\version.dll')">
+        <Content Include="Resources\version.dll" Condition="'$(SkipApkalluCaller)' != 'true' or Exists('Resources\version.dll')">
             <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
         </Content>
     </ItemGroup>
@@ -112,5 +112,42 @@
             </AssemblyAttributes>
         </ItemGroup>
         <WriteCodeFragment Language="C#" OutputFile="$(CustomAssemblyInfoFile)" AssemblyAttributes="@(AssemblyAttributes)" />
+    </Target>
+
+    <!-- ApkalluCaller: Rust crate that builds version.dll (i686 cdylib) used for WeGame token capture. -->
+    <PropertyGroup>
+        <ApkalluCallerDir>$(MSBuildProjectDirectory)\..\ApkalluCaller</ApkalluCallerDir>
+        <ApkalluCallerTarget>i686-pc-windows-msvc</ApkalluCallerTarget>
+        <ApkalluCallerOutput>$(ApkalluCallerDir)\target\$(ApkalluCallerTarget)\release\version.dll</ApkalluCallerOutput>
+        <ApkalluCallerStage>$(MSBuildProjectDirectory)\Resources\version.dll</ApkalluCallerStage>
+        <SkipApkalluCaller Condition="'$(SkipApkalluCaller)' == ''">false</SkipApkalluCaller>
+    </PropertyGroup>
+
+    <Target Name="BuildApkalluCaller"
+            BeforeTargets="BeforeBuild"
+            Condition="'$(SkipApkalluCaller)' != 'true'">
+        <Error Condition="!Exists('$(ApkalluCallerDir)\Cargo.toml')"
+               Text="ApkalluCaller submodule not initialized. Run 'git submodule update --init --recursive' from the repo root, or pass /p:SkipApkalluCaller=true to skip (WeGame token capture will be unavailable)." />
+
+        <Exec Command="cargo --version" ConsoleToMsBuild="true" IgnoreExitCode="true">
+            <Output TaskParameter="ExitCode" PropertyName="_CargoExitCode" />
+        </Exec>
+        <Error Condition="'$(_CargoExitCode)' != '0'"
+               Text="'cargo' not found on PATH. Install the Rust toolchain from https://rustup.rs and reopen Visual Studio, or pass /p:SkipApkalluCaller=true." />
+
+        <Exec Command="rustup target add $(ApkalluCallerTarget)"
+              WorkingDirectory="$(ApkalluCallerDir)"
+              ConsoleToMsBuild="true" />
+
+        <Exec Command="cargo build --release --target $(ApkalluCallerTarget)"
+              WorkingDirectory="$(ApkalluCallerDir)"
+              ConsoleToMsBuild="true" />
+
+        <Error Condition="!Exists('$(ApkalluCallerOutput)')"
+               Text="ApkalluCaller build succeeded but '$(ApkalluCallerOutput)' is missing." />
+
+        <Copy SourceFiles="$(ApkalluCallerOutput)"
+              DestinationFiles="$(ApkalluCallerStage)"
+              SkipUnchangedFiles="true" />
     </Target>
 </Project>

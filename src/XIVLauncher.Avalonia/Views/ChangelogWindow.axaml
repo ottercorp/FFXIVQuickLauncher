@@ -3,7 +3,7 @@
         xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
         x:Class="XIVLauncher.Avalonia.Views.ChangelogWindow"
         Title="XIVLauncher Update"
-        Icon="avares://XIVLauncherCN.Avalonia/Resources/dalamud_icon.ico"
+        Icon="avares://XIVLauncherCN/Resources/dalamud_icon.ico"
         Width="520"
         Height="390"
         CanResize="False"

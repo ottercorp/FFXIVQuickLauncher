@@ -3,7 +3,7 @@
         xmlns:controls="clr-namespace:XIVLauncher.Avalonia.Controls"
         x:Class="XIVLauncher.Avalonia.Views.FirstTimeSetupWindow"
         Title="XIVLauncher Setup"
-        Icon="avares://XIVLauncherCN.Avalonia/Resources/dalamud_icon.ico"
+        Icon="avares://XIVLauncherCN/Resources/dalamud_icon.ico"
         Width="480"
         Height="270"
         CanResize="False"

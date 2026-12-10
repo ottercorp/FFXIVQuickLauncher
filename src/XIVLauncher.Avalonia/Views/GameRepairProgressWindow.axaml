@@ -5,7 +5,7 @@
         xmlns:viewModel="clr-namespace:XIVLauncher.Windows.ViewModel;assembly=XIVLauncher.AppCore"
         x:Class="XIVLauncher.Avalonia.Views.GameRepairProgressWindow"
         Title="Integrity check progress"
-        Icon="avares://XIVLauncherCN.Avalonia/Resources/dalamud_icon.ico"
+        Icon="avares://XIVLauncherCN/Resources/dalamud_icon.ico"
         Width="340"
         SizeToContent="Height"
         SystemDecorations="None"

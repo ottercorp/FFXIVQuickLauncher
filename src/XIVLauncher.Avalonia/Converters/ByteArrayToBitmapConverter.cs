@@ -12,7 +12,7 @@ namespace XIVLauncher.Avalonia.Converters
     public sealed class ByteArrayToBitmapConverter : IValueConverter
     {
         private static readonly Uri DefaultProfileUri =
-            new("avares://XIVLauncherCN.Avalonia/Resources/defaultprofile.png");
+            new("avares://XIVLauncherCN/Resources/defaultprofile.png");
 
         private static readonly Lazy<Bitmap> DefaultProfileImage = new(() =>
         {

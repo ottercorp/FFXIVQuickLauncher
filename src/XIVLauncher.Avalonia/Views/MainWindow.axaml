@@ -19,7 +19,7 @@
         CanResize="False"
         Background="#FF303030"
         WindowStartupLocation="CenterScreen"
-        Icon="avares://XIVLauncherCN.Avalonia/Resources/dalamud_icon.ico"
+        Icon="avares://XIVLauncherCN/Resources/dalamud_icon.ico"
         d:DataContext="{d:DesignInstance Type=viewModel:MainWindowViewModel}">
 
     <Window.Resources>
@@ -154,7 +154,7 @@
                         <Panel>
                             <Panel Cursor="Hand"
                                    PointerPressed="BannerImage_OnPointerPressed">
-                                <Image Source="avares://XIVLauncherCN.Avalonia/Resources/placeholder-news.png"
+                                <Image Source="avares://XIVLauncherCN/Resources/placeholder-news.png"
                                        Stretch="UniformToFill" />
                                 <Image Source="{Binding News.CurrentBannerImageBytes, Converter={StaticResource RawByteArrayToBitmapConverter}}"
                                        Stretch="UniformToFill" />
