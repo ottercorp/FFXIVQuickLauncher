@@ -1,11 +1,13 @@
 using Serilog;
 using System;
+using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.Linq;
 using System.Net;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using System.Runtime.InteropServices;
+using System.Runtime.Intrinsics.X86;
 using System.Security.Cryptography;
 using System.Text;
 using System.Threading.Tasks;
@@ -50,24 +52,24 @@ namespace XIVLauncher.Common
             var result = String.Empty;
             try
             {
-                var asmCode = new CpuIdAssemblyCode();
-                var cpuinfoBuffer = new byte[0x30];
-                for (var i = 0; i < 3; i++)
+                if (X86Base.IsSupported)
                 {
-                    CpuIdAssemblyCode.CpuIdInfo info = new CpuIdAssemblyCode.CpuIdInfo();
-                    asmCode.Call(i - 0x7FFFFFFE, ref info);
-                    BitConverter.GetBytes(info.Eax).CopyTo(cpuinfoBuffer, 4 * 4 * i + 0);
-                    BitConverter.GetBytes(info.Ebx).CopyTo(cpuinfoBuffer, 4 * 4 * i + 4);
-                    BitConverter.GetBytes(info.Ecx).CopyTo(cpuinfoBuffer, 4 * 4 * i + 8);
-                    BitConverter.GetBytes(info.Edx).CopyTo(cpuinfoBuffer, 4 * 4 * i + 12);
+                    var cpuinfoBuffer = new byte[0x30];
+                    for (var i = 0; i < 3; i++)
+                    {
+                        var (eax, ebx, ecx, edx) = X86Base.CpuId(unchecked((int)0x80000002) + i, 0);
+                        BinaryPrimitives.WriteInt32LittleEndian(cpuinfoBuffer.AsSpan(16 * i + 0, 4), eax);
+                        BinaryPrimitives.WriteInt32LittleEndian(cpuinfoBuffer.AsSpan(16 * i + 4, 4), ebx);
+                        BinaryPrimitives.WriteInt32LittleEndian(cpuinfoBuffer.AsSpan(16 * i + 8, 4), ecx);
+                        BinaryPrimitives.WriteInt32LittleEndian(cpuinfoBuffer.AsSpan(16 * i + 12, 4), edx);
+                    }
+                    var validLength = cpuinfoBuffer.Length;
+                    while (cpuinfoBuffer[validLength - 1] == '\0' && validLength > 1)
+                    {
+                        validLength--;
+                    }
+                    return GetMD5(cpuinfoBuffer.AsSpan(0, validLength).ToArray());
                 }
-                asmCode.Dispose();
-                var validLength = cpuinfoBuffer.Length;
-                while (cpuinfoBuffer[validLength - 1] == '\0' && validLength > 1)
-                {
-                    validLength--;
-                }
-                return GetMD5(cpuinfoBuffer.Take(validLength).ToArray());
             }
             catch
             {
@@ -306,108 +308,5 @@ namespace XIVLauncher.Common
             }
             return macAddress;
         } // GetAdapters
-    }
-    internal sealed class CpuIdAssemblyCode
-        : IDisposable
-    {
-        [StructLayout(LayoutKind.Sequential)]
-        internal ref struct CpuIdInfo
-        {
-            public uint Eax;
-            public uint Ebx;
-            public uint Ecx;
-            public uint Edx;
-
-        }
-
-        [DllImport("kernel32.dll", EntryPoint = "VirtualAlloc")]
-        internal static extern IntPtr VirtualAlloc(IntPtr lpAddress, UIntPtr dwSize, uint flAllocationType, uint flProtect);
-        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
-        private delegate void CpuIDDelegate(int level, ref CpuIdInfo cpuId);
-        [DllImport("kernel32.dll", EntryPoint = "VirtualFree")]
-        internal static extern bool VirtualFree(IntPtr lpAddress, uint dwSize, int dwFreeType);
-
-        private IntPtr _codePointer;
-        private uint _size;
-        private CpuIDDelegate _delegate;
-
-        public CpuIdAssemblyCode()
-        {
-            byte[] codeBytes = (IntPtr.Size == 4) ? x86CodeBytes : x64CodeBytes;
-
-            _size = (uint)codeBytes.Length;
-            _codePointer = VirtualAlloc(IntPtr.Zero, new UIntPtr(_size), 0x1000 | 0x2000, 0x40);
-
-            Marshal.Copy(codeBytes, 0, _codePointer, codeBytes.Length);
-            _delegate = Marshal.GetDelegateForFunctionPointer<CpuIDDelegate>(_codePointer);
-        }
-
-        ~CpuIdAssemblyCode()
-        {
-            Dispose(false);
-        }
-
-        public void Call(int level, ref CpuIdInfo cpuInfo)
-        {
-            _delegate(level, ref cpuInfo);
-        }
-
-        public void Dispose()
-        {
-            Dispose(true);
-            GC.SuppressFinalize(this);
-        }
-
-        private void Dispose(bool disposing)
-        {
-            VirtualFree(_codePointer, _size, 0x8000);
-        }
-
-        private readonly static byte[] x86CodeBytes = {
-                0x55,                   // push        ebp  
-                0x8B, 0xEC,             // mov         ebp,esp
-                0x53,                   // push        ebx  
-                0x57,                   // push        edi
-
-                0x8B, 0x45, 0x08,       // mov         eax, dword ptr [ebp+8] (move level into eax)
-                0x0F, 0xA2,              // cpuid
-
-                0x8B, 0x7D, 0x0C,       // mov         edi, dword ptr [ebp+12] (move address of buffer into edi)
-                0x89, 0x07,             // mov         dword ptr [edi+0], eax  (write eax, ... to buffer)
-                0x89, 0x5F, 0x04,       // mov         dword ptr [edi+4], ebx 
-                0x89, 0x4F, 0x08,       // mov         dword ptr [edi+8], ecx 
-                0x89, 0x57, 0x0C,       // mov         dword ptr [edi+12],edx 
-
-                0x5F,                   // pop         edi  
-                0x5B,                   // pop         ebx  
-                0x8B, 0xE5,             // mov         esp,ebp  
-                0x5D,                   // pop         ebp 
-                0xc3                    // ret
-                };
-
-        private readonly static byte[] x64CodeBytes = {
-                0x53,                       // push rbx    this gets clobbered by cpuid
-
-                // rcx is level
-                // rdx is buffer.
-                // Need to save buffer elsewhere, cpuid overwrites rdx
-                // Put buffer in r8, use r8 to reference buffer later.
-
-                // Save rdx (buffer addy) to r8
-                0x49, 0x89, 0xd0,           // mov r8,  rdx
-
-                // Move ecx (level) to eax to call cpuid, call cpuid
-                0x89, 0xc8,                 // mov eax, ecx
-                0x0F, 0xA2,                 // cpuid
-
-                // Write eax et al to buffer
-                0x41, 0x89, 0x40, 0x00,     // mov    dword ptr [r8+0],  eax
-                0x41, 0x89, 0x58, 0x04,     // mov    dword ptr [r8+4],  ebx
-                0x41, 0x89, 0x48, 0x08,     // mov    dword ptr [r8+8],  ecx
-                0x41, 0x89, 0x50, 0x0c,     // mov    dword ptr [r8+12], edx
-
-                0x5b,                       // pop rbx
-                0xc3                        // ret
-                };
     }
 }

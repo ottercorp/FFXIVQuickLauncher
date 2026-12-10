@@ -4,10 +4,11 @@ using System.IO;
 using System.IO.Pipes;
 using System.Linq;
 using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Serilog;
-using StreamJsonRpc;
 
 namespace XIVLauncher.Common.Game.WeGame
 {
@@ -55,31 +56,84 @@ namespace XIVLauncher.Common.Game.WeGame
 
                 await pipe.WaitForConnectionAsync(ct).ConfigureAwait(false);
 
-                var formatter = new SystemTextJsonFormatter();
-                var handler = new NewLineDelimitedMessageHandler(pipe, pipe, formatter);
-                using var rpc = new JsonRpc(handler, new RpcHandler(tcs));
-                rpc.StartListening();
+                var (userid, token, requestId) = await ReadLoginCapturedAsync(pipe, ct).ConfigureAwait(false);
+                await WriteJsonRpcOkResponseAsync(pipe, requestId, ct).ConfigureAwait(false);
 
-                var result = await tcs.Task.ConfigureAwait(false);
                 progress?.Report("已捕获登录信息, 正在登录盛趣...");
 
                 // Wait for the client to receive the response and close its end of
-                // the pipe before we dispose anything; otherwise rpc.Dispose() races
+                // the pipe before we dispose anything; otherwise pipe.Dispose() races
                 // the in-flight response write and the Rust side reads 0 bytes
                 // ("empty response (peer closed)"). 2s is generous — sdologin closes
                 // its IpcStream immediately after reading the response.
                 try
                 {
-                    await rpc.Completion.WaitAsync(TimeSpan.FromSeconds(2), ct).ConfigureAwait(false);
+                    var drain = new byte[1];
+                    await pipe.ReadAsync(drain, ct).AsTask().WaitAsync(TimeSpan.FromSeconds(2), ct).ConfigureAwait(false);
                 }
                 catch
                 {
-                    // Timeout, cancellation, or rpc fault: response was almost
-                    // certainly flushed by now; fall through to dispose.
+                    // Timeout, cancellation, or peer closed: response has been flushed; fall through to dispose.
                 }
 
-                return result;
+                return (userid, token);
             }
+        }
+
+        private static async Task<(string userid, string token, JsonElement? requestId)> ReadLoginCapturedAsync(
+            NamedPipeServerStream pipe,
+            CancellationToken ct)
+        {
+            using var reader = new StreamReader(pipe, new UTF8Encoding(false), detectEncodingFromByteOrderMarks: false, bufferSize: 4096, leaveOpen: true);
+
+            while (true)
+            {
+                var line = await reader.ReadLineAsync(ct).ConfigureAwait(false);
+                if (line == null)
+                    throw new EndOfStreamException("ApkalluCaller pipe closed before login.captured");
+
+                if (string.IsNullOrWhiteSpace(line))
+                    continue;
+
+                using var doc = JsonDocument.Parse(line);
+                var root = doc.RootElement;
+
+                if (!root.TryGetProperty("method", out var methodProp) || methodProp.GetString() != "login.captured")
+                    continue;
+
+                if (!root.TryGetProperty("params", out var paramsProp) || paramsProp.ValueKind != JsonValueKind.Object)
+                    throw new InvalidDataException("login.captured request missing params object");
+
+                var userid = paramsProp.TryGetProperty("userid", out var useridProp) ? useridProp.GetString() ?? string.Empty : string.Empty;
+                var token = paramsProp.TryGetProperty("token", out var tokenProp) ? tokenProp.GetString() ?? string.Empty : string.Empty;
+
+                JsonElement? requestId = root.TryGetProperty("id", out var idProp) ? idProp.Clone() : null;
+                return (userid, token, requestId);
+            }
+        }
+
+        private static async Task WriteJsonRpcOkResponseAsync(
+            NamedPipeServerStream pipe,
+            JsonElement? requestId,
+            CancellationToken ct)
+        {
+            using var ms = new MemoryStream();
+            using (var writer = new Utf8JsonWriter(ms))
+            {
+                writer.WriteStartObject();
+                writer.WriteString("jsonrpc", "2.0");
+                writer.WriteString("result", "ok");
+                writer.WritePropertyName("id");
+                if (requestId.HasValue)
+                    requestId.Value.WriteTo(writer);
+                else
+                    writer.WriteNullValue();
+                writer.WriteEndObject();
+            }
+
+            ms.WriteByte((byte)'\n');
+            await pipe.WriteAsync(ms.GetBuffer().AsMemory(0, (int)ms.Length), ct).ConfigureAwait(false);
+            await pipe.FlushAsync(ct).ConfigureAwait(false);
         }
 
         private static void TryLaunchWeGame(IProgress<string> progress)
@@ -144,19 +198,6 @@ namespace XIVLauncher.Common.Game.WeGame
             const int errSharingViolation = 32;
             var code = ex.HResult & 0xFFFF;
             return code == errAccessDenied || code == errSharingViolation;
-        }
-
-        private sealed class RpcHandler
-        {
-            private readonly TaskCompletionSource<(string, string)> _tcs;
-            public RpcHandler(TaskCompletionSource<(string, string)> tcs) => _tcs = tcs;
-
-            [JsonRpcMethod("login.captured")]
-            public string LoginCaptured(string userid, string token)
-            {
-                _tcs.TrySetResult((userid, token));
-                return "ok";
-            }
         }
     }
 

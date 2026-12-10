@@ -13,7 +13,6 @@ using Avalonia.Markup.Xaml;
 using Avalonia.Media;
 using Avalonia.Styling;
 using CheapLoc;
-using CommandLine;
 using Config.Net;
 using Material.Colors;
 using Material.Styles.Themes;
@@ -43,50 +42,131 @@ namespace XIVLauncher.Avalonia
     {
         public class CmdLineOptions
         {
-            [CommandLine.Option("dalamud-runner-override", Required = false, HelpText = "Path to a folder to override the dalamud runner with.")]
             public string? RunnerOverride { get; set; }
-
-            [CommandLine.Option("roamingPath", Required = false, HelpText = "Path to a folder to override the roaming path for XL with.")]
             public string? RoamingPath { get; set; }
-
-            [CommandLine.Option("noautologin", Required = false, HelpText = "Disable autologin.")]
             public bool NoAutoLogin { get; set; }
-
-            [CommandLine.Option("gen-localizable", Required = false, HelpText = "Generate localizable files.")]
             public bool DoGenerateLocalizables { get; set; }
-
-            [CommandLine.Option("gen-integrity", Required = false, HelpText = "Generate integrity files. Provide a game path.")]
             public string? DoGenerateIntegrity { get; set; }
-
-            [CommandLine.Option("account", Required = false, HelpText = "Account name to use.")]
             public string? AccountName { get; set; }
-
-            [CommandLine.Option("steamticket", Required = false, HelpText = "Steam ticket to use.")]
             public string? SteamTicket { get; set; }
-
-            [CommandLine.Option("clientlang", Required = false, HelpText = "Client language to use.")]
             public ClientLanguage? ClientLanguage { get; set; }
-
-            [CommandLine.Option("software-render", Required = false, HelpText = "Force software rendering.")]
             public bool SoftwareRender { get; set; }
-
-            [CommandLine.Option("squirrel-updated", Hidden = true)]
             public string? SquirrelUpdated { get; set; }
-
-            [CommandLine.Option("squirrel-install", Hidden = true)]
             public string? SquirrelInstall { get; set; }
-
-            [CommandLine.Option("squirrel-obsolete", Hidden = true)]
             public string? SquirrelObsolete { get; set; }
-
-            [CommandLine.Option("squirrel-uninstall", Hidden = true)]
             public string? SquirrelUninstall { get; set; }
-
-            [CommandLine.Option("squirrel-firstrun", Hidden = true)]
             public bool SquirrelFirstRun { get; set; }
-
-            [CommandLine.Option("inject", Hidden = true)]
             public bool InjectMode { get; set; }
+
+            public static CmdLineOptions Parse(string[] args)
+            {
+                var options = new CmdLineOptions();
+                if (args == null || args.Length == 0)
+                    return options;
+
+                for (var i = 0; i < args.Length; i++)
+                {
+                    var arg = args[i];
+                    if (string.IsNullOrEmpty(arg) || !arg.StartsWith("--", StringComparison.Ordinal))
+                        continue;
+
+                    string name;
+                    string? inlineValue = null;
+                    var eqIndex = arg.IndexOf('=', 2);
+                    if (eqIndex > 2)
+                    {
+                        name = arg.Substring(2, eqIndex - 2);
+                        inlineValue = arg.Substring(eqIndex + 1);
+                    }
+                    else
+                    {
+                        name = arg.Substring(2);
+                    }
+
+                    string? ReadNextValue()
+                    {
+                        if (inlineValue != null)
+                            return inlineValue;
+                        if (i + 1 < args.Length && !args[i + 1].StartsWith("--", StringComparison.Ordinal))
+                            return args[++i];
+                        return null;
+                    }
+
+                    bool ReadBoolFlag()
+                    {
+                        if (inlineValue == null)
+                            return true;
+                        return !bool.TryParse(inlineValue, out var parsed) || parsed;
+                    }
+
+                    switch (name.ToLowerInvariant())
+                    {
+                        case "dalamud-runner-override":
+                            options.RunnerOverride = ReadNextValue();
+                            break;
+                        case "roamingpath":
+                            options.RoamingPath = ReadNextValue();
+                            break;
+                        case "noautologin":
+                            options.NoAutoLogin = ReadBoolFlag();
+                            break;
+                        case "gen-localizable":
+                            options.DoGenerateLocalizables = ReadBoolFlag();
+                            break;
+                        case "gen-integrity":
+                            options.DoGenerateIntegrity = ReadNextValue();
+                            break;
+                        case "account":
+                            options.AccountName = ReadNextValue();
+                            break;
+                        case "steamticket":
+                            options.SteamTicket = ReadNextValue();
+                            break;
+                        case "clientlang":
+                            options.ClientLanguage = ParseClientLanguage(ReadNextValue());
+                            break;
+                        case "software-render":
+                            options.SoftwareRender = ReadBoolFlag();
+                            break;
+                        case "squirrel-updated":
+                            options.SquirrelUpdated = ReadNextValue();
+                            break;
+                        case "squirrel-install":
+                            options.SquirrelInstall = ReadNextValue();
+                            break;
+                        case "squirrel-obsolete":
+                            options.SquirrelObsolete = ReadNextValue();
+                            break;
+                        case "squirrel-uninstall":
+                            options.SquirrelUninstall = ReadNextValue();
+                            break;
+                        case "squirrel-firstrun":
+                            options.SquirrelFirstRun = ReadBoolFlag();
+                            break;
+                        case "inject":
+                            options.InjectMode = ReadBoolFlag();
+                            break;
+                    }
+                }
+
+                return options;
+            }
+
+            private static ClientLanguage? ParseClientLanguage(string? value)
+            {
+                if (string.IsNullOrWhiteSpace(value))
+                    return null;
+
+                return value.Trim().ToLowerInvariant() switch
+                {
+                    "japanese" or "0" => global::XIVLauncher.Common.ClientLanguage.Japanese,
+                    "english" or "1" => global::XIVLauncher.Common.ClientLanguage.English,
+                    "german" or "2" => global::XIVLauncher.Common.ClientLanguage.German,
+                    "french" or "3" => global::XIVLauncher.Common.ClientLanguage.French,
+                    "chinesesimplified" or "4" => global::XIVLauncher.Common.ClientLanguage.ChineseSimplified,
+                    _ => null,
+                };
+            }
         }
 
         public const string REPO_URL = LauncherAppState.REPO_URL;
@@ -222,20 +302,7 @@ namespace XIVLauncher.Avalonia
 
             try
             {
-                var helpWriter = new StringWriter();
-                var parser = new Parser(config =>
-                {
-                    config.HelpWriter = helpWriter;
-                    config.IgnoreUnknownArguments = true;
-                });
-                var result = parser.ParseArguments<CmdLineOptions>(Environment.GetCommandLineArgs());
-
-                if (result.Errors.Any())
-                {
-                    ShowDialogOrFallback(helpWriter.ToString(), "Help", DialogIcon.None);
-                }
-
-                CommandLine = result.Value ?? new CmdLineOptions();
+                CommandLine = CmdLineOptions.Parse(Environment.GetCommandLineArgs());
 
                 if (!string.IsNullOrEmpty(CommandLine.RoamingPath))
                 {

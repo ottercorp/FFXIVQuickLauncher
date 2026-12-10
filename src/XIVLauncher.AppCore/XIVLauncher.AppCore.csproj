@@ -13,6 +13,7 @@
         <SupportedOSPlatformVersion>10.0.17763.0</SupportedOSPlatformVersion>
         <LangVersion>latest</LangVersion>
         <Deterministic>true</Deterministic>
+        <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     </PropertyGroup>
 
     <PropertyGroup Condition=" '$(Configuration)' == 'Debug' ">
@@ -28,8 +29,6 @@
     </ItemGroup>
 
     <ItemGroup>
-        <PackageReference Include="AdysTech.CredentialManager" Version="2.6.0" />
-        <PackageReference Include="CheapLoc" Version="1.1.6" />
         <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.0" />
         <PackageReference Include="Config.Net.Json" Version="4.14.23" />
         <PackageReference Include="Downloader" Version="2.2.8" />

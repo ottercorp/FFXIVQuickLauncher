@@ -1,6 +1,6 @@
+using System;
 using System.Collections.Generic;
 using System.Text.RegularExpressions;
-using CommandLine;
 using Serilog;
 using Serilog.Core;
 using Serilog.Enrichers.Sensitive;
@@ -10,44 +10,20 @@ namespace XIVLauncher.Common.Support;
 
 public static class LogInit
 {
-    // ReSharper disable once ClassNeverInstantiated.Local
-    private class LogOptions
-    {
-        [Option('v', "verbose", Required = false, HelpText = "Set output to verbose messages.")]
-        public bool Verbose { get; set; }
-
-        [Option("log-file-path", Required = false, HelpText = "Set path for log file.")]
-        public string? LogPath { get; set; }
-    }
-
     public static LoggingLevelSwitch LevelSwitch;
 
     public static void Setup(string defaultLogPath, string[] args)
     {
-        ParserResult<LogOptions> result = null;
-
-        try
-        {
-            var parser = new Parser(c => { c.IgnoreUnknownArguments = true; });
-            result = parser.ParseArguments<LogOptions>(args);
-        }
-        catch
-        {
-#if DEBUG
-            throw;
-#endif
-        }
+        var (verbose, logPath) = ParseLogOptions(args);
 
         var config = new LoggerConfiguration()
                      .WriteTo.Sink(SerilogEventSink.Instance);
 
-        var parsed = result?.Value ?? new LogOptions();
-
-        if (!string.IsNullOrEmpty(parsed.LogPath))
+        if (!string.IsNullOrEmpty(logPath))
         {
             config.WriteTo.Async(a =>
             {
-                a.File(parsed.LogPath);
+                a.File(logPath);
             });
         }
         else
@@ -75,10 +51,42 @@ public static class LogInit
 
         config.MinimumLevel.ControlledBy(LevelSwitch);
 
-        if (parsed.Verbose)
+        if (verbose)
             LevelSwitch.MinimumLevel = LogEventLevel.Verbose;
 
         Log.Logger = config.CreateLogger();
+    }
+
+    private static (bool Verbose, string? LogPath) ParseLogOptions(string[]? args)
+    {
+        var verbose = false;
+        string? logPath = null;
+
+        if (args == null)
+            return (verbose, logPath);
+
+        for (var i = 0; i < args.Length; i++)
+        {
+            var arg = args[i];
+            if (string.IsNullOrEmpty(arg))
+                continue;
+
+            if (string.Equals(arg, "-v", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(arg, "--verbose", StringComparison.OrdinalIgnoreCase))
+            {
+                verbose = true;
+            }
+            else if (arg.StartsWith("--log-file-path=", StringComparison.OrdinalIgnoreCase))
+            {
+                logPath = arg["--log-file-path=".Length..];
+            }
+            else if (string.Equals(arg, "--log-file-path", StringComparison.OrdinalIgnoreCase) && i + 1 < args.Length)
+            {
+                logPath = args[++i];
+            }
+        }
+
+        return (verbose, logPath);
     }
     public static LogEventLevel GetDefaultLevel()
     {
