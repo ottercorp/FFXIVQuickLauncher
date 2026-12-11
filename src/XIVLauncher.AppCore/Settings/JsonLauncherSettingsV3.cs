@@ -346,6 +346,12 @@ namespace XIVLauncher.Settings
             set => SetInt32(nameof(ModernWallpaperIndex), value);
         }
 
+        public bool? ModernAutoSignIn
+        {
+            get => GetBool(nameof(ModernAutoSignIn));
+            set => SetBool(nameof(ModernAutoSignIn), value);
+        }
+
         private string? GetString(string key)
         {
             lock (_syncRoot)

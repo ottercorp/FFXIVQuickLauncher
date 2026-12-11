@@ -36,6 +36,7 @@ namespace XIVLauncher.Accounts
         private IDialogService DialogService => _dialogService ?? AppServices.Dialog;
 
         private readonly CredData CredData;
+        private readonly Task _credInitTask;
         private CredType? CurrentCredType;
         public ICredProvider CredProvider { get; private set; }
 
@@ -52,7 +53,15 @@ namespace XIVLauncher.Accounts
             this.CredData = new CredData("XIVLauncherCN", credPath);
 
             Accounts.CollectionChanged += Accounts_CollectionChanged;
-            _ = InitializeCredTypeAsync(setting.CredType.GetValueOrDefault(CredType.WindowsCredManager));
+            _credInitTask = InitializeCredTypeAsync(setting.CredType.GetValueOrDefault(CredType.WindowsCredManager));
+        }
+
+        /// <summary>
+        /// 等待凭据加解密提供程序初始化完成，避免启动阶段自动登录触发空引用竞态。
+        /// </summary>
+        public Task EnsureCredProviderInitializedAsync()
+        {
+            return _credInitTask ?? Task.CompletedTask;
         }
 
         private async Task InitializeCredTypeAsync(CredType type)
@@ -116,6 +125,11 @@ namespace XIVLauncher.Accounts
                 if (text is null)
                     return null;
 
+                if (this.CredProvider == null && _credInitTask != null)
+                {
+                    await _credInitTask.ConfigureAwait(false);
+                }
+
                 if (this.CredProvider == null)
                 {
                     throw new Exception("CredProvider is null");
@@ -138,6 +152,11 @@ namespace XIVLauncher.Accounts
             {
                 if (text is null)
                     return null;
+
+                if (this.CredProvider == null && _credInitTask != null)
+                {
+                    await _credInitTask.ConfigureAwait(false);
+                }
 
                 if (this.CredProvider == null)
                 {
@@ -268,9 +287,12 @@ namespace XIVLauncher.Accounts
             {
                 Log.Verbose("Updating account...");
                 existingAccount.Id = account.Id;
+                existingAccount.SndaId = account.SndaId;
+                existingAccount.LoginAccount = account.LoginAccount;
                 existingAccount.Password = account.Password;
                 existingAccount.AutoLogin = account.AutoLogin;
                 existingAccount.AutoLoginSessionKey = account.AutoLoginSessionKey;
+                existingAccount.KeepLoginKey = account.KeepLoginKey;
                 existingAccount.TestSID = account.TestSID;
                 existingAccount.AreaName = account.AreaName;
                 existingAccount.NSessionId = account.NSessionId;
