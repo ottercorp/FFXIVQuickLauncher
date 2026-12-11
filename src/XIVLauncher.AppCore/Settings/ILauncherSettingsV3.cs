@@ -64,6 +64,21 @@ namespace XIVLauncher.Settings
         // WeGame 登录是否复用/保存换出的 SID(LoginBySid); 入口统一为 WeGameToken，
         // 自动登录靠这个持久化值决定走 SID 还是 token。
         bool? UseWeGameSid { get; set; }
+
+        /// <summary>
+        /// 界面风格：传统或现代。
+        /// </summary>
+        LauncherUiStyle? UiStyle { get; set; }
+
+        /// <summary>
+        /// 现代界面风格的明暗主题模式。
+        /// </summary>
+        ModernThemeMode? ModernThemeMode { get; set; }
+
+        /// <summary>
+        /// 现代界面风格选中的壁纸编号（1~12）。
+        /// </summary>
+        int? ModernWallpaperIndex { get; set; }
         #endregion
     }
 }

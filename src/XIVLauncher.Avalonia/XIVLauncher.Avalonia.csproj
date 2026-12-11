@@ -52,6 +52,8 @@
         <AvaloniaResource Include="Resources\*.ico" />
         <AvaloniaResource Include="Resources\*.jpg" />
         <AvaloniaResource Include="Resources\*.svg" />
+        <AvaloniaResource Include="Resources\Modern\**\*.png" />
+        <AvaloniaResource Include="Resources\Modern\**\*.jpg" />
     </ItemGroup>
 
     <!-- Runtime content files -->

@@ -328,6 +328,24 @@ namespace XIVLauncher.Settings
             set => SetBool(nameof(UseWeGameSid), value);
         }
 
+        public LauncherUiStyle? UiStyle
+        {
+            get => GetEnum(nameof(UiStyle), ParseUiStyle);
+            set => SetEnum(nameof(UiStyle), value, FormatUiStyle);
+        }
+
+        public ModernThemeMode? ModernThemeMode
+        {
+            get => GetEnum(nameof(ModernThemeMode), ParseModernThemeMode);
+            set => SetEnum(nameof(ModernThemeMode), value, FormatModernThemeMode);
+        }
+
+        public int? ModernWallpaperIndex
+        {
+            get => GetInt32(nameof(ModernWallpaperIndex));
+            set => SetInt32(nameof(ModernWallpaperIndex), value);
+        }
+
         private string? GetString(string key)
         {
             lock (_syncRoot)
@@ -745,6 +763,34 @@ namespace XIVLauncher.Settings
             Accounts.Cred.CredType.NoEncryption => nameof(Accounts.Cred.CredType.NoEncryption),
             Accounts.Cred.CredType.WindowsCredManager => nameof(Accounts.Cred.CredType.WindowsCredManager),
             Accounts.Cred.CredType.WindowsHello => nameof(Accounts.Cred.CredType.WindowsHello),
+            _ => value.ToString(),
+        };
+
+        private static LauncherUiStyle? ParseUiStyle(string value) => value.ToLowerInvariant() switch
+        {
+            "classic" or "0" => LauncherUiStyle.Classic,
+            "modern" or "1" => LauncherUiStyle.Modern,
+            _ => null,
+        };
+
+        private static string FormatUiStyle(LauncherUiStyle value) => value switch
+        {
+            LauncherUiStyle.Classic => nameof(LauncherUiStyle.Classic),
+            LauncherUiStyle.Modern => nameof(LauncherUiStyle.Modern),
+            _ => value.ToString(),
+        };
+
+        private static ModernThemeMode? ParseModernThemeMode(string value) => value.ToLowerInvariant() switch
+        {
+            "dark" or "0" => Settings.ModernThemeMode.Dark,
+            "light" or "1" => Settings.ModernThemeMode.Light,
+            _ => null,
+        };
+
+        private static string FormatModernThemeMode(ModernThemeMode value) => value switch
+        {
+            Settings.ModernThemeMode.Dark => nameof(Settings.ModernThemeMode.Dark),
+            Settings.ModernThemeMode.Light => nameof(Settings.ModernThemeMode.Light),
             _ => value.ToString(),
         };
     }

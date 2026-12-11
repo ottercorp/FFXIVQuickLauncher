@@ -44,6 +44,8 @@ namespace XIVLauncher.Windows.ViewModel
         private int _selectedLauncherLanguageIndex = (int)LauncherLanguage.English;
         private int _selectedCredTypeIndex = (int)CredType.WindowsCredManager;
         private int _selectedPatchAcquisitionMethodIndex = (int)AcquisitionMethod.Aria;
+        private int _selectedUiStyleIndex = (int)LauncherUiStyle.Classic;
+        private int _selectedModernThemeModeIndex = (int)ModernThemeMode.Dark;
 
         private bool _otpServerEnabled;
         private bool _autoStartSteam;
@@ -217,6 +219,24 @@ namespace XIVLauncher.Windows.ViewModel
         {
             get => _selectedCredTypeIndex;
             set => SetProperty(ref _selectedCredTypeIndex, value);
+        }
+
+        public int SelectedUiStyleIndex
+        {
+            get => _selectedUiStyleIndex;
+            set
+            {
+                if (SetProperty(ref _selectedUiStyleIndex, value))
+                    OnPropertyChanged(nameof(IsModernUiSelected));
+            }
+        }
+
+        public bool IsModernUiSelected => SelectedUiStyleIndex == (int)LauncherUiStyle.Modern;
+
+        public int SelectedModernThemeModeIndex
+        {
+            get => _selectedModernThemeModeIndex;
+            set => SetProperty(ref _selectedModernThemeModeIndex, value);
         }
 
         public int SelectedPatchAcquisitionMethodIndex
@@ -432,6 +452,8 @@ namespace XIVLauncher.Windows.ViewModel
                 SpeedLimit = (decimal)settings.SpeedLimitBytes / BytesToMb;
                 IsFreeTrial = settings.IsFt == true;
                 SelectedCredTypeIndex = (int)settings.CredType.GetValueOrDefault(CredType.WindowsCredManager);
+                SelectedUiStyleIndex = (int)settings.UiStyle.GetValueOrDefault(LauncherUiStyle.Classic);
+                SelectedModernThemeModeIndex = (int)settings.ModernThemeMode.GetValueOrDefault(ModernThemeMode.Dark);
 
                 UpdateGamePathSafeguard();
             }
@@ -509,6 +531,12 @@ namespace XIVLauncher.Windows.ViewModel
                 settings.SpeedLimitBytes = (long)((SpeedLimit ?? 0m) * BytesToMb);
                 settings.IsFt = IsFreeTrial;
                 settings.CredType = (CredType)SelectedCredTypeIndex;
+                settings.UiStyle = SelectedUiStyleIndex == (int)LauncherUiStyle.Modern
+                    ? LauncherUiStyle.Modern
+                    : LauncherUiStyle.Classic;
+                settings.ModernThemeMode = SelectedModernThemeModeIndex == (int)ModernThemeMode.Light
+                    ? ModernThemeMode.Light
+                    : ModernThemeMode.Dark;
 
                 if (AccountManager != null)
                 {

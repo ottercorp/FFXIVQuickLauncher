@@ -61,6 +61,7 @@ namespace XIVLauncher.Windows.ViewModel
         public event Action HideRequested;
         public event Action ReloadHeadlinesRequested;
         public event Action SettingsReloadRequested;
+        public event Action UiAppearanceChanged;
 
         public ObservableCollection<SdoArea> SdoAreas { get; } = new();
         public ObservableCollection<GuiLoginType> LoginTypes { get; }
@@ -128,6 +129,8 @@ namespace XIVLauncher.Windows.ViewModel
             BringToFrontCommand = new RelayCommand(BringSelectedProcessToFront);
             CancelQueueCommand = new RelayCommand(() => IsLoadingDialogOpen = false);
             FakeStartCommand = new AsyncRelayCommand(ExecuteFakeStartAsync);
+            ToggleModernThemeModeCommand = new RelayCommand(ToggleModernThemeMode);
+            RefreshContentCommand = new AsyncRelayCommand(RefreshContentAsync);
 
             var frontierUrl = Updates.UpdateLease?.FrontierUrl;
 #if DEBUG || RELEASENOUPDATE
@@ -157,6 +160,11 @@ namespace XIVLauncher.Windows.ViewModel
             WorldStatusColor = WorldStatusColorState.Online;
             IsInjectMode = false;
             FfxivProcessCollection = new ObservableCollection<FfxivProcess>();
+
+            // 初始化界面风格、现代模式主题色和壁纸编号
+            _uiStyle = _settings.UiStyle.GetValueOrDefault(LauncherUiStyle.Classic);
+            _modernThemeMode = _settings.ModernThemeMode.GetValueOrDefault(ModernThemeMode.Dark);
+            _modernWallpaperIndex = NormalizeWallpaperIndex(_settings.ModernWallpaperIndex);
         }
 
         private static string BuildWindowTitle()
@@ -364,6 +372,88 @@ namespace XIVLauncher.Windows.ViewModel
             _settings.MainWindowPlacement = placement;
         }
 
+        /// <summary>
+        /// 从持久化设置中重新同步界面风格、明暗主题和壁纸选择。
+        /// </summary>
+        public void RefreshUiAppearanceFromSettings()
+        {
+            var newStyle = _settings.UiStyle.GetValueOrDefault(LauncherUiStyle.Classic);
+            var newTheme = _settings.ModernThemeMode.GetValueOrDefault(ModernThemeMode.Dark);
+            var newWallpaper = NormalizeWallpaperIndex(_settings.ModernWallpaperIndex);
+
+            var changed = false;
+            if (UiStyle != newStyle)
+            {
+                UiStyle = newStyle;
+                changed = true;
+            }
+
+            if (ModernThemeMode != newTheme)
+            {
+                ModernThemeMode = newTheme;
+                changed = true;
+            }
+
+            if (ModernWallpaperIndex != newWallpaper)
+            {
+                ModernWallpaperIndex = newWallpaper;
+                changed = true;
+            }
+
+            if (changed)
+            {
+                UiAppearanceChanged?.Invoke();
+            }
+        }
+
+        /// <summary>
+        /// 在现代风格下切换深色/浅色主题并立即保存。
+        /// </summary>
+        public void ToggleModernThemeMode()
+        {
+            var next = ModernThemeMode == ModernThemeMode.Dark
+                ? ModernThemeMode.Light
+                : ModernThemeMode.Dark;
+
+            ModernThemeMode = next;
+            _settings.ModernThemeMode = next;
+            UiAppearanceChanged?.Invoke();
+        }
+
+        /// <summary>
+        /// 在现代风格下切换背景壁纸编号（1~12）并立即保存。
+        /// </summary>
+        public void SelectModernWallpaper(int index)
+        {
+            var normalized = NormalizeWallpaperIndex(index);
+            if (ModernWallpaperIndex == normalized)
+                return;
+
+            ModernWallpaperIndex = normalized;
+            _settings.ModernWallpaperIndex = normalized;
+            UiAppearanceChanged?.Invoke();
+        }
+
+        private async Task RefreshContentAsync()
+        {
+            try
+            {
+                await Task.WhenAll(
+                    News.LoadHeadlinesAsync(),
+                    LoadServersAsync()).ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                Log.Error(ex, "刷新现代主题公告与服务器列表失败");
+            }
+        }
+
+        private static int NormalizeWallpaperIndex(int? index)
+        {
+            var value = index.GetValueOrDefault(11);
+            return value is >= 1 and <= 12 ? value : 11;
+        }
+
         private void OpenWorldStatus()
         {
             var url = _settings.Language == ClientLanguage.ChineseSimplified
@@ -485,6 +575,10 @@ namespace XIVLauncher.Windows.ViewModel
         public IRelayCommand CancelQueueCommand { get; }
 
         public IAsyncRelayCommand FakeStartCommand { get; }
+
+        public IRelayCommand ToggleModernThemeModeCommand { get; }
+
+        public IAsyncRelayCommand RefreshContentCommand { get; }
 
         private void NotifyLoginCommandsCanExecuteChanged()
         {
@@ -774,6 +868,51 @@ namespace XIVLauncher.Windows.ViewModel
             get => _selectedProcess;
             set => SetProperty(ref _selectedProcess, value);
         }
+
+        private LauncherUiStyle _uiStyle;
+        public LauncherUiStyle UiStyle
+        {
+            get => _uiStyle;
+            private set
+            {
+                if (SetProperty(ref _uiStyle, value))
+                {
+                    OnPropertyChanged(nameof(IsModernUi));
+                    OnPropertyChanged(nameof(IsClassicUi));
+                }
+            }
+        }
+
+        public bool IsModernUi => UiStyle == LauncherUiStyle.Modern;
+
+        public bool IsClassicUi => UiStyle == LauncherUiStyle.Classic;
+
+        private ModernThemeMode _modernThemeMode;
+        public ModernThemeMode ModernThemeMode
+        {
+            get => _modernThemeMode;
+            private set
+            {
+                if (SetProperty(ref _modernThemeMode, value))
+                {
+                    OnPropertyChanged(nameof(IsModernDarkTheme));
+                    OnPropertyChanged(nameof(IsModernLightTheme));
+                }
+            }
+        }
+
+        public bool IsModernDarkTheme => ModernThemeMode == ModernThemeMode.Dark;
+
+        public bool IsModernLightTheme => ModernThemeMode == ModernThemeMode.Light;
+
+        private int _modernWallpaperIndex = 11;
+        public int ModernWallpaperIndex
+        {
+            get => _modernWallpaperIndex;
+            private set => SetProperty(ref _modernWallpaperIndex, value);
+        }
+
+        public string ModernVersionText => $"XIVLauncherCN v{AppUtil.GetAssemblyVersion()}";
 
         #endregion
 

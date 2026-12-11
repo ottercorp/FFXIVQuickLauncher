@@ -1,0 +1,327 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!-- 现代主题顶栏图标按钮（返回、刷新、最小化、最大化） -->
+    <Style Selector="Button.modern-util-btn">
+        <Setter Property="Width" Value="32" />
+        <Setter Property="Height" Value="32" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="MinWidth" Value="0" />
+        <Setter Property="MinHeight" Value="0" />
+        <Setter Property="CornerRadius" Value="4" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border x:Name="PART_Border"
+                        Background="{TemplateBinding Background}"
+                        CornerRadius="{TemplateBinding CornerRadius}">
+                    <ContentPresenter Content="{TemplateBinding Content}"
+                                      HorizontalAlignment="Center"
+                                      VerticalAlignment="Center" />
+                </Border>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="Button.modern-util-btn:pointerover">
+        <Setter Property="Background" Value="#1EFFFFFF" />
+    </Style>
+    <Style Selector="Border.modern-light Button.modern-util-btn:pointerover">
+        <Setter Property="Background" Value="#18000000" />
+    </Style>
+
+    <!-- 现代主题顶栏关闭按钮（悬停精确复刻原版 #DE3D3F 红色） -->
+    <Style Selector="Button.modern-close-btn">
+        <Setter Property="Width" Value="32" />
+        <Setter Property="Height" Value="32" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="MinWidth" Value="0" />
+        <Setter Property="MinHeight" Value="0" />
+        <Setter Property="CornerRadius" Value="4" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Background="{TemplateBinding Background}"
+                        CornerRadius="{TemplateBinding CornerRadius}">
+                    <ContentPresenter Content="{TemplateBinding Content}"
+                                      HorizontalAlignment="Center"
+                                      VerticalAlignment="Center" />
+                </Border>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="Button.modern-close-btn:pointerover">
+        <Setter Property="Background" Value="#FFDE3D3F" />
+        <Setter Property="Foreground" Value="#FFFFFFFF" />
+    </Style>
+
+    <!-- 现代主题首页圆形按钮（原版 .header .gnb .btn_home） -->
+    <Style Selector="Button.modern-home-btn">
+        <Setter Property="Width" Value="52" />
+        <Setter Property="Height" Value="52" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="MinWidth" Value="0" />
+        <Setter Property="MinHeight" Value="0" />
+        <Setter Property="CornerRadius" Value="26" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Background="{TemplateBinding Background}"
+                        CornerRadius="{TemplateBinding CornerRadius}">
+                    <ContentPresenter Content="{TemplateBinding Content}"
+                                      HorizontalAlignment="Center"
+                                      VerticalAlignment="Center" />
+                </Border>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="Button.modern-home-btn:pointerover, Button.modern-home-btn.active">
+        <Setter Property="Background" Value="#1EFFFFFF" />
+    </Style>
+    <Style Selector="Border.modern-light Button.modern-home-btn:pointerover, Border.modern-light Button.modern-home-btn.active">
+        <Setter Property="Background" Value="#1A000000" />
+    </Style>
+
+    <!-- 现代主题主导航按钮（原版 .header .gnb > ul > li > button） -->
+    <Style Selector="Button.modern-gnb-btn">
+        <Setter Property="Padding" Value="14,8" />
+        <Setter Property="MinWidth" Value="0" />
+        <Setter Property="MinHeight" Value="40" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="FontSize" Value="15" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Foreground" Value="#FFBBBBBB" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Grid RowDefinitions="*,2">
+                    <ContentPresenter Grid.Row="0"
+                                      Content="{TemplateBinding Content}"
+                                      Margin="{TemplateBinding Padding}"
+                                      HorizontalAlignment="Center"
+                                      VerticalAlignment="Center" />
+                    <Border x:Name="PART_Indicator"
+                            Grid.Row="1"
+                            Height="2"
+                            CornerRadius="2"
+                            Margin="10,0"
+                            Background="#FF7C4BFF"
+                            Opacity="0" />
+                </Grid>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="Button.modern-gnb-btn:pointerover">
+        <Setter Property="Foreground" Value="#FFFFFFFF" />
+    </Style>
+    <Style Selector="Button.modern-gnb-btn:pointerover /template/ Border#PART_Indicator">
+        <Setter Property="Opacity" Value="0.7" />
+    </Style>
+    <Style Selector="Button.modern-gnb-btn.active">
+        <Setter Property="Foreground" Value="#FFFFFFFF" />
+    </Style>
+    <Style Selector="Button.modern-gnb-btn.active /template/ Border#PART_Indicator">
+        <Setter Property="Opacity" Value="1" />
+    </Style>
+    <Style Selector="Border.modern-light Button.modern-gnb-btn">
+        <Setter Property="Foreground" Value="#FF444444" />
+    </Style>
+    <Style Selector="Border.modern-light Button.modern-gnb-btn:pointerover, Border.modern-light Button.modern-gnb-btn.active">
+        <Setter Property="Foreground" Value="#FF111111" />
+    </Style>
+
+    <!-- 现代主题圆形头像/账号按钮（原版 .header .user .thumn） -->
+    <Style Selector="Button.modern-avatar-btn">
+        <Setter Property="Width" Value="38" />
+        <Setter Property="Height" Value="38" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="MinWidth" Value="0" />
+        <Setter Property="MinHeight" Value="0" />
+        <Setter Property="CornerRadius" Value="19" />
+        <Setter Property="Background" Value="#FF383842" />
+        <Setter Property="BorderBrush" Value="#FFBBBBBB" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Background="{TemplateBinding Background}"
+                        BorderBrush="{TemplateBinding BorderBrush}"
+                        BorderThickness="{TemplateBinding BorderThickness}"
+                        CornerRadius="{TemplateBinding CornerRadius}"
+                        ClipToBounds="True">
+                    <ContentPresenter Content="{TemplateBinding Content}"
+                                      HorizontalAlignment="Center"
+                                      VerticalAlignment="Center" />
+                </Border>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="Button.modern-avatar-btn:pointerover">
+        <Setter Property="BorderBrush" Value="#FF7C4BFF" />
+    </Style>
+
+    <!-- 现代主题标志性紫色极光启动大按钮（原版 .btn_game[data-start]） -->
+    <Style Selector="Button.modern-play-btn">
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="MinWidth" Value="0" />
+        <Setter Property="MinHeight" Value="0" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Foreground" Value="#FFFFFFFF" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border x:Name="PART_Root"
+                        Background="{TemplateBinding Background}"
+                        CornerRadius="{TemplateBinding CornerRadius}">
+                    <ContentPresenter Content="{TemplateBinding Content}"
+                                      HorizontalAlignment="Center"
+                                      VerticalAlignment="Center" />
+                </Border>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="Button.modern-play-btn:pointerover">
+        <Setter Property="Opacity" Value="0.95" />
+    </Style>
+    <Style Selector="Button.modern-play-btn:pressed">
+        <Setter Property="Opacity" Value="0.86" />
+    </Style>
+
+    <!-- 现代主题小图标控制按钮（轮播箭头、公告翻页箭头） -->
+    <Style Selector="Button.modern-mini-icon-btn">
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="MinWidth" Value="0" />
+        <Setter Property="MinHeight" Value="0" />
+        <Setter Property="CornerRadius" Value="4" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Background="{TemplateBinding Background}"
+                        CornerRadius="{TemplateBinding CornerRadius}">
+                    <ContentPresenter Content="{TemplateBinding Content}"
+                                      HorizontalAlignment="Center"
+                                      VerticalAlignment="Center" />
+                </Border>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="Button.modern-mini-icon-btn:pointerover">
+        <Setter Property="Background" Value="#26FFFFFF" />
+    </Style>
+    <Style Selector="Border.modern-light Button.modern-mini-icon-btn:pointerover">
+        <Setter Property="Background" Value="#1A000000" />
+    </Style>
+
+    <!-- 现代主题毛玻璃登录区输入框与下拉框（原版 .inp_type 风格：圆角4px、高度38px） -->
+    <Style Selector="Border.modern-login-card TextBox">
+        <Setter Property="MinHeight" Value="38" />
+        <Setter Property="Height" Value="38" />
+        <Setter Property="Padding" Value="12,0" />
+        <Setter Property="FontSize" Value="13.5" />
+        <Setter Property="CornerRadius" Value="4" />
+        <Setter Property="Background" Value="#CC151519" />
+        <Setter Property="BorderBrush" Value="#3DFFFFFF" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Foreground" Value="#FFFFFFFF" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Border.modern-login-card TextBox:focus">
+        <Setter Property="BorderBrush" Value="#FF7C4BFF" />
+    </Style>
+    <Style Selector="Border.modern-light Border.modern-login-card TextBox">
+        <Setter Property="Background" Value="#E6FFFFFF" />
+        <Setter Property="BorderBrush" Value="#2E000000" />
+        <Setter Property="Foreground" Value="#FF1A1A1E" />
+    </Style>
+    <Style Selector="Border.modern-light Border.modern-login-card TextBox:focus">
+        <Setter Property="BorderBrush" Value="#FF7C4BFF" />
+    </Style>
+
+    <Style Selector="Border.modern-login-card ComboBox">
+        <Setter Property="MinHeight" Value="38" />
+        <Setter Property="Height" Value="38" />
+        <Setter Property="Padding" Value="12,0" />
+        <Setter Property="FontSize" Value="13.5" />
+        <Setter Property="CornerRadius" Value="4" />
+        <Setter Property="Background" Value="#CC151519" />
+        <Setter Property="BorderBrush" Value="#3DFFFFFF" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Foreground" Value="#FFFFFFFF" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Border.modern-light Border.modern-login-card ComboBox">
+        <Setter Property="Background" Value="#E6FFFFFF" />
+        <Setter Property="BorderBrush" Value="#2E000000" />
+        <Setter Property="Foreground" Value="#FF1A1A1E" />
+    </Style>
+
+    <Style Selector="Border.modern-login-card CheckBox">
+        <Setter Property="FontSize" Value="12.5" />
+        <Setter Property="Foreground" Value="#DDFFFFFF" />
+        <Setter Property="MinHeight" Value="22" />
+    </Style>
+    <Style Selector="Border.modern-light Border.modern-login-card CheckBox">
+        <Setter Property="Foreground" Value="#FF333338" />
+    </Style>
+
+    <!-- 现代主题壁纸圆形切换按钮（原版 .bg_app .list > li button） -->
+    <Style Selector="Button.modern-bg-dot">
+        <Setter Property="Width" Value="34" />
+        <Setter Property="Height" Value="34" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="MinWidth" Value="0" />
+        <Setter Property="MinHeight" Value="0" />
+        <Setter Property="CornerRadius" Value="17" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="2" />
+        <Setter Property="BorderBrush" Value="Transparent" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Background="{TemplateBinding Background}"
+                        BorderBrush="{TemplateBinding BorderBrush}"
+                        BorderThickness="{TemplateBinding BorderThickness}"
+                        CornerRadius="17"
+                        ClipToBounds="True">
+                    <ContentPresenter Content="{TemplateBinding Content}"
+                                      HorizontalAlignment="Stretch"
+                                      VerticalAlignment="Stretch" />
+                </Border>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="Button.modern-bg-dot:pointerover">
+        <Setter Property="BorderBrush" Value="#99FFFFFF" />
+    </Style>
+    <Style Selector="Button.modern-bg-dot.selected">
+        <Setter Property="BorderBrush" Value="#FF7C4BFF" />
+    </Style>
+
+    <!-- 现代主题公告列表项 -->
+    <Style Selector="ListBox#ModernNewsListBox ListBoxItem">
+        <Setter Property="Padding" Value="14,10" />
+        <Setter Property="CornerRadius" Value="6" />
+        <Setter Property="Margin" Value="0,2" />
+        <Setter Property="Cursor" Value="Hand" />
+    </Style>
+</Styles>
