@@ -1,0 +1,737 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
+             xmlns:addon="clr-namespace:XIVLauncher.Common.Addon;assembly=XIVLauncher.Common"
+             xmlns:behaviors="clr-namespace:XIVLauncher.Avalonia.Behaviors"
+             xmlns:controls="clr-namespace:XIVLauncher.Avalonia.Controls"
+             xmlns:viewModel="clr-namespace:XIVLauncher.Windows.ViewModel;assembly=XIVLauncher.AppCore"
+             mc:Ignorable="d"
+             d:DesignWidth="920"
+             d:DesignHeight="600"
+             x:Class="XIVLauncher.Avalonia.Views.ModernSettingsView"
+             x:DataType="viewModel:SettingsControlViewModel"
+             Foreground="{DynamicResource ModernTextPrimaryBrush}"
+             FontSize="13">
+
+    <!-- 复刻原版韩服 2026 新启动器设置弹窗（#optionSection > .modal：左 220px 竖向导航 + 右侧分组设置列表） -->
+    <Grid ColumnDefinitions="220,1,*">
+        <!-- 左侧导航栏（.modal > .area1） -->
+        <Border Grid.Column="0"
+                Background="{DynamicResource ModernSidebarBgBrush}"
+                Padding="20,24,20,20">
+            <DockPanel LastChildFill="True">
+                <!-- 顶部标题 -->
+                <StackPanel DockPanel.Dock="Top"
+                            Orientation="Horizontal"
+                            Spacing="9"
+                            Margin="6,0,0,22">
+                    <materialIcons:MaterialIcon Kind="CogOutline"
+                                                Width="20"
+                                                Height="20"
+                                                Foreground="#FF7C4BFF"
+                                                VerticalAlignment="Center" />
+                    <TextBlock Text="设置"
+                               FontSize="18"
+                               FontWeight="Bold"
+                               Foreground="{DynamicResource ModernTextPrimaryBrush}"
+                               VerticalAlignment="Center" />
+                </StackPanel>
+
+                <!-- 底部快捷操作区 -->
+                <StackPanel DockPanel.Dock="Bottom"
+                            Spacing="8"
+                            Margin="0,16,0,0">
+                    <Button Classes="modern-secondary"
+                            HorizontalAlignment="Stretch"
+                            Height="36"
+                            Command="{Binding OpenPluginsFolderCommand}"
+                            ToolTip.Tip="{Binding OpenPluginsFolderLoc, Mode=OneWay}">
+                        <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                            <materialIcons:MaterialIcon Kind="FolderOpenOutline"
+                                                        Width="15"
+                                                        Height="15"
+                                                        Foreground="{DynamicResource ModernTextSecondaryBrush}" />
+                            <TextBlock Text="打开插件目录"
+                                       FontSize="12.5"
+                                       Foreground="{DynamicResource ModernTextPrimaryBrush}" />
+                        </StackPanel>
+                    </Button>
+
+                    <Button Classes="modern-primary"
+                            HorizontalAlignment="Stretch"
+                            Height="40"
+                            Command="{Binding AcceptCommand}"
+                            ToolTip.Tip="{Binding SaveSettingsLoc, Mode=OneWay}"
+                            Content="保存并应用" />
+                </StackPanel>
+
+                <!-- 竖向分类导航列表 -->
+                <StackPanel Spacing="4">
+                    <Button x:Name="NavGameButton"
+                            Classes="modern-settings-nav active"
+                            Tag="0"
+                            Click="CategoryNavButton_OnClick">
+                        <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                            <materialIcons:MaterialIcon Kind="GamepadVariantOutline" Width="16" Height="16" />
+                            <TextBlock Text="{Binding SettingsGameLoc, Mode=OneWay}" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+
+                    <Button x:Name="NavAppearanceButton"
+                            Classes="modern-settings-nav"
+                            Tag="1"
+                            Click="CategoryNavButton_OnClick">
+                        <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                            <materialIcons:MaterialIcon Kind="PaletteOutline" Width="16" Height="16" />
+                            <TextBlock Text="界面与通用" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+
+                    <Button x:Name="NavAutoLaunchButton"
+                            Classes="modern-settings-nav"
+                            Tag="2"
+                            Click="CategoryNavButton_OnClick">
+                        <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                            <materialIcons:MaterialIcon Kind="RocketLaunchOutline" Width="16" Height="16" />
+                            <TextBlock Text="{Binding SettingsAutoLaunchLoc, Mode=OneWay}" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+
+                    <Button x:Name="NavDalamudButton"
+                            Classes="modern-settings-nav"
+                            Tag="3"
+                            Click="CategoryNavButton_OnClick">
+                        <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                            <materialIcons:MaterialIcon Kind="PuzzleOutline" Width="16" Height="16" />
+                            <TextBlock Text="{Binding SettingsInGameLoc, Mode=OneWay}" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+
+                    <Button x:Name="NavPatchingButton"
+                            Classes="modern-settings-nav"
+                            Tag="4"
+                            Click="CategoryNavButton_OnClick">
+                        <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                            <materialIcons:MaterialIcon Kind="CloudDownloadOutline" Width="16" Height="16" />
+                            <TextBlock Text="{Binding SettingsPatchingLoc, Mode=OneWay}" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+
+                    <Button x:Name="NavAboutButton"
+                            Classes="modern-settings-nav"
+                            Tag="5"
+                            Click="CategoryNavButton_OnClick">
+                        <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                            <materialIcons:MaterialIcon Kind="InformationOutline" Width="16" Height="16" />
+                            <TextBlock Text="{Binding SettingsAboutLoc, Mode=OneWay}" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- 垂直分割线 -->
+        <Border Grid.Column="1" Background="{DynamicResource ModernSeparatorBrush}" />
+
+        <!-- 右侧内容区（.modal > .area2） -->
+        <Grid Grid.Column="2" RowDefinitions="52,*">
+            <!-- 右侧顶部栏：当前分类标题 + 关闭按钮 -->
+            <Border Grid.Row="0"
+                    Padding="28,0,16,0"
+                    BorderBrush="{DynamicResource ModernSeparatorBrush}"
+                    BorderThickness="0,0,0,1">
+                <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock x:Name="SectionTitleText"
+                               Grid.Column="0"
+                               Text="游戏路径与启动参数"
+                               FontSize="15.5"
+                               FontWeight="Bold"
+                               Foreground="{DynamicResource ModernTextPrimaryBrush}"
+                               VerticalAlignment="Center" />
+
+                    <Button Grid.Column="1"
+                            Classes="modern-util-btn"
+                            ToolTip.Tip="关闭设置（不保存修改）"
+                            Click="CloseSettingsButton_OnClick">
+                        <Path Width="11"
+                              Height="11"
+                              Stretch="Uniform"
+                              Fill="{DynamicResource ModernTextSecondaryBrush}"
+                              Data="M21 11.7148L16.7139 15.999L21 20.2852L20.2861 21L16 16.7139L11.7139 21L11 20.2852L15.2852 15.999L11 11.7148L11.7148 11L16 15.2852L20.2852 11L21 11.7148Z" />
+                    </Button>
+                </Grid>
+            </Border>
+
+            <!-- 分类面板切换区 -->
+            <Panel Grid.Row="1">
+                <!-- 0. 游戏路径与启动参数 -->
+                <ScrollViewer x:Name="SectionGamePanel"
+                              IsVisible="True"
+                              VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="28,22,28,28" Spacing="20">
+                        <!-- 游戏安装路径 -->
+                        <StackPanel Spacing="8">
+                            <Grid ColumnDefinitions="*,Auto">
+                                <TextBlock Grid.Column="0"
+                                           Text="{Binding GamePathLoc, Mode=OneWay}"
+                                           FontSize="13.5"
+                                           FontWeight="SemiBold"
+                                           Foreground="{DynamicResource ModernTextPrimaryBrush}"
+                                           VerticalAlignment="Center" />
+                                <Button Grid.Column="1"
+                                        Classes="modern-secondary"
+                                        Height="34"
+                                        MinHeight="34"
+                                        Padding="14,0"
+                                        Command="{Binding RunIntegrityCheckCommand}"
+                                        ToolTip.Tip="{Binding RunIntegrityCheckTooltipLoc, Mode=OneWay}"
+                                        Content="{Binding RunIntegrityCheckLoc, Mode=OneWay}" />
+                            </Grid>
+
+                            <controls:FolderEntry Text="{Binding GamePath, Mode=TwoWay}"
+                                                  Description="选择游戏目录"
+                                                  HorizontalAlignment="Stretch" />
+
+                            <TextBlock Foreground="#FFFF5B7B"
+                                       FontSize="12"
+                                       TextWrapping="Wrap"
+                                       Text="{Binding GamePathSafeguardText, Mode=OneWay}"
+                                       IsVisible="{Binding IsGamePathSafeguardVisible, Mode=OneWay}" />
+                        </StackPanel>
+
+                        <Border Height="1" Background="{DynamicResource ModernSeparatorBrush}" />
+
+                        <!-- 额外启动参数 -->
+                        <StackPanel Spacing="8">
+                            <TextBlock Text="{Binding AdditionalArgumentsLoc, Mode=OneWay}"
+                                       FontSize="13.5"
+                                       FontWeight="SemiBold"
+                                       Foreground="{DynamicResource ModernTextPrimaryBrush}" />
+                            <TextBox Text="{Binding AdditionalLaunchArgs, Mode=TwoWay}"
+                                     PlaceholderText="可选：附加到游戏客户端的启动参数"
+                                     HorizontalAlignment="Stretch" />
+                        </StackPanel>
+
+                        <Border Height="1" Background="{DynamicResource ModernSeparatorBrush}" />
+
+                        <!-- DPI 缩放感知 -->
+                        <StackPanel Spacing="8">
+                            <Grid ColumnDefinitions="*,240">
+                                <StackPanel Grid.Column="0" Spacing="3" VerticalAlignment="Center" Margin="0,0,16,0">
+                                    <TextBlock Text="{Binding ChooseDpiAwarenessLoc, Mode=OneWay}"
+                                               FontSize="13.5"
+                                               FontWeight="SemiBold"
+                                               Foreground="{DynamicResource ModernTextPrimaryBrush}" />
+                                    <TextBlock Text="{Binding ChooseDpiAwarenessHintLoc, Mode=OneWay}"
+                                               FontSize="12"
+                                               Foreground="{DynamicResource ModernTextMutedBrush}"
+                                               TextWrapping="Wrap" />
+                                </StackPanel>
+
+                                <ComboBox Grid.Column="1"
+                                          SelectedIndex="{Binding SelectedDpiAwarenessIndex, Mode=TwoWay}"
+                                          HorizontalAlignment="Stretch"
+                                          VerticalAlignment="Center">
+                                    <ComboBoxItem Content="{Binding DpiAwarenessAwareLoc, Mode=OneWay}" />
+                                    <ComboBoxItem Content="{Binding DpiAwarenessUnawareLoc, Mode=OneWay}" />
+                                </ComboBox>
+                            </Grid>
+                        </StackPanel>
+                    </StackPanel>
+                </ScrollViewer>
+
+                <!-- 1. 界面与通用设置 -->
+                <ScrollViewer x:Name="SectionAppearancePanel"
+                              IsVisible="False"
+                              VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="28,22,28,28" Spacing="20">
+                        <!-- 界面风格（传统 / 现代） -->
+                        <Grid ColumnDefinitions="*,220">
+                            <StackPanel Grid.Column="0" Spacing="3" VerticalAlignment="Center" Margin="0,0,16,0">
+                                <TextBlock Text="界面风格"
+                                           FontSize="13.5"
+                                           FontWeight="SemiBold"
+                                           Foreground="{DynamicResource ModernTextPrimaryBrush}" />
+                                <TextBlock Text="在原有传统界面与全新现代界面之间实时切换"
+                                           FontSize="12"
+                                           Foreground="{DynamicResource ModernTextMutedBrush}"
+                                           TextWrapping="Wrap" />
+                            </StackPanel>
+                            <ComboBox Grid.Column="1"
+                                      SelectedIndex="{Binding SelectedUiStyleIndex, Mode=TwoWay}"
+                                      HorizontalAlignment="Stretch"
+                                      VerticalAlignment="Center">
+                                <ComboBoxItem Content="传统" />
+                                <ComboBoxItem Content="现代" />
+                            </ComboBox>
+                        </Grid>
+
+                        <!-- 现代主题配色（深色 / 浅色） -->
+                        <Grid ColumnDefinitions="*,220"
+                              IsVisible="{Binding IsModernUiSelected, Mode=OneWay}">
+                            <StackPanel Grid.Column="0" Spacing="3" VerticalAlignment="Center" Margin="0,0,16,0">
+                                <TextBlock Text="现代主题配色"
+                                           FontSize="13.5"
+                                           FontWeight="SemiBold"
+                                           Foreground="{DynamicResource ModernTextPrimaryBrush}" />
+                                <TextBlock Text="切换深色与浅色主题，同时自动联动对应色系的高清壁纸"
+                                           FontSize="12"
+                                           Foreground="{DynamicResource ModernTextMutedBrush}"
+                                           TextWrapping="Wrap" />
+                            </StackPanel>
+                            <ComboBox Grid.Column="1"
+                                      SelectedIndex="{Binding SelectedModernThemeModeIndex, Mode=TwoWay}"
+                                      HorizontalAlignment="Stretch"
+                                      VerticalAlignment="Center">
+                                <ComboBoxItem Content="深色" />
+                                <ComboBoxItem Content="浅色" />
+                            </ComboBox>
+                        </Grid>
+
+                        <Border Height="1" Background="{DynamicResource ModernSeparatorBrush}" />
+
+                        <!-- 启动器语言 -->
+                        <StackPanel Spacing="6">
+                            <Grid ColumnDefinitions="*,220">
+                                <TextBlock Grid.Column="0"
+                                           Text="{Binding ChooseLauncherLanguageLoc, Mode=OneWay}"
+                                           FontSize="13.5"
+                                           FontWeight="SemiBold"
+                                           Foreground="{DynamicResource ModernTextPrimaryBrush}"
+                                           VerticalAlignment="Center"
+                                           Margin="0,0,16,0" />
+                                <ComboBox Grid.Column="1"
+                                          SelectedIndex="{Binding SelectedLauncherLanguageIndex, Mode=TwoWay}"
+                                          HorizontalAlignment="Stretch"
+                                          VerticalAlignment="Center">
+                                    <ComboBoxItem Content="日本語" />
+                                    <ComboBoxItem Content="English" />
+                                    <ComboBoxItem Content="Deutsch" />
+                                    <ComboBoxItem Content="Français" />
+                                    <ComboBoxItem Content="Italiano" />
+                                    <ComboBoxItem Content="Español" />
+                                    <ComboBoxItem Content="Português" />
+                                    <ComboBoxItem Content="한국어" />
+                                    <ComboBoxItem Content="Norsk" />
+                                    <ComboBoxItem Content="русский" />
+                                    <ComboBoxItem Content="简体中文" />
+                                    <ComboBoxItem Content="繁體中文" />
+                                    <ComboBoxItem Content="svenska" />
+                                </ComboBox>
+                            </Grid>
+
+                            <TextBlock Text="{Binding LauncherLanguageHelpCtaLoc, Mode=OneWay}"
+                                       FontSize="12"
+                                       Foreground="#FF9E7BFF"
+                                       TextDecorations="Underline"
+                                       Cursor="Hand"
+                                       PointerPressed="I18nCta_OnPointerPressed" />
+
+                            <TextBlock IsVisible="{Binding IsLanguageNoticeVisible, Mode=OneWay}"
+                                       Foreground="#FFFF8A65"
+                                       FontSize="12"
+                                       TextWrapping="Wrap"
+                                       Text="{Binding LauncherLanguageNoticeLoc, Mode=OneWay}" />
+                        </StackPanel>
+
+                        <Border Height="1" Background="{DynamicResource ModernSeparatorBrush}" />
+
+                        <!-- 密码加密方式 -->
+                        <Grid ColumnDefinitions="*,220">
+                            <StackPanel Grid.Column="0" Spacing="3" VerticalAlignment="Center" Margin="0,0,16,0">
+                                <TextBlock Text="自动登录密码加密方式"
+                                           FontSize="13.5"
+                                           FontWeight="SemiBold"
+                                           Foreground="{DynamicResource ModernTextPrimaryBrush}" />
+                                <TextBlock Text="建议使用系统凭据管理器或 Windows Hello 保护保存的凭据"
+                                           FontSize="12"
+                                           Foreground="{DynamicResource ModernTextMutedBrush}"
+                                           TextWrapping="Wrap" />
+                            </StackPanel>
+                            <ComboBox Grid.Column="1"
+                                      SelectedIndex="{Binding SelectedCredTypeIndex, Mode=TwoWay}"
+                                      HorizontalAlignment="Stretch"
+                                      VerticalAlignment="Center">
+                                <ComboBoxItem Content="无 (不建议)" />
+                                <ComboBoxItem Content="系统凭据管理器" />
+                                <ComboBoxItem Content="Windows Hello" />
+                            </ComboBox>
+                        </Grid>
+
+                        <Border Height="1" Background="{DynamicResource ModernSeparatorBrush}" />
+
+                        <!-- 客户端语言（国服锁定显示） -->
+                        <Grid ColumnDefinitions="*,220">
+                            <TextBlock Grid.Column="0"
+                                       Text="{Binding ChooseLanguageLoc, Mode=OneWay}"
+                                       FontSize="13.5"
+                                       FontWeight="SemiBold"
+                                       Foreground="{DynamicResource ModernTextPrimaryBrush}"
+                                       VerticalAlignment="Center"
+                                       Margin="0,0,16,0" />
+                            <ComboBox Grid.Column="1"
+                                      SelectedIndex="{Binding SelectedClientLanguageIndex, Mode=TwoWay}"
+                                      IsEnabled="False"
+                                      HorizontalAlignment="Stretch"
+                                      VerticalAlignment="Center">
+                                <ComboBoxItem Content="日本語" />
+                                <ComboBoxItem Content="English" />
+                                <ComboBoxItem Content="Deutsch" />
+                                <ComboBoxItem Content="Français" />
+                                <ComboBoxItem Content="中文(国服)" />
+                            </ComboBox>
+                        </Grid>
+                    </StackPanel>
+                </ScrollViewer>
+
+                <!-- 2. 自动启动（扩展程序） -->
+                <Grid x:Name="SectionAutoLaunchPanel"
+                      IsVisible="False"
+                      Margin="28,22,28,24"
+                      RowDefinitions="Auto,*,Auto">
+                    <TextBlock Grid.Row="0"
+                               Text="{Binding AutoLaunchHintLoc, Mode=OneWay}"
+                               FontSize="12.5"
+                               Foreground="{DynamicResource ModernTextSecondaryBrush}"
+                               TextWrapping="Wrap"
+                               Margin="0,0,0,14" />
+
+                    <Border Grid.Row="1"
+                            CornerRadius="6"
+                            BorderThickness="1"
+                            BorderBrush="{DynamicResource ModernInputBorderBrush}"
+                            Background="{DynamicResource ModernInputBgBrush}"
+                            Padding="6"
+                            ClipToBounds="True">
+                        <ListBox ItemsSource="{Binding AddonList}"
+                                 SelectedItem="{Binding SelectedAddon, Mode=TwoWay}"
+                                 Background="Transparent"
+                                 BorderThickness="0">
+                            <ListBox.ContextMenu>
+                                <ContextMenu>
+                                    <MenuItem Header="{Binding AddNewLoc, Mode=OneWay}"
+                                              Command="{Binding AddAddonCommand}" />
+                                    <MenuItem Header="编辑"
+                                              Command="{Binding EditAddonCommand}"
+                                              CommandParameter="{Binding SelectedAddon}" />
+                                    <MenuItem Header="{Binding RemoveLoc, Mode=OneWay}"
+                                              Command="{Binding RemoveAddonCommand}" />
+                                </ContextMenu>
+                            </ListBox.ContextMenu>
+                            <ListBox.ItemTemplate>
+                                <DataTemplate DataType="addon:AddonEntry"
+                                              x:DataType="addon:AddonEntry">
+                                    <StackPanel Orientation="Horizontal"
+                                                VerticalAlignment="Center"
+                                                Spacing="10">
+                                        <CheckBox IsChecked="{Binding IsEnabled, Mode=TwoWay}"
+                                                  Click="AddonCheckBox_OnClick" />
+                                        <TextBlock Text="{Binding Addon.Name, Mode=OneWay}"
+                                                   FontSize="13"
+                                                   Foreground="{DynamicResource ModernTextPrimaryBrush}"
+                                                   VerticalAlignment="Center"
+                                                   Cursor="Hand"
+                                                   PointerPressed="AddonName_OnPointerPressed" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </Border>
+
+                    <StackPanel Grid.Row="2"
+                                Orientation="Horizontal"
+                                HorizontalAlignment="Right"
+                                Spacing="10"
+                                Margin="0,14,0,0">
+                        <Button Classes="modern-secondary"
+                                Command="{Binding AddAddonCommand}"
+                                ToolTip.Tip="{Binding AutoLaunchAddNewToolTipLoc, Mode=OneWay}"
+                                Content="{Binding AddNewLoc, Mode=OneWay}" />
+                        <Button Classes="modern-secondary"
+                                Command="{Binding RemoveAddonCommand}"
+                                Content="{Binding RemoveLoc, Mode=OneWay}" />
+                    </StackPanel>
+                </Grid>
+
+                <!-- 3. 游戏内组件（Dalamud） -->
+                <ScrollViewer x:Name="SectionDalamudPanel"
+                              IsVisible="False"
+                              VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="28,22,28,28" Spacing="18">
+                        <TextBlock Text="{Binding InGameAddonDescriptionLoc, Mode=OneWay}"
+                                   FontSize="12.5"
+                                   Foreground="{DynamicResource ModernTextSecondaryBrush}"
+                                   TextWrapping="Wrap" />
+
+                        <Grid ColumnDefinitions="*,Auto">
+                            <StackPanel Grid.Column="0" Spacing="3" Margin="0,0,16,0" VerticalAlignment="Center">
+                                <TextBlock Text="{Binding InGameAddonEnabledCheckBoxLoc, Mode=OneWay}"
+                                           FontSize="13.5"
+                                           FontWeight="SemiBold"
+                                           Foreground="{DynamicResource ModernTextPrimaryBrush}" />
+                                <TextBlock Text="{Binding InGameAddonCommandHintLoc, Mode=OneWay}"
+                                           FontSize="12"
+                                           Foreground="{DynamicResource ModernTextMutedBrush}"
+                                           TextWrapping="Wrap" />
+                            </StackPanel>
+                            <CheckBox Grid.Column="1"
+                                      Classes="modern-toggle"
+                                      IsChecked="{Binding EnableDalamud, Mode=TwoWay}"
+                                      VerticalAlignment="Center" />
+                        </Grid>
+
+                        <Border Height="1" Background="{DynamicResource ModernSeparatorBrush}" />
+
+                        <StackPanel Spacing="18" IsEnabled="{Binding EnableDalamud}">
+                            <!-- 更新通道 -->
+                            <StackPanel Spacing="8">
+                                <TextBlock Text="{Binding InGameAddonUpdateChannelLoc, Mode=OneWay}"
+                                           FontSize="13.5"
+                                           FontWeight="SemiBold"
+                                           Foreground="{DynamicResource ModernTextPrimaryBrush}" />
+                                <WrapPanel Orientation="Horizontal">
+                                    <RadioButton GroupName="modernDalamudChannel"
+                                                 Margin="0,0,20,4"
+                                                 IsChecked="{Binding IsDalamudChannelRelease, Mode=TwoWay}"
+                                                 Content="{Binding InGameAddonUpdateChannelReleaseLoc, Mode=OneWay}"
+                                                 ToolTip.Tip="{Binding InGameAddonUpdateChannelReleaseDescriptionLoc, Mode=OneWay}" />
+                                    <RadioButton GroupName="modernDalamudChannel"
+                                                 Margin="0,0,20,4"
+                                                 IsChecked="{Binding IsDalamudChannelBeta, Mode=TwoWay}"
+                                                 Content="{Binding InGameAddonUpdateChannelBetaLoc, Mode=OneWay}"
+                                                 ToolTip.Tip="{Binding InGameAddonUpdateChannelBetaDescriptionLoc, Mode=OneWay}" />
+                                    <RadioButton GroupName="modernDalamudChannel"
+                                                 Margin="0,0,20,4"
+                                                 IsChecked="{Binding IsDalamudChannelStaging, Mode=TwoWay}"
+                                                 Content="{Binding InGameAddonUpdateChannelStagingLoc, Mode=OneWay}"
+                                                 ToolTip.Tip="{Binding InGameAddonUpdateChannelStagingDescriptionLoc, Mode=OneWay}" />
+                                </WrapPanel>
+
+                                <StackPanel Spacing="6"
+                                            Margin="0,4,0,0"
+                                            IsVisible="{Binding IsStagingKeyVisible, Mode=OneWay}">
+                                    <TextBox Width="340"
+                                             HorizontalAlignment="Left"
+                                             Text="{Binding DalamudBetaKey, Mode=TwoWay}"
+                                             PlaceholderText="{Binding InGameAddonUpdateChannelStagingKeyLoc, Mode=OneWay}" />
+                                    <TextBlock Foreground="{DynamicResource ModernTextMutedBrush}"
+                                               FontSize="12"
+                                               TextWrapping="Wrap"
+                                               Text="{Binding InGameAddonUpdateChannelStagingKeyDescriptionLoc, Mode=OneWay}" />
+                                </StackPanel>
+                            </StackPanel>
+
+                            <Border Height="1" Background="{DynamicResource ModernSeparatorBrush}" />
+
+                            <!-- 注入延迟 -->
+                            <Grid ColumnDefinitions="*,Auto">
+                                <TextBlock Grid.Column="0"
+                                           Text="{Binding InGameAddonInjectionDelayLoc, Mode=OneWay}"
+                                           FontSize="13.5"
+                                           FontWeight="SemiBold"
+                                           Foreground="{DynamicResource ModernTextPrimaryBrush}"
+                                           VerticalAlignment="Center" />
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                    <TextBox Width="96"
+                                             Text="{Binding DalamudInjectionDelay, Mode=TwoWay, TargetNullValue=''}"
+                                             behaviors:NumericInputBehavior.Enable="True"
+                                             behaviors:NumericInputBehavior.AllowDecimal="True"
+                                             behaviors:NumericInputBehavior.Minimum="0"
+                                             behaviors:NumericInputBehavior.DefaultValue="0" />
+                                    <TextBlock Text="ms"
+                                               VerticalAlignment="Center"
+                                               Foreground="{DynamicResource ModernTextSecondaryBrush}"
+                                               ToolTip.Tip="{Binding InGameAddonInjectionDelayDescriptionLoc, Mode=OneWay}" />
+                                </StackPanel>
+                            </Grid>
+
+                            <Border Height="1" Background="{DynamicResource ModernSeparatorBrush}" />
+
+                            <!-- 加载方式 -->
+                            <StackPanel Spacing="8">
+                                <TextBlock Text="{Binding InGameAddonLoadMethodLoc, Mode=OneWay}"
+                                           FontSize="13.5"
+                                           FontWeight="SemiBold"
+                                           Foreground="{DynamicResource ModernTextPrimaryBrush}" />
+                                <RadioButton GroupName="modernDalamudLoadMethod"
+                                             IsChecked="{Binding IsDalamudLoadMethodEntryPoint, Mode=TwoWay}"
+                                             Content="{Binding InGameAddonLoadMethodEntryPointLoc, Mode=OneWay}"
+                                             ToolTip.Tip="{Binding InGameAddonLoadMethodEntryPointDescriptionLoc, Mode=OneWay}" />
+                                <RadioButton GroupName="modernDalamudLoadMethod"
+                                             IsChecked="{Binding IsDalamudLoadMethodDllInject, Mode=TwoWay}"
+                                             Content="{Binding InGameAddonLoadMethodDllInjectLoc, Mode=OneWay}"
+                                             ToolTip.Tip="{Binding InGameAddonLoadMethodDllInjectDescriptionLoc, Mode=OneWay}" />
+                            </StackPanel>
+                        </StackPanel>
+                    </StackPanel>
+                </ScrollViewer>
+
+                <!-- 4. 更新与补丁 -->
+                <ScrollViewer x:Name="SectionPatchingPanel"
+                              IsVisible="False"
+                              VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="28,22,28,28" Spacing="20">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <TextBlock Grid.Column="0"
+                                       Text="{Binding AskBeforePatchLoc, Mode=OneWay}"
+                                       FontSize="13.5"
+                                       FontWeight="SemiBold"
+                                       Foreground="{DynamicResource ModernTextPrimaryBrush}"
+                                       VerticalAlignment="Center" />
+                            <CheckBox Grid.Column="1"
+                                      Classes="modern-toggle"
+                                      IsChecked="{Binding AskBeforePatching, Mode=TwoWay}" />
+                        </Grid>
+
+                        <Border Height="1" Background="{DynamicResource ModernSeparatorBrush}" />
+
+                        <StackPanel Spacing="8">
+                            <TextBlock Text="{Binding PatchPathLoc, Mode=OneWay}"
+                                       FontSize="13.5"
+                                       FontWeight="SemiBold"
+                                       Foreground="{DynamicResource ModernTextPrimaryBrush}" />
+                            <controls:FolderEntry Text="{Binding PatchPath, Mode=TwoWay}"
+                                                  Description="选择补丁缓存目录"
+                                                  HorizontalAlignment="Stretch" />
+                        </StackPanel>
+
+                        <Border Height="1" Background="{DynamicResource ModernSeparatorBrush}" />
+
+                        <Grid ColumnDefinitions="*,Auto">
+                            <TextBlock Grid.Column="0"
+                                       Text="{Binding PatchSpeedLimitLoc, Mode=OneWay}"
+                                       FontSize="13.5"
+                                       FontWeight="SemiBold"
+                                       Foreground="{DynamicResource ModernTextPrimaryBrush}"
+                                       VerticalAlignment="Center" />
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                <TextBox Width="96"
+                                         Text="{Binding SpeedLimit, Mode=TwoWay, TargetNullValue=''}"
+                                         behaviors:NumericInputBehavior.Enable="True"
+                                         behaviors:NumericInputBehavior.AllowDecimal="True"
+                                         behaviors:NumericInputBehavior.Minimum="0"
+                                         behaviors:NumericInputBehavior.DefaultValue="0" />
+                                <TextBlock Text="MB/s"
+                                           VerticalAlignment="Center"
+                                           Foreground="{DynamicResource ModernTextSecondaryBrush}" />
+                            </StackPanel>
+                        </Grid>
+
+                        <Border Height="1" Background="{DynamicResource ModernSeparatorBrush}" />
+
+                        <Grid ColumnDefinitions="*,Auto">
+                            <TextBlock Grid.Column="0"
+                                       Text="{Binding KeepPatchesLoc, Mode=OneWay}"
+                                       FontSize="13.5"
+                                       FontWeight="SemiBold"
+                                       Foreground="{DynamicResource ModernTextPrimaryBrush}"
+                                       VerticalAlignment="Center" />
+                            <CheckBox Grid.Column="1"
+                                      Classes="modern-toggle"
+                                      IsChecked="{Binding KeepPatches, Mode=TwoWay}" />
+                        </Grid>
+
+                        <Border Height="1" Background="{DynamicResource ModernSeparatorBrush}" />
+
+                        <Grid ColumnDefinitions="*,200">
+                            <TextBlock Grid.Column="0"
+                                       Text="{Binding ChoosePatchAcquisitionMethodLoc, Mode=OneWay}"
+                                       FontSize="13.5"
+                                       FontWeight="SemiBold"
+                                       Foreground="{DynamicResource ModernTextPrimaryBrush}"
+                                       VerticalAlignment="Center" />
+                            <ComboBox Grid.Column="1"
+                                      SelectedIndex="{Binding SelectedPatchAcquisitionMethodIndex, Mode=TwoWay}"
+                                      HorizontalAlignment="Stretch">
+                                <ComboBoxItem Content=".NET(HTTP)" />
+                                <ComboBoxItem Content="ARIA(HTTP)" />
+                            </ComboBox>
+                        </Grid>
+                    </StackPanel>
+                </ScrollViewer>
+
+                <!-- 5. 关于 -->
+                <ScrollViewer x:Name="SectionAboutPanel"
+                              IsVisible="False"
+                              VerticalScrollBarVisibility="Auto">
+                    <Grid Margin="28,22,28,28" ColumnDefinitions="*,Auto">
+                        <StackPanel Grid.Column="0" Spacing="8">
+                            <TextBlock Text="{Binding VersionText, Mode=OneWay}"
+                                       FontSize="13.5"
+                                       FontWeight="SemiBold"
+                                       Foreground="{DynamicResource ModernTextPrimaryBrush}"
+                                       Cursor="Hand"
+                                       PointerPressed="VersionText_OnPointerPressed" />
+                            <TextBlock Text="{Binding CreditsLoc, Mode=OneWay}"
+                                       FontSize="12.5"
+                                       Foreground="{DynamicResource ModernTextSecondaryBrush}"
+                                       TextWrapping="Wrap" />
+                            <TextBlock Text="{Binding LicenseLoc, Mode=OneWay}"
+                                       FontSize="12.5"
+                                       Foreground="#FF9E7BFF"
+                                       TextDecorations="Underline"
+                                       Cursor="Hand"
+                                       PointerPressed="LicenseText_OnPointerPressed" />
+
+                            <Border Height="1" Margin="0,8" Background="{DynamicResource ModernSeparatorBrush}" />
+
+                            <StackPanel Spacing="4">
+                                <Button Classes="modern-ghost-link"
+                                        Command="{Binding OpenQQChannelCommand}">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <materialIcons:MaterialIcon Kind="Qqchat" Width="17" Height="17" />
+                                        <TextBlock Text="加入 QQ 频道" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </Button>
+
+                                <Button Classes="modern-ghost-link"
+                                        Command="{Binding OpenGitHubCommand}">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <materialIcons:MaterialIcon Kind="Github" Width="17" Height="17" />
+                                        <TextBlock Text="GitHub 仓库" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </Button>
+
+                                <Button Classes="modern-ghost-link"
+                                        Command="{Binding OpenFaqCommand}">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <materialIcons:MaterialIcon Kind="HelpCircleOutline" Width="17" Height="17" />
+                                        <TextBlock Text="{Binding OpenFaqLoc, Mode=OneWay}" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </Button>
+
+                                <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,6,0,0">
+                                    <Button Classes="modern-secondary"
+                                            Height="34"
+                                            MinHeight="34"
+                                            Command="{Binding StartOriginalLauncherCommand}"
+                                            Content="{Binding StartOriginalLauncherLoc, Mode=OneWay}" />
+
+                                    <Button Classes="modern-secondary"
+                                            Height="34"
+                                            MinHeight="34"
+                                            Command="{Binding OpenAdvancedSettingsCommand}"
+                                            ToolTip.Tip="{Binding OpenAdvancedSettingsTipLoc, Mode=OneWay}"
+                                            Content="{Binding OpenAdvancedSettingsLoc, Mode=OneWay}" />
+                                </StackPanel>
+                            </StackPanel>
+                        </StackPanel>
+
+                        <Image Grid.Column="1"
+                               Source="avares://XIVLauncherCN/Resources/logo.png"
+                               Width="156"
+                               Height="156"
+                               Margin="18,0,0,0"
+                               VerticalAlignment="Top"
+                               Opacity="0.9"
+                               Cursor="Hand"
+                               RenderOptions.BitmapInterpolationMode="HighQuality"
+                               PointerPressed="LogoImage_OnPointerPressed" />
+                    </Grid>
+                </ScrollViewer>
+            </Panel>
+        </Grid>
+    </Grid>
+</UserControl>
