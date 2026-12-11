@@ -532,6 +532,97 @@
         <Setter Property="Foreground" Value="#FF6332E6" />
     </Style>
 
+    <!-- 5.3.2 登录侧栏底部低调文字链接按钮（复刻参考图1底部链接风格） -->
+    <Style Selector="Border.modern-root Button.modern-footer-link">
+        <Setter Property="Padding" Value="8,4" />
+        <Setter Property="MinWidth" Value="0" />
+        <Setter Property="MinHeight" Value="26" />
+        <Setter Property="CornerRadius" Value="4" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Foreground" Value="{DynamicResource ModernTextMutedBrush}" />
+        <Setter Property="FontSize" Value="12.5" />
+        <Setter Property="FontWeight" Value="Normal" />
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Background="{TemplateBinding Background}"
+                        CornerRadius="{TemplateBinding CornerRadius}"
+                        Padding="{TemplateBinding Padding}">
+                    <ContentPresenter Content="{TemplateBinding Content}"
+                                      HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                      VerticalAlignment="Center" />
+                </Border>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="Border.modern-root Button.modern-footer-link:pointerover">
+        <Setter Property="Foreground" Value="{DynamicResource ModernTextPrimaryBrush}" />
+        <Setter Property="Background" Value="{DynamicResource ModernHoverBgBrush}" />
+    </Style>
+
+    <!-- 5.3.3 登录侧栏专属输入框与下拉框尺寸微调（复刻参考图1舒展高度与圆角） -->
+    <Style Selector="Border.modern-root .modern-login-form TextBox">
+        <Setter Property="MinHeight" Value="42" />
+        <Setter Property="Height" Value="42" />
+        <Setter Property="CornerRadius" Value="6" />
+        <Setter Property="FontSize" Value="13.5" />
+    </Style>
+    <Style Selector="Border.modern-root .modern-login-form ComboBox">
+        <Setter Property="MinHeight" Value="42" />
+        <Setter Property="Height" Value="42" />
+        <Setter Property="CornerRadius" Value="6" />
+        <Setter Property="FontSize" Value="13.5" />
+    </Style>
+    <Style Selector="Border.modern-root Button.modern-login-submit">
+        <Setter Property="MinHeight" Value="44" />
+        <Setter Property="Height" Value="44" />
+        <Setter Property="CornerRadius" Value="6" />
+        <Setter Property="FontSize" Value="15" />
+        <Setter Property="FontWeight" Value="Bold" />
+        <Setter Property="Foreground" Value="#FFFFFFFF" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border x:Name="PART_Border"
+                        CornerRadius="{TemplateBinding CornerRadius}"
+                        Padding="{TemplateBinding Padding}"
+                        BoxShadow="0 6 18 0 #5203C75A">
+                    <Border.Background>
+                        <LinearGradientBrush StartPoint="0%,50%" EndPoint="100%,50%">
+                            <GradientStop Color="#FF05D460" Offset="0.0" />
+                            <GradientStop Color="#FF03C75A" Offset="0.55" />
+                            <GradientStop Color="#FF02B551" Offset="1.0" />
+                        </LinearGradientBrush>
+                    </Border.Background>
+                    <ContentPresenter Content="{TemplateBinding Content}"
+                                      ContentTemplate="{TemplateBinding ContentTemplate}"
+                                      HorizontalAlignment="Center"
+                                      VerticalAlignment="Center" />
+                </Border>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="Border.modern-root Button.modern-login-submit:pointerover /template/ Border#PART_Border">
+        <Setter Property="BoxShadow" Value="0 8 22 0 #7803C75A" />
+        <Setter Property="Background">
+            <LinearGradientBrush StartPoint="0%,50%" EndPoint="100%,50%">
+                <GradientStop Color="#FF0BE069" Offset="0.0" />
+                <GradientStop Color="#FF04D15F" Offset="0.55" />
+                <GradientStop Color="#FF03BE56" Offset="1.0" />
+            </LinearGradientBrush>
+        </Setter>
+    </Style>
+    <Style Selector="Border.modern-root Button.modern-login-submit:pressed">
+        <Setter Property="RenderTransform" Value="scale(0.985)" />
+    </Style>
+    <Style Selector="Border.modern-root Button.modern-login-submit:disabled">
+        <Setter Property="Opacity" Value="0.5" />
+    </Style>
+
     <!-- 5.4 现代顶栏图标按钮（返回、刷新、最小化、最大化） -->
     <Style Selector="Button.modern-util-btn">
         <Setter Property="Width" Value="32" />
@@ -593,21 +684,24 @@
         <Setter Property="Foreground" Value="#FFFFFFFF" />
     </Style>
 
-    <!-- 5.6 现代首页圆形按钮（原版 .header .gnb .btn_home） -->
+    <!-- 5.6 现代首页圆形按钮（未选中无背景，选中时使用半透明底色，无紫色渐变/边框） -->
     <Style Selector="Button.modern-home-btn">
-        <Setter Property="Width" Value="50" />
-        <Setter Property="Height" Value="50" />
+        <Setter Property="Width" Value="46" />
+        <Setter Property="Height" Value="46" />
         <Setter Property="Padding" Value="0" />
         <Setter Property="MinWidth" Value="0" />
         <Setter Property="MinHeight" Value="0" />
-        <Setter Property="CornerRadius" Value="25" />
+        <Setter Property="CornerRadius" Value="23" />
         <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderBrush" Value="Transparent" />
         <Setter Property="BorderThickness" Value="0" />
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="Focusable" Value="False" />
         <Setter Property="Template">
             <ControlTemplate>
                 <Border Background="{TemplateBinding Background}"
+                        BorderBrush="{TemplateBinding BorderBrush}"
+                        BorderThickness="{TemplateBinding BorderThickness}"
                         CornerRadius="{TemplateBinding CornerRadius}">
                     <ContentPresenter Content="{TemplateBinding Content}"
                                       HorizontalAlignment="Center"
@@ -616,11 +710,14 @@
             </ControlTemplate>
         </Setter>
     </Style>
-    <Style Selector="Button.modern-home-btn:pointerover, Button.modern-home-btn.active">
+    <Style Selector="Button.modern-home-btn:pointerover">
         <Setter Property="Background" Value="{DynamicResource ModernHoverBgBrush}" />
     </Style>
+    <Style Selector="Button.modern-home-btn.active">
+        <Setter Property="Background" Value="{DynamicResource ModernSecondaryBtnHoverBgBrush}" />
+    </Style>
 
-    <!-- 5.7 现代主导航按钮（原版 .header .gnb） -->
+    <!-- 5.7 现代主导航按钮（底部指示条颜色与选中时文字颜色一致，不使用紫色） -->
     <Style Selector="Button.modern-gnb-btn">
         <Setter Property="Padding" Value="14,8" />
         <Setter Property="MinWidth" Value="0" />
@@ -643,9 +740,9 @@
                     <Border x:Name="PART_Indicator"
                             Grid.Row="1"
                             Height="2"
-                            CornerRadius="2"
+                            CornerRadius="1"
                             Margin="10,0"
-                            Background="#FF7C4BFF"
+                            Background="{DynamicResource ModernTextPrimaryBrush}"
                             Opacity="0" />
                 </Grid>
             </ControlTemplate>
@@ -655,13 +752,79 @@
         <Setter Property="Foreground" Value="{DynamicResource ModernTextPrimaryBrush}" />
     </Style>
     <Style Selector="Button.modern-gnb-btn:pointerover /template/ Border#PART_Indicator">
-        <Setter Property="Opacity" Value="0.65" />
+        <Setter Property="Opacity" Value="0.55" />
     </Style>
     <Style Selector="Button.modern-gnb-btn.active">
         <Setter Property="Foreground" Value="{DynamicResource ModernTextPrimaryBrush}" />
     </Style>
     <Style Selector="Button.modern-gnb-btn.active /template/ Border#PART_Indicator">
         <Setter Property="Opacity" Value="1" />
+    </Style>
+
+    <!-- 5.7.2 公告动态页：精选活动不规则网格卡片按钮 -->
+    <Style Selector="Border.modern-root Button.modern-bento-card">
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="MinWidth" Value="0" />
+        <Setter Property="MinHeight" Value="0" />
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+        <Setter Property="VerticalAlignment" Value="Stretch" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="VerticalContentAlignment" Value="Stretch" />
+        <Setter Property="CornerRadius" Value="4" />
+        <Setter Property="Background" Value="#FF16161C" />
+        <Setter Property="BorderBrush" Value="{DynamicResource ModernInputBorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border x:Name="PART_CardBorder"
+                        Background="{TemplateBinding Background}"
+                        BorderBrush="{TemplateBinding BorderBrush}"
+                        BorderThickness="{TemplateBinding BorderThickness}"
+                        CornerRadius="{TemplateBinding CornerRadius}"
+                        ClipToBounds="True">
+                    <ContentPresenter Content="{TemplateBinding Content}"
+                                      HorizontalAlignment="Stretch"
+                                      VerticalAlignment="Stretch" />
+                </Border>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="Border.modern-root Button.modern-bento-card:pointerover">
+        <Setter Property="BorderBrush" Value="{DynamicResource ModernInputHoverBorderBrush}" />
+    </Style>
+    <Style Selector="Border.modern-root Button.modern-bento-card:pointerover /template/ Border#PART_CardBorder">
+        <Setter Property="Opacity" Value="0.92" />
+    </Style>
+
+    <!-- 5.7.3 公告动态页：单条公告行按钮（封面 + 标题 + 简述 + 日期 + 箭头） -->
+    <Style Selector="Border.modern-root Button.modern-news-row">
+        <Setter Property="Padding" Value="10,14" />
+        <Setter Property="MinWidth" Value="0" />
+        <Setter Property="MinHeight" Value="0" />
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="VerticalContentAlignment" Value="Stretch" />
+        <Setter Property="CornerRadius" Value="6" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Background="{TemplateBinding Background}"
+                        CornerRadius="{TemplateBinding CornerRadius}"
+                        Padding="{TemplateBinding Padding}">
+                    <ContentPresenter Content="{TemplateBinding Content}"
+                                      HorizontalAlignment="Stretch"
+                                      VerticalAlignment="Stretch" />
+                </Border>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="Border.modern-root Button.modern-news-row:pointerover">
+        <Setter Property="Background" Value="{DynamicResource ModernHoverBgBrush}" />
     </Style>
 
     <!-- 5.8 现代设置侧边栏导航项（复刻 .modal > .area1 .tab > li > button） -->

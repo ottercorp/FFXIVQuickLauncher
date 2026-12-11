@@ -328,13 +328,13 @@ namespace XIVLauncher.Avalonia.Controls
             EndPoint = new RelativePoint(0, 1, RelativeUnit.Relative),
             GradientStops =
             {
-                new GradientStop(Color.FromArgb(242, 14, 14, 14), 0.00),
-                new GradientStop(Color.FromArgb(153, 14, 14, 14), 0.18),
-                new GradientStop(Color.FromArgb(51, 14, 14, 14), 0.30),
-                new GradientStop(Color.FromArgb(0, 14, 14, 14), 0.38),
-                new GradientStop(Color.FromArgb(0, 14, 14, 14), 0.55),
-                new GradientStop(Color.FromArgb(89, 14, 14, 14), 0.78),
-                new GradientStop(Color.FromArgb(184, 14, 14, 14), 1.00),
+                new GradientStop(Color.FromArgb(148, 12, 12, 16), 0.00),
+                new GradientStop(Color.FromArgb(72, 12, 12, 16), 0.14),
+                new GradientStop(Color.FromArgb(18, 12, 12, 16), 0.26),
+                new GradientStop(Color.FromArgb(0, 12, 12, 16), 0.36),
+                new GradientStop(Color.FromArgb(0, 12, 12, 16), 0.64),
+                new GradientStop(Color.FromArgb(68, 12, 12, 16), 0.84),
+                new GradientStop(Color.FromArgb(165, 12, 12, 16), 1.00),
             }
         };
 
@@ -344,10 +344,10 @@ namespace XIVLauncher.Avalonia.Controls
             EndPoint = new RelativePoint(0, 1, RelativeUnit.Relative),
             GradientStops =
             {
-                new GradientStop(Color.FromArgb(242, 255, 255, 255), 0.00),
-                new GradientStop(Color.FromArgb(158, 255, 255, 255), 0.18),
-                new GradientStop(Color.FromArgb(66, 255, 255, 255), 0.30),
-                new GradientStop(Color.FromArgb(0, 255, 255, 255), 0.38),
+                new GradientStop(Color.FromArgb(156, 255, 255, 255), 0.00),
+                new GradientStop(Color.FromArgb(80, 255, 255, 255), 0.14),
+                new GradientStop(Color.FromArgb(24, 255, 255, 255), 0.26),
+                new GradientStop(Color.FromArgb(0, 255, 255, 255), 0.36),
                 new GradientStop(Color.FromArgb(0, 255, 255, 255), 1.00),
             }
         };

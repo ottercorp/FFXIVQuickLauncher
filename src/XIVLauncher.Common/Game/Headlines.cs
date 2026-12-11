@@ -79,6 +79,10 @@ namespace XIVLauncher.Common.Game
         [JsonPropertyName("Summary")]
         public string Summary { get; set; }
 
+        [JsonPropertyName("HomeImagePath")]
+        [JsonConverter(typeof(LenientUriConverter))]
+        public Uri HomeImagePath { get; set; }
+
         [JsonPropertyName("Id")]
         public string Id { get; set; }
 

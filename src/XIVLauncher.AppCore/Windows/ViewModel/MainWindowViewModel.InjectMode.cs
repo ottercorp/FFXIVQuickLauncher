@@ -46,9 +46,25 @@ namespace XIVLauncher.Windows.ViewModel
 
             public FfxivProcess(Process p)
             {
-                _displayName = $"{p.Id} ({p.StartTime})";
                 ProcessId = p.Id;
-                _hasInjected = DetectDalamud(p);
+                try
+                {
+                    _displayName = $"{p.Id} ({p.StartTime})";
+                }
+                catch (Exception)
+                {
+                    // 非管理员权限下访问高权限游戏进程时可能无法读取启动时间，降级仅显示 PID
+                    _displayName = $"PID {p.Id} (需管理员权限)";
+                }
+
+                try
+                {
+                    _hasInjected = DetectDalamud(p);
+                }
+                catch (Exception)
+                {
+                    _hasInjected = false;
+                }
             }
 
             public static bool DetectDalamud(Process p)
@@ -64,11 +80,18 @@ namespace XIVLauncher.Windows.ViewModel
 
         private void StartProcessPolling()
         {
+            // 仅在传统模式且非调试状态下自动提权重启；现代模式或调试模式下保持当前窗口直接轮询，
+            // 避免终止调试会话或关闭已登录窗口并打开未登录新窗口。
             if (!PlatformHelpers.IsElevated())
             {
-                Log.Error("当前XLCN并非管理器权限");
-                _appLifetime.RestartElevated("--inject");
-                return;
+                if (!IsModernUi && !Debugger.IsAttached)
+                {
+                    Log.Error("当前XLCN并非管理器权限");
+                    _appLifetime.RestartElevated("--inject");
+                    return;
+                }
+
+                Log.Warning("当前未以管理员权限运行（现代模式或调试模式），将在当前窗口中直接扫描游戏进程");
             }
 
             CancellationToken token;
@@ -226,9 +249,40 @@ namespace XIVLauncher.Windows.ViewModel
             {
                 if (!PlatformHelpers.IsElevated())
                 {
-                    Log.Error("当前XLCN并非管理器权限");
-                    _appLifetime.RestartElevated("--inject");
-                    return;
+                    if (!IsModernUi && !Debugger.IsAttached)
+                    {
+                        Log.Error("当前XLCN并非管理器权限");
+                        _appLifetime.RestartElevated("--inject");
+                        return;
+                    }
+
+                    if (!CanAccessProcessForInjection(selectedProcess.ProcessId))
+                    {
+                        if (Debugger.IsAttached)
+                        {
+                            await DialogBuilder
+                                .NewFrom("目标游戏进程以管理员权限运行，当前调试进程权限不足，无法直接注入。\n请以管理员身份运行调试环境后重试。")
+                                .WithIcon(DialogIcon.Warning)
+                                .WithButtons(DialogButtons.OK)
+                                .WithCaption("注入器模式")
+                                .ShowAsync(_dialogService);
+                            return;
+                        }
+
+                        var confirmElevate = await DialogBuilder
+                            .NewFrom("目标游戏进程以管理员权限运行，注入需要管理员权限。\n是否以管理员身份重启启动器？（当前登录状态将会重置）")
+                            .WithIcon(DialogIcon.Warning)
+                            .WithButtons(DialogButtons.YesNo)
+                            .WithCaption("注入器模式")
+                            .ShowAsync(_dialogService);
+
+                        if (confirmElevate == DialogResult.Yes)
+                        {
+                            _appLifetime.RestartElevated("--inject");
+                        }
+
+                        return;
+                    }
                 }
 
                 if (selectedProcess.HasInjected)
@@ -269,6 +323,19 @@ namespace XIVLauncher.Windows.ViewModel
                 });
 
                 ActivateRequested?.Invoke();
+            }
+        }
+
+        private static bool CanAccessProcessForInjection(int gamePid)
+        {
+            try
+            {
+                using var gameProc = Process.GetProcessById(gamePid);
+                return !string.IsNullOrEmpty(gameProc.MainModule?.FileName);
+            }
+            catch (Exception)
+            {
+                return false;
             }
         }
 

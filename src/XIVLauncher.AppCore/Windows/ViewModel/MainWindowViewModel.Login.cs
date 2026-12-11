@@ -270,7 +270,248 @@ namespace XIVLauncher.Windows.ViewModel
             }
         }
 
+        /// <summary>
+        /// 现代模式阶段一：仅完成账号认证并保存凭据，成功后进入登录后的大厅主页，不立即启动游戏。
+        /// </summary>
+        private async Task ExecuteModernSignInCommandAsync()
+        {
+            if (IsLoggingIn || IsLaunchingGame)
+                return;
+
+            var loginType = SelectedLoginType?.LoginType ?? LoginType.SdoSlide;
+            var username = Username;
+            var password = Password;
+            var doingAutoLogin = IsFastLogin;
+
+            CancellationTokenSource loginCts = null;
+            var started = false;
+
+            await RunOnUiThreadAsync(() =>
+            {
+                if (IsLoggingIn || IsLaunchingGame)
+                    return;
+
+                LoginMessage = string.Empty;
+                IsLoadingDialogCancelVisible = false;
+                IsEnabled = false;
+                SwitchCard(loginType == LoginType.SdoQrCode ? LoginCard.ScanQrCode : LoginCard.Logining);
+                loginCts = ResetLoginCts();
+                IsLoggingIn = true;
+                started = true;
+            });
+
+            if (!started)
+                return;
+
+            var signedIn = false;
+            try
+            {
+                var (loginResult, effectiveAction) = await AuthenticateAndSaveAccountAsync(
+                    loginType,
+                    username,
+                    password,
+                    doingAutoLogin,
+                    AfterLoginAction.Start,
+                    loginCts).ConfigureAwait(false);
+
+                if (loginResult == null)
+                    return;
+
+                if (loginResult.State == Launcher.LoginState.Ok)
+                {
+                    var accountName = AccountManager?.CurrentAccount?.DisplayName;
+                    if (string.IsNullOrWhiteSpace(accountName))
+                        accountName = !string.IsNullOrWhiteSpace(username) ? username : loginResult.OauthLogin?.SndaId;
+
+                    var areaName = loginResult.Area?.AreaName ?? Area?.AreaName;
+                    var summary = string.IsNullOrWhiteSpace(areaName)
+                        ? accountName ?? string.Empty
+                        : string.IsNullOrWhiteSpace(accountName)
+                            ? areaName
+                            : $"{accountName} · {areaName}";
+
+                    await RunOnUiThreadAsync(() =>
+                    {
+                        _modernLoginResult = loginResult;
+                        ModernLoggedInAccountSummary = summary;
+                        IsModernLoggedIn = true;
+                    }).ConfigureAwait(false);
+
+                    signedIn = true;
+                }
+                else
+                {
+                    // 需要更新游戏或存在账号服务异常时，沿用原有补丁安装与错误提示流程，停留在登录页
+                    await TryProcessLoginResult(loginResult, false, effectiveAction).ConfigureAwait(false);
+                }
+            }
+            catch (Exception ex)
+            {
+                Log.Error(ex, "Unexpected error while executing modern sign-in");
+                DialogBuilder.NewFromUnexpectedException(ex, "ModernSignIn")
+                    .Show(_dialogService);
+            }
+            finally
+            {
+                await RunOnUiThreadAsync(() =>
+                {
+                    DisposeLoginCts();
+                    SwitchCard(LoginCard.MainPage);
+                    IsLoggingIn = false;
+                    IsEnabled = true;
+                }).ConfigureAwait(false);
+
+                if (signedIn)
+                {
+                    ReloadHeadlinesRequested?.Invoke();
+                }
+
+                ActivateRequested?.Invoke();
+            }
+        }
+
+        /// <summary>
+        /// 现代模式阶段二：在已登录主页中启动游戏、执行修复或仅检查更新。
+        /// </summary>
+        private async Task ExecuteModernLaunchCommandAsync(AfterLoginAction action)
+        {
+            if (IsLoggingIn || IsLaunchingGame || !IsModernLoggedIn)
+                return;
+
+            try
+            {
+                if (GameHelpers.CheckIsGameOpen() && action == AfterLoginAction.Repair)
+                {
+                    await DialogBuilder
+                        .NewFrom(Loc.Localize("GameIsOpenRepairError", "The game and/or the official launcher are open. XIVLauncher cannot repair the game if this is the case.\nPlease close them and try again."))
+                        .WithIcon(DialogIcon.Warning)
+                        .ShowAsync(_dialogService);
+
+                    return;
+                }
+
+                if (action == AfterLoginAction.Repair)
+                {
+                    var res = await DialogBuilder
+                        .NewFrom(Loc.Localize("GameRepairDisclaimer", "XIVLauncher will now try to find corrupted game files and repair them.\nIf you use any TexTools mods, this will replace all of them and restore the game to its initial state.\n\nDo you want to continue?"))
+                        .WithButtons(DialogButtons.YesNo)
+                        .WithIcon(DialogIcon.Question)
+                        .ShowAsync(_dialogService);
+
+                    if (res == DialogResult.No)
+                        return;
+                }
+
+                var started = false;
+                await RunOnUiThreadAsync(() =>
+                {
+                    if (IsLoggingIn || IsLaunchingGame || !IsModernLoggedIn)
+                        return;
+
+                    IsLaunchingGame = true;
+                    IsEnabled = false;
+                    started = true;
+                });
+
+                if (!started)
+                    return;
+
+                try
+                {
+                    var cachedResult = _modernLoginResult;
+                    if (cachedResult == null)
+                    {
+                        await RunOnUiThreadAsync(ResetModernSession).ConfigureAwait(false);
+                        return;
+                    }
+
+                    Launcher.LoginResult resultToProcess;
+                    if (action is AfterLoginAction.Repair or AfterLoginAction.UpdateOnly)
+                    {
+                        await Task.Run(() => ProblemCheck.RunCheck(_dialogService, _appLifetime)).ConfigureAwait(false);
+                        if (!HandleBootCheck())
+                            return;
+
+                        if (Area == null || Area.Areaid == "-1")
+                        {
+                            _dialogService.Show("未能获取到服务器列表,无法检查更新", "XIVLauncherCN", DialogButtons.OK, DialogIcon.Error);
+                            return;
+                        }
+
+                        var checkResult = await Launcher.CheckGameUpdate(Area, _settings.GamePath, action == AfterLoginAction.Repair).ConfigureAwait(false);
+                        checkResult.Area = Area;
+                        checkResult.Areas = SdoAreas.ToArray();
+                        checkResult.OauthLogin = cachedResult.OauthLogin;
+                        checkResult.DcTravelPort = cachedResult.DcTravelPort;
+                        resultToProcess = checkResult;
+                    }
+                    else
+                    {
+                        cachedResult.Area = Area ?? cachedResult.Area;
+                        cachedResult.Areas = SdoAreas.Count > 0 ? SdoAreas.ToArray() : cachedResult.Areas;
+                        resultToProcess = cachedResult;
+                    }
+
+                    bool shouldExitLauncher = await TryProcessLoginResult(resultToProcess, false, action).ConfigureAwait(false);
+
+                    if (shouldExitLauncher)
+                    {
+                        if (_settings.ExitLauncherAfterGameExit ?? true)
+                        {
+                            _appLifetime.Exit(0);
+                            return;
+                        }
+
+                        // 游戏正常退出且启动器保持开启时，清理已消费的一次性登录会话并返回登录页
+                        await RunOnUiThreadAsync(ResetModernSession).ConfigureAwait(false);
+                    }
+                }
+                finally
+                {
+                    await RunOnUiThreadAsync(() =>
+                    {
+                        IsLaunchingGame = false;
+                        IsEnabled = true;
+                    }).ConfigureAwait(false);
+
+                    ReloadHeadlinesRequested?.Invoke();
+                    ActivateRequested?.Invoke();
+                }
+            }
+            catch (Exception ex)
+            {
+                Log.Error(ex, "Unexpected error while launching game in modern mode ({Action})", action);
+                DialogBuilder.NewFromUnexpectedException(ex, "ModernLaunch")
+                    .Show(_dialogService);
+            }
+        }
+
         private async Task Login(
+            LoginType loginType,
+            string username,
+            string inputPassword,
+            bool doingAutoLogin,
+            AfterLoginAction action,
+            CancellationTokenSource loginCts)
+        {
+            var (loginResult, effectiveAction) = await AuthenticateAndSaveAccountAsync(
+                loginType,
+                username,
+                inputPassword,
+                doingAutoLogin,
+                action,
+                loginCts).ConfigureAwait(false);
+
+            if (loginResult == null)
+                return;
+
+            bool shouldExitLauncher = await TryProcessLoginResult(loginResult, false, effectiveAction).ConfigureAwait(false);
+
+            if (shouldExitLauncher && (_settings.ExitLauncherAfterGameExit ?? true))
+                _appLifetime.Exit(0);
+        }
+
+        private async Task<(Launcher.LoginResult Result, AfterLoginAction EffectiveAction)> AuthenticateAndSaveAccountAsync(
             LoginType loginType,
             string username,
             string inputPassword,
@@ -283,7 +524,7 @@ namespace XIVLauncher.Windows.ViewModel
             var bootRes = HandleBootCheck();
 
             if (!bootRes)
-                return;
+                return (null, action);
 
             var cutoffText = Loc.Localize("KillswitchText", "XIVLauncher cannot start the game at this time, as there were changes to the login process during a recent patch." +
                                                             "\nWe need to adjust to these changes and verify that our adjustments are safe before we can re-enable the launcher. Please try again later." +
@@ -300,7 +541,7 @@ namespace XIVLauncher.Windows.ViewModel
                     _dialogService.Show(cutoffText, "XIVLauncherCN", DialogButtons.OK, DialogIcon.None, showHelpLinks: false, showDiscordLink: true, showOfficialLauncher: true);
 
                     _appLifetime.Exit(0);
-                    return;
+                    return (null, action);
                 }
             }
 
@@ -309,7 +550,7 @@ namespace XIVLauncher.Windows.ViewModel
                 _dialogService.Show(
                     "未能获取到服务器列表,无法登陆",
                     "XIVLauncherCN", DialogButtons.OK, DialogIcon.Error);
-                return;
+                return (null, action);
             }
 
             if (Repository.Ffxiv.GetVer(_settings.GamePath) == Constants.BASE_GAME_VERSION &&
@@ -320,7 +561,7 @@ namespace XIVLauncher.Windows.ViewModel
                                  "You enabled the UID cache in the patcher settings.\nThis setting does not allow you to reinstall the game.\n\nIf you want to reinstall the game, please take care to disable it first."),
                     "XIVLauncher Error", DialogButtons.OK, DialogIcon.Error);
 
-                return;
+                return (null, action);
             }
 
             if (!doingAutoLogin) _settings.AutologinEnabled = IsAutoLogin;
@@ -389,7 +630,7 @@ namespace XIVLauncher.Windows.ViewModel
                             if (readWeGameUsageAsk == DialogResult.No)
                             {
                                 _settings.HasAgreeWeGameUsage = false;
-                                return;
+                                return (null, action);
                             }
                             _settings.HasAgreeWeGameUsage = true;
                         }
@@ -427,7 +668,7 @@ namespace XIVLauncher.Windows.ViewModel
                         // 3) 抓包: 从命名管道抓 token, 一律走 LoginByWeGameToken 换票登录。
                         //    使用SID模式也走这里换票, 成功后把换出的 SID 与 token 一起落盘(见保存块)。
                         var sdologinDir = await EnsureWeGameLauncherPathAsync().ConfigureAwait(false);
-                        if (sdologinDir == null) return;
+                        if (sdologinDir == null) return (null, action);
 
                         var captureProgress = new Progress<string>(msg => LoginMessage = msg);
                         var captured = false;
@@ -446,7 +687,7 @@ namespace XIVLauncher.Windows.ViewModel
                             }
                             catch (VersionDllPermissionDeniedException permEx)
                             {
-                                if (!await TryElevatedCopyAsync(permEx, loginCts.Token).ConfigureAwait(false)) return;
+                                if (!await TryElevatedCopyAsync(permEx, loginCts.Token).ConfigureAwait(false)) return (null, action);
                                 // 复制完, 下个 while 循环重试 CaptureAsync
                             }
                             catch (WeGameCapturePipeBusyException)
@@ -454,12 +695,12 @@ namespace XIVLauncher.Windows.ViewModel
                                 _dialogService.Show(
                                     "命名管道 ApkalluCaller 已被另一个进程占用, 请确认是否同时启动了多个 XIVLauncherCN 后重试。",
                                     "WeGame 登录", DialogButtons.OK, DialogIcon.Warning);
-                                return;
+                                return (null, action);
                             }
                             catch (Exception ex) when (loginCts.IsCancellationRequested)
                             {
                                 Log.Information(ex, "手动取消 WeGame 登录抓取");
-                                return;
+                                return (null, action);
                             }
                         }
                         break;
@@ -499,7 +740,7 @@ namespace XIVLauncher.Windows.ViewModel
                     _dialogService.Show(
                         $"{argEx.ParamName}不能为空",
                         "XIVLauncher Error", DialogButtons.OK, DialogIcon.Error);
-                    return;
+                    return (null, action);
                 }
                 else
                 {
@@ -510,7 +751,7 @@ namespace XIVLauncher.Windows.ViewModel
             var loginResult = await TryLoginToGame(finalLoginType, loginType, username, serect, doingAutoLogin, action, loginCts).ConfigureAwait(false);
 
             if (loginResult == null)
-                return;
+                return (null, action);
 
             loginResult.Area = Area;
             loginResult.Areas = SdoAreas.ToArray();
@@ -594,10 +835,7 @@ namespace XIVLauncher.Windows.ViewModel
             await AccountManager.CredProvider.ClearCache().ConfigureAwait(false);
             serect = null;
 
-            bool shouldExitLauncher = await TryProcessLoginResult(loginResult, false, action).ConfigureAwait(false);
-
-            if (shouldExitLauncher && (_settings.ExitLauncherAfterGameExit ?? true))
-                _appLifetime.Exit(0);
+            return (loginResult, action);
         }
 
         private async Task<bool> CheckGateStatus()
