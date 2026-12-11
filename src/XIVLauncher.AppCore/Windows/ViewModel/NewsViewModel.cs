@@ -51,6 +51,7 @@ namespace XIVLauncher.Windows.ViewModel
         private IReadOnlyList<Banner> _banners = Array.Empty<Banner>();
         private byte[]?[] _bannerImages = Array.Empty<byte[]?>();
         private int _currentBannerIndex;
+        private int _currentNoticeIndex;
 
         public ObservableCollection<BannerDotViewModel> BannerDots { get; } = new();
         public ObservableCollection<News> NewsItems { get; } = new();
@@ -62,6 +63,26 @@ namespace XIVLauncher.Windows.ViewModel
             private set => SetProperty(ref _currentBannerImageBytes, value);
         }
 
+        private string _bannerCounterText = string.Empty;
+        public string BannerCounterText
+        {
+            get => _bannerCounterText;
+            private set => SetProperty(ref _bannerCounterText, value);
+        }
+
+        private News? _currentNotice;
+        public News? CurrentNotice
+        {
+            get => _currentNotice;
+            private set
+            {
+                if (SetProperty(ref _currentNotice, value))
+                    OnPropertyChanged(nameof(CurrentNoticeTitle));
+            }
+        }
+
+        public string CurrentNoticeTitle => CurrentNotice?.Title ?? Loc.Localize("NewsLoading", "Loading...");
+
         private News? _selectedNews;
         public News? SelectedNews
         {
@@ -72,8 +93,13 @@ namespace XIVLauncher.Windows.ViewModel
         public IRelayCommand PauseRotationCommand { get; }
         public IRelayCommand ResumeRotationCommand { get; }
         public IRelayCommand<BannerDotViewModel?> SelectBannerCommand { get; }
+        public IRelayCommand PrevBannerCommand { get; }
+        public IRelayCommand NextBannerCommand { get; }
         public IRelayCommand OpenBannerCommand { get; }
         public IRelayCommand<News?> OpenNewsCommand { get; }
+        public IRelayCommand PrevNoticeCommand { get; }
+        public IRelayCommand NextNoticeCommand { get; }
+        public IRelayCommand OpenCurrentNoticeCommand { get; }
 
         public NewsViewModel(
             Launcher launcher,
@@ -89,14 +115,21 @@ namespace XIVLauncher.Windows.ViewModel
             PauseRotationCommand = new RelayCommand(PauseRotation);
             ResumeRotationCommand = new RelayCommand(ResumeRotation);
             SelectBannerCommand = new RelayCommand<BannerDotViewModel?>(SelectBanner);
+            PrevBannerCommand = new RelayCommand(SelectPreviousBanner);
+            NextBannerCommand = new RelayCommand(SelectNextBanner);
             OpenBannerCommand = new RelayCommand(OpenBanner);
             OpenNewsCommand = new RelayCommand<News?>(OpenNews);
+            PrevNoticeCommand = new RelayCommand(SelectPreviousNotice);
+            NextNoticeCommand = new RelayCommand(SelectNextNotice);
+            OpenCurrentNoticeCommand = new RelayCommand(() => OpenNews(CurrentNotice));
 
-            NewsItems.Add(new News
+            var loadingNotice = new News
             {
                 Title = Loc.Localize("NewsLoading", "Loading..."),
                 Tag = "DlError"
-            });
+            };
+            NewsItems.Add(loadingNotice);
+            CurrentNotice = loadingNotice;
         }
 
         public async Task LoadHeadlinesAsync()
@@ -154,6 +187,7 @@ namespace XIVLauncher.Windows.ViewModel
                     }
 
                     CurrentBannerImageBytes = bannerImages.Length > 0 ? bannerImages[0] : null;
+                    BannerCounterText = banners.Length > 0 ? $"1 / {banners.Length}" : string.Empty;
 
                     NewsItems.Clear();
                     if (headlines?.News != null)
@@ -163,6 +197,8 @@ namespace XIVLauncher.Windows.ViewModel
                             NewsItems.Add(item);
                         }
                     }
+
+                    ApplyNoticeSelection(0);
                 }).ConfigureAwait(false);
 
                 if (generation == Volatile.Read(ref _loadGeneration))
@@ -188,6 +224,7 @@ namespace XIVLauncher.Windows.ViewModel
                         Title = Loc.Localize("NewsDlFailed", "Could not download news data."),
                         Tag = "DlError"
                     });
+                    ApplyNoticeSelection(0);
                 }).ConfigureAwait(false);
             }
         }
@@ -218,6 +255,55 @@ namespace XIVLauncher.Windows.ViewModel
             ApplyBannerSelection(index);
         }
 
+        private void SelectPreviousBanner()
+        {
+            if (_bannerImages.Length <= 1)
+                return;
+
+            var prev = (_currentBannerIndex - 1 + _bannerImages.Length) % _bannerImages.Length;
+            ApplyBannerSelection(prev);
+        }
+
+        private void SelectNextBanner()
+        {
+            if (_bannerImages.Length <= 1)
+                return;
+
+            var next = (_currentBannerIndex + 1) % _bannerImages.Length;
+            ApplyBannerSelection(next);
+        }
+
+        private void SelectPreviousNotice()
+        {
+            if (NewsItems.Count <= 1)
+                return;
+
+            var prev = (_currentNoticeIndex - 1 + NewsItems.Count) % NewsItems.Count;
+            ApplyNoticeSelection(prev);
+        }
+
+        private void SelectNextNotice()
+        {
+            if (NewsItems.Count <= 1)
+                return;
+
+            var next = (_currentNoticeIndex + 1) % NewsItems.Count;
+            ApplyNoticeSelection(next);
+        }
+
+        private void ApplyNoticeSelection(int index)
+        {
+            if (NewsItems.Count == 0)
+            {
+                _currentNoticeIndex = 0;
+                CurrentNotice = null;
+                return;
+            }
+
+            _currentNoticeIndex = Math.Clamp(index, 0, NewsItems.Count - 1);
+            CurrentNotice = NewsItems[_currentNoticeIndex];
+        }
+
         private void ApplyBannerSelection(int index)
         {
             _currentBannerIndex = index;
@@ -228,6 +314,7 @@ namespace XIVLauncher.Windows.ViewModel
             }
 
             CurrentBannerImageBytes = _bannerImages[index];
+            BannerCounterText = _bannerImages.Length > 0 ? $"{index + 1} / {_bannerImages.Length}" : string.Empty;
         }
 
         private void OpenBanner()

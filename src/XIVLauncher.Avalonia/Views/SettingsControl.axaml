@@ -260,6 +260,35 @@
                             <ComboBoxItem Content="系统凭据管理器" />
                             <ComboBoxItem Content="Windows Hello" />
                         </ComboBox>
+
+                        <TextBlock HorizontalAlignment="Left"
+                                   Margin="0,10,0,0"
+                                   FontSize="12.5"
+                                   Text="界面风格" />
+                        <ComboBox SelectedIndex="{Binding SelectedUiStyleIndex, Mode=TwoWay}"
+                                  Width="320"
+                                  BorderBrush="#89FFFFFF"
+                                  BorderThickness="0,0,0,1"
+                                  HorizontalAlignment="Left">
+                            <ComboBoxItem Content="传统" />
+                            <ComboBoxItem Content="现代" />
+                        </ComboBox>
+
+                        <StackPanel IsVisible="{Binding IsModernUiSelected, Mode=OneWay}"
+                                    Margin="0,8,0,0"
+                                    Spacing="4">
+                            <TextBlock HorizontalAlignment="Left"
+                                       FontSize="12.5"
+                                       Text="现代主题配色" />
+                            <ComboBox SelectedIndex="{Binding SelectedModernThemeModeIndex, Mode=TwoWay}"
+                                      Width="320"
+                                      BorderBrush="#89FFFFFF"
+                                      BorderThickness="0,0,0,1"
+                                      HorizontalAlignment="Left">
+                                <ComboBoxItem Content="深色" />
+                                <ComboBoxItem Content="浅色" />
+                            </ComboBox>
+                        </StackPanel>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>

@@ -128,9 +128,11 @@
             </StackPanel>
         </dialogHost:DialogHost.DialogContent>
 
-        <Carousel x:Name="MainPageCarousel"
-                  SelectedIndex="0"
-                  Focusable="False">
+        <Panel>
+            <Carousel x:Name="MainPageCarousel"
+                      SelectedIndex="0"
+                      Focusable="False"
+                      IsVisible="{Binding IsClassicUi}">
             <Carousel.PageTransition>
                 <CrossFade Duration="0:0:0.18" />
             </Carousel.PageTransition>
@@ -690,10 +692,19 @@
                 </StackPanel>
             </Grid>
 
-            <!-- Page 1: Settings Control -->
-            <views:SettingsControl x:Name="SettingsControl"
-                                   SettingsDismissed="SettingsControl_OnSettingsDismissed"
-                                   CloseMainWindowGracefully="SettingsControl_OnCloseMainWindowGracefully" />
+            <!-- Page 1: Settings Control Host（与现代主题共享同一个 SettingsControl 实例） -->
+            <ContentPresenter x:Name="ClassicSettingsHost" />
         </Carousel>
+
+            <!-- 现代界面风格视图 -->
+            <views:ModernLauncherView x:Name="ModernView"
+                                      IsVisible="{Binding IsModernUi}"
+                                      WindowDragRequested="ModernView_OnWindowDragRequested"
+                                      MinimizeRequested="ModernView_OnMinimizeRequested"
+                                      MaximizeToggleRequested="ModernView_OnMaximizeToggleRequested"
+                                      CloseRequested="ModernView_OnCloseRequested"
+                                      AccountSwitcherRequested="ModernView_OnAccountSwitcherRequested"
+                                      OpenSettingsRequested="ModernView_OnOpenSettingsRequested" />
+        </Panel>
     </dialogHost:DialogHost>
 </Window>
