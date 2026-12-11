@@ -79,6 +79,11 @@ namespace XIVLauncher.Settings
         /// 现代界面风格选中的壁纸编号（1~12）。
         /// </summary>
         int? ModernWallpaperIndex { get; set; }
+
+        /// <summary>
+        /// 现代模式下是否在下次启动时自动登录并直接进入最终大厅阶段。
+        /// </summary>
+        bool? ModernAutoSignIn { get; set; }
         #endregion
     }
 }
