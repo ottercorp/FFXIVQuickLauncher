@@ -8,16 +8,13 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
-using Avalonia.VisualTree;
-using Material.Icons;
 using XIVLauncher.Avalonia.Controls;
-using XIVLauncher.Common.Game;
 using XIVLauncher.Windows.ViewModel;
 
 namespace XIVLauncher.Avalonia.Views
 {
     /// <summary>
-    /// 现代主题启动器视图（像素级复刻 2026 韩服官方新启动器，具备真实物理毛玻璃材质与独立现代控件框架）。
+    /// 现代主题启动器视图（分阶段设计：登录前右侧整列毛玻璃登录 -> 登录中原位转圈提示 -> 登录后大面积展示背景与边缘功能控件）。
     /// </summary>
     public partial class ModernLauncherView : UserControl
     {
@@ -25,7 +22,8 @@ namespace XIVLauncher.Avalonia.Views
         {
             Home = 0,
             News = 1,
-            Settings = 2,
+            Inject = 2,
+            Settings = 3,
         }
 
         private readonly List<ModernWallpaperItem> _wallpaperItems = ModernWallpaperItem.CreateDefaultItems();
@@ -48,10 +46,11 @@ namespace XIVLauncher.Avalonia.Views
 
             _glassPanels =
             [
+                LoginSidebarGlass,
                 NoticeBarGlass,
                 WallpaperDockGlass,
-                LoginCardGlass,
                 NewsPageGlass,
+                InjectPageGlass,
                 SettingsModalGlass,
             ];
 
@@ -115,17 +114,34 @@ namespace XIVLauncher.Avalonia.Views
             ApplyModernPaletteResources(isDark);
 
             ModernRootBorder.Background = new SolidColorBrush(isDark ? Color.Parse("#FF0E0E0E") : Color.Parse("#FFFFFFFF"));
-            TitleBarRegion.Background = new SolidColorBrush(isDark ? Color.Parse("#40000000") : Color.Parse("#48FFFFFF"));
+            // 顶部标题栏采用自上而下柔和渐变，与底层壁纸自然衔接，避免纯色生硬分界
+            TitleBarRegion.Background = new LinearGradientBrush
+            {
+                StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative),
+                EndPoint = new RelativePoint(0, 1, RelativeUnit.Relative),
+                GradientStops = isDark
+                    ?
+                    [
+                        new GradientStop(Color.Parse("#8008080C"), 0.0),
+                        new GradientStop(Color.Parse("#2E08080C"), 0.6),
+                        new GradientStop(Color.Parse("#0008080C"), 1.0),
+                    ]
+                    :
+                    [
+                        new GradientStop(Color.Parse("#88FFFFFF"), 0.0),
+                        new GradientStop(Color.Parse("#36FFFFFF"), 0.6),
+                        new GradientStop(Color.Parse("#00FFFFFF"), 1.0),
+                    ]
+            };
 
-            var utilIconBrush = new SolidColorBrush(isDark ? Color.Parse("#FF9E9EA8") : Color.Parse("#FF585864"));
+            var utilIconBrush = new SolidColorBrush(isDark ? Color.Parse("#FFB4B4BE") : Color.Parse("#FF52525E"));
             BackIconPath.Fill = utilIconBrush;
             RefreshIconPath.Fill = utilIconBrush;
-            MiniIconPath.Fill = utilIconBrush;
+            SettingsTitleIconPath.Fill = utilIconBrush;
+            MiniIconBar.Background = utilIconBrush;
             MaxIconPath.Fill = utilIconBrush;
-            ThemeToggleIcon.Foreground = utilIconBrush;
-            ThemeToggleIcon.Kind = isDark ? MaterialIconKind.WeatherSunny : MaterialIconKind.WeatherNight;
 
-            // 为每个毛玻璃面板注入像素对齐的高斯模糊底图及对应浓度的玻璃着色层（对齐 ui.css 参数）
+            // 为每个毛玻璃面板注入像素对齐的高斯模糊底图及对应浓度的玻璃着色层
             foreach (var glass in _glassPanels)
             {
                 glass.BackdropImage = blurredWallpaper;
@@ -133,14 +149,16 @@ namespace XIVLauncher.Avalonia.Views
                 glass.BorderBrush = new SolidColorBrush(isDark ? Color.Parse("#30FFFFFF") : Color.Parse("#24000000"));
             }
 
-            // 公告条更轻透（原版 .noti rgba(255,255,255,0.06 / 0.45)）
-            NoticeBarGlass.TintBrush = new SolidColorBrush(isDark ? Color.Parse("#800C0C12") : Color.Parse("#9CEEEFF4"));
-            // 壁纸药丸高对比（原版 .bg_app）
+            // 右侧整列登录毛玻璃（参考图 1：沉稳高质感半透明磨砂，确保登录控件与 Logo 清晰醒目）
+            LoginSidebarGlass.TintBrush = new SolidColorBrush(isDark ? Color.Parse("#B80A0A10") : Color.Parse("#CCF2F3F7"));
+            // 公告条保留半透明磨砂底色且不绘制边框
+            NoticeBarGlass.BorderBrush = Brushes.Transparent;
+            NoticeBarGlass.TintBrush = new SolidColorBrush(isDark ? Color.Parse("#780C0C12") : Color.Parse("#9CEEEFF4"));
+            // 壁纸药丸高对比（参考图 2 底部居中圆形按钮）
             WallpaperDockGlass.TintBrush = new SolidColorBrush(isDark ? Color.Parse("#B8101016") : Color.Parse("#CCFFFFFF"));
-            // 登录卡片精准复刻原版 .login>.area（rgba(8,8,8,0.72) / rgba(240,240,240,0.80) + blur(15px)）
-            LoginCardGlass.TintBrush = new SolidColorBrush(isDark ? Color.Parse("#AD08080E") : Color.Parse("#C7F2F3F7"));
-            // 公告全览和设置大弹窗略提高不透明度以保证长文/表单可读性（原版 .modal rgba(34,34,34,0.9)）
+            // 二级大弹窗略提高不透明度以保证长文、进程列表与设置表单可读性
             NewsPageGlass.TintBrush = new SolidColorBrush(isDark ? Color.Parse("#D616161C") : Color.Parse("#E0F4F5F8"));
+            InjectPageGlass.TintBrush = new SolidColorBrush(isDark ? Color.Parse("#D616161C") : Color.Parse("#E0F4F5F8"));
             SettingsModalGlass.TintBrush = new SolidColorBrush(isDark ? Color.Parse("#DE18181F") : Color.Parse("#E6F4F5F8"));
 
             SubPageBackdropOverlay.Background = new SolidColorBrush(isDark ? Color.Parse("#A808080C") : Color.Parse("#B8F4F5F8"));
@@ -234,6 +252,12 @@ namespace XIVLauncher.Avalonia.Views
             {
                 RefreshThemeVisuals();
             }
+            else if (e.PropertyName == nameof(MainWindowViewModel.IsModernLoggedIn))
+            {
+                // 登录成功或切换账号返回登录页时，重置二级视图并重绘毛玻璃对齐坐标
+                ApplyActivePage(ModernSubPage.Home);
+                InvalidateAllGlassPanels();
+            }
             else if (e.PropertyName == nameof(MainWindowViewModel.IsInjectMode))
             {
                 UpdateNavIndicators();
@@ -245,11 +269,28 @@ namespace XIVLauncher.Avalonia.Views
             }
         }
 
+        private void InvalidateAllGlassPanels()
+        {
+            foreach (var glass in _glassPanels)
+            {
+                glass.InvalidateVisual();
+            }
+        }
+
         private void ApplyActivePage(ModernSubPage page)
         {
+            // 离开登录后大厅的注入器页面时，停止后台游戏进程轮询
+            if (_currentPage == ModernSubPage.Inject && page != ModernSubPage.Inject && Model?.IsInjectMode == true)
+            {
+                Model.SwitchCard(MainWindowViewModel.LoginCard.MainPage);
+            }
+
             _currentPage = page;
+            LoginContentPanel.IsVisible = page != ModernSubPage.Settings;
+            LobbyHeaderBar.IsVisible = page != ModernSubPage.Settings;
             HomePagePanel.IsVisible = page == ModernSubPage.Home;
             NewsPagePanel.IsVisible = page == ModernSubPage.News;
+            InjectPagePanel.IsVisible = page == ModernSubPage.Inject;
             SettingsModalPanel.IsVisible = page == ModernSubPage.Settings;
 
             UpdateSubPageBackdrop();
@@ -266,10 +307,9 @@ namespace XIVLauncher.Avalonia.Views
 
         private void UpdateNavIndicators()
         {
-            var isInject = Model?.IsInjectMode == true && _currentPage == ModernSubPage.Home;
-            HomeNavButton.Classes.Set("active", _currentPage == ModernSubPage.Home && !isInject);
+            HomeNavButton.Classes.Set("active", _currentPage == ModernSubPage.Home);
             NewsNavButton.Classes.Set("active", _currentPage == ModernSubPage.News);
-            InjectNavButton.Classes.Set("active", isInject);
+            InjectNavButton.Classes.Set("active", _currentPage == ModernSubPage.Inject);
         }
 
         private void TitleBar_OnPointerPressed(object? sender, PointerPressedEventArgs e)
@@ -295,9 +335,6 @@ namespace XIVLauncher.Avalonia.Views
 
         private void HomeNavButton_OnClick(object? sender, RoutedEventArgs e)
         {
-            if (Model?.IsInjectMode == true)
-                Model.BackToLoginCommand.Execute(null);
-
             ApplyActivePage(ModernSubPage.Home);
         }
 
@@ -308,13 +345,24 @@ namespace XIVLauncher.Avalonia.Views
 
         private void InjectNavButton_OnClick(object? sender, RoutedEventArgs e)
         {
-            ApplyActivePage(ModernSubPage.Home);
-            Model?.InjectModeSwitchCommand.Execute(null);
-            UpdateNavIndicators();
+            if (_currentPage == ModernSubPage.Inject)
+            {
+                ApplyActivePage(ModernSubPage.Home);
+                return;
+            }
+
+            ApplyActivePage(ModernSubPage.Inject);
+            Model?.SwitchCard(MainWindowViewModel.LoginCard.InjectMode);
         }
 
         private void SettingsNavButton_OnClick(object? sender, RoutedEventArgs e)
         {
+            if (_currentPage == ModernSubPage.Settings)
+            {
+                ApplyActivePage(ModernSubPage.Home);
+                return;
+            }
+
             ModernSettings.ReloadSettings();
             ApplyActivePage(ModernSubPage.Settings);
         }
@@ -352,7 +400,8 @@ namespace XIVLauncher.Avalonia.Views
 
         private void AccountSwitcherButton_OnClick(object? sender, RoutedEventArgs e)
         {
-            var anchor = sender as Control ?? ModernAccountSwitcherButton;
+            var anchor = sender as Control
+                         ?? (Model?.IsModernLoggedIn == true ? ModernAccountSwitcherButton : LoginAccountSwitcherButton);
             AccountSwitcherRequested?.Invoke(this, anchor);
         }
 
@@ -365,18 +414,6 @@ namespace XIVLauncher.Avalonia.Views
             {
                 Model.News.OpenBannerCommand.Execute(null);
                 e.Handled = true;
-            }
-        }
-
-        private void ModernNewsListBox_OnTapped(object? sender, TappedEventArgs e)
-        {
-            var itemContainer = FindAncestor<ListBoxItem>(e.Source as Visual);
-            if (itemContainer?.DataContext is not News newsItem)
-                return;
-
-            if (Model?.News.OpenNewsCommand.CanExecute(newsItem) == true)
-            {
-                Model.News.OpenNewsCommand.Execute(newsItem);
             }
         }
 
@@ -416,19 +453,6 @@ namespace XIVLauncher.Avalonia.Views
         private void WallpaperItemButton_OnPointerExited(object? sender, PointerEventArgs e)
         {
             WallpaperPreviewPopup.IsVisible = false;
-        }
-
-        private static T? FindAncestor<T>(Visual? current) where T : Visual
-        {
-            while (current != null)
-            {
-                if (current is T match)
-                    return match;
-
-                current = current.GetVisualParent();
-            }
-
-            return null;
         }
     }
 }

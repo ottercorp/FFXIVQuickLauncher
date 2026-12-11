@@ -51,6 +51,9 @@ namespace XIVLauncher.Windows.ViewModel
         private readonly object _injectPollLock = new();
         private CancellationTokenSource _injectPollCts;
 
+        // 现代模式分步登录：缓存登录成功后的会话结果，供登录后界面点击“开始游戏”时启动使用
+        private Launcher.LoginResult _modernLoginResult;
+
         public Launcher Launcher { get; private set; }
 
         public AccountManager AccountManager { get; private set; } = LauncherAppState.AccountManager;
@@ -131,6 +134,16 @@ namespace XIVLauncher.Windows.ViewModel
             FakeStartCommand = new AsyncRelayCommand(ExecuteFakeStartAsync);
             ToggleModernThemeModeCommand = new RelayCommand(ToggleModernThemeMode);
             RefreshContentCommand = new AsyncRelayCommand(RefreshContentAsync);
+
+            // 现代模式独立命令：阶段一仅登录进入主页，阶段二在主页内启动游戏或切换账号
+            ModernSignInCommand = new AsyncRelayCommand(ExecuteModernSignInCommandAsync, () => !IsLoggingIn && !IsLaunchingGame);
+            ModernLaunchGameCommand = new AsyncRelayCommand(() => ExecuteModernLaunchCommandAsync(AfterLoginAction.Start), () => !IsLoggingIn && !IsLaunchingGame && IsModernLoggedIn);
+            ModernLaunchNoStartCommand = new AsyncRelayCommand(() => ExecuteModernLaunchCommandAsync(AfterLoginAction.UpdateOnly), () => !IsLoggingIn && !IsLaunchingGame && IsModernLoggedIn);
+            ModernLaunchNoDalamudCommand = new AsyncRelayCommand(() => ExecuteModernLaunchCommandAsync(AfterLoginAction.StartWithoutDalamud), () => !IsLoggingIn && !IsLaunchingGame && IsModernLoggedIn);
+            ModernLaunchNoPluginsCommand = new AsyncRelayCommand(() => ExecuteModernLaunchCommandAsync(AfterLoginAction.StartWithoutPlugins), () => !IsLoggingIn && !IsLaunchingGame && IsModernLoggedIn);
+            ModernLaunchNoThirdCommand = new AsyncRelayCommand(() => ExecuteModernLaunchCommandAsync(AfterLoginAction.StartWithoutThird), () => !IsLoggingIn && !IsLaunchingGame && IsModernLoggedIn);
+            ModernLaunchRepairCommand = new AsyncRelayCommand(() => ExecuteModernLaunchCommandAsync(AfterLoginAction.Repair), () => !IsLoggingIn && !IsLaunchingGame && IsModernLoggedIn);
+            ModernSwitchAccountCommand = new RelayCommand(SwitchModernAccount, () => !IsLoggingIn && !IsLaunchingGame);
 
             var frontierUrl = Updates.UpdateLease?.FrontierUrl;
 #if DEBUG || RELEASENOUPDATE
@@ -326,6 +339,12 @@ namespace XIVLauncher.Windows.ViewModel
                 AccountManager.CurrentAccount = account;
             }
 
+            // 现代模式下如已在登录成功态通过账号切换器换号，则退回登录界面以使用新账号重新认证
+            if (saveAsCurrent && IsModernUi && IsModernLoggedIn)
+            {
+                ResetModernSession();
+            }
+
             Username = account.UserName;
             IsFastLogin = account.AutoLogin;
             Area = SdoAreas.FirstOrDefault(x => x.AreaName == account.AreaName) ?? Area;
@@ -385,6 +404,10 @@ namespace XIVLauncher.Windows.ViewModel
             if (UiStyle != newStyle)
             {
                 UiStyle = newStyle;
+                if (newStyle == LauncherUiStyle.Classic && IsModernLoggedIn)
+                {
+                    ResetModernSession();
+                }
                 changed = true;
             }
 
@@ -513,7 +536,29 @@ namespace XIVLauncher.Windows.ViewModel
 
         public bool CanClose()
         {
-            return !IsLoggingIn;
+            return !IsLoggingIn && !IsLaunchingGame;
+        }
+
+        /// <summary>
+        /// 退出当前现代模式已登录会话，返回登录界面供切换账号使用。
+        /// </summary>
+        public void SwitchModernAccount()
+        {
+            if (IsLoggingIn || IsLaunchingGame)
+                return;
+
+            ResetModernSession();
+            SwitchCard(LoginCard.MainPage);
+        }
+
+        /// <summary>
+        /// 清理现代模式缓存的登录凭据与界面状态。
+        /// </summary>
+        private void ResetModernSession()
+        {
+            _modernLoginResult = null;
+            IsModernLoggedIn = false;
+            ModernLoggedInAccountSummary = string.Empty;
         }
 
         public void OnWindowClosed()
@@ -580,6 +625,22 @@ namespace XIVLauncher.Windows.ViewModel
 
         public IAsyncRelayCommand RefreshContentCommand { get; }
 
+        public IAsyncRelayCommand ModernSignInCommand { get; }
+
+        public IAsyncRelayCommand ModernLaunchGameCommand { get; }
+
+        public IAsyncRelayCommand ModernLaunchNoStartCommand { get; }
+
+        public IAsyncRelayCommand ModernLaunchNoDalamudCommand { get; }
+
+        public IAsyncRelayCommand ModernLaunchNoPluginsCommand { get; }
+
+        public IAsyncRelayCommand ModernLaunchNoThirdCommand { get; }
+
+        public IAsyncRelayCommand ModernLaunchRepairCommand { get; }
+
+        public IRelayCommand ModernSwitchAccountCommand { get; }
+
         private void NotifyLoginCommandsCanExecuteChanged()
         {
             void Notify()
@@ -591,6 +652,14 @@ namespace XIVLauncher.Windows.ViewModel
                 LoginNoThirdCommand?.NotifyCanExecuteChanged();
                 LoginRepairCommand?.NotifyCanExecuteChanged();
                 LoginForceQRCommand?.NotifyCanExecuteChanged();
+                ModernSignInCommand?.NotifyCanExecuteChanged();
+                ModernLaunchGameCommand?.NotifyCanExecuteChanged();
+                ModernLaunchNoStartCommand?.NotifyCanExecuteChanged();
+                ModernLaunchNoDalamudCommand?.NotifyCanExecuteChanged();
+                ModernLaunchNoPluginsCommand?.NotifyCanExecuteChanged();
+                ModernLaunchNoThirdCommand?.NotifyCanExecuteChanged();
+                ModernLaunchRepairCommand?.NotifyCanExecuteChanged();
+                ModernSwitchAccountCommand?.NotifyCanExecuteChanged();
             }
 
             var dispatcher = GetDispatcherOrNull();
@@ -636,6 +705,39 @@ namespace XIVLauncher.Windows.ViewModel
                     NotifyLoginCommandsCanExecuteChanged();
                 }
             }
+        }
+
+        private bool _isLaunchingGame;
+        public bool IsLaunchingGame
+        {
+            get => _isLaunchingGame;
+            set
+            {
+                if (SetProperty(ref _isLaunchingGame, value))
+                {
+                    NotifyLoginCommandsCanExecuteChanged();
+                }
+            }
+        }
+
+        private bool _isModernLoggedIn;
+        public bool IsModernLoggedIn
+        {
+            get => _isModernLoggedIn;
+            private set
+            {
+                if (SetProperty(ref _isModernLoggedIn, value))
+                {
+                    NotifyLoginCommandsCanExecuteChanged();
+                }
+            }
+        }
+
+        private string _modernLoggedInAccountSummary = string.Empty;
+        public string ModernLoggedInAccountSummary
+        {
+            get => _modernLoggedInAccountSummary;
+            private set => SetProperty(ref _modernLoggedInAccountSummary, value);
         }
 
         private bool _isInjecting;
