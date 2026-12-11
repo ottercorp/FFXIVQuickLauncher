@@ -692,11 +692,13 @@
                 </StackPanel>
             </Grid>
 
-            <!-- Page 1: Settings Control Host（与现代主题共享同一个 SettingsControl 实例） -->
-            <ContentPresenter x:Name="ClassicSettingsHost" />
+            <!-- Page 1: 传统模式设置页（与现代模式完全隔离，保持原样不变） -->
+            <views:SettingsControl x:Name="SettingsControl"
+                                   SettingsDismissed="SettingsControl_OnSettingsDismissed"
+                                   CloseMainWindowGracefully="SettingsControl_OnCloseMainWindowGracefully" />
         </Carousel>
 
-            <!-- 现代界面风格视图 -->
+            <!-- 现代界面风格视图（内置独立现代控件主题与设置视图） -->
             <views:ModernLauncherView x:Name="ModernView"
                                       IsVisible="{Binding IsModernUi}"
                                       WindowDragRequested="ModernView_OnWindowDragRequested"
@@ -704,7 +706,8 @@
                                       MaximizeToggleRequested="ModernView_OnMaximizeToggleRequested"
                                       CloseRequested="ModernView_OnCloseRequested"
                                       AccountSwitcherRequested="ModernView_OnAccountSwitcherRequested"
-                                      OpenSettingsRequested="ModernView_OnOpenSettingsRequested" />
+                                      SettingsDismissed="ModernView_OnSettingsDismissed"
+                                      CloseMainWindowGracefully="SettingsControl_OnCloseMainWindowGracefully" />
         </Panel>
     </dialogHost:DialogHost>
 </Window>
