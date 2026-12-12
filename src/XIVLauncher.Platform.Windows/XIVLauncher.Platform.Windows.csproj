@@ -26,6 +26,6 @@
         <ProjectReference Include="..\XIVLauncher.AppCore\XIVLauncher.AppCore.csproj" />
         <ProjectReference Include="..\XIVLauncher.Common\XIVLauncher.Common.csproj" />
         <ProjectReference Include="..\XIVLauncher.Common.Windows\XIVLauncher.Common.Windows.csproj" />
-        <ProjectReference Include="..\XIVLauncher.PatchInstaller\XIVLauncher.PatchInstaller.csproj" ReferenceOutputAssembly="false" />
+        <ProjectReference Include="..\XIVLauncher.PatchInstaller\XIVLauncher.PatchInstaller.csproj" />
     </ItemGroup>
 </Project>
