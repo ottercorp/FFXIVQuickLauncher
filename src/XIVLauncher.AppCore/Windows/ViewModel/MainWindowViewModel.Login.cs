@@ -793,7 +793,7 @@ namespace XIVLauncher.Windows.ViewModel
                     username,
                     password,
                     doingAutoLogin,
-                    AfterLoginAction.Start,
+                    AfterLoginAction.SignInOnly,
                     loginCts).ConfigureAwait(false);
 
                 if (loginCts.IsCancellationRequested || loginResult == null)
@@ -910,37 +910,20 @@ namespace XIVLauncher.Windows.ViewModel
                         }
                     }
 
-                    // Automatic sign-in skips game preparation. Re-read the path in case settings changed in the lobby.
-                    if (action != AfterLoginAction.UpdateOnly && !await PrepareGameRuntimeAsync().ConfigureAwait(false))
-                        return;
+                    if (action == AfterLoginAction.Repair)
+                    {
+                        if (!await TryRepairGameAsync().ConfigureAwait(false))
+                            return;
+
+                        // Only "Launch game" continues through the normal session and runtime checks.
+                        action = AfterLoginAction.Start;
+                    }
 
                     var pinnedAccount = ResolvePinnedModernAccount(pinnedAccountId, pinnedSndaId);
-
                     Launcher.LoginResult resultToProcess;
-                    if (action is AfterLoginAction.Repair or AfterLoginAction.UpdateOnly)
+                    if (action == AfterLoginAction.UpdateOnly)
                     {
-                        if (action == AfterLoginAction.Repair && _modernLoginResult == null && pinnedAccount != null)
-                        {
-                            using var repairRefreshCts = new CancellationTokenSource();
-                            var refreshedForRepair = await AuthenticateModernSilentAsync(
-                                pinnedAccount,
-                                repairRefreshCts,
-                                allowCaptcha: false).ConfigureAwait(false);
-                            if (refreshedForRepair != null
-                                && (string.IsNullOrEmpty(pinnedSndaId)
-                                    || string.Equals(refreshedForRepair.OauthLogin?.SndaId, pinnedSndaId, StringComparison.Ordinal)))
-                            {
-                                _modernLoginResult = refreshedForRepair;
-                                _modernLoginObtainedAtUtc = DateTime.UtcNow;
-                            }
-                        }
-
-                        var checkResult = await Launcher.CheckGameUpdate(Area, _settings.GamePath, action == AfterLoginAction.Repair).ConfigureAwait(false);
-                        checkResult.Area = Area;
-                        checkResult.Areas = SdoAreas.ToArray();
-                        checkResult.OauthLogin = _modernLoginResult?.OauthLogin;
-                        checkResult.DcTravelPort = _modernLoginResult?.DcTravelPort ?? 0;
-                        resultToProcess = checkResult;
+                        resultToProcess = await Launcher.CheckGameUpdate(Area, _settings.GamePath, forceBaseVersion: false).ConfigureAwait(false);
                     }
                     else
                     {
@@ -978,7 +961,10 @@ namespace XIVLauncher.Windows.ViewModel
                             MarkModernUpdateCheckedForCurrentTarget();
                         }
 
-                        // 再次核验绑定账号在更新检查耗时期间未被删除或篡改
+                        if (!await PrepareGameRuntimeAsync().ConfigureAwait(false))
+                            return;
+
+                        // 更新检查和运行环境下载可能耗时较长，重新核验绑定账号。
                         pinnedAccount = ResolvePinnedModernAccount(pinnedAccountId, pinnedSndaId);
                         if (!IsModernLoggedIn
                             || !string.Equals(_modernAccountId, pinnedAccountId, StringComparison.Ordinal)
@@ -1121,15 +1107,9 @@ namespace XIVLauncher.Windows.ViewModel
 
             if (action == AfterLoginAction.Repair)
             {
-                var repairResult = await Launcher.CheckGameUpdate(Area, _settings.GamePath, forceBaseVersion: true).ConfigureAwait(false);
-                if (loginCts.IsCancellationRequested || repairResult.State == Launcher.LoginState.NeedsPatchBoot)
-                    return (repairResult, action, null);
-
-                if (!await TryRepairGameAsync(repairResult).ConfigureAwait(false) || loginCts.IsCancellationRequested)
+                if (!await TryRepairGameAsync(loginCts.Token).ConfigureAwait(false))
                     return (null, action, null);
 
-                // The repair manifest has no session. Resume normal login only if the user chose to launch.
-                ActivateRequested?.Invoke();
                 action = AfterLoginAction.Start;
             }
 
@@ -1522,8 +1502,8 @@ namespace XIVLauncher.Windows.ViewModel
                 if (checkResult.State != Launcher.LoginState.Ok || action == AfterLoginAction.UpdateOnly)
                     return checkResult;
 
-                // Finish a first-time download before obtaining a short-lived game session.
-                if (!await PrepareGameRuntimeAsync(loginCts).ConfigureAwait(false))
+                // Modern sign-in opens the lobby, where repair is available without Proton or Wine.
+                if (action != AfterLoginAction.SignInOnly && !await PrepareGameRuntimeAsync(loginCts).ConfigureAwait(false))
                     return null;
 
                 if (type == LoginType.KeepLoginKeySession)

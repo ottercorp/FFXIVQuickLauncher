@@ -28,6 +28,50 @@ public sealed class UnixPlatformService(UnixGameRuntime runtime) : DefaultPlatfo
 
     public override string GetOsReleaseInfo() => RuntimeInformation.OSDescription;
 
+    public override bool IsShiftKeyPressed()
+    {
+        // Startup precedes the first window's keyboard events.
+        if (OperatingSystem.IsMacOS())
+        {
+            const ulong shiftFlag = 1UL << 17;
+            return (CGEventSourceFlagsState(0) & shiftFlag) != 0;
+        }
+
+        if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("DISPLAY")))
+            return false;
+
+        var display = XOpenDisplay(0);
+        if (display == 0)
+            return false;
+
+        try
+        {
+            const uint shiftMask = 1;
+            XQueryPointer(display, XDefaultRootWindow(display), out _, out _, out _, out _, out _, out _, out var mask);
+            return (mask & shiftMask) != 0;
+        }
+        finally
+        {
+            XCloseDisplay(display);
+        }
+    }
+
+    [DllImport("/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics")]
+    private static extern ulong CGEventSourceFlagsState(int stateId);
+
+    [DllImport("libX11.so.6")]
+    private static extern nint XOpenDisplay(nint displayName);
+
+    [DllImport("libX11.so.6")]
+    private static extern nuint XDefaultRootWindow(nint display);
+
+    [DllImport("libX11.so.6")]
+    private static extern int XQueryPointer(nint display, nuint window, out nuint root, out nuint child,
+        out int rootX, out int rootY, out int winX, out int winY, out uint mask);
+
+    [DllImport("libX11.so.6")]
+    private static extern int XCloseDisplay(nint display);
+
     public override string TryDetectGamePath()
         => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Games", "FFXIVCN");
 

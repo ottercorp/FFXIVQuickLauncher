@@ -91,7 +91,8 @@ namespace XIVLauncher.Windows.ViewModel
             UpdateOnly,
             Repair,
             CancelLogin,
-            ForceQR
+            ForceQR,
+            SignInOnly
         }
 
         public enum LoginCard
