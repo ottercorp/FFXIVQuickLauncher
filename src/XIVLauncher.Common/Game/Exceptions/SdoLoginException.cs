@@ -38,6 +38,8 @@ public class SdoLoginException : Exception
     public bool RemoveAutoLoginSessionKey;
     // fastInLogin 的 keepLoginKey 失效时置位，通知上层清除已保存的 keepLoginKey。
     public bool RemoveKeepLoginKey;
+    // thirdPartyLogin 服务端明确拒绝 WeGame token 时置位，避免网络或域名故障误清已存 token。
+    public bool RemoveWeGameToken;
 
     public SdoLoginException(int errorCode,string message,bool removeAutoLoginSessionKey=false)
         : base(message)

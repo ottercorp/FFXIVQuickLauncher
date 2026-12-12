@@ -51,10 +51,13 @@ namespace XIVLauncher.Windows.ViewModel
         private readonly object _injectPollLock = new();
         private CancellationTokenSource _injectPollCts;
 
-        // 现代模式分步登录：缓存登录成功后的会话结果、获取时间与更新检查状态，供登录后界面点击“开始游戏”时使用
+        // 现代模式分步登录：缓存登录成功后的会话结果、归属账号标识、获取时间与已校验的游戏安装目标
         private Launcher.LoginResult _modernLoginResult;
         private DateTime _modernLoginObtainedAtUtc;
-        private bool _modernUpdateCheckedInSession;
+        private string _modernAccountId;
+        private string _modernAccountSndaId;
+        private string _modernCheckedGamePath;
+        private string _modernCheckedAreaId;
         private static readonly TimeSpan ModernSessionRefreshThreshold = TimeSpan.FromMinutes(4);
 
         public Launcher Launcher { get; private set; }
@@ -227,23 +230,28 @@ namespace XIVLauncher.Windows.ViewModel
                     Console.Beep(523, 150); // Feedback without popup
                 }
 
-                if (LauncherAppState.GlobalIsDisableAutologin)
+                var isAutoLoginDisabled = LauncherAppState.GlobalIsDisableAutologin || IsEnvNoAutoLogin();
+                if (isAutoLoginDisabled)
                 {
                     Log.Information("Autologin was disabled globally, saving into settings...");
                     _settings.AutologinEnabled = false;
                 }
-
-                var envNoAutoLogin = bool.TryParse(Environment.GetEnvironmentVariable("XL_NOAUTOLOGIN"), out var parsedNoAutoLogin) && parsedNoAutoLogin;
-
-                if (!startInInjectMode && _settings.AutologinEnabled && savedAccount != null && !isShiftHeld)
-                {
-                    Log.Information("Engaging Autologin...");
-                    await StartAutoLoginAsync(savedAccount).ConfigureAwait(false);
-                    return;
-                }
-                else if (isShiftHeld || envNoAutoLogin)
+                else if (isShiftHeld)
                 {
                     _settings.AutologinEnabled = false;
+                }
+
+                // 仅在传统模式下走历史自动登录流程（现代模式统一走下方静默进入大厅流程）；启动前需先加载大区列表
+                if (!IsModernUi && !startInInjectMode && _settings.AutologinEnabled && savedAccount != null && !isShiftHeld && !isAutoLoginDisabled)
+                {
+                    if (_settings.GamePath?.Exists == true)
+                    {
+                        await LoadServersAsync().ConfigureAwait(false);
+                        await RunOnUiThreadAsync(() => ApplyAccount(savedAccount, saveAsCurrent: false)).ConfigureAwait(false);
+                        Log.Information("Engaging Autologin...");
+                        await StartAutoLoginAsync(savedAccount).ConfigureAwait(false);
+                        return;
+                    }
                 }
 
                 if (_settings.GamePath?.Exists != true)
@@ -266,8 +274,7 @@ namespace XIVLauncher.Windows.ViewModel
                 var willModernAutoSignIn = IsModernUi
                     && !startInInjectMode
                     && !isShiftHeld
-                    && !envNoAutoLogin
-                    && !LauncherAppState.GlobalIsDisableAutologin
+                    && !isAutoLoginDisabled
                     && ShouldModernAutoSignIn(savedAccount);
 
                 CancellationTokenSource autoLoginCts = null;
@@ -330,9 +337,8 @@ namespace XIVLauncher.Windows.ViewModel
                         await RunOnUiThreadAsync(() => ApplyAccount(savedAccount, saveAsCurrent: false)).ConfigureAwait(false);
                     }
 
-                    // 现代模式尚未保存自动登录凭据且用户未主动关闭时，默认勾选快速登录/保存密码，
-                    // 确保首次登录成功后下次打开可直接自动进入最终大厅阶段
-                    if (IsModernUi && _settings.ModernAutoSignIn == null && !CanModernSilentAutoSignIn(savedAccount))
+                    // 仅对尚未保存任何账号的新用户默认勾选快速登录/保存密码；已有账号一律沿用用户自身的选择
+                    if (IsModernUi && _settings.ModernAutoSignIn == null && savedAccount == null)
                     {
                         await RunOnUiThreadAsync(() => IsFastLogin = true).ConfigureAwait(false);
                     }
@@ -402,6 +408,10 @@ namespace XIVLauncher.Windows.ViewModel
         public void ApplyAccount(XivAccount account, bool saveAsCurrent = true)
         {
             if (account == null)
+                return;
+
+            // 登录或启动更新检查进行中禁止切换账号，避免会话与目标账号错配
+            if (saveAsCurrent && (IsLoggingIn || IsLaunchingGame))
                 return;
 
             if (saveAsCurrent && AccountManager != null)
@@ -511,7 +521,7 @@ namespace XIVLauncher.Windows.ViewModel
                 {
                     _ = TryModernAutoSignInAsync(currentAccount);
                 }
-                else if (_settings.ModernAutoSignIn == null && !CanModernSilentAutoSignIn(currentAccount))
+                else if (_settings.ModernAutoSignIn == null && currentAccount == null)
                 {
                     IsFastLogin = true;
                 }
@@ -643,13 +653,36 @@ namespace XIVLauncher.Windows.ViewModel
         }
 
         /// <summary>
+        /// 响应账号管理器删除账号事件：若删除的正是当前现代模式已登录账号，立即清理会话退回登录页。
+        /// </summary>
+        public void OnAccountRemoved(XivAccount removedAccount)
+        {
+            if (removedAccount == null || !IsModernLoggedIn)
+                return;
+
+            var matchesPinned = !string.IsNullOrEmpty(_modernAccountId)
+                && string.Equals(removedAccount.Id, _modernAccountId, StringComparison.Ordinal);
+            var matchesSndaId = string.IsNullOrEmpty(_modernAccountId)
+                && !string.IsNullOrEmpty(_modernAccountSndaId)
+                && string.Equals(removedAccount.SndaId, _modernAccountSndaId, StringComparison.Ordinal);
+
+            if (matchesPinned || matchesSndaId)
+            {
+                _settings.ModernAutoSignIn = false;
+                ResetModernSession();
+            }
+        }
+
+        /// <summary>
         /// 清理现代模式缓存的登录凭据与界面状态。
         /// </summary>
         private void ResetModernSession()
         {
             _modernLoginResult = null;
             _modernLoginObtainedAtUtc = default;
-            _modernUpdateCheckedInSession = false;
+            _modernAccountId = null;
+            _modernAccountSndaId = null;
+            ClearModernUpdateCheckedState();
             IsModernLoggedIn = false;
             ModernLoggedInAccountSummary = string.Empty;
         }
@@ -795,6 +828,7 @@ namespace XIVLauncher.Windows.ViewModel
             {
                 if (SetProperty(ref _isLoggingIn, value))
                 {
+                    OnPropertyChanged(nameof(CanSwitchAccount));
                     NotifyLoginCommandsCanExecuteChanged();
                 }
             }
@@ -808,10 +842,13 @@ namespace XIVLauncher.Windows.ViewModel
             {
                 if (SetProperty(ref _isLaunchingGame, value))
                 {
+                    OnPropertyChanged(nameof(CanSwitchAccount));
                     NotifyLoginCommandsCanExecuteChanged();
                 }
             }
         }
+
+        public bool CanSwitchAccount => !IsLoggingIn && !IsLaunchingGame;
 
         private bool _isModernLoggedIn;
         public bool IsModernLoggedIn

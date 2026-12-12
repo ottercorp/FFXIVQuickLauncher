@@ -48,6 +48,13 @@ namespace XIVLauncher.Common.Serialization
             if (reader.TokenType == JsonTokenType.Null)
                 return null;
 
+            // 服务端返回非字符串（如数字、布尔、数组或对象）时跳过该字段，避免整批公告反序列化失败
+            if (reader.TokenType != JsonTokenType.String)
+            {
+                reader.Skip();
+                return null;
+            }
+
             var raw = reader.GetString();
             if (string.IsNullOrWhiteSpace(raw))
                 return null;

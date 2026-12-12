@@ -30,6 +30,7 @@ namespace XIVLauncher.Avalonia.Views
         private readonly FrostedGlassPanel[] _glassPanels;
         private ModernSubPage _currentPage = ModernSubPage.Home;
         private MainWindowViewModel? _boundViewModel;
+        private bool _wallpaperItemsBound;
 
         public event EventHandler<PointerPressedEventArgs>? WindowDragRequested;
         public event EventHandler? MinimizeRequested;
@@ -42,7 +43,6 @@ namespace XIVLauncher.Avalonia.Views
         public ModernLauncherView()
         {
             InitializeComponent();
-            WallpaperItemsControl.ItemsSource = _wallpaperItems;
 
             _glassPanels =
             [
@@ -92,12 +92,40 @@ namespace XIVLauncher.Avalonia.Views
         }
 
         /// <summary>
+        /// 释放当前绑定的现代壁纸图像并清理缓存（切回传统模式或窗口关闭时调用）。
+        /// </summary>
+        public void ReleaseWallpaperVisuals()
+        {
+            WallpaperImage.Source = null;
+            SubPageBlurredWallpaper.Source = null;
+            WallpaperPreviewImage.Source = null;
+            WallpaperPreviewPopup.IsVisible = false;
+
+            if (_wallpaperItemsBound)
+            {
+                WallpaperItemsControl.ItemsSource = null;
+                _wallpaperItemsBound = false;
+            }
+
+            foreach (var glass in _glassPanels)
+            {
+                glass.BackdropImage = null;
+            }
+
+            ModernWallpaperItem.ClearCaches();
+        }
+
+        /// <summary>
         /// 根据当前深浅色和壁纸编号同步高清壁纸、高斯模糊底层、全部语义化色彩资源与毛玻璃面板材质。
         /// </summary>
         public void RefreshThemeVisuals()
         {
-            var isDark = Model?.IsModernDarkTheme ?? true;
-            var wallpaperIndex = Model?.ModernWallpaperIndex ?? 11;
+            // 传统模式下不解码现代壁纸与高斯模糊底层，避免启动时额外 CPU/内存开销
+            if (Model?.IsModernUi != true)
+                return;
+
+            var isDark = Model.IsModernDarkTheme;
+            var wallpaperIndex = Model.ModernWallpaperIndex;
 
             foreach (var item in _wallpaperItems)
             {
@@ -246,7 +274,14 @@ namespace XIVLauncher.Avalonia.Views
 
         private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
         {
-            if (e.PropertyName is nameof(MainWindowViewModel.ModernThemeMode)
+            if (e.PropertyName == nameof(MainWindowViewModel.IsModernUi))
+            {
+                if (Model?.IsModernUi == true)
+                    RefreshThemeVisuals();
+                else
+                    ReleaseWallpaperVisuals();
+            }
+            else if (e.PropertyName is nameof(MainWindowViewModel.ModernThemeMode)
                 or nameof(MainWindowViewModel.ModernWallpaperIndex)
                 or nameof(MainWindowViewModel.IsModernDarkTheme))
             {
@@ -400,8 +435,11 @@ namespace XIVLauncher.Avalonia.Views
 
         private void AccountSwitcherButton_OnClick(object? sender, RoutedEventArgs e)
         {
+            if (Model?.CanSwitchAccount != true)
+                return;
+
             var anchor = sender as Control
-                         ?? (Model?.IsModernLoggedIn == true ? ModernAccountSwitcherButton : LoginAccountSwitcherButton);
+                         ?? (Model.IsModernLoggedIn ? ModernAccountSwitcherButton : LoginAccountSwitcherButton);
             AccountSwitcherRequested?.Invoke(this, anchor);
         }
 
@@ -419,6 +457,12 @@ namespace XIVLauncher.Avalonia.Views
 
         private void WallpaperDock_OnPointerEntered(object? sender, PointerEventArgs e)
         {
+            if (!_wallpaperItemsBound)
+            {
+                WallpaperItemsControl.ItemsSource = _wallpaperItems;
+                _wallpaperItemsBound = true;
+            }
+
             WallpaperDockCollapsedIcon.IsVisible = false;
             WallpaperItemsControl.IsVisible = true;
             WallpaperDockGlass.InvalidateVisual();
@@ -429,6 +473,7 @@ namespace XIVLauncher.Avalonia.Views
             WallpaperItemsControl.IsVisible = false;
             WallpaperDockCollapsedIcon.IsVisible = true;
             WallpaperPreviewPopup.IsVisible = false;
+            WallpaperPreviewImage.Source = null;
             WallpaperDockGlass.InvalidateVisual();
         }
 
@@ -453,6 +498,7 @@ namespace XIVLauncher.Avalonia.Views
         private void WallpaperItemButton_OnPointerExited(object? sender, PointerEventArgs e)
         {
             WallpaperPreviewPopup.IsVisible = false;
+            WallpaperPreviewImage.Source = null;
         }
     }
 }

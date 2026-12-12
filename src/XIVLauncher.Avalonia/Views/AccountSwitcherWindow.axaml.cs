@@ -26,6 +26,7 @@ namespace XIVLauncher.Avalonia.Views
 
         public event EventHandler<XivAccount>? OnAccountSwitchedEventHandler;
         public event EventHandler<XivAccount>? AccountSwitched;
+        public event EventHandler<XivAccount>? AccountRemoved;
 
         public AccountSwitcherViewModel? ViewModel => DataContext as AccountSwitcherViewModel;
 
@@ -43,6 +44,10 @@ namespace XIVLauncher.Avalonia.Views
             {
                 OnAccountSwitchedEventHandler?.Invoke(this, account);
                 AccountSwitched?.Invoke(this, account);
+            };
+            viewModel.AccountRemoved += (_, account) =>
+            {
+                AccountRemoved?.Invoke(this, account);
             };
             viewModel.RequestClose += (_, _) =>
             {

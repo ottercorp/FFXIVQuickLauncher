@@ -24,6 +24,7 @@ namespace XIVLauncher.Windows.ViewModel
         private AccountSwitcherEntry? _selectedAccount;
 
         public event EventHandler<XivAccount>? AccountSwitched;
+        public event EventHandler<XivAccount>? AccountRemoved;
         public event EventHandler? RequestClose;
 
         public AccountSwitcherViewModel()
@@ -147,6 +148,8 @@ namespace XIVLauncher.Windows.ViewModel
 
             if (ReferenceEquals(SelectedAccount, entry))
                 SelectedAccount = null;
+
+            AccountRemoved?.Invoke(this, entry.Account);
         }
 
         private void CreateDesktopShortcut(AccountSwitcherEntry? entry)

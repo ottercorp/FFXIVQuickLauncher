@@ -42,7 +42,11 @@ namespace XIVLauncher.Avalonia.Views
 
             Opened += OnWindowOpened;
             Closing += OnWindowClosing;
-            Closed += (_, _) => viewModel.OnWindowClosed();
+            Closed += (_, _) =>
+            {
+                ModernView.ReleaseWallpaperVisuals();
+                viewModel.OnWindowClosed();
+            };
             PropertyChanged += OnWindowPropertyChanged;
 
             viewModel.ActivateRequested += () => Dispatcher.UIThread.Invoke(() =>
@@ -165,7 +169,10 @@ namespace XIVLauncher.Avalonia.Views
         /// </summary>
         private void ApplyUiStyle(bool isModern, bool forceResizeAndCenter)
         {
-            ModernView.RefreshThemeVisuals();
+            if (isModern)
+            {
+                ModernView.RefreshThemeVisuals();
+            }
 
             var styleChanged = _appliedModernStyle != isModern;
             _appliedModernStyle = isModern;
@@ -182,14 +189,14 @@ namespace XIVLauncher.Avalonia.Views
             {
                 WindowDecorations = global::Avalonia.Controls.WindowDecorations.None;
                 CanResize = true;
-                MinWidth = ModernMinWidth;
-                MinHeight = ModernMinHeight;
                 Background = Brush.Parse(Model?.IsModernDarkTheme == false ? "#FFFFFFFF" : "#FF0E0E0E");
 
-                var (width, height) = CalculateModernWindowSize();
+                var (width, height, minWidth, minHeight) = CalculateModernWindowBounds();
                 if (WindowState == WindowState.Maximized)
                     WindowState = WindowState.Normal;
 
+                MinWidth = minWidth;
+                MinHeight = minHeight;
                 Width = width;
                 Height = height;
 
@@ -198,6 +205,9 @@ namespace XIVLauncher.Avalonia.Views
             }
             else
             {
+                if (styleChanged)
+                    ModernView.ReleaseWallpaperVisuals();
+
                 if (WindowState != WindowState.Normal)
                     WindowState = WindowState.Normal;
 
@@ -214,24 +224,31 @@ namespace XIVLauncher.Avalonia.Views
             }
         }
 
-        private (double Width, double Height) CalculateModernWindowSize()
+        private (double Width, double Height, double MinWidth, double MinHeight) CalculateModernWindowBounds()
         {
             var screen = Screens.ScreenFromWindow(this) ?? Screens.Primary;
             if (screen == null)
-                return (ModernTargetWidth, ModernTargetHeight);
+                return (ModernTargetWidth, ModernTargetHeight, ModernMinWidth, ModernMinHeight);
 
             var scaling = screen.Scaling > 0 ? screen.Scaling : 1.0;
-            var maxWorkWidth = screen.WorkingArea.Width / scaling * 0.90;
-            var maxWorkHeight = screen.WorkingArea.Height / scaling * 0.90;
+            var logicalWorkWidth = Math.Max(320, Math.Floor(screen.WorkingArea.Width / scaling));
+            var logicalWorkHeight = Math.Max(240, Math.Floor(screen.WorkingArea.Height / scaling));
+            var maxWorkWidth = logicalWorkWidth * 0.90;
+            var maxWorkHeight = logicalWorkHeight * 0.90;
 
             var scale = Math.Min(1.0, Math.Min(maxWorkWidth / ModernTargetWidth, maxWorkHeight / ModernTargetHeight));
             var width = Math.Max(ModernMinWidth, Math.Round(ModernTargetWidth * scale));
             var height = Math.Max(ModernMinHeight, Math.Round(ModernTargetHeight * scale));
 
-            // 极小分辨率兜底，防止窗口超出工作区
-            width = Math.Min(width, Math.Max(800, maxWorkWidth));
-            height = Math.Min(height, Math.Max(500, maxWorkHeight));
-            return (width, height);
+            // 极小分辨率或高 DPI 缩放兜底：确保初始尺寸与最小尺寸均不超过可用工作区
+            var maxAllowedWidth = Math.Min(logicalWorkWidth, Math.Max(800, maxWorkWidth));
+            var maxAllowedHeight = Math.Min(logicalWorkHeight, Math.Max(500, maxWorkHeight));
+            width = Math.Min(width, maxAllowedWidth);
+            height = Math.Min(height, maxAllowedHeight);
+
+            var minWidth = Math.Min(ModernMinWidth, Math.Min(width, Math.Floor(maxWorkWidth)));
+            var minHeight = Math.Min(ModernMinHeight, Math.Min(height, Math.Floor(maxWorkHeight)));
+            return (width, height, minWidth, minHeight);
         }
 
         private void CenterWindowOnCurrentScreen(double logicalWidth, double logicalHeight)
@@ -298,7 +315,7 @@ namespace XIVLauncher.Avalonia.Views
 
         private void OpenAccountSwitcherAt(Control anchorControl)
         {
-            if (Model?.AccountManager == null)
+            if (Model?.AccountManager == null || !Model.CanSwitchAccount)
                 return;
 
             var switcher = new AccountSwitcherWindow(Model.AccountManager);
@@ -315,6 +332,10 @@ namespace XIVLauncher.Avalonia.Views
             switcher.OnAccountSwitchedEventHandler += (_, account) =>
             {
                 Model.ApplyAccount(account, saveAsCurrent: true);
+            };
+            switcher.AccountRemoved += (_, removedAccount) =>
+            {
+                Model.OnAccountRemoved(removedAccount);
             };
 
             switcher.Show(this);

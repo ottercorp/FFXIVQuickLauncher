@@ -291,20 +291,116 @@ namespace XIVLauncher.Windows.ViewModel
             };
         }
 
+        private static bool IsEnvNoAutoLogin()
+        {
+            return bool.TryParse(Environment.GetEnvironmentVariable("XL_NOAUTOLOGIN"), out var parsed) && parsed;
+        }
+
+        private static bool IsAutoLoginDisabledGlobally()
+        {
+            return LauncherAppState.GlobalIsDisableAutologin || IsEnvNoAutoLogin();
+        }
+
+        private static string NormalizeGamePathForCheck(DirectoryInfo gamePath)
+        {
+            if (gamePath == null || string.IsNullOrWhiteSpace(gamePath.FullName))
+                return null;
+
+            try
+            {
+                return Path.GetFullPath(gamePath.FullName)
+                    .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            }
+            catch
+            {
+                return gamePath.FullName.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            }
+        }
+
+        private bool IsModernUpdateCheckedForCurrentTarget()
+        {
+            if (string.IsNullOrEmpty(_modernCheckedGamePath) || string.IsNullOrEmpty(_modernCheckedAreaId))
+                return false;
+
+            var currentGamePath = NormalizeGamePathForCheck(_settings.GamePath);
+            var currentAreaId = Area?.Areaid;
+            if (string.IsNullOrEmpty(currentGamePath) || string.IsNullOrEmpty(currentAreaId) || currentAreaId == "-1")
+                return false;
+
+            return string.Equals(_modernCheckedGamePath, currentGamePath, StringComparison.OrdinalIgnoreCase)
+                && string.Equals(_modernCheckedAreaId, currentAreaId, StringComparison.Ordinal);
+        }
+
+        private void MarkModernUpdateCheckedForCurrentTarget()
+        {
+            var currentGamePath = NormalizeGamePathForCheck(_settings.GamePath);
+            var currentAreaId = Area?.Areaid;
+            if (string.IsNullOrEmpty(currentGamePath) || string.IsNullOrEmpty(currentAreaId) || currentAreaId == "-1")
+            {
+                ClearModernUpdateCheckedState();
+                return;
+            }
+
+            _modernCheckedGamePath = currentGamePath;
+            _modernCheckedAreaId = currentAreaId;
+        }
+
+        private void ClearModernUpdateCheckedState()
+        {
+            _modernCheckedGamePath = null;
+            _modernCheckedAreaId = null;
+        }
+
+        /// <summary>
+        /// 按现代会话绑定的账号标识精确查找已存账号；若账号已被删除或身份不匹配则返回 null，绝不回退到其他账号。
+        /// </summary>
+        private XivAccount ResolvePinnedModernAccount(string expectedAccountId, string expectedSndaId)
+        {
+            if (AccountManager?.Accounts == null)
+                return null;
+
+            XivAccount matched = null;
+            if (!string.IsNullOrEmpty(expectedAccountId))
+            {
+                matched = AccountManager.Accounts.FirstOrDefault(
+                    a => string.Equals(a.Id, expectedAccountId, StringComparison.Ordinal));
+            }
+            else if (!string.IsNullOrEmpty(expectedSndaId))
+            {
+                matched = AccountManager.Accounts.FirstOrDefault(
+                    a => string.Equals(a.SndaId, expectedSndaId, StringComparison.Ordinal));
+            }
+
+            if (matched == null)
+                return null;
+
+            if (!string.IsNullOrEmpty(expectedSndaId)
+                && !string.IsNullOrEmpty(matched.SndaId)
+                && !string.Equals(matched.SndaId, expectedSndaId, StringComparison.Ordinal))
+            {
+                return null;
+            }
+
+            return matched;
+        }
+
         /// <summary>
         /// 判断本次启动或切换风格后是否应在现代模式下自动登录并直接进入最终大厅阶段。
         /// </summary>
         private bool ShouldModernAutoSignIn(XivAccount savedAccount)
         {
+            if (IsAutoLoginDisabledGlobally())
+                return false;
+
             if (_settings.ModernAutoSignIn == false)
                 return false;
 
             return CanModernSilentAutoSignIn(savedAccount);
         }
 
-        private string BuildModernAccountSummary(Launcher.LoginResult loginResult, string fallbackUsername)
+        private string BuildModernAccountSummary(Launcher.LoginResult loginResult, XivAccount authenticatedAccount, string fallbackUsername)
         {
-            var accountName = AccountManager?.CurrentAccount?.DisplayName;
+            var accountName = authenticatedAccount?.DisplayName;
             if (string.IsNullOrWhiteSpace(accountName))
                 accountName = !string.IsNullOrWhiteSpace(fallbackUsername) ? fallbackUsername : loginResult?.OauthLogin?.SndaId;
 
@@ -316,20 +412,42 @@ namespace XIVLauncher.Windows.ViewModel
                     : $"{accountName} · {areaName}";
         }
 
-        private async Task ApplyModernSignedInStateAsync(
+        private async Task<bool> ApplyModernSignedInStateAsync(
             Launcher.LoginResult loginResult,
+            XivAccount authenticatedAccount,
             string fallbackUsername,
-            bool updateChecked)
+            bool updateChecked,
+            CancellationToken cancellationToken = default)
         {
-            var summary = BuildModernAccountSummary(loginResult, fallbackUsername);
+            if (cancellationToken.IsCancellationRequested)
+                return false;
+
+            var summary = BuildModernAccountSummary(loginResult, authenticatedAccount, fallbackUsername);
+            var accountId = authenticatedAccount?.Id;
+            var sndaId = !string.IsNullOrWhiteSpace(loginResult?.OauthLogin?.SndaId)
+                ? loginResult.OauthLogin.SndaId
+                : authenticatedAccount?.SndaId;
+
+            var applied = false;
             await RunOnUiThreadAsync(() =>
             {
+                if (cancellationToken.IsCancellationRequested)
+                    return;
+
                 _modernLoginResult = loginResult;
                 _modernLoginObtainedAtUtc = DateTime.UtcNow;
-                _modernUpdateCheckedInSession = updateChecked;
+                _modernAccountId = accountId;
+                _modernAccountSndaId = sndaId;
+                if (updateChecked)
+                    MarkModernUpdateCheckedForCurrentTarget();
+                else
+                    ClearModernUpdateCheckedState();
                 ModernLoggedInAccountSummary = summary;
                 IsModernLoggedIn = true;
+                applied = true;
             }).ConfigureAwait(false);
+
+            return applied;
         }
 
         /// <summary>
@@ -395,11 +513,13 @@ namespace XIVLauncher.Windows.ViewModel
             }
 
             var loginResult = await AuthenticateModernSilentAsync(savedAccount, loginCts, allowCaptcha: true).ConfigureAwait(false);
-            if (loginResult == null || loginResult.State != Launcher.LoginState.Ok)
+            if (loginCts.IsCancellationRequested || loginResult == null || loginResult.State != Launcher.LoginState.Ok)
+                return false;
+
+            if (!await ApplyModernSignedInStateAsync(loginResult, savedAccount, savedAccount.UserName, updateChecked: false, loginCts.Token).ConfigureAwait(false))
                 return false;
 
             _settings.ModernAutoSignIn = true;
-            await ApplyModernSignedInStateAsync(loginResult, savedAccount.UserName, updateChecked: false).ConfigureAwait(false);
             Log.Information("现代模式自动登录成功，已直接进入最终大厅阶段");
             return true;
         }
@@ -424,7 +544,7 @@ namespace XIVLauncher.Windows.ViewModel
                 _ => null,
             };
 
-            if (loginResult == null || loginResult.State != Launcher.LoginState.Ok)
+            if (loginCts.IsCancellationRequested || loginResult == null || loginResult.State != Launcher.LoginState.Ok)
                 return null;
 
             loginResult.Area = Area;
@@ -436,6 +556,9 @@ namespace XIVLauncher.Windows.ViewModel
             {
                 await AccountManager.CredProvider.ClearCache().ConfigureAwait(false);
             }
+
+            if (loginCts.IsCancellationRequested)
+                return null;
 
             return loginResult;
         }
@@ -571,9 +694,17 @@ namespace XIVLauncher.Windows.ViewModel
                         if (loginCts.IsCancellationRequested)
                             return null;
 
-                        Log.Warning(sdoEx, "现代模式静默登录(WeGameToken)失败，清除已失效 token: {Code}", sdoEx.ErrorCode);
-                        account.Password = null;
-                        AccountManager.Save(account);
+                        // 仅在通行证服务端明确拒绝 token 时清理；主备域名全挂等临时故障保留已存 token
+                        if (sdoEx.RemoveWeGameToken)
+                        {
+                            Log.Warning(sdoEx, "现代模式静默登录(WeGameToken)失败，清除已失效 token: {Code}", sdoEx.ErrorCode);
+                            account.Password = null;
+                            AccountManager.Save(account);
+                        }
+                        else
+                        {
+                            Log.Warning(sdoEx, "现代模式静默登录(WeGameToken)因临时错误失败，保留已存 token: {Code}", sdoEx.ErrorCode);
+                        }
                         return null;
                     }
                     catch (Exception ex)
@@ -703,7 +834,7 @@ namespace XIVLauncher.Windows.ViewModel
             var signedIn = false;
             try
             {
-                var (loginResult, effectiveAction) = await AuthenticateAndSaveAccountAsync(
+                var (loginResult, effectiveAction, authenticatedAccount) = await AuthenticateAndSaveAccountAsync(
                     loginType,
                     username,
                     password,
@@ -711,14 +842,16 @@ namespace XIVLauncher.Windows.ViewModel
                     AfterLoginAction.Start,
                     loginCts).ConfigureAwait(false);
 
-                if (loginResult == null)
+                if (loginCts.IsCancellationRequested || loginResult == null)
                     return;
 
                 if (loginResult.State == Launcher.LoginState.Ok)
                 {
-                    await ApplyModernSignedInStateAsync(loginResult, username, updateChecked: true).ConfigureAwait(false);
+                    if (!await ApplyModernSignedInStateAsync(loginResult, authenticatedAccount, username, updateChecked: true, loginCts.Token).ConfigureAwait(false))
+                        return;
+
                     // 仅当账号保存了可静默续期的凭据时启用下次自动登录；用户主动取消勾选时记录为关闭
-                    _settings.ModernAutoSignIn = CanModernSilentAutoSignIn(AccountManager?.CurrentAccount);
+                    _settings.ModernAutoSignIn = CanModernSilentAutoSignIn(authenticatedAccount);
                     signedIn = true;
                 }
                 else
@@ -785,11 +918,15 @@ namespace XIVLauncher.Windows.ViewModel
                 }
 
                 var started = false;
+                string pinnedAccountId = null;
+                string pinnedSndaId = null;
                 await RunOnUiThreadAsync(() =>
                 {
                     if (IsLoggingIn || IsLaunchingGame || !IsModernLoggedIn)
                         return;
 
+                    pinnedAccountId = _modernAccountId;
+                    pinnedSndaId = _modernAccountSndaId;
                     IsLaunchingGame = true;
                     IsEnabled = false;
                     started = true;
@@ -800,7 +937,8 @@ namespace XIVLauncher.Windows.ViewModel
 
                 try
                 {
-                    if (action is AfterLoginAction.Repair or AfterLoginAction.UpdateOnly || !_modernUpdateCheckedInSession)
+                    var updateCheckedForTarget = IsModernUpdateCheckedForCurrentTarget();
+                    if (action is AfterLoginAction.Repair or AfterLoginAction.UpdateOnly || !updateCheckedForTarget)
                     {
                         if (!await CheckPreLaunchGatesAsync().ConfigureAwait(false))
                             return;
@@ -817,17 +955,21 @@ namespace XIVLauncher.Windows.ViewModel
                         }
                     }
 
+                    var pinnedAccount = ResolvePinnedModernAccount(pinnedAccountId, pinnedSndaId);
+
                     Launcher.LoginResult resultToProcess;
                     if (action is AfterLoginAction.Repair or AfterLoginAction.UpdateOnly)
                     {
-                        if (action == AfterLoginAction.Repair && _modernLoginResult == null)
+                        if (action == AfterLoginAction.Repair && _modernLoginResult == null && pinnedAccount != null)
                         {
                             using var repairRefreshCts = new CancellationTokenSource();
                             var refreshedForRepair = await AuthenticateModernSilentAsync(
-                                AccountManager?.CurrentAccount,
+                                pinnedAccount,
                                 repairRefreshCts,
                                 allowCaptcha: false).ConfigureAwait(false);
-                            if (refreshedForRepair != null)
+                            if (refreshedForRepair != null
+                                && (string.IsNullOrEmpty(pinnedSndaId)
+                                    || string.Equals(refreshedForRepair.OauthLogin?.SndaId, pinnedSndaId, StringComparison.Ordinal)))
                             {
                                 _modernLoginResult = refreshedForRepair;
                                 _modernLoginObtainedAtUtc = DateTime.UtcNow;
@@ -843,22 +985,49 @@ namespace XIVLauncher.Windows.ViewModel
                     }
                     else
                     {
-                        if (!_modernUpdateCheckedInSession)
+                        // 绑定账号已被删除或与当前会话不一致时立即失效，避免静默切换至其他已存账号启动
+                        if (!IsModernLoggedIn
+                            || !string.Equals(_modernAccountId, pinnedAccountId, StringComparison.Ordinal)
+                            || ((!string.IsNullOrEmpty(pinnedAccountId) || !string.IsNullOrEmpty(pinnedSndaId)) && pinnedAccount == null))
+                        {
+                            _dialogService.Show("当前登录账号已失效或已被移除，请重新登录。", "XIVLauncherCN", DialogButtons.OK, DialogIcon.Information);
+                            await RunOnUiThreadAsync(ResetModernSession).ConfigureAwait(false);
+                            return;
+                        }
+
+                        if (!updateCheckedForTarget)
                         {
                             var checkResult = await Launcher.CheckGameUpdate(Area, _settings.GamePath, false).ConfigureAwait(false);
-                            if (checkResult.State == Launcher.LoginState.NeedsPatchGame)
+                            if (checkResult.State != Launcher.LoginState.Ok)
                             {
-                                // 检测到游戏补丁时先完成更新，保留在大厅并清空旧会话以便下次点击直接刷新启动
                                 checkResult.Area = Area;
                                 checkResult.Areas = SdoAreas.ToArray();
-                                await TryProcessLoginResult(checkResult, false, AfterLoginAction.UpdateOnly).ConfigureAwait(false);
-                                _modernLoginResult = null;
-                                _modernLoginObtainedAtUtc = default;
-                                _modernUpdateCheckedInSession = false;
+                                var handleAction = checkResult.State == Launcher.LoginState.NeedsPatchGame
+                                    ? AfterLoginAction.UpdateOnly
+                                    : action;
+                                await TryProcessLoginResult(checkResult, false, handleAction).ConfigureAwait(false);
+                                if (checkResult.State == Launcher.LoginState.NeedsPatchGame)
+                                {
+                                    // 检测到游戏补丁时先完成更新，保留在大厅并清空旧会话以便下次点击直接刷新启动
+                                    _modernLoginResult = null;
+                                    _modernLoginObtainedAtUtc = default;
+                                }
+                                ClearModernUpdateCheckedState();
                                 return;
                             }
 
-                            _modernUpdateCheckedInSession = true;
+                            MarkModernUpdateCheckedForCurrentTarget();
+                        }
+
+                        // 再次核验绑定账号在更新检查耗时期间未被删除或篡改
+                        pinnedAccount = ResolvePinnedModernAccount(pinnedAccountId, pinnedSndaId);
+                        if (!IsModernLoggedIn
+                            || !string.Equals(_modernAccountId, pinnedAccountId, StringComparison.Ordinal)
+                            || ((!string.IsNullOrEmpty(pinnedAccountId) || !string.IsNullOrEmpty(pinnedSndaId)) && pinnedAccount == null))
+                        {
+                            _dialogService.Show("当前登录账号已失效或已被移除，请重新登录。", "XIVLauncherCN", DialogButtons.OK, DialogIcon.Information);
+                            await RunOnUiThreadAsync(ResetModernSession).ConfigureAwait(false);
+                            return;
                         }
 
                         var needsRefresh = _modernLoginResult == null
@@ -867,13 +1036,25 @@ namespace XIVLauncher.Windows.ViewModel
 
                         if (needsRefresh)
                         {
+                            if (pinnedAccount == null)
+                            {
+                                _dialogService.Show("登录会话已过期，请重新登录。", "XIVLauncherCN", DialogButtons.OK, DialogIcon.Information);
+                                await RunOnUiThreadAsync(ResetModernSession).ConfigureAwait(false);
+                                return;
+                            }
+
                             using var refreshCts = new CancellationTokenSource();
                             var refreshed = await AuthenticateModernSilentAsync(
-                                AccountManager?.CurrentAccount,
+                                pinnedAccount,
                                 refreshCts,
                                 allowCaptcha: false).ConfigureAwait(false);
 
-                            if (refreshed == null || refreshed.State != Launcher.LoginState.Ok)
+                            var sndaMismatch = refreshed != null
+                                && !string.IsNullOrEmpty(pinnedSndaId)
+                                && !string.IsNullOrEmpty(refreshed.OauthLogin?.SndaId)
+                                && !string.Equals(refreshed.OauthLogin.SndaId, pinnedSndaId, StringComparison.Ordinal);
+
+                            if (refreshed == null || refreshed.State != Launcher.LoginState.Ok || sndaMismatch)
                             {
                                 _dialogService.Show("登录会话已过期，请重新登录。", "XIVLauncherCN", DialogButtons.OK, DialogIcon.Information);
                                 await RunOnUiThreadAsync(ResetModernSession).ConfigureAwait(false);
@@ -900,13 +1081,14 @@ namespace XIVLauncher.Windows.ViewModel
                             return;
                         }
 
-                        // 游戏正常退出且启动器保持开启时：若账号可自动续期则停留在最终大厅并清空已消费的一次性会话，
+                        // 游戏正常退出且启动器保持开启时：若绑定账号可自动续期则停留在最终大厅并清空已消费的一次性会话，
                         // 下次点击“开始游戏”会自动刷新会话；否则退回登录页。
-                        if (CanModernSilentAutoSignIn(AccountManager?.CurrentAccount))
+                        var postExitAccount = ResolvePinnedModernAccount(pinnedAccountId, pinnedSndaId);
+                        if (CanModernSilentAutoSignIn(postExitAccount))
                         {
                             _modernLoginResult = null;
                             _modernLoginObtainedAtUtc = default;
-                            _modernUpdateCheckedInSession = false;
+                            ClearModernUpdateCheckedState();
                         }
                         else
                         {
@@ -942,7 +1124,7 @@ namespace XIVLauncher.Windows.ViewModel
             AfterLoginAction action,
             CancellationTokenSource loginCts)
         {
-            var (loginResult, effectiveAction) = await AuthenticateAndSaveAccountAsync(
+            var (loginResult, effectiveAction, _) = await AuthenticateAndSaveAccountAsync(
                 loginType,
                 username,
                 inputPassword,
@@ -950,7 +1132,7 @@ namespace XIVLauncher.Windows.ViewModel
                 action,
                 loginCts).ConfigureAwait(false);
 
-            if (loginResult == null)
+            if (loginCts.IsCancellationRequested || loginResult == null)
                 return;
 
             bool shouldExitLauncher = await TryProcessLoginResult(loginResult, false, effectiveAction).ConfigureAwait(false);
@@ -959,7 +1141,7 @@ namespace XIVLauncher.Windows.ViewModel
                 _appLifetime.Exit(0);
         }
 
-        private async Task<(Launcher.LoginResult Result, AfterLoginAction EffectiveAction)> AuthenticateAndSaveAccountAsync(
+        private async Task<(Launcher.LoginResult Result, AfterLoginAction EffectiveAction, XivAccount AuthenticatedAccount)> AuthenticateAndSaveAccountAsync(
             LoginType loginType,
             string username,
             string inputPassword,
@@ -968,14 +1150,14 @@ namespace XIVLauncher.Windows.ViewModel
             CancellationTokenSource loginCts)
         {
             if (!await CheckPreLaunchGatesAsync().ConfigureAwait(false))
-                return (null, action);
+                return (null, action, null);
 
             if (Area == null || Area.Areaid == "-1")
             {
                 _dialogService.Show(
                     "未能获取到服务器列表,无法登陆",
                     "XIVLauncherCN", DialogButtons.OK, DialogIcon.Error);
-                return (null, action);
+                return (null, action, null);
             }
 
             if (!doingAutoLogin) _settings.AutologinEnabled = IsAutoLogin;
@@ -1044,7 +1226,7 @@ namespace XIVLauncher.Windows.ViewModel
                             if (readWeGameUsageAsk == DialogResult.No)
                             {
                                 _settings.HasAgreeWeGameUsage = false;
-                                return (null, action);
+                                return (null, action, null);
                             }
                             _settings.HasAgreeWeGameUsage = true;
                         }
@@ -1082,7 +1264,7 @@ namespace XIVLauncher.Windows.ViewModel
                         // 3) 抓包: 从命名管道抓 token, 一律走 LoginByWeGameToken 换票登录。
                         //    使用SID模式也走这里换票, 成功后把换出的 SID 与 token 一起落盘(见保存块)。
                         var sdologinDir = await EnsureWeGameLauncherPathAsync().ConfigureAwait(false);
-                        if (sdologinDir == null) return (null, action);
+                        if (sdologinDir == null) return (null, action, null);
 
                         var captureProgress = new Progress<string>(msg => LoginMessage = msg);
                         var captured = false;
@@ -1101,7 +1283,7 @@ namespace XIVLauncher.Windows.ViewModel
                             }
                             catch (VersionDllPermissionDeniedException permEx)
                             {
-                                if (!await TryElevatedCopyAsync(permEx, loginCts.Token).ConfigureAwait(false)) return (null, action);
+                                if (!await TryElevatedCopyAsync(permEx, loginCts.Token).ConfigureAwait(false)) return (null, action, null);
                                 // 复制完, 下个 while 循环重试 CaptureAsync
                             }
                             catch (WeGameCapturePipeBusyException)
@@ -1109,12 +1291,12 @@ namespace XIVLauncher.Windows.ViewModel
                                 _dialogService.Show(
                                     "命名管道 ApkalluCaller 已被另一个进程占用, 请确认是否同时启动了多个 XIVLauncherCN 后重试。",
                                     "WeGame 登录", DialogButtons.OK, DialogIcon.Warning);
-                                return (null, action);
+                                return (null, action, null);
                             }
                             catch (Exception ex) when (loginCts.IsCancellationRequested)
                             {
                                 Log.Information(ex, "手动取消 WeGame 登录抓取");
-                                return (null, action);
+                                return (null, action, null);
                             }
                         }
                         break;
@@ -1154,7 +1336,7 @@ namespace XIVLauncher.Windows.ViewModel
                     _dialogService.Show(
                         $"{argEx.ParamName}不能为空",
                         "XIVLauncher Error", DialogButtons.OK, DialogIcon.Error);
-                    return (null, action);
+                    return (null, action, null);
                 }
                 else
                 {
@@ -1164,8 +1346,8 @@ namespace XIVLauncher.Windows.ViewModel
 
             var loginResult = await TryLoginToGame(finalLoginType, loginType, username, serect, doingAutoLogin, action, loginCts).ConfigureAwait(false);
 
-            if (loginResult == null)
-                return (null, action);
+            if (loginCts.IsCancellationRequested || loginResult == null)
+                return (null, action, null);
 
             loginResult.Area = Area;
             loginResult.Areas = SdoAreas.ToArray();
@@ -1180,6 +1362,7 @@ namespace XIVLauncher.Windows.ViewModel
                 action = AfterLoginAction.UpdateOnly;
             }
 
+            XivAccount authenticatedAccount = null;
             if (action != AfterLoginAction.UpdateOnly)
             {
                 if (loginResult.State == Launcher.LoginState.Ok)
@@ -1239,6 +1422,7 @@ namespace XIVLauncher.Windows.ViewModel
                     // 抓包换票会以 thridUserId 新建账号, 清掉同 SndaId 的旧空壳(如迁移遗留的旧 WeGameSid)避免重复条目。
                     AccountManager.RemoveEmptyWeGameShells(accountToSave);
                     AccountManager.Save();
+                    authenticatedAccount = AccountManager.Accounts.FirstOrDefault(a => a.Id == accountToSave.Id) ?? accountToSave;
                 }
             }
 
@@ -1249,7 +1433,7 @@ namespace XIVLauncher.Windows.ViewModel
             await AccountManager.CredProvider.ClearCache().ConfigureAwait(false);
             serect = null;
 
-            return (loginResult, action);
+            return (loginResult, action, authenticatedAccount);
         }
 
         private async Task<bool> CheckGateStatus()
@@ -1385,7 +1569,7 @@ namespace XIVLauncher.Windows.ViewModel
                 var gamePath = _settings.GamePath;
 
                 var checkResult = await Launcher.CheckGameUpdate(Area, gamePath, action == AfterLoginAction.Repair).ConfigureAwait(false);
-                if (checkResult.State == Launcher.LoginState.NeedsPatchGame || action == AfterLoginAction.UpdateOnly)
+                if (checkResult.State != Launcher.LoginState.Ok || action == AfterLoginAction.UpdateOnly)
                     return checkResult;
 
                 if (type == LoginType.KeepLoginKeySession)
@@ -1477,10 +1661,9 @@ namespace XIVLauncher.Windows.ViewModel
                         }
                     }
 
-                    // WeGameToken: 若本次用的恰好是保存的 token, 服务端拒绝意味着它已失效;
-                    // 清掉 Password, 下次登录跳过"保存的 token"分支自动重新抓包。
+                    // WeGameToken: 仅在服务端明确拒绝 token 时清理 Password，排除通行证主备域名全挂等临时故障。
                     // 比对解密后的值, 避免自动抓包刚刚取到的 capUserId 命中别的账号时误清。
-                    if (fallbackLoginType == LoginType.WeGameToken && !string.IsNullOrEmpty(username))
+                    if (sdoLoginEx.RemoveWeGameToken && fallbackLoginType == LoginType.WeGameToken && !string.IsNullOrEmpty(username))
                     {
                         var wgAccount = AccountManager.Accounts
                                             .FirstOrDefault(x => x.UserName == username && x.AccountType == XivAccountType.WeGame);
