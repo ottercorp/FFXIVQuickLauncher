@@ -683,6 +683,7 @@ namespace XIVLauncher.Windows.ViewModel
             _modernAccountId = null;
             _modernAccountSndaId = null;
             ClearModernUpdateCheckedState();
+            Password = string.Empty;
             IsModernLoggedIn = false;
             ModernLoggedInAccountSummary = string.Empty;
         }
