@@ -1,7 +1,6 @@
 #nullable enable
 
 using System;
-using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
@@ -18,9 +17,11 @@ namespace XIVLauncher.Avalonia.Views
     /// </summary>
     public sealed class ModernWallpaperItem : INotifyPropertyChanged
     {
-        private static readonly ConcurrentDictionary<string, Bitmap?> BitmapCache = new();
-        private static readonly ConcurrentDictionary<string, Bitmap?> ThumbnailCache = new();
-        private static readonly ConcurrentDictionary<string, Bitmap?> BlurredCache = new();
+        // 有界 LRU 缓存：限制大图/模糊图/预览图内存上限并淘汰释放，避免切遍 24 张壁纸导致内存无限增长
+        private static readonly BoundedBitmapCache FullWallpaperCache = new(maxEntries: 3, disposeOnEvict: true);
+        private static readonly BoundedBitmapCache BlurredCache = new(maxEntries: 3, disposeOnEvict: true);
+        private static readonly BoundedBitmapCache PreviewCache = new(maxEntries: 4, disposeOnEvict: true);
+        private static readonly BoundedBitmapCache ThumbnailCache = new(maxEntries: 24, disposeOnEvict: false);
 
         private bool _isSelected;
         private bool _isDarkTheme = true;
@@ -79,7 +80,7 @@ namespace XIVLauncher.Avalonia.Views
         public static Bitmap? LoadFullWallpaper(int index, bool isDarkTheme)
         {
             var uriText = BuildWallpaperUri(index, isDarkTheme);
-            return BitmapCache.GetOrAdd(uriText, static key =>
+            return FullWallpaperCache.GetOrAdd(uriText, static key =>
             {
                 try
                 {
@@ -124,7 +125,8 @@ namespace XIVLauncher.Avalonia.Views
         {
             var uriText = BuildWallpaperUri(index, isDarkTheme);
             var cacheKey = $"{uriText}@{decodeWidth}";
-            return ThumbnailCache.GetOrAdd(cacheKey, _ =>
+            var cache = decodeWidth > 96 ? PreviewCache : ThumbnailCache;
+            return cache.GetOrAdd(cacheKey, _ =>
             {
                 try
                 {
@@ -137,6 +139,17 @@ namespace XIVLauncher.Avalonia.Views
                     return null;
                 }
             });
+        }
+
+        /// <summary>
+        /// 清空并释放全部现代壁纸位图缓存（切回传统模式或关闭窗口前调用，须先解绑 UI 图像引用）。
+        /// </summary>
+        public static void ClearCaches()
+        {
+            FullWallpaperCache.Clear();
+            BlurredCache.Clear();
+            PreviewCache.Clear();
+            ThumbnailCache.Clear();
         }
 
         /// <summary>
@@ -321,6 +334,110 @@ namespace XIVLauncher.Avalonia.Views
         private void OnPropertyChanged([CallerMemberName] string? propertyName = null)
         {
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
+        }
+
+        /// <summary>
+        /// 线程安全的有界 LRU 位图缓存，防止切换多张高清壁纸造成非托管图像内存持续累积。
+        /// </summary>
+        private sealed class BoundedBitmapCache
+        {
+            private readonly object _syncRoot = new();
+            private readonly int _maxEntries;
+            private readonly bool _disposeOnEvict;
+            private readonly Dictionary<string, LinkedListNode<(string Key, Bitmap? Value)>> _map = new(StringComparer.Ordinal);
+            private readonly LinkedList<(string Key, Bitmap? Value)> _lru = new();
+
+            public BoundedBitmapCache(int maxEntries, bool disposeOnEvict)
+            {
+                _maxEntries = Math.Max(1, maxEntries);
+                _disposeOnEvict = disposeOnEvict;
+            }
+
+            public Bitmap? GetOrAdd(string key, Func<string, Bitmap?> factory)
+            {
+                lock (_syncRoot)
+                {
+                    if (_map.TryGetValue(key, out var existingNode))
+                    {
+                        _lru.Remove(existingNode);
+                        _lru.AddFirst(existingNode);
+                        return existingNode.Value.Value;
+                    }
+                }
+
+                var created = factory(key);
+                List<Bitmap>? toDispose = null;
+                Bitmap? result;
+
+                lock (_syncRoot)
+                {
+                    if (_map.TryGetValue(key, out var existingNode))
+                    {
+                        _lru.Remove(existingNode);
+                        _lru.AddFirst(existingNode);
+                        result = existingNode.Value.Value;
+                        if (created != null && !ReferenceEquals(created, result))
+                        {
+                            toDispose = [created];
+                        }
+                    }
+                    else
+                    {
+                        var node = _lru.AddFirst((key, created));
+                        _map[key] = node;
+                        result = created;
+
+                        while (_lru.Count > _maxEntries)
+                        {
+                            var last = _lru.Last!;
+                            _lru.RemoveLast();
+                            _map.Remove(last.Value.Key);
+                            if (_disposeOnEvict && last.Value.Value != null)
+                            {
+                                toDispose ??= new List<Bitmap>();
+                                toDispose.Add(last.Value.Value);
+                            }
+                        }
+                    }
+                }
+
+                if (toDispose != null)
+                {
+                    foreach (var bmp in toDispose)
+                    {
+                        bmp.Dispose();
+                    }
+                }
+
+                return result;
+            }
+
+            public void Clear()
+            {
+                List<Bitmap>? toDispose = null;
+                lock (_syncRoot)
+                {
+                    foreach (var entry in _lru)
+                    {
+                        if (entry.Value != null)
+                        {
+                            toDispose ??= new List<Bitmap>();
+                            toDispose.Add(entry.Value);
+                        }
+                    }
+
+                    _map.Clear();
+                    _lru.Clear();
+                }
+
+                if (toDispose != null)
+                {
+                    foreach (var bmp in toDispose)
+                    {
+                        bmp.Dispose();
+                    }
+                }
+            }
         }
     }
 }

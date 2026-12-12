@@ -332,6 +332,7 @@
                                             <Button x:Name="LoginAccountSwitcherButton"
                                                     Classes="modern-footer-link"
                                                     Content="切换已存账号"
+                                                    IsEnabled="{Binding CanSwitchAccount}"
                                                     ToolTip.Tip="{Binding OpenAccountSwitcherLoc}"
                                                     Click="AccountSwitcherButton_OnClick" />
                                             <Border Width="1"
@@ -648,6 +649,7 @@
                                 VerticalAlignment="Center">
                         <Button x:Name="ModernAccountSwitcherButton"
                                 Classes="modern-avatar-btn"
+                                IsEnabled="{Binding CanSwitchAccount}"
                                 ToolTip.Tip="{Binding ModernLoggedInAccountSummary}"
                                 Click="AccountSwitcherButton_OnClick">
                             <Image Source="avares://XIVLauncherCN/Resources/defaultprofile.png"

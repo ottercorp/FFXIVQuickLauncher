@@ -334,7 +334,9 @@ namespace XIVLauncher.Common.Game
             }
             catch (SdoLoginException sdoEx)
             {
-                sdoEx.RemoveAutoLoginSessionKey = true;
+                // 仅在服务端业务错误时清理缓存凭据，主备域名故障等本地/网络错误不应误清
+                if (!IsCustomClientError(sdoEx.ErrorCode))
+                    sdoEx.RemoveAutoLoginSessionKey = true;
                 throw;
             }
         }
@@ -388,7 +390,9 @@ namespace XIVLauncher.Common.Game
             }
             catch (SdoLoginException sdoEx)
             {
-                sdoEx.RemoveKeepLoginKey = true;
+                // 仅在服务端业务错误时清理缓存凭据，主备域名故障等本地/网络错误不应误清
+                if (!IsCustomClientError(sdoEx.ErrorCode))
+                    sdoEx.RemoveKeepLoginKey = true;
                 throw;
             }
         }
@@ -652,7 +656,11 @@ namespace XIVLauncher.Common.Game
 
             if (result.ReturnCode != 0)
             {
-                throw new SdoLoginException(result.ReturnCode, result.Data.FailReason);
+                var tokenEx = new SdoLoginException(result.ReturnCode, result.Data.FailReason)
+                {
+                    RemoveWeGameToken = true,
+                };
+                throw tokenEx;
             }
 
             Log.Information($"thirdPartyLogin:{result.Data.SndaId}:{result.Data.Tgt}");
@@ -812,6 +820,11 @@ namespace XIVLauncher.Common.Game
             // A non-primary host that just worked becomes sticky for later requests (matches the binary).
             if (host != PrimaryHost)
                 this.preferredHost = host;
+        }
+
+        private static bool IsCustomClientError(int errorCode)
+        {
+            return Enum.IsDefined(typeof(SdoLoginCustomExpectionCode), errorCode);
         }
 
         private static bool LooksJson(string body)

@@ -454,6 +454,7 @@
                                         Background="#FF2196F3"
                                         Foreground="White"
                                         CornerRadius="2"
+                                        IsEnabled="{Binding CanSwitchAccount}"
                                         ToolTip.Tip="{Binding OpenAccountSwitcherLoc}"
                                         Click="AccountSwitcherButton_OnClick">
                                     <materialIcons:MaterialIcon Kind="AccountGroup"

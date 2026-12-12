@@ -83,5 +83,52 @@ namespace XIVLauncher.Common.Tests
             Assert.AreEqual("1", roundTripped["alpha"]);
             Assert.AreEqual("two", roundTripped["beta"]);
         }
+
+        [TestMethod]
+        public void DeserializeSdoNews_NonStringHomeImagePath_SkipsInvalidToken()
+        {
+            const string json = @"{
+  ""Data"": [
+    {
+      ""Id"": ""101"",
+      ""Title"": ""NewsWithNumberImage"",
+      ""HomeImagePath"": 0,
+      ""PublishDate"": ""2026-12-10 12:00:00"",
+      ""CategoryCode"": 8324
+    },
+    {
+      ""Id"": ""102"",
+      ""Title"": ""NewsWithObjectImage"",
+      ""HomeImagePath"": { ""url"": ""ignored"" },
+      ""PublishDate"": ""2026-12-10 12:00:00"",
+      ""CategoryCode"": 8324
+    },
+    {
+      ""Id"": ""103"",
+      ""Title"": ""NewsWithArrayImage"",
+      ""HomeImagePath"": [""a"", ""b""],
+      ""PublishDate"": ""2026-12-10 12:00:00"",
+      ""CategoryCode"": 8324
+    },
+    {
+      ""Id"": ""104"",
+      ""Title"": ""NewsWithValidImage"",
+      ""HomeImagePath"": ""https://example.com/cover.png"",
+      ""PublishDate"": ""2026-12-10 12:00:00"",
+      ""CategoryCode"": 8324
+    }
+  ]
+}";
+
+            var result = JsonSerializer.Deserialize(json, CommonJsonContext.Default.SdoNews);
+
+            Assert.IsNotNull(result);
+            Assert.IsNotNull(result.Data);
+            Assert.AreEqual(4, result.Data.Length);
+            Assert.IsNull(result.Data[0].HomeImagePath);
+            Assert.IsNull(result.Data[1].HomeImagePath);
+            Assert.IsNull(result.Data[2].HomeImagePath);
+            Assert.AreEqual("https://example.com/cover.png", result.Data[3].HomeImagePath?.OriginalString);
+        }
     }
 }

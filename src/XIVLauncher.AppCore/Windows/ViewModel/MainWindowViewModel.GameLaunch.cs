@@ -155,6 +155,13 @@ namespace XIVLauncher.Windows.ViewModel
 
                 try
                 {
+                    if (loginResult.OauthLogin == null)
+                    {
+                        Log.Error("OauthLogin 为空，无法启动游戏");
+                        _dialogService.Show("登录会话已过期或无效，请重新登录。", "XIVLauncherCN", DialogButtons.OK, DialogIcon.Information);
+                        return false;
+                    }
+
                     if (string.IsNullOrEmpty(loginResult.OauthLogin.SessionId) || string.IsNullOrEmpty(loginResult.OauthLogin.SndaId))
                     {
                         Log.Error("SID或SNDAID为空，取消登录");
