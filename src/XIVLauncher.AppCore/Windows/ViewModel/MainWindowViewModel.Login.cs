@@ -1119,6 +1119,20 @@ namespace XIVLauncher.Windows.ViewModel
                 return (null, action, null);
             }
 
+            if (action == AfterLoginAction.Repair)
+            {
+                var repairResult = await Launcher.CheckGameUpdate(Area, _settings.GamePath, forceBaseVersion: true).ConfigureAwait(false);
+                if (loginCts.IsCancellationRequested || repairResult.State == Launcher.LoginState.NeedsPatchBoot)
+                    return (repairResult, action, null);
+
+                if (!await TryRepairGameAsync(repairResult).ConfigureAwait(false) || loginCts.IsCancellationRequested)
+                    return (null, action, null);
+
+                // The repair manifest has no session. Resume normal login only if the user chose to launch.
+                ActivateRequested?.Invoke();
+                action = AfterLoginAction.Start;
+            }
+
             if (!doingAutoLogin) _settings.AutologinEnabled = IsAutoLogin;
             _settings.FastLogin = IsFastLogin;
             _settings.UseWeGameSid = IsUseSid;
@@ -1286,7 +1300,7 @@ namespace XIVLauncher.Windows.ViewModel
 
             loginResult.Area = Area;
             loginResult.Areas = SdoAreas.ToArray();
-            if (loginResult.State == Launcher.LoginState.NeedsPatchGame && action != AfterLoginAction.Repair)
+            if (loginResult.State == Launcher.LoginState.NeedsPatchGame)
             {
                 // 如果需要打补丁且登陆异常，登陆异常状态会覆盖掉NeedsPatchGame，除非和国际服一样，登陆成功才能获取到补丁信息
                 // 所以直接改成打完补丁再登陆一遍算了
@@ -1504,7 +1518,7 @@ namespace XIVLauncher.Windows.ViewModel
             {
                 var gamePath = _settings.GamePath;
 
-                var checkResult = await Launcher.CheckGameUpdate(Area, gamePath, action == AfterLoginAction.Repair).ConfigureAwait(false);
+                var checkResult = await Launcher.CheckGameUpdate(Area, gamePath, forceBaseVersion: false).ConfigureAwait(false);
                 if (checkResult.State != Launcher.LoginState.Ok || action == AfterLoginAction.UpdateOnly)
                     return checkResult;
 

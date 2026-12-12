@@ -65,36 +65,10 @@ namespace XIVLauncher.Windows.ViewModel
 
             if (action == AfterLoginAction.Repair)
             {
-                try
-                {
-                    if (loginResult.State == Launcher.LoginState.NeedsPatchGame)
-                    {
-                        if (!await RepairGame(loginResult).ConfigureAwait(false))
-                            return false;
-
-                        loginResult.State = Launcher.LoginState.Ok;
-                    }
-                    else
-                    {
-                        _dialogService.Show(
-                            Loc.Localize("LoginRepairResponseIsNotNeedsPatchGame",
-                                "The server sent an incorrect response - the repair cannot proceed."),
-                            "Error", DialogButtons.OK, DialogIcon.Error);
-
-                        return false;
-                    }
-                }
-                catch (Exception ex)
-                {
-                    /*
-                     * We should never reach here.
-                     * If server responds badly, then it should not even have reached this point, as error cases should have been handled before.
-                     * If RepairGame was unsuccessful, then it should have handled all of its possible errors, instead of propagating it upwards.
-                     */
-                    DialogBuilder.NewFrom(ex, "TryProcessLoginResult/Repair").Show(_dialogService);
-
+                if (!await TryRepairGameAsync(loginResult).ConfigureAwait(false))
                     return false;
-                }
+
+                loginResult.State = Launcher.LoginState.Ok;
             }
 
             if (loginResult.State == Launcher.LoginState.NeedsPatchGame)
@@ -179,14 +153,13 @@ namespace XIVLauncher.Windows.ViewModel
                     if (process == null)
                         return false;
 
-                    // A Wine client located by PID is not our child. Unix cannot retrieve its exit code.
-                    if (OperatingSystem.IsWindows() && _settings.TreatNonZeroExitCodeAsFailure == true && process.ExitCode != 0)
+                    if (_settings.TreatNonZeroExitCodeAsFailure == true && GetGameExitCode(process) is int exitCode && exitCode != 0)
                     {
                         switch (new DialogBuilder()
                                 .WithTextFormatted(
                                     Loc.Localize("LaunchGameNonZeroExitCode",
                                         "It looks like the game has exited with a fatal error. Do you want to relaunch the game?\n\nExit code: 0x{0:X8}"),
-                                    (uint)process.ExitCode)
+                                    (uint)exitCode)
                                 .WithIcon(DialogIcon.Warning)
                                 .WithShowHelpLinks(true)
                                 .WithShowDiscordLink(true)
@@ -394,6 +367,19 @@ namespace XIVLauncher.Windows.ViewModel
             }
         }
 
+        private static int? GetGameExitCode(Process process)
+        {
+            try
+            {
+                return process.ExitCode;
+            }
+            catch (InvalidOperationException) when (!OperatingSystem.IsWindows())
+            {
+                // Unix cannot report the exit code of a Wine client attached by PID.
+                return null;
+            }
+        }
+
         public async Task<Process> StartGameAndAddon(Launcher.LoginResult loginResult, bool isSteam, bool forceNoDalamud, bool noThird, bool noPlugins)
         {
             var stopwatch = new Stopwatch();
@@ -540,6 +526,28 @@ namespace XIVLauncher.Windows.ViewModel
             }
 
             return gameProcess;
+        }
+
+        private async Task<bool> TryRepairGameAsync(Launcher.LoginResult loginResult)
+        {
+            if (loginResult.State != Launcher.LoginState.NeedsPatchGame)
+            {
+                _dialogService.Show(
+                    Loc.Localize("LoginRepairResponseIsNotNeedsPatchGame",
+                        "The server sent an incorrect response - the repair cannot proceed."),
+                    "Error", DialogButtons.OK, DialogIcon.Error);
+                return false;
+            }
+
+            try
+            {
+                return await RepairGame(loginResult).ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                DialogBuilder.NewFrom(ex, "TryRepairGameAsync").Show(_dialogService);
+                return false;
+            }
         }
 
         private async Task<bool> RepairGame(Launcher.LoginResult loginResult)
