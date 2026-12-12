@@ -47,6 +47,7 @@ public class InProcessRpc : IRpc, IDisposable
 
     public void Dispose()
     {
-        instanceMapping[this.channelName].Remove(this);
+        if (instanceMapping.TryGetValue(this.channelName, out var instances) && instances.Remove(this) && instances.Count == 0)
+            instanceMapping.Remove(this.channelName);
     }
 }

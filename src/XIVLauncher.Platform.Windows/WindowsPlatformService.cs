@@ -33,6 +33,13 @@ public sealed partial class WindowsPlatformService : IPlatformService
     private const int VK_SHIFT = 0x10;
     private const int VK_CONTROL = 0x11;
 
+    public IWeGameLoginService WeGameLogin { get; } = new WeGame.WindowsWeGameLoginService();
+
+    public IGameRuntime? GameRuntime => null;
+
+    public CredType GetCredentialType(CredType? configured)
+        => configured is null or CredType.LocalKey ? CredType.WindowsCredManager : configured.Value;
+
     public ISteam? CreateSteam() => new WindowsSteam();
 
     public IDalamudRunner CreateDalamudRunner() => new WindowsDalamudRunner();

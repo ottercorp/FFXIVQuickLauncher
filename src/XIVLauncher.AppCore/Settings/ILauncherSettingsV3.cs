@@ -15,6 +15,7 @@ namespace XIVLauncher.Settings
         #region Launcher Setting
 
         DirectoryInfo GamePath { get; set; }
+        string CompatibilityToolPath { get; set; }
         bool AutologinEnabled { get; set; }
         List<AddonEntry> AddonList { get; set; }
         bool UniqueIdCacheEnabled { get; set; }

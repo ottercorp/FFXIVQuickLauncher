@@ -284,7 +284,7 @@ public class SdoFileDownloadInstaller : IDisposable
 
     private static string GetLocalPath(string gameRootPath, string relativePath)
     {
-        return Path.Combine(gameRootPath, relativePath.TrimStart('\\'));
+        return Path.Combine(gameRootPath, relativePath.TrimStart('\\').Replace('\\', Path.DirectorySeparatorChar));
     }
 
     private class TargetFile

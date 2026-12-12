@@ -123,6 +123,12 @@
                                    Text="{Binding GamePathSafeguardText, Mode=OneWay}"
                                    IsVisible="{Binding IsGamePathSafeguardVisible, Mode=OneWay}" />
 
+                        <StackPanel IsVisible="{Binding HasGameRuntime}" Spacing="6">
+                            <TextBlock Text="{Binding RuntimePathHint}" TextWrapping="Wrap" />
+                            <controls:FolderEntry Text="{Binding CompatibilityToolPath, Mode=TwoWay}"
+                                                  Description="{Binding RuntimePathHint}" />
+                        </StackPanel>
+
                         <StackPanel Orientation="Horizontal"
                                     Margin="0,6,0,0"
                                     Spacing="6"
@@ -160,8 +166,9 @@
                         <TextBlock HorizontalAlignment="Left"
                                    Margin="0,10,0,0"
                                    FontSize="12.5"
+                                   IsVisible="{Binding IsWindows}"
                                    Text="{Binding ChooseDpiAwarenessLoc, Mode=OneWay}" />
-                        <ComboBox SelectedIndex="{Binding SelectedDpiAwarenessIndex, Mode=TwoWay}"
+                        <ComboBox IsVisible="{Binding IsWindows}" SelectedIndex="{Binding SelectedDpiAwarenessIndex, Mode=TwoWay}"
                                   Width="480"
                                   BorderBrush="#89FFFFFF"
                                   BorderThickness="0,0,0,1"
@@ -174,6 +181,7 @@
                                    Foreground="#FFAAAAAA"
                                    FontSize="11.5"
                                    TextWrapping="Wrap"
+                                   IsVisible="{Binding IsWindows}"
                                    Text="{Binding ChooseDpiAwarenessHintLoc, Mode=OneWay}" />
                     </StackPanel>
                 </ScrollViewer>
@@ -250,8 +258,8 @@
                         <TextBlock HorizontalAlignment="Left"
                                    Margin="0,8,0,0"
                                    FontSize="12.5"
-                                   Text="请选择自动登录密码的加密方式" />
-                        <ComboBox SelectedIndex="{Binding SelectedCredTypeIndex, Mode=TwoWay}"
+                                   IsVisible="{Binding IsWindows}" Text="请选择自动登录密码的加密方式" />
+                        <ComboBox IsVisible="{Binding IsWindows}" SelectedIndex="{Binding SelectedCredTypeIndex, Mode=TwoWay}"
                                   Width="320"
                                   BorderBrush="#89FFFFFF"
                                   BorderThickness="0,0,0,1"
@@ -585,6 +593,7 @@
                             <StackPanel Orientation="Horizontal" Spacing="14" VerticalAlignment="Center">
                                 <Button Classes="flat about-link"
                                         Foreground="#FF2196F3"
+                                        IsVisible="{Binding IsWindows}"
                                         Command="{Binding StartOriginalLauncherCommand}">
                                     <StackPanel Orientation="Horizontal" Spacing="8">
                                         <materialIcons:MaterialIcon Kind="Launch" Width="18" Height="18" Foreground="#FF2196F3" />

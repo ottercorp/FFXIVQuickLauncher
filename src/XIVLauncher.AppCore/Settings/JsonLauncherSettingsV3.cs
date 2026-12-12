@@ -64,6 +64,12 @@ namespace XIVLauncher.Settings
             set => SetDirectoryInfo(nameof(GamePath), value);
         }
 
+        public string CompatibilityToolPath
+        {
+            get => GetString(nameof(CompatibilityToolPath)) ?? string.Empty;
+            set => SetString(nameof(CompatibilityToolPath), value);
+        }
+
         public bool AutologinEnabled
         {
             get => GetBool(nameof(AutologinEnabled)) ?? false;
@@ -761,6 +767,7 @@ namespace XIVLauncher.Settings
             "noencryption" or "0" => Accounts.Cred.CredType.NoEncryption,
             "windowscredmanager" or "1" => Accounts.Cred.CredType.WindowsCredManager,
             "windowshello" or "2" => Accounts.Cred.CredType.WindowsHello,
+            "localkey" or "3" => Accounts.Cred.CredType.LocalKey,
             _ => null,
         };
 

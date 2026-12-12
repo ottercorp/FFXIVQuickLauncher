@@ -9,7 +9,7 @@ namespace XIVLauncher.Common
     {
         static Paths()
         {
-            RoamingPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "XIVLauncherCN");
+            RoamingPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData, Environment.SpecialFolderOption.DoNotVerify), "XIVLauncherCN");
         }
 
         public static string RoamingPath { get; private set; }

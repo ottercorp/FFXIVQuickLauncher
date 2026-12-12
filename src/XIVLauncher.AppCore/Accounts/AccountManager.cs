@@ -53,7 +53,7 @@ namespace XIVLauncher.Accounts
             this.CredData = new CredData("XIVLauncherCN", credPath);
 
             Accounts.CollectionChanged += Accounts_CollectionChanged;
-            _credInitTask = InitializeCredTypeAsync(setting.CredType.GetValueOrDefault(CredType.WindowsCredManager));
+            _credInitTask = InitializeCredTypeAsync(AppServices.Platform.GetCredentialType(setting.CredType));
         }
 
         /// <summary>
@@ -180,7 +180,7 @@ namespace XIVLauncher.Accounts
             if (type == null || type == this.CurrentCredType)
                 return;
             var oldCred = this.CredProvider;
-            var newCred = GetCredProvider(type.Value);
+            var newCred = GetCredProvider(type.Value) ?? throw new NotSupportedException($"Cred type: {type} not supported");
             var isSupported = await newCred.IsSupported();
             if (!isSupported)
             {
@@ -260,6 +260,7 @@ namespace XIVLauncher.Accounts
             {
                 case CredType.WindowsCredManager:
                 case CredType.WindowsHello:
+                case CredType.LocalKey:
                     return AppServices.Platform.CreateCredProvider(type, this.CredData);
                 case CredType.NoEncryption:
                     return new NoCred(this.CredData);

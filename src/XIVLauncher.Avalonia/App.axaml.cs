@@ -406,10 +406,12 @@ namespace XIVLauncher.Avalonia
                 Log.Error(ex, "Could not set up Steam");
             }
 
-            VelopackApp.Build().Run();
+            // The Velopack feed and installer currently ship Windows binaries only.
+            if (OperatingSystem.IsWindows())
+                VelopackApp.Build().Run();
 
 #if !XL_NOAUTOUPDATE
-            if (!EnvironmentSettings.IsDisableUpdates)
+            if (OperatingSystem.IsWindows() && !EnvironmentSettings.IsDisableUpdates)
             {
                 try
                 {
@@ -466,7 +468,7 @@ namespace XIVLauncher.Avalonia
                 // ignored
             }
 
-            if (EnvironmentSettings.IsDisableUpdates)
+            if (!OperatingSystem.IsWindows() || EnvironmentSettings.IsDisableUpdates)
             {
                 OnUpdateCheckFinished(true);
                 return;

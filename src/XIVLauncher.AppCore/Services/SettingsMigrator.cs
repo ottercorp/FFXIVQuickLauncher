@@ -20,7 +20,7 @@ namespace XIVLauncher.Services
 
             // Set the default patch acquisition method
             settings.PatchAcquisitionMethod ??=
-                EnvironmentSettings.IsWine ? AcquisitionMethod.NetDownloader : AcquisitionMethod.Aria;
+                EnvironmentSettings.IsWine || AppServices.Platform.GameRuntime != null ? AcquisitionMethod.NetDownloader : AcquisitionMethod.Aria;
 
             // Set the default Dalamud injection method
             settings.InGameAddonLoadMethod ??= EnvironmentSettings.IsWine

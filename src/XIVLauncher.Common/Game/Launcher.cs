@@ -9,10 +9,6 @@ using System.Linq;
 using System.Net;
 using System.Net.Http;
 
-#if NET6_0_OR_GREATER && !WIN32
-using System.Net.Security;
-#endif
-
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -51,39 +47,7 @@ public partial class Launcher
 
         ServicePointManager.Expect100Continue = false;
 
-#if NET6_0_OR_GREATER && !WIN32
-        var sslOptions = new SslClientAuthenticationOptions()
-        {
-            CipherSuitesPolicy = new CipherSuitesPolicy(new[]
-            {
-                TlsCipherSuite.TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256,
-                TlsCipherSuite.TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256,
-                TlsCipherSuite.TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384,
-                TlsCipherSuite.TLS_RSA_WITH_AES_128_GCM_SHA256,
-                TlsCipherSuite.TLS_RSA_WITH_AES_256_GCM_SHA384,
-                TlsCipherSuite.TLS_RSA_WITH_AES_256_CCM_8,
-                TlsCipherSuite.TLS_RSA_WITH_AES_256_CCM,
-                TlsCipherSuite.TLS_RSA_WITH_AES_128_CCM_8,
-                TlsCipherSuite.TLS_RSA_WITH_AES_128_CCM,
-                TlsCipherSuite.TLS_DHE_RSA_WITH_AES_256_GCM_SHA384
-            })
-        };
-
-        var handler = new SocketsHttpHandler
-        {
-            UseCookies = true,
-            CookieContainer = clientCookies,
-            SslOptions = sslOptions,
-        };
-#else
-        var handler = new HttpClientHandler
-        {
-            UseCookies = true,
-            CookieContainer = clientCookies,
-        };
-#endif
-
-        this.client = new HttpClient(handler);
+        this.client = new HttpClient(PlatformHelpers.CreateGameHttpHandler(clientCookies));
     }
 
     public Launcher(byte[] overriddenSteamTicket, IUniqueIdCache uniqueIdCache, ISettings settings, string frontierUrl)

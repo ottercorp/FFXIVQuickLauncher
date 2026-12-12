@@ -53,49 +53,8 @@ namespace XIVLauncher.Windows.ViewModel
                 return false;
             }
 
-            if (loginResult.State == Launcher.LoginState.NeedsPatchBoot)
-            {
-                _dialogService.Show(
-                    Loc.Localize("EverythingIsFuckedMessage",
-                        "Certain essential game files were modified/broken by a third party and the game can neither update nor start.\nYou have to reinstall the game to continue.\n\nIf this keeps happening, please contact us via Discord."),
-                    "Error", DialogButtons.OK, DialogIcon.Error);
-
+            if (ShowBootPatchErrorIfNeeded(loginResult))
                 return false;
-            }
-
-            if (action == AfterLoginAction.Repair)
-            {
-                try
-                {
-                    if (loginResult.State == Launcher.LoginState.NeedsPatchGame)
-                    {
-                        if (!await RepairGame(loginResult).ConfigureAwait(false))
-                            return false;
-
-                        loginResult.State = Launcher.LoginState.Ok;
-                    }
-                    else
-                    {
-                        _dialogService.Show(
-                            Loc.Localize("LoginRepairResponseIsNotNeedsPatchGame",
-                                "The server sent an incorrect response - the repair cannot proceed."),
-                            "Error", DialogButtons.OK, DialogIcon.Error);
-
-                        return false;
-                    }
-                }
-                catch (Exception ex)
-                {
-                    /*
-                     * We should never reach here.
-                     * If server responds badly, then it should not even have reached this point, as error cases should have been handled before.
-                     * If RepairGame was unsuccessful, then it should have handled all of its possible errors, instead of propagating it upwards.
-                     */
-                    DialogBuilder.NewFrom(ex, "TryProcessLoginResult/Repair").Show(_dialogService);
-
-                    return false;
-                }
-            }
 
             if (loginResult.State == Launcher.LoginState.NeedsPatchGame)
             {
@@ -179,13 +138,13 @@ namespace XIVLauncher.Windows.ViewModel
                     if (process == null)
                         return false;
 
-                    if (process.ExitCode != 0 && (_settings.TreatNonZeroExitCodeAsFailure ?? false))
+                    if (_settings.TreatNonZeroExitCodeAsFailure == true && GetGameExitCode(process) is int exitCode && exitCode != 0)
                     {
                         switch (new DialogBuilder()
                                 .WithTextFormatted(
                                     Loc.Localize("LaunchGameNonZeroExitCode",
                                         "It looks like the game has exited with a fatal error. Do you want to relaunch the game?\n\nExit code: 0x{0:X8}"),
-                                    (uint)process.ExitCode)
+                                    (uint)exitCode)
                                 .WithIcon(DialogIcon.Warning)
                                 .WithShowHelpLinks(true)
                                 .WithShowDiscordLink(true)
@@ -393,6 +352,19 @@ namespace XIVLauncher.Windows.ViewModel
             }
         }
 
+        private static int? GetGameExitCode(Process process)
+        {
+            try
+            {
+                return process.ExitCode;
+            }
+            catch (InvalidOperationException) when (!OperatingSystem.IsWindows())
+            {
+                // Unix cannot report the exit code of a Wine client attached by PID.
+                return null;
+            }
+        }
+
         public async Task<Process> StartGameAndAddon(Launcher.LoginResult loginResult, bool isSteam, bool forceNoDalamud, bool noThird, bool noPlugins)
         {
             var stopwatch = new Stopwatch();
@@ -541,12 +513,65 @@ namespace XIVLauncher.Windows.ViewModel
             return gameProcess;
         }
 
+        private bool ShowBootPatchErrorIfNeeded(Launcher.LoginResult loginResult)
+        {
+            if (loginResult.State != Launcher.LoginState.NeedsPatchBoot)
+                return false;
+
+            _dialogService.Show(
+                Loc.Localize("EverythingIsFuckedMessage",
+                    "Certain essential game files were modified/broken by a third party and the game can neither update nor start.\nYou have to reinstall the game to continue.\n\nIf this keeps happening, please contact us via Discord."),
+                "Error", DialogButtons.OK, DialogIcon.Error);
+            return true;
+        }
+
+        private async Task<bool> TryRepairGameAsync(CancellationToken cancellationToken = default)
+        {
+            var loginResult = await Launcher.CheckGameUpdate(Area, _settings.GamePath, forceBaseVersion: true).ConfigureAwait(false);
+            if (cancellationToken.IsCancellationRequested || ShowBootPatchErrorIfNeeded(loginResult))
+                return false;
+
+            if (loginResult.State != Launcher.LoginState.NeedsPatchGame)
+            {
+                _dialogService.Show(
+                    Loc.Localize("LoginRepairResponseIsNotNeedsPatchGame",
+                        "The server sent an incorrect response - the repair cannot proceed."),
+                    "Error", DialogButtons.OK, DialogIcon.Error);
+                return false;
+            }
+
+            try
+            {
+                if (!await RepairGame(loginResult).ConfigureAwait(false) || cancellationToken.IsCancellationRequested)
+                    return false;
+
+                ActivateRequested?.Invoke();
+                return true;
+            }
+            catch (Exception ex)
+            {
+                DialogBuilder.NewFrom(ex, "TryRepairGameAsync").Show(_dialogService);
+                return false;
+            }
+        }
+
+        private static Mutex TryAcquirePatchLock()
+        {
+            // Keep the named handle alive without taking thread ownership across awaits.
+            var mutex = new Mutex(false, "XivLauncherIsPatching", out var createdNew);
+            if (createdNew)
+                return mutex;
+
+            mutex.Dispose();
+            return null;
+        }
+
         private async Task<bool> RepairGame(Launcher.LoginResult loginResult)
         {
             var doLogin = false;
-            var mutex = new Mutex(false, "XivLauncherIsPatching");
+            using var patchLock = TryAcquirePatchLock();
 
-            if (mutex.WaitOne(0, false))
+            if (patchLock != null)
             {
                 Debug.Assert(loginResult.PendingPatches != null, "loginResult.PendingPatches != null");
                 Debug.Assert(loginResult.PendingPatches.Length != 0, "loginResult.PendingPatches.Length != 0");
@@ -562,7 +587,7 @@ namespace XIVLauncher.Windows.ViewModel
                     }))
                     return false;
 
-                using var verify = new PatchVerifier(CommonSettings.Instance, loginResult, TimeSpan.FromMilliseconds(100), Constants.MaxExpansion);
+                using var verify = new PatchVerifier(CommonSettings.Instance, loginResult, TimeSpan.FromMilliseconds(100), Constants.MaxExpansion, external: OperatingSystem.IsWindows());
 
                 HideRequested?.Invoke();
                 IsEnabled = false;
@@ -664,8 +689,6 @@ namespace XIVLauncher.Windows.ViewModel
                 }
 
                 progressDialog.Close();
-                mutex.Close();
-                mutex = null;
             }
             else
             {
@@ -691,9 +714,9 @@ namespace XIVLauncher.Windows.ViewModel
 
         private async Task<bool> TryHandlePatchAsync(Repository repository, PatchListEntry[] pendingPatches, string sid)
         {
-            using var mutex = new Mutex(false, "XivLauncherIsPatching");
+            using var patchLock = TryAcquirePatchLock();
 
-            if (!mutex.WaitOne(0, false))
+            if (patchLock == null)
             {
                 _dialogService.Show(Loc.Localize("PatcherAlreadyInProgress", "XIVLauncher is already patching your game in another instance. Please check if XIVLauncher is still open."), "XIVLauncherCN", DialogButtons.OK, DialogIcon.Error);
                 _appLifetime.Exit(0);
@@ -741,7 +764,7 @@ namespace XIVLauncher.Windows.ViewModel
 
             try
             {
-                await patcher.PatchAsync(new FileInfo(Path.Combine(Paths.RoamingPath, "aria2.log"))).ConfigureAwait(false);
+                await patcher.PatchAsync(new FileInfo(Path.Combine(Paths.RoamingPath, "aria2.log")), external: OperatingSystem.IsWindows()).ConfigureAwait(false);
                 return true;
             }
             catch (PatchInstallerException ex)

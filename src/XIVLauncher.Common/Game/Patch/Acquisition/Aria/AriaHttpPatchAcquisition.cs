@@ -2,7 +2,6 @@
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
-using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
@@ -44,17 +43,9 @@ namespace XIVLauncher.Common.Game.Patch.Acquisition.Aria
                 var rng = new Random();
                 var secret = BitConverter.ToString(MD5.Create().ComputeHash(Encoding.UTF8.GetBytes($"{rng.Next()}{rng.Next()}{rng.Next()}{rng.Next()}")));
 
-                var ariaPath = Path.Combine(Paths.ResourcesPath, "aria2c-xl.exe");
-
-                if (RuntimeInformation.IsOSPlatform(OSPlatform.Linux) || RuntimeInformation.IsOSPlatform(OSPlatform.OSX))
-                {
-                    ariaPath = "aria2c";
-
-                    if (RuntimeInformation.ProcessArchitecture == Architecture.Arm64)
-                    {
-                        ariaPath = "arch -x86_64 aria2c";
-                    }
-                }
+                var ariaPath = OperatingSystem.IsWindows()
+                    ? Path.Combine(Paths.ResourcesPath, "aria2c-xl.exe")
+                    : "aria2c";
 
                 var ariaPort = PlatformHelpers.GetAvailablePort();
                 var ariaHost = $"http://localhost:{ariaPort}/jsonrpc";
