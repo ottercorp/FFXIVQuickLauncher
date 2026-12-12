@@ -26,6 +26,15 @@ FF14 原版启动器已经很老了，这导致它运行缓慢且不支持保存
 
 ⚠ <b>注意！</b> 如果您在安装过程中遇到错误或启动器无法正常工作，请先确保您已在<b>杀毒软件</b>中排除了 XIVLauncher。 许多付费杀毒软件会将 XIVLauncher 误认为病毒。 您可以自行在 VirusTotal 上查看病毒检测报告。 如果您需要任何帮助，请[查阅常见问题](https://goatcorp.github.io/faq/xl_troubleshooting#q-how-do-i-whitelist-xivlauncher-and-dalamud-so-my-antivirus-leaves-them-alone)或加入我们的 Discord 服务器。
 
+### 在 Linux 和 macOS 上运行 Avalonia 启动器
+
+使用 .NET 10 SDK，在仓库根目录运行 `dotnet run --project src/XIVLauncher.Avalonia -c Release`。在「设置 → 游戏」里选择包含 `game` 和 `sdo` 的国服游戏目录。
+
+* **Linux** 　Proton 路径留空时，首次启动游戏会下载 [CachyOS Proton](https://github.com/CachyOS/proton-cachyos/releases/latest)，校验 SHA-256 后解压并缓存。系统需要安装 Python 3、`tar` 和 `xz`。也可以选择包含 `proton` 的目录，或直接填入该可执行文件的绝对路径。指定路径后不会自动下载。
+* **macOS** 　默认查找启动器附带的 Wine，以及 `/Applications` 或 `~/Applications` 中的 [XIV on Mac.app](https://github.com/marzent/XIV-on-Mac)。也可以指定应用包、Wine 目录或 `wine64` 文件。国服使用独立的 Wine 前缀。
+
+ApkalluCaller 的 WeGame 抓包功能仅在 Windows 上可用。
+
 ## 进入游戏黑屏
 
 XIVLauncher 默认会在启动游戏的同时开启插件框架，如果遇到启动游戏卡在黑屏的状况可以在设置界面给框架注入设置 5000ms 左右的延迟来解决。如果您不需要插件，也可以直接关闭插件框架。

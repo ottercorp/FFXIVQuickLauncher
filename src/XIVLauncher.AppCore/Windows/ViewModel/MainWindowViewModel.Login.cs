@@ -1,6 +1,4 @@
 using System;
-using System.ComponentModel;
-using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Net;
@@ -13,7 +11,6 @@ using XIVLauncher.Accounts;
 using XIVLauncher.Common;
 using XIVLauncher.Common.Game;
 using XIVLauncher.Common.Game.Exceptions;
-using XIVLauncher.Common.Game.WeGame;
 using XIVLauncher.Common.Util;
 using XIVLauncher.Game;
 using XIVLauncher.Services;
@@ -183,90 +180,47 @@ namespace XIVLauncher.Windows.ViewModel
             }
         }
 
-        private async Task<string> EnsureWeGameLauncherPathAsync()
+        private async Task<bool> PrepareGameRuntimeAsync(CancellationTokenSource loginCts = null)
         {
-            var current = _settings.WeGameLauncherPath;
-            if (WeGamePathValidator.IsValidSdologinDir(current))
-                return current;
+            var runtime = AppServices.Platform.GameRuntime;
+            if (runtime == null)
+                return true;
 
-            var root = await _filePickerService.PickFolderAsync(new FolderPickerOptions
-            {
-                EnsurePathExists = true,
-                Title = "请选择 WeGame 版最终幻想 14 安装目录",
-            }).ConfigureAwait(false);
-
-            if (string.IsNullOrEmpty(root))
-                return null;
-
-            if (!WeGamePathValidator.IsValidGameRoot(root))
-            {
-                _dialogService.Show(
-                    "未识别为 WeGame 版最终幻想 14 安装目录, 请确认所选路径。",
-                    "WeGame 登录", DialogButtons.OK, DialogIcon.Error);
-                return null;
-            }
-
-            var sdologinDir = WeGamePathValidator.DeriveSdologinDir(root);
-            if (!WeGamePathValidator.IsValidSdologinDir(sdologinDir))
-            {
-                _dialogService.Show(
-                    $"未在 {sdologinDir} 下找到 sdologin.exe, 请确认所选路径完整。",
-                    "WeGame 登录", DialogButtons.OK, DialogIcon.Error);
-                return null;
-            }
-
-            _settings.WeGameLauncherPath = sdologinDir;
-            return sdologinDir;
-        }
-
-        private async Task<bool> TryElevatedCopyAsync(VersionDllPermissionDeniedException ex, CancellationToken cancellationToken)
-        {
-            var ask = DialogBuilder
-                .NewFrom("写入 WeGame 安装目录失败, 需要管理员权限。\n" +
-                         "点击\"确定\"后系统会弹出权限确认窗口, 请同意继续。")
-                .WithIcon(DialogIcon.Warning)
-                .WithButtons(DialogButtons.OKCancel)
-                .WithCaption("WeGame 登录")
-                .Show(_dialogService);
-
-            if (ask != DialogResult.OK)
-                return false;
-
-            var psi = new ProcessStartInfo
-            {
-                FileName = "cmd.exe",
-                Arguments = $"/C copy /Y \"{ex.Source}\" \"{ex.Destination}\"",
-                Verb = "runas",
-                UseShellExecute = true,
-                WindowStyle = ProcessWindowStyle.Hidden,
-                CreateNoWindow = true,
-            };
-
+            var cts = loginCts ?? ResetLoginCts();
+            var wasScanning = LoginCardTransitionerIndex == (int)LoginCard.ScanQrCode;
             try
             {
-                using var proc = Process.Start(psi);
-                if (proc == null)
+                void Report(string message) => _dispatcher.Invoke(() =>
                 {
-                    _dialogService.Show("启动复制进程失败。", "WeGame 登录",
-                        DialogButtons.OK, DialogIcon.Error);
-                    return false;
-                }
+                    if (wasScanning)
+                        LoginCardTransitionerIndex = (int)LoginCard.Logining;
+                    LoginMessage = message;
+                });
 
-                await proc.WaitForExitAsync(cancellationToken).ConfigureAwait(false);
-
-                if (proc.ExitCode != 0 ||
-                    !WeGameLoginCapturer.HashEquals(ex.Source, ex.Destination))
-                {
-                    _dialogService.Show("复制 version.dll 失败, 请稍后再试。",
-                        "WeGame 登录", DialogButtons.OK, DialogIcon.Error);
-                    return false;
-                }
-
-                return true;
+                await runtime.PrepareAsync(_settings.CompatibilityToolPath, _settings.GamePath,
+                    Report, cts.Token).ConfigureAwait(false);
+                return !cts.IsCancellationRequested;
             }
-            catch (Win32Exception)
+            catch (OperationCanceledException) when (cts.IsCancellationRequested)
             {
                 return false;
+            }
+            catch (Exception ex)
+            {
+                Log.Error(ex, "Failed to prepare game runtime");
+                _dialogService.Show(ex.Message, "游戏运行环境", DialogButtons.OK, DialogIcon.Error);
+                return false;
+            }
+            finally
+            {
+                await RunOnUiThreadAsync(() =>
+                {
+                    LoginMessage = string.Empty;
+                    if (wasScanning && !cts.IsCancellationRequested)
+                        LoginCardTransitionerIndex = (int)LoginCard.ScanQrCode;
+                    if (loginCts == null)
+                        DisposeLoginCts();
+                }).ConfigureAwait(false);
             }
         }
 
@@ -327,7 +281,7 @@ namespace XIVLauncher.Windows.ViewModel
             if (string.IsNullOrEmpty(currentGamePath) || string.IsNullOrEmpty(currentAreaId) || currentAreaId == "-1")
                 return false;
 
-            return string.Equals(_modernCheckedGamePath, currentGamePath, StringComparison.OrdinalIgnoreCase)
+            return string.Equals(_modernCheckedGamePath, currentGamePath, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal)
                 && string.Equals(_modernCheckedAreaId, currentAreaId, StringComparison.Ordinal);
         }
 
@@ -927,6 +881,7 @@ namespace XIVLauncher.Windows.ViewModel
 
                     pinnedAccountId = _modernAccountId;
                     pinnedSndaId = _modernAccountSndaId;
+                    LoginMessage = string.Empty;
                     IsLaunchingGame = true;
                     IsEnabled = false;
                     started = true;
@@ -954,6 +909,10 @@ namespace XIVLauncher.Windows.ViewModel
                             return;
                         }
                     }
+
+                    // Automatic sign-in skips game preparation. Re-read the path in case settings changed in the lobby.
+                    if (action != AfterLoginAction.UpdateOnly && !await PrepareGameRuntimeAsync().ConfigureAwait(false))
+                        return;
 
                     var pinnedAccount = ResolvePinnedModernAccount(pinnedAccountId, pinnedSndaId);
 
@@ -1261,44 +1220,20 @@ namespace XIVLauncher.Windows.ViewModel
                             }
                         }
 
-                        // 3) 抓包: 从命名管道抓 token, 一律走 LoginByWeGameToken 换票登录。
-                        //    使用SID模式也走这里换票, 成功后把换出的 SID 与 token 一起落盘(见保存块)。
-                        var sdologinDir = await EnsureWeGameLauncherPathAsync().ConfigureAwait(false);
-                        if (sdologinDir == null) return (null, action, null);
-
-                        var captureProgress = new Progress<string>(msg => LoginMessage = msg);
-                        var captured = false;
-                        while (!captured)
+                        var weGame = AppServices.Platform.WeGameLogin;
+                        if (weGame == null)
                         {
-                            try
-                            {
-                                var capturer = new WeGameLoginCapturer();
-                                var (capUserId, capToken) = await capturer
-                                    .CaptureAsync(sdologinDir, loginCts.Token, captureProgress)
-                                    .ConfigureAwait(false);
-                                username = capUserId;
-                                serect = capToken;
-                                finalLoginType = LoginType.WeGameToken;
-                                captured = true;
-                            }
-                            catch (VersionDllPermissionDeniedException permEx)
-                            {
-                                if (!await TryElevatedCopyAsync(permEx, loginCts.Token).ConfigureAwait(false)) return (null, action, null);
-                                // 复制完, 下个 while 循环重试 CaptureAsync
-                            }
-                            catch (WeGameCapturePipeBusyException)
-                            {
-                                _dialogService.Show(
-                                    "命名管道 ApkalluCaller 已被另一个进程占用, 请确认是否同时启动了多个 XIVLauncherCN 后重试。",
-                                    "WeGame 登录", DialogButtons.OK, DialogIcon.Warning);
-                                return (null, action, null);
-                            }
-                            catch (Exception ex) when (loginCts.IsCancellationRequested)
-                            {
-                                Log.Information(ex, "手动取消 WeGame 登录抓取");
-                                return (null, action, null);
-                            }
+                            _dialogService.Show("当前平台不支持 WeGame 抓包，请在 Windows 上登录。", "WeGame 登录", DialogButtons.OK, DialogIcon.Information);
+                            return (null, action, null);
                         }
+
+                        var captured = await weGame.LoginAsync(_settings, _filePickerService, _dialogService,
+                            new Progress<string>(msg => LoginMessage = msg), loginCts.Token).ConfigureAwait(false);
+                        if (captured == null)
+                            return (null, action, null);
+
+                        (username, serect) = captured.Value;
+                        finalLoginType = LoginType.WeGameToken;
                         break;
                     }
 
@@ -1430,7 +1365,8 @@ namespace XIVLauncher.Windows.ViewModel
                         loginResult.State,
                         loginResult.PendingPatches?.Length,
                         loginResult.OauthLogin?.Playable);
-            await AccountManager.CredProvider.ClearCache().ConfigureAwait(false);
+            if (AccountManager.CredProvider != null)
+                await AccountManager.CredProvider.ClearCache().ConfigureAwait(false);
             serect = null;
 
             return (loginResult, action, authenticatedAccount);
@@ -1571,6 +1507,10 @@ namespace XIVLauncher.Windows.ViewModel
                 var checkResult = await Launcher.CheckGameUpdate(Area, gamePath, action == AfterLoginAction.Repair).ConfigureAwait(false);
                 if (checkResult.State != Launcher.LoginState.Ok || action == AfterLoginAction.UpdateOnly)
                     return checkResult;
+
+                // Finish a first-time download before obtaining a short-lived game session.
+                if (!await PrepareGameRuntimeAsync(loginCts).ConfigureAwait(false))
+                    return null;
 
                 if (type == LoginType.KeepLoginKeySession)
                 {

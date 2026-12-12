@@ -9,7 +9,10 @@
 
     <PropertyGroup>
         <OutputType>Library</OutputType>
+        <UnixTargetRid Condition="'$(RuntimeIdentifier)' == ''">$(NETCoreSdkRuntimeIdentifier)</UnixTargetRid>
+        <UnixTargetRid Condition="'$(RuntimeIdentifier)' != ''">$(RuntimeIdentifier)</UnixTargetRid>
         <TargetFramework>net10.0</TargetFramework>
+        <IsRidAgnostic>false</IsRidAgnostic>
         <LangVersion>latest</LangVersion>
         <Deterministic>true</Deterministic>
         <ProduceReferenceAssembly>true</ProduceReferenceAssembly>
@@ -28,21 +31,21 @@
         <PathMap>$(AppOutputBase)=C:\goatsoft\xl\XIVLauncher.Common.Unix\</PathMap>
     </PropertyGroup>
 
-    <ItemGroup Condition="$([MSBuild]::IsOSPlatform('Linux'))">
+    <ItemGroup Condition="$(UnixTargetRid.StartsWith('linux'))">
         <None Remove="libsteam_api64.so" />
         <Content Include="libsteam_api64.so">
             <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
         </Content>
     </ItemGroup>
 
-    <ItemGroup Condition="$([MSBuild]::IsOSPlatform('OSX'))">
+    <ItemGroup Condition="$(UnixTargetRid.StartsWith('osx'))">
         <None Remove="libsteam_api64.dylib" />
         <Content Include="libsteam_api64.dylib">
             <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
         </Content>
     </ItemGroup>
 
-    <PropertyGroup Condition="$([MSBuild]::IsOSPlatform('OSX'))">
+    <PropertyGroup Condition="$(UnixTargetRid.StartsWith('osx'))">
         <DefineConstants>$(DefineConstants);OSX;WINE_XIV_MACOS</DefineConstants>
     </PropertyGroup>
 

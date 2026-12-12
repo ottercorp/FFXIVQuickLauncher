@@ -661,6 +661,7 @@
                     <Button Classes="flat action-icon-btn"
                             Width="48"
                             Height="48"
+                            IsVisible="{Binding SupportsManualInjection}"
                             ToolTip.Tip="注入器模式切换"
                             Command="{Binding InjectModeSwitchCommand}">
                         <materialIcons:MaterialIcon Width="38"

@@ -375,11 +375,12 @@ public class IndexedZiPatchInstaller : IDisposable
         Dispose();
 
 #if WIN32
-        var useSetFileValidData = true;
+        var useSetFileValidData = OperatingSystem.IsWindows();
 
         try
         {
-            PInvoke.SetCurrentPrivilege("SeManageVolumePrivilege", true);
+            if (useSetFileValidData)
+                PInvoke.SetCurrentPrivilege("SeManageVolumePrivilege", true);
         }
         catch (Win32Exception e)
         {

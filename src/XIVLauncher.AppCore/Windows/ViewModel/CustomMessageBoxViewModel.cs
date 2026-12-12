@@ -265,7 +265,7 @@ namespace XIVLauncher.Windows.ViewModel
             DescriptionText = request.Description ?? string.Empty;
             Icon = request.Icon;
 
-            ShowOfficialLauncher = request.ShowOfficialLauncher;
+            ShowOfficialLauncher = OperatingSystem.IsWindows() && request.ShowOfficialLauncher;
             ShowDiscordLink = request.ShowDiscordLink;
             ShowHelpLinks = request.ShowHelpLinks;
             ShowReportLinks = request.ShowIntegrityReportLinks;

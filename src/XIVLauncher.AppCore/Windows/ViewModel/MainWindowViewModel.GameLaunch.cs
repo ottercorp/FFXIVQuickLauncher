@@ -179,7 +179,8 @@ namespace XIVLauncher.Windows.ViewModel
                     if (process == null)
                         return false;
 
-                    if (process.ExitCode != 0 && (_settings.TreatNonZeroExitCodeAsFailure ?? false))
+                    // A Wine client located by PID is not our child. Unix cannot retrieve its exit code.
+                    if (OperatingSystem.IsWindows() && _settings.TreatNonZeroExitCodeAsFailure == true && process.ExitCode != 0)
                     {
                         switch (new DialogBuilder()
                                 .WithTextFormatted(
@@ -562,7 +563,7 @@ namespace XIVLauncher.Windows.ViewModel
                     }))
                     return false;
 
-                using var verify = new PatchVerifier(CommonSettings.Instance, loginResult, TimeSpan.FromMilliseconds(100), Constants.MaxExpansion);
+                using var verify = new PatchVerifier(CommonSettings.Instance, loginResult, TimeSpan.FromMilliseconds(100), Constants.MaxExpansion, external: OperatingSystem.IsWindows());
 
                 HideRequested?.Invoke();
                 IsEnabled = false;
@@ -741,7 +742,7 @@ namespace XIVLauncher.Windows.ViewModel
 
             try
             {
-                await patcher.PatchAsync(new FileInfo(Path.Combine(Paths.RoamingPath, "aria2.log"))).ConfigureAwait(false);
+                await patcher.PatchAsync(new FileInfo(Path.Combine(Paths.RoamingPath, "aria2.log")), external: OperatingSystem.IsWindows()).ConfigureAwait(false);
                 return true;
             }
             catch (PatchInstallerException ex)

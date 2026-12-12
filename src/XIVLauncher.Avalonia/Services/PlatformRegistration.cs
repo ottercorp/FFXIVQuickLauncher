@@ -1,6 +1,11 @@
 #nullable enable
 
+using System;
 using XIVLauncher.Services;
+#if !WINDOWS
+using XIVLauncher.Common.Unix.Compatibility;
+using XIVLauncher.Platform.Unix;
+#endif
 
 namespace XIVLauncher.Avalonia.Services
 {
@@ -11,7 +16,11 @@ namespace XIVLauncher.Avalonia.Services
 #if WINDOWS
             return new XIVLauncher.Platform.Windows.WindowsPlatformService();
 #else
-            return new DefaultPlatformService();
+            if (OperatingSystem.IsLinux())
+                return new UnixPlatformService(new LinuxProton());
+            if (OperatingSystem.IsMacOS())
+                return new UnixPlatformService(new MacWine());
+            throw new PlatformNotSupportedException();
 #endif
         }
 

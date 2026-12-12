@@ -2,6 +2,8 @@ using System;
 using System.Diagnostics;
 using System.IO;
 using System.Net;
+using System.Net.Http;
+using System.Net.Security;
 using System.Net.Sockets;
 using System.Reflection;
 using System.Runtime.InteropServices;
@@ -25,8 +27,37 @@ public static class PlatformHelpers
             return Platform.Mac;
         else
             return Platform.Win32;
+    }
 
-        // TODO(goat): Add mac here, once it's merged
+    internal static HttpMessageHandler CreateGameHttpHandler(CookieContainer cookies)
+    {
+        // Windows uses Schannel and does not support CipherSuitesPolicy.
+        if (OperatingSystem.IsWindows())
+            return new HttpClientHandler { UseCookies = true, CookieContainer = cookies };
+
+        var sslOptions = new SslClientAuthenticationOptions()
+        {
+            CipherSuitesPolicy = new CipherSuitesPolicy(new[]
+            {
+                TlsCipherSuite.TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256,
+                TlsCipherSuite.TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256,
+                TlsCipherSuite.TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384,
+                TlsCipherSuite.TLS_RSA_WITH_AES_128_GCM_SHA256,
+                TlsCipherSuite.TLS_RSA_WITH_AES_256_GCM_SHA384,
+                TlsCipherSuite.TLS_RSA_WITH_AES_256_CCM_8,
+                TlsCipherSuite.TLS_RSA_WITH_AES_256_CCM,
+                TlsCipherSuite.TLS_RSA_WITH_AES_128_CCM_8,
+                TlsCipherSuite.TLS_RSA_WITH_AES_128_CCM,
+                TlsCipherSuite.TLS_DHE_RSA_WITH_AES_256_GCM_SHA384
+            })
+        };
+
+        return new SocketsHttpHandler
+        {
+            UseCookies = true,
+            CookieContainer = cookies,
+            SslOptions = sslOptions,
+        };
     }
 
     /// <summary>
@@ -148,7 +179,6 @@ public static class PlatformHelpers
         return ((IPEndPoint)socket.LocalEndPoint).Port;
     }
 
-#if WIN32
     /*
      * WINE: The APIs DriveInfo uses are buggy on Wine. Let's just use the kernel32 API instead.
      */
@@ -162,33 +192,15 @@ public static class PlatformHelpers
 
     public static long GetDiskFreeSpace(DirectoryInfo info)
     {
-        if (info == null)
-        {
-            throw new ArgumentNullException(nameof(info));
-        }
+        ArgumentNullException.ThrowIfNull(info);
+        if (!OperatingSystem.IsWindows())
+            return new DriveInfo(info.FullName).AvailableFreeSpace;
 
-        ulong dummy = 0;
-
-        if (!GetDiskFreeSpaceEx(info.Root.FullName, out ulong freeSpace, out dummy, out dummy))
-        {
-            throw new System.ComponentModel.Win32Exception(System.Runtime.InteropServices.Marshal.GetLastWin32Error());
-        }
+        if (!GetDiskFreeSpaceEx(info.Root.FullName, out var freeSpace, out _, out _))
+            throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
 
         return (long)freeSpace;
     }
-#else
-        public static long GetDiskFreeSpace(DirectoryInfo info)
-        {
-            if (info == null)
-            {
-                throw new ArgumentNullException(nameof(info));
-            }
-
-            DriveInfo drive = new DriveInfo(info.FullName);
-
-            return drive.AvailableFreeSpace;
-        }
-#endif
 
     public static string GetVersion()
     {

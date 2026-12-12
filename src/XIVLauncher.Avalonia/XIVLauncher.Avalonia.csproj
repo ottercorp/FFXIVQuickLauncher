@@ -9,6 +9,7 @@
 
     <PropertyGroup>
         <OutputType>WinExe</OutputType>
+        <EnableWindowsPlatform Condition="'$(EnableWindowsPlatform)' == '' and '$(RuntimeIdentifier)' != ''">$(RuntimeIdentifier.StartsWith('win'))</EnableWindowsPlatform>
         <EnableWindowsPlatform Condition="'$(EnableWindowsPlatform)' == ''">$([MSBuild]::IsOSPlatform('Windows'))</EnableWindowsPlatform>
         <TargetFramework Condition="'$(EnableWindowsPlatform)' == 'true'">net10.0-windows10.0.19041.0</TargetFramework>
         <TargetFramework Condition="'$(EnableWindowsPlatform)' != 'true'">net10.0</TargetFramework>
@@ -88,6 +89,7 @@
     <ItemGroup>
         <ProjectReference Include="..\XIVLauncher.AppCore\XIVLauncher.AppCore.csproj" />
         <ProjectReference Include="..\XIVLauncher.Common\XIVLauncher.Common.csproj" />
+        <ProjectReference Include="..\XIVLauncher.Platform.Unix\XIVLauncher.Platform.Unix.csproj" Condition="'$(IsWindowsTarget)' != 'true'" />
         <ProjectReference Include="..\XIVLauncher.Platform.Windows\XIVLauncher.Platform.Windows.csproj" Condition="'$(IsWindowsTarget)' == 'true'" />
     </ItemGroup>
 

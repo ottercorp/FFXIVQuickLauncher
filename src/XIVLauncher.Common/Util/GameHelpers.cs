@@ -87,21 +87,9 @@ public static class GameHelpers
         return false;
 #endif
 
-        var procs = Process.GetProcesses();
-
-        if (procs.Any(x => x.ProcessName == "ffxiv"))
-            return true;
-
-        if (procs.Any(x => x.ProcessName == "ffxiv_dx11"))
-            return true;
-
-        if (procs.Any(x => x.ProcessName == "ffxivboot"))
-            return true;
-
-        if (procs.Any(x => x.ProcessName == "ffxivlauncher"))
-            return true;
-
-        return false;
+        // Wine keeps the .exe suffix in Unix process names.
+        return Process.GetProcesses().Any(process =>
+            Path.GetFileNameWithoutExtension(process.ProcessName) is "ffxiv" or "ffxiv_dx11" or "ffxivboot" or "ffxivlauncher");
     }
 
     public static string ToMangledSeBase64(byte[] input)

@@ -37,6 +37,16 @@ namespace XIVLauncher.Windows.ViewModel
         private bool _hasTriggeredLogo;
 
         private string _gamePath;
+        private string _compatibilityToolPath;
+        public bool IsWindows => OperatingSystem.IsWindows();
+        public bool HasGameRuntime => AppServices.Platform.GameRuntime != null;
+        public string RuntimePathHint => AppServices.Platform.GameRuntime?.PathHint;
+        public string CompatibilityToolPath
+        {
+            get => _compatibilityToolPath;
+            set => SetProperty(ref _compatibilityToolPath, value);
+        }
+
         private string _patchPath;
         private string _additionalLaunchArgs;
         private int _selectedDpiAwarenessIndex = (int)DpiAwareness.Unaware;
@@ -389,6 +399,7 @@ namespace XIVLauncher.Windows.ViewModel
             _isLoading = true;
             try
             {
+                CompatibilityToolPath = settings.CompatibilityToolPath;
                 if (settings.GamePath != null)
                     GamePath = settings.GamePath.FullName;
 
@@ -451,7 +462,7 @@ namespace XIVLauncher.Windows.ViewModel
 
                 SpeedLimit = (decimal)settings.SpeedLimitBytes / BytesToMb;
                 IsFreeTrial = settings.IsFt == true;
-                SelectedCredTypeIndex = (int)settings.CredType.GetValueOrDefault(CredType.WindowsCredManager);
+                SelectedCredTypeIndex = (int)AppServices.Platform.GetCredentialType(settings.CredType);
                 SelectedUiStyleIndex = (int)settings.UiStyle.GetValueOrDefault(LauncherUiStyle.Classic);
                 SelectedModernThemeModeIndex = (int)settings.ModernThemeMode.GetValueOrDefault(ModernThemeMode.Dark);
 
@@ -491,6 +502,8 @@ namespace XIVLauncher.Windows.ViewModel
             var settings = Settings;
             if (settings != null)
             {
+                if (HasGameRuntime)
+                    settings.CompatibilityToolPath = CompatibilityToolPath?.Trim() ?? string.Empty;
                 settings.GamePath = !string.IsNullOrEmpty(GamePath) ? new DirectoryInfo(GamePath) : null;
                 settings.PatchPath = !string.IsNullOrEmpty(PatchPath) ? new DirectoryInfo(PatchPath) : null;
 
@@ -530,7 +543,8 @@ namespace XIVLauncher.Windows.ViewModel
                 settings.DpiAwareness = (DpiAwareness)SelectedDpiAwarenessIndex;
                 settings.SpeedLimitBytes = (long)((SpeedLimit ?? 0m) * BytesToMb);
                 settings.IsFt = IsFreeTrial;
-                settings.CredType = (CredType)SelectedCredTypeIndex;
+                if (IsWindows)
+                    settings.CredType = (CredType)SelectedCredTypeIndex;
                 settings.UiStyle = SelectedUiStyleIndex == (int)LauncherUiStyle.Modern
                     ? LauncherUiStyle.Modern
                     : LauncherUiStyle.Classic;
@@ -538,7 +552,7 @@ namespace XIVLauncher.Windows.ViewModel
                     ? ModernThemeMode.Light
                     : ModernThemeMode.Dark;
 
-                if (AccountManager != null)
+                if (IsWindows && AccountManager != null)
                 {
                     try
                     {

@@ -199,6 +199,12 @@
                                        TextWrapping="Wrap"
                                        Text="{Binding GamePathSafeguardText, Mode=OneWay}"
                                        IsVisible="{Binding IsGamePathSafeguardVisible, Mode=OneWay}" />
+
+                            <StackPanel IsVisible="{Binding HasGameRuntime}" Spacing="6">
+                                <TextBlock Text="{Binding RuntimePathHint}" TextWrapping="Wrap" Foreground="{DynamicResource ModernTextPrimaryBrush}" />
+                                <controls:FolderEntry Text="{Binding CompatibilityToolPath, Mode=TwoWay}"
+                                                      Description="{Binding RuntimePathHint}" />
+                            </StackPanel>
                         </StackPanel>
 
                         <Border Height="1" Background="{DynamicResource ModernSeparatorBrush}" />
@@ -214,10 +220,10 @@
                                      HorizontalAlignment="Stretch" />
                         </StackPanel>
 
-                        <Border Height="1" Background="{DynamicResource ModernSeparatorBrush}" />
+                        <Border IsVisible="{Binding IsWindows}" Height="1" Background="{DynamicResource ModernSeparatorBrush}" />
 
                         <!-- DPI 缩放感知 -->
-                        <StackPanel Spacing="8">
+                        <StackPanel IsVisible="{Binding IsWindows}" Spacing="8">
                             <Grid ColumnDefinitions="*,240">
                                 <StackPanel Grid.Column="0" Spacing="3" VerticalAlignment="Center" Margin="0,0,16,0">
                                     <TextBlock Text="{Binding ChooseDpiAwarenessLoc, Mode=OneWay}"
@@ -336,10 +342,10 @@
                                        Text="{Binding LauncherLanguageNoticeLoc, Mode=OneWay}" />
                         </StackPanel>
 
-                        <Border Height="1" Background="{DynamicResource ModernSeparatorBrush}" />
+                        <Border IsVisible="{Binding IsWindows}" Height="1" Background="{DynamicResource ModernSeparatorBrush}" />
 
                         <!-- 密码加密方式 -->
-                        <Grid ColumnDefinitions="*,220">
+                        <Grid ColumnDefinitions="*,220" IsVisible="{Binding IsWindows}">
                             <StackPanel Grid.Column="0" Spacing="3" VerticalAlignment="Center" Margin="0,0,16,0">
                                 <TextBlock Text="自动登录密码加密方式"
                                            FontSize="13.5"
@@ -706,6 +712,7 @@
                                     <Button Classes="modern-secondary"
                                             Height="34"
                                             MinHeight="34"
+                                            IsVisible="{Binding IsWindows}"
                                             Command="{Binding StartOriginalLauncherCommand}"
                                             Content="{Binding StartOriginalLauncherLoc, Mode=OneWay}" />
 
