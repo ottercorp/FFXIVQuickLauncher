@@ -424,7 +424,7 @@ namespace XIVLauncher.Windows.ViewModel
             if (saveAsCurrent && IsModernUi && IsModernLoggedIn)
             {
                 _settings.ModernAutoSignIn = false;
-                ResetModernSession();
+                ResetModernSession(preserveSavedPasswordPlaceholder: false);
             }
 
             Username = account.UserName;
@@ -566,6 +566,7 @@ namespace XIVLauncher.Windows.ViewModel
 
         private async Task RefreshContentAsync()
         {
+            await RunOnUiThreadAsync(() => IsRefreshingContent = true).ConfigureAwait(false);
             try
             {
                 await Task.WhenAll(
@@ -575,6 +576,10 @@ namespace XIVLauncher.Windows.ViewModel
             catch (Exception ex)
             {
                 Log.Error(ex, "刷新现代主题公告与服务器列表失败");
+            }
+            finally
+            {
+                await RunOnUiThreadAsync(() => IsRefreshingContent = false).ConfigureAwait(false);
             }
         }
 
@@ -682,23 +687,46 @@ namespace XIVLauncher.Windows.ViewModel
             if (matchesPinned || matchesSndaId)
             {
                 _settings.ModernAutoSignIn = false;
-                ResetModernSession();
+                ResetModernSession(preserveSavedPasswordPlaceholder: false);
             }
         }
 
         /// <summary>
         /// 清理现代模式缓存的登录凭据与界面状态。
+        /// 始终清除内存中的明文密码；若当前账号已保存密码且勾选“保存密码”，则回填占位掩码以保持界面与实际登录行为一致。
         /// </summary>
-        private void ResetModernSession()
+        private void ResetModernSession(bool preserveSavedPasswordPlaceholder = true)
         {
             _modernLoginResult = null;
             _modernLoginObtainedAtUtc = default;
             _modernAccountId = null;
             _modernAccountSndaId = null;
             ClearModernUpdateCheckedState();
-            Password = string.Empty;
+            Password = preserveSavedPasswordPlaceholder && HasSavedPasswordForCurrentForm()
+                ? PresudoPassword
+                : string.Empty;
             IsModernLoggedIn = false;
             ModernLoggedInAccountSummary = string.Empty;
+        }
+
+        private bool HasSavedPasswordForCurrentForm()
+        {
+            if (!IsFastLogin || AccountManager?.Accounts == null || string.IsNullOrWhiteSpace(Username))
+                return false;
+
+            var accountType = CurrentLoginType switch
+            {
+                LoginType.SdoStatic => XivAccountType.Sdo,
+                LoginType.WeGameToken or LoginType.WeGameSid => XivAccountType.WeGame,
+                _ => (XivAccountType?)null,
+            };
+
+            if (!accountType.HasValue)
+                return false;
+
+            var saved = AccountManager.Accounts.FirstOrDefault(
+                x => x.UserName == Username && x.AccountType == accountType.Value);
+            return saved?.Password != null;
         }
 
         public void OnWindowClosed()
@@ -863,6 +891,13 @@ namespace XIVLauncher.Windows.ViewModel
         }
 
         public bool CanSwitchAccount => !IsLoggingIn && !IsLaunchingGame;
+
+        private bool _isRefreshingContent;
+        public bool IsRefreshingContent
+        {
+            get => _isRefreshingContent;
+            private set => SetProperty(ref _isRefreshingContent, value);
+        }
 
         private bool _isModernLoggedIn;
         public bool IsModernLoggedIn

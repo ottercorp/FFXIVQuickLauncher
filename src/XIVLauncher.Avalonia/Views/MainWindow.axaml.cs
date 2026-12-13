@@ -30,6 +30,7 @@ namespace XIVLauncher.Avalonia.Views
         private bool _everShown;
         private bool _positionRestored;
         private bool? _appliedModernStyle;
+        private AccountSwitcherWindow? _activeAccountSwitcher;
 
         public MainWindowViewModel? Model => DataContext as MainWindowViewModel;
 
@@ -320,7 +321,19 @@ namespace XIVLauncher.Avalonia.Views
             if (Model?.AccountManager == null || !Model.CanSwitchAccount)
                 return;
 
+            if (_activeAccountSwitcher != null)
+            {
+                _activeAccountSwitcher.Close();
+                _activeAccountSwitcher = null;
+            }
+
             var switcher = new AccountSwitcherWindow(Model.AccountManager);
+            _activeAccountSwitcher = switcher;
+            switcher.Closed += (_, _) =>
+            {
+                if (ReferenceEquals(_activeAccountSwitcher, switcher))
+                    _activeAccountSwitcher = null;
+            };
 
             var anchor = anchorControl.PointToScreen(new Point(0, 0));
             var scaling = RenderScaling > 0 ? RenderScaling : 1.0;

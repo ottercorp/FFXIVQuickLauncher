@@ -4,10 +4,13 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.IO;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Media.Imaging;
 using Serilog;
+using XIVLauncher.Avalonia.Motion;
 using XIVLauncher.Common.Addon;
 using XIVLauncher.Services;
 using XIVLauncher.Settings;
@@ -17,11 +20,16 @@ namespace XIVLauncher.Avalonia.Views
 {
     /// <summary>
     /// 现代模式专用设置视图（复用 SettingsControlViewModel，与传统 SettingsControl 视觉完全解耦）。
+    /// 支持侧栏滑动高亮指示器、方向性分类页面切换与壁纸预览平滑淡变，全程可打断且遵循减少动态效果。
     /// </summary>
     public partial class ModernSettingsView : UserControl
     {
         private readonly List<ModernWallpaperItem> _wallpaperItems = ModernWallpaperItem.CreateDefaultItems();
+        private readonly Control[] _sectionPanels;
+        private readonly Button[] _navButtons;
         private bool _wallpaperGalleryBound;
+        private int _currentCategoryIndex;
+        private Bitmap? _currentPreviewBitmap;
 
         public event EventHandler? SettingsDismissed;
         public event EventHandler? CloseRequested;
@@ -32,6 +40,35 @@ namespace XIVLauncher.Avalonia.Views
         public ModernSettingsView()
         {
             InitializeComponent();
+
+            _sectionPanels =
+            [
+                SectionGamePanel,
+                SectionAppearancePanel,
+                SectionAutoLaunchPanel,
+                SectionDalamudPanel,
+                SectionPatchingPanel,
+                SectionAboutPanel,
+            ];
+
+            _navButtons =
+            [
+                NavGameButton,
+                NavAppearanceButton,
+                NavAutoLaunchButton,
+                NavDalamudButton,
+                NavPatchingButton,
+                NavAboutButton,
+            ];
+
+            // 窗口缩放时校准侧栏指示条位置
+            NavButtonsStack.LayoutUpdated += (_, _) =>
+            {
+                if (TopLevel.GetTopLevel(this) != null)
+                {
+                    SyncSidebarIndicator(_currentCategoryIndex);
+                }
+            };
 
             try
             {
@@ -52,7 +89,7 @@ namespace XIVLauncher.Avalonia.Views
         public void ReloadSettings()
         {
             ViewModel?.Load();
-            RefreshWallpaperPickerState();
+            RefreshWallpaperPickerState(animatePreview: false);
         }
 
         /// <summary>
@@ -60,7 +97,12 @@ namespace XIVLauncher.Avalonia.Views
         /// </summary>
         public void ReleaseWallpaperVisuals()
         {
+            ModernMotion.CancelVisualAnimations(CurrentWallpaperPreviewOutgoing);
             CurrentWallpaperPreviewImage.Source = null;
+            CurrentWallpaperPreviewOutgoing.Source = null;
+            CurrentWallpaperPreviewOutgoing.IsVisible = false;
+            _currentPreviewBitmap = null;
+
             if (_wallpaperGalleryBound)
             {
                 WallpaperGalleryItemsControl.ItemsSource = null;
@@ -75,7 +117,7 @@ namespace XIVLauncher.Avalonia.Views
                 or nameof(SettingsControlViewModel.ModernCustomWallpaperPath)
                 or nameof(SettingsControlViewModel.SelectedUiStyleIndex))
             {
-                RefreshWallpaperPickerState();
+                RefreshWallpaperPickerState(animatePreview: true);
             }
         }
 
@@ -88,7 +130,7 @@ namespace XIVLauncher.Avalonia.Views
             _wallpaperGalleryBound = true;
         }
 
-        private void RefreshWallpaperPickerState()
+        private void RefreshWallpaperPickerState(bool animatePreview = true)
         {
             if (ViewModel == null)
                 return;
@@ -105,7 +147,7 @@ namespace XIVLauncher.Avalonia.Views
             }
 
             // 仅在界面与通用页可见时解码预览图，避免未打开该分类时的额外开销
-            if (!SectionAppearancePanel.IsVisible || !ViewModel.IsModernUiSelected)
+            if (_currentCategoryIndex != 1 || !ViewModel.IsModernUiSelected)
                 return;
 
             EnsureWallpaperGalleryBound();
@@ -115,18 +157,54 @@ namespace XIVLauncher.Avalonia.Views
                 var customPreview = ModernWallpaperItem.TryLoadCustomPreview(customPath, decodeWidth: 360);
                 if (customPreview != null)
                 {
-                    CurrentWallpaperPreviewImage.Source = customPreview;
+                    ApplyPreviewBitmapWithCrossfade(customPreview, animatePreview);
                     CurrentWallpaperTitleText.Text = "自定义图片";
                     CurrentWallpaperSubtitleText.Text = Path.GetFileName(customPath);
                     return;
                 }
             }
 
-            CurrentWallpaperPreviewImage.Source = ModernWallpaperItem.LoadThumbnail(selectedIndex, isDark, decodeWidth: 360);
+            var builtInPreview = ModernWallpaperItem.LoadThumbnail(selectedIndex, isDark, decodeWidth: 360);
+            ApplyPreviewBitmapWithCrossfade(builtInPreview, animatePreview);
             CurrentWallpaperTitleText.Text = ModernWallpaperItem.GetDisplayName(selectedIndex);
             CurrentWallpaperSubtitleText.Text = isDark
                 ? "内置官方壁纸（深色主题）"
                 : "内置官方壁纸（浅色主题）";
+        }
+
+        private void ApplyPreviewBitmapWithCrossfade(Bitmap? nextBitmap, bool animate)
+        {
+            var previousBitmap = _currentPreviewBitmap;
+            _currentPreviewBitmap = nextBitmap;
+
+            if (ReferenceEquals(previousBitmap, nextBitmap))
+                return;
+
+            CurrentWallpaperPreviewImage.Source = nextBitmap;
+
+            if (!animate || previousBitmap == null || TopLevel.GetTopLevel(this) == null)
+            {
+                ModernMotion.CancelVisualAnimations(CurrentWallpaperPreviewOutgoing);
+                CurrentWallpaperPreviewOutgoing.Source = null;
+                CurrentWallpaperPreviewOutgoing.IsVisible = false;
+                CurrentWallpaperPreviewOutgoing.Opacity = 0.0;
+                return;
+            }
+
+            CurrentWallpaperPreviewOutgoing.Source = previousBitmap;
+            CurrentWallpaperPreviewOutgoing.IsVisible = true;
+            CurrentWallpaperPreviewOutgoing.Opacity = 1.0;
+
+            ModernMotion.AnimateTo(
+                CurrentWallpaperPreviewOutgoing,
+                targetOpacity: 0.0,
+                duration: ModernMotion.ContentSwapDuration,
+                easing: ModernEasingKind.MicroEase,
+                onCompleted: () =>
+                {
+                    CurrentWallpaperPreviewOutgoing.IsVisible = false;
+                    CurrentWallpaperPreviewOutgoing.Source = null;
+                });
         }
 
         private void CategoryNavButton_OnClick(object? sender, RoutedEventArgs e)
@@ -139,34 +217,54 @@ namespace XIVLauncher.Avalonia.Views
 
         private void SwitchCategory(int index)
         {
-            SectionGamePanel.IsVisible = index == 0;
-            SectionAppearancePanel.IsVisible = index == 1;
-            SectionAutoLaunchPanel.IsVisible = index == 2;
-            SectionDalamudPanel.IsVisible = index == 3;
-            SectionPatchingPanel.IsVisible = index == 4;
-            SectionAboutPanel.IsVisible = index == 5;
+            if (index < 0 || index >= _sectionPanels.Length)
+                return;
 
-            NavGameButton.Classes.Set("active", index == 0);
-            NavAppearanceButton.Classes.Set("active", index == 1);
-            NavAutoLaunchButton.Classes.Set("active", index == 2);
-            NavDalamudButton.Classes.Set("active", index == 3);
-            NavPatchingButton.Classes.Set("active", index == 4);
-            NavAboutButton.Classes.Set("active", index == 5);
+            if (_currentCategoryIndex == index)
+                return;
 
-            SectionTitleText.Text = index switch
+            _currentCategoryIndex = index;
+
+            for (var i = 0; i < _navButtons.Length; i++)
             {
-                0 => "游戏路径与启动参数",
-                1 => "界面与通用设置",
-                2 => "自动启动扩展程序",
-                3 => "游戏内组件 (Dalamud)",
-                4 => "游戏更新与补丁",
-                5 => "关于 XIVLauncherCN",
-                _ => "设置",
-            };
+                _navButtons[i].Classes.Set("active", i == index);
+            }
+
+            SyncSidebarIndicator(index);
+
+            // 直接切换设置分类面板与标题，不播放选项卡切换动效
+            for (var i = 0; i < _sectionPanels.Length; i++)
+            {
+                _sectionPanels[i].IsVisible = i == index;
+            }
+
+            SectionTitleText.Text = GetCategoryTitle(index);
 
             if (index == 1)
-                RefreshWallpaperPickerState();
+                RefreshWallpaperPickerState(animatePreview: false);
         }
+
+        private void SyncSidebarIndicator(int index)
+        {
+            if (index < 0 || index >= _navButtons.Length)
+                return;
+
+            var targetButton = _navButtons[index];
+            var targetY = targetButton.Bounds.Height > 0 ? targetButton.Bounds.Y : index * 44.0;
+            var slot = ModernMotion.EnsureTransformSlot(SidebarActiveIndicator);
+            slot.Translate.Y = targetY;
+        }
+
+        private static string GetCategoryTitle(int index) => index switch
+        {
+            0 => "游戏路径与启动参数",
+            1 => "界面与通用设置",
+            2 => "自动启动扩展程序",
+            3 => "游戏内组件 (Dalamud)",
+            4 => "游戏更新与补丁",
+            5 => "关于 XIVLauncherCN",
+            _ => "设置",
+        };
 
         private void WallpaperTileButton_OnClick(object? sender, RoutedEventArgs e)
         {

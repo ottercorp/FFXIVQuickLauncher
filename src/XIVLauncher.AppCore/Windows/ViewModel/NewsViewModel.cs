@@ -102,6 +102,19 @@ namespace XIVLauncher.Windows.ViewModel
         public ObservableCollection<News> NewsItems { get; } = new();
         public ObservableCollection<ModernNewsItemViewModel> ModernNewsItems { get; } = new();
 
+        public int LastBannerDirection { get; private set; } = 1;
+        public int LastNoticeDirection { get; private set; } = 1;
+
+        private int _bannerRevision;
+        /// <summary>
+        /// 每次活动横幅的图片与标题完成原子同步后递增，便于现代模式执行整页一体化切换动效。
+        /// </summary>
+        public int BannerRevision
+        {
+            get => _bannerRevision;
+            private set => SetProperty(ref _bannerRevision, value);
+        }
+
         private byte[]? _currentBannerImageBytes;
         public byte[]? CurrentBannerImageBytes
         {
@@ -290,6 +303,8 @@ namespace XIVLauncher.Windows.ViewModel
                     CurrentBannerImageBytes = bannerImages.Length > 0 ? bannerImages[0] : null;
                     CurrentBannerTitle = banners.Length > 0 ? banners[0]?.Title ?? string.Empty : string.Empty;
                     BannerCounterText = banners.Length > 0 ? $"1 / {banners.Length}" : string.Empty;
+                    LastBannerDirection = 1;
+                    BannerRevision++;
 
                     // 同步更新现代模式公告页顶部的 6 格不规则精选活动网格
                     BannerCardViewModel? BuildBannerCard(int idx) =>
@@ -399,6 +414,7 @@ namespace XIVLauncher.Windows.ViewModel
             if (index < 0 || index >= _bannerImages.Length)
                 return;
 
+            LastBannerDirection = index >= _currentBannerIndex ? 1 : -1;
             ApplyBannerSelection(index);
         }
 
@@ -407,6 +423,7 @@ namespace XIVLauncher.Windows.ViewModel
             if (_bannerImages.Length <= 1)
                 return;
 
+            LastBannerDirection = -1;
             var prev = (_currentBannerIndex - 1 + _bannerImages.Length) % _bannerImages.Length;
             ApplyBannerSelection(prev);
         }
@@ -416,6 +433,7 @@ namespace XIVLauncher.Windows.ViewModel
             if (_bannerImages.Length <= 1)
                 return;
 
+            LastBannerDirection = 1;
             var next = (_currentBannerIndex + 1) % _bannerImages.Length;
             ApplyBannerSelection(next);
         }
@@ -425,6 +443,7 @@ namespace XIVLauncher.Windows.ViewModel
             if (NewsItems.Count <= 1)
                 return;
 
+            LastNoticeDirection = -1;
             var prev = (_currentNoticeIndex - 1 + NewsItems.Count) % NewsItems.Count;
             ApplyNoticeSelection(prev);
         }
@@ -434,6 +453,7 @@ namespace XIVLauncher.Windows.ViewModel
             if (NewsItems.Count <= 1)
                 return;
 
+            LastNoticeDirection = 1;
             var next = (_currentNoticeIndex + 1) % NewsItems.Count;
             ApplyNoticeSelection(next);
         }
@@ -463,6 +483,7 @@ namespace XIVLauncher.Windows.ViewModel
             CurrentBannerImageBytes = _bannerImages[index];
             CurrentBannerTitle = index < _banners.Count ? _banners[index]?.Title ?? string.Empty : string.Empty;
             BannerCounterText = _bannerImages.Length > 0 ? $"{index + 1} / {_bannerImages.Length}" : string.Empty;
+            BannerRevision++;
         }
 
         private async Task LoadNewsCoversAsync(List<ModernNewsItemViewModel> items, ClientLanguage language, int generation)
@@ -612,6 +633,7 @@ namespace XIVLauncher.Windows.ViewModel
 
                         if (!Volatile.Read(ref _isRotationPaused) && _bannerImages.Length > 1)
                         {
+                            LastBannerDirection = 1;
                             var nextBannerIndex = (_currentBannerIndex + 1) % _bannerImages.Length;
                             ApplyBannerSelection(nextBannerIndex);
                         }
@@ -619,6 +641,7 @@ namespace XIVLauncher.Windows.ViewModel
                         // 现代模式左上角公告栏与右下角活动卡片保持相同轮换频率
                         if (!Volatile.Read(ref _isNoticeRotationPaused) && NewsItems.Count > 1)
                         {
+                            LastNoticeDirection = 1;
                             var nextNoticeIndex = (_currentNoticeIndex + 1) % NewsItems.Count;
                             ApplyNoticeSelection(nextNoticeIndex);
                         }
