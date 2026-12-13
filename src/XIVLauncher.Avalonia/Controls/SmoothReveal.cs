@@ -86,7 +86,7 @@ namespace XIVLauncher.Avalonia.Controls
             else if (change.Property == IsRevealedProperty)
             {
                 var target = change.GetNewValue<bool>() ? 1.0 : 0.0;
-                if (!_attached || ModernMotion.IsReducedMotion || TopLevel.GetTopLevel(this) == null)
+                if (!_attached || ModernMotion.IsReducedMotion || !ModernMotion.IsVisualHostVisible(this))
                 {
                     SnapTo(target);
                 }
@@ -148,7 +148,7 @@ namespace XIVLauncher.Avalonia.Controls
                 return;
 
             var topLevel = TopLevel.GetTopLevel(this);
-            if (topLevel == null)
+            if (topLevel == null || !ModernMotion.IsVisualHostVisible(this))
             {
                 SnapTo(_targetProgress);
                 return;

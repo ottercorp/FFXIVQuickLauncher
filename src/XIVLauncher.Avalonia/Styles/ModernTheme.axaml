@@ -953,6 +953,10 @@
     <Style Selector="Button.modern-util-btn.active:pointerover">
         <Setter Property="Background" Value="#6B7C4BFF" />
     </Style>
+    <Style Selector="Button.modern-util-btn:disabled">
+        <Setter Property="Opacity" Value="0.38" />
+        <Setter Property="Cursor" Value="Arrow" />
+    </Style>
 
     <!-- 5.5 现代顶栏关闭按钮（悬停平滑切入 #DE3D3F 红色 + 纯白叉号） -->
     <Style Selector="Button.modern-close-btn">

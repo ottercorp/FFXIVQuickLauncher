@@ -177,6 +177,7 @@
                                     VerticalAlignment="Center">
                             <Button x:Name="TitleInjectButton"
                                     Classes="modern-util-btn"
+                                    IsEnabled="{Binding !IsLoggingIn}"
                                     ToolTip.Tip="注入器模式切换"
                                     Click="TitleInjectButton_OnClick">
                                 <materialIcons:MaterialIcon x:Name="InjectTitleIcon"

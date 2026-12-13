@@ -88,11 +88,17 @@ namespace XIVLauncher.Avalonia.Views
             if (TopLevel.GetTopLevel(this) is Window window && !ReferenceEquals(_hookedWindow, window))
             {
                 if (_hookedWindow != null)
+                {
                     _hookedWindow.Activated -= OnHostWindowActivated;
+                    _hookedWindow.PropertyChanged -= OnHostWindowPropertyChanged;
+                }
 
                 _hookedWindow = window;
                 _hookedWindow.Activated += OnHostWindowActivated;
+                _hookedWindow.PropertyChanged += OnHostWindowPropertyChanged;
             }
+
+            SyncContinuousAnimations();
         }
 
         private void OnDetachedFromVisualTree(object? sender, VisualTreeAttachmentEventArgs e)
@@ -101,17 +107,38 @@ namespace XIVLauncher.Avalonia.Views
             if (_hookedWindow != null)
             {
                 _hookedWindow.Activated -= OnHostWindowActivated;
+                _hookedWindow.PropertyChanged -= OnHostWindowPropertyChanged;
                 _hookedWindow = null;
             }
 
-            ModernMotion.SetSpinning(RefreshIconPath, isSpinning: false);
-            ModernMotion.SetPulseOpacity(PlayAuroraGlow, active: false, minOpacity: 0.55, maxOpacity: 0.82);
+            ModernMotion.SetSpinning(RefreshIconPath, isSpinning: false, immediate: true);
+            ModernMotion.SetPulseOpacity(PlayAuroraGlow, active: false, minOpacity: 0.45, maxOpacity: 0.85, restoreOpacity: 0.55, immediate: true);
+        }
+
+        protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+        {
+            base.OnPropertyChanged(change);
+
+            // 切回传统模式或视图显隐变化时同步暂停/恢复持续性后台动效
+            if (change.Property == IsVisibleProperty)
+            {
+                SyncContinuousAnimations(immediateStop: !change.GetNewValue<bool>());
+            }
         }
 
         private void OnHostWindowActivated(object? sender, EventArgs e)
         {
             // 用户在系统设置中切换“视觉效果 -> 动画效果”并切回窗口时即时生效
             SyncReducedMotionClass(ModernMotion.RefreshSystemReducedMotion());
+        }
+
+        private void OnHostWindowPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
+        {
+            // 启动游戏后主窗口 Hide() 不会触发 DetachedFromVisualTree，需随窗口显隐/最小化及时暂停或恢复循环动效
+            if (e.Property == Window.IsVisibleProperty || e.Property == Window.WindowStateProperty)
+            {
+                SyncContinuousAnimations(immediateStop: !CanRunContinuousAnimations());
+            }
         }
 
         private void OnReducedMotionChanged(object? sender, bool isReduced)
@@ -122,11 +149,37 @@ namespace XIVLauncher.Avalonia.Views
         private void SyncReducedMotionClass(bool isReduced)
         {
             ModernRootBorder.Classes.Set("modern-reduced-motion", isReduced);
-            if (isReduced)
-            {
-                ModernMotion.SetSpinning(RefreshIconPath, isSpinning: false);
-                ModernMotion.SetPulseOpacity(PlayAuroraGlow, active: false, minOpacity: 0.55, maxOpacity: 0.82);
-            }
+            SyncContinuousAnimations(immediateStop: isReduced);
+        }
+
+        private bool CanRunContinuousAnimations()
+        {
+            return IsVisible && !ModernMotion.IsReducedMotion && ModernMotion.IsVisualHostVisible(this);
+        }
+
+        /// <summary>
+        /// 按宿主窗口可见性与当前业务状态统一同步所有持续循环动效，避免窗口隐藏或最小化期间空跑帧回调。
+        /// </summary>
+        private void SyncContinuousAnimations(bool immediateStop = false)
+        {
+            var canAnimate = CanRunContinuousAnimations();
+            var shouldPulse = canAnimate && Model?.IsLaunchingGame == true;
+            var shouldSpin = canAnimate && Model?.IsRefreshingContent == true;
+
+            ModernMotion.SetPulseOpacity(
+                PlayAuroraGlow,
+                active: shouldPulse,
+                minOpacity: 0.45,
+                maxOpacity: 0.85,
+                periodSeconds: 1.5,
+                restoreOpacity: 0.55,
+                immediate: immediateStop || !canAnimate);
+
+            ModernMotion.SetSpinning(
+                RefreshIconPath,
+                isSpinning: shouldSpin,
+                degreesPerSecond: 380.0,
+                immediate: immediateStop || !canAnimate);
         }
 
         /// <summary>
@@ -200,7 +253,7 @@ namespace XIVLauncher.Avalonia.Views
             var fullWallpaper = ModernWallpaperItem.LoadFullWallpaper(wallpaperIndex, isDark, customWallpaperPath);
             var blurredWallpaper = ModernWallpaperItem.LoadBlurredWallpaper(wallpaperIndex, isDark, customWallpaperPath);
 
-            var animateTheme = _hasAppliedInitialWallpaper && TopLevel.GetTopLevel(this) != null;
+            var animateTheme = _hasAppliedInitialWallpaper && ModernMotion.IsVisualHostVisible(this);
             ApplyWallpaperWithCrossfade(fullWallpaper, animateTheme);
             ApplyAtmosphereOverlay(isDark, animateTheme);
             SubPageBlurredWallpaper.Source = blurredWallpaper;
@@ -527,7 +580,7 @@ namespace XIVLauncher.Avalonia.Views
         /// </summary>
         private void SyncLoginStage(bool isLoggedIn, bool animate)
         {
-            if (!animate || TopLevel.GetTopLevel(this) == null)
+            if (!animate || !ModernMotion.IsVisualHostVisible(this))
             {
                 ModernMotion.ResetVisualState(LoginStageRoot, opacity: isLoggedIn ? 0.0 : 1.0);
                 ModernMotion.ResetVisualState(LoginSidebarHost, opacity: 1.0);
@@ -633,9 +686,17 @@ namespace XIVLauncher.Avalonia.Views
         /// </summary>
         private void SyncLaunchingVisualState(bool isLaunching, bool animate)
         {
-            ModernMotion.SetPulseOpacity(PlayAuroraGlow, active: isLaunching, minOpacity: 0.45, maxOpacity: 0.85, periodSeconds: 1.5);
+            var canAnimate = CanRunContinuousAnimations();
+            ModernMotion.SetPulseOpacity(
+                PlayAuroraGlow,
+                active: isLaunching && canAnimate,
+                minOpacity: 0.45,
+                maxOpacity: 0.85,
+                periodSeconds: 1.5,
+                restoreOpacity: 0.55,
+                immediate: !canAnimate);
 
-            if (!animate || TopLevel.GetTopLevel(this) == null)
+            if (!animate || !ModernMotion.IsVisualHostVisible(this))
             {
                 ModernMotion.ResetVisualState(PlayIdleContent, opacity: isLaunching ? 0.0 : 1.0);
                 ModernMotion.ResetVisualState(PlayLaunchingContent, opacity: isLaunching ? 1.0 : 0.0);
@@ -661,7 +722,8 @@ namespace XIVLauncher.Avalonia.Views
         /// </summary>
         private void SyncRefreshingVisualState(bool isRefreshing)
         {
-            ModernMotion.SetSpinning(RefreshIconPath, isRefreshing, degreesPerSecond: 380.0);
+            var canAnimate = CanRunContinuousAnimations();
+            ModernMotion.SetSpinning(RefreshIconPath, isRefreshing && canAnimate, degreesPerSecond: 380.0, immediate: !canAnimate);
         }
 
         /// <summary>
@@ -674,7 +736,7 @@ namespace XIVLauncher.Avalonia.Views
 
             if (string.Equals(previous, nextTitle, StringComparison.Ordinal)
                 || !HomePagePanel.IsVisible
-                || TopLevel.GetTopLevel(this) == null
+                || !ModernMotion.IsVisualHostVisible(this)
                 || string.IsNullOrEmpty(previous))
             {
                 NoticeCurrentText.Text = nextTitle;
@@ -765,7 +827,7 @@ namespace XIVLauncher.Avalonia.Views
             if (sameContent
                 || (previousBitmap == null && string.IsNullOrEmpty(previousTitle))
                 || !HomePagePanel.IsVisible
-                || TopLevel.GetTopLevel(this) == null)
+                || !ModernMotion.IsVisualHostVisible(this))
             {
                 BannerOutgoingPage.IsVisible = false;
                 BannerOutgoingImage.Source = null;
@@ -858,7 +920,7 @@ namespace XIVLauncher.Avalonia.Views
                 Model.SwitchCard(MainWindowViewModel.LoginCard.MainPage);
             }
 
-            var shouldAnimate = animate && _currentPage != page && TopLevel.GetTopLevel(this) != null;
+            var shouldAnimate = animate && _currentPage != page && ModernMotion.IsVisualHostVisible(this);
             _currentPage = page;
 
             var showLoginContent = page != ModernSubPage.Settings;
@@ -931,7 +993,7 @@ namespace XIVLauncher.Avalonia.Views
         {
             var isSubPage = _currentPage != ModernSubPage.Home;
 
-            if (!animate || TopLevel.GetTopLevel(this) == null)
+            if (!animate || !ModernMotion.IsVisualHostVisible(this))
             {
                 ModernMotion.CancelVisualAnimations(SubPageBlurredWallpaper);
                 ModernMotion.CancelVisualAnimations(SubPageBackdropOverlay);
@@ -1057,18 +1119,22 @@ namespace XIVLauncher.Avalonia.Views
 
         private void TitleInjectButton_OnClick(object? sender, RoutedEventArgs e)
         {
+            // 登录/扫码进行中禁止切入注入器，避免误取消登录并被登录收尾逻辑切回登录页
+            if (Model == null || Model.IsLoggingIn)
+                return;
+
             // 未登录阶段点击标题栏注入器按钮：关闭设置浮层并在登录侧栏内切换注入器卡片
-            if (Model?.IsModernLoggedIn != true)
+            if (!Model.IsModernLoggedIn)
             {
                 if (_currentPage == ModernSubPage.Settings)
                 {
                     ApplyActivePage(ModernSubPage.Home);
-                    if (Model?.IsInjectMode != true)
-                        Model?.SwitchCard(MainWindowViewModel.LoginCard.InjectMode);
+                    if (!Model.IsInjectMode)
+                        Model.SwitchCard(MainWindowViewModel.LoginCard.InjectMode);
                 }
                 else
                 {
-                    Model?.InjectModeSwitchCommand.Execute(null);
+                    Model.InjectModeSwitchCommand.Execute(null);
                 }
 
                 UpdateNavIndicators();

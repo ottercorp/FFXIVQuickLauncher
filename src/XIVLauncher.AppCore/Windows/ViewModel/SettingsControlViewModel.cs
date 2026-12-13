@@ -514,6 +514,22 @@ namespace XIVLauncher.Windows.ViewModel
             var settings = Settings;
             if (settings != null)
             {
+                // 在修改任何持久化设置（尤其是 CredType）之前先校验并复制自定义壁纸，
+                // 避免壁纸失败提前返回导致配置部分写入或跳过凭据迁移。
+                string persistedCustomWallpaperPath = null;
+                if (!string.IsNullOrWhiteSpace(ModernCustomWallpaperPath))
+                {
+                    if (!TryPersistCustomWallpaper(ModernCustomWallpaperPath, out persistedCustomWallpaperPath, out var copyError))
+                    {
+                        DialogService.Show(
+                            $"保存自定义壁纸失败：{copyError}",
+                            "XIVLauncher Error",
+                            DialogButtons.OK,
+                            DialogIcon.Error);
+                        return;
+                    }
+                }
+
                 settings.GamePath = !string.IsNullOrEmpty(GamePath) ? new DirectoryInfo(GamePath) : null;
                 settings.PatchPath = !string.IsNullOrEmpty(PatchPath) ? new DirectoryInfo(PatchPath) : null;
 
@@ -562,23 +578,14 @@ namespace XIVLauncher.Windows.ViewModel
                     : ModernThemeMode.Dark;
                 settings.ModernWallpaperIndex = NormalizeWallpaperIndex(SelectedModernWallpaperIndex);
 
-                if (string.IsNullOrWhiteSpace(ModernCustomWallpaperPath))
+                if (persistedCustomWallpaperPath == null)
                 {
                     settings.ModernCustomWallpaperPath = null;
                 }
-                else if (TryPersistCustomWallpaper(ModernCustomWallpaperPath, out var savedWallpaperPath, out var copyError))
-                {
-                    ModernCustomWallpaperPath = savedWallpaperPath;
-                    settings.ModernCustomWallpaperPath = savedWallpaperPath;
-                }
                 else
                 {
-                    DialogService.Show(
-                        $"保存自定义壁纸失败：{copyError}",
-                        "XIVLauncher Error",
-                        DialogButtons.OK,
-                        DialogIcon.Error);
-                    return;
+                    ModernCustomWallpaperPath = persistedCustomWallpaperPath;
+                    settings.ModernCustomWallpaperPath = persistedCustomWallpaperPath;
                 }
 
                 if (AccountManager != null)

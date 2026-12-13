@@ -189,6 +189,26 @@ namespace XIVLauncher.Avalonia.Motion
         }
 
         /// <summary>
+        /// 判断目标控件所在的顶层窗口当前是否处于可见且未最小化状态。
+        /// 窗口隐藏（Hide）或最小化时控件仍在视觉树内，必须显式拦截以避免后台空跑帧动画。
+        /// </summary>
+        internal static bool IsVisualHostVisible(Visual visual)
+        {
+            return IsTopLevelEffectivelyVisible(TopLevel.GetTopLevel(visual));
+        }
+
+        private static bool IsTopLevelEffectivelyVisible(TopLevel? topLevel)
+        {
+            if (topLevel == null || !topLevel.IsVisible)
+                return false;
+
+            if (topLevel is Window window && window.WindowState == WindowState.Minimized)
+                return false;
+
+            return true;
+        }
+
+        /// <summary>
         /// 取消挂在指定控件上的全部在途动效。
         /// </summary>
         public static void CancelVisualAnimations(Visual visual)
@@ -242,7 +262,7 @@ namespace XIVLauncher.Avalonia.Motion
                 easing = ModernEasingKind.MicroEase;
             }
 
-            if (actualDuration <= TimeSpan.Zero || TopLevel.GetTopLevel(visual) == null)
+            if (actualDuration <= TimeSpan.Zero || !IsVisualHostVisible(visual))
             {
                 TweenScheduler.Cancel(visual);
                 visual.Opacity = toOpacity;
@@ -382,7 +402,7 @@ namespace XIVLauncher.Avalonia.Motion
         /// </summary>
         public static void PulseIconSwap(Visual icon)
         {
-            if (IsReducedMotion || TopLevel.GetTopLevel(icon) == null)
+            if (IsReducedMotion || !IsVisualHostVisible(icon))
                 return;
 
             var slot = EnsureTransformSlot(icon);
@@ -401,9 +421,9 @@ namespace XIVLauncher.Avalonia.Motion
         /// <summary>
         /// 触发或停止平滑的旋转加载循环（停止时自动滑行至最近的 360° 整数倍落定，不生硬跳回 0°）。
         /// </summary>
-        public static void SetSpinning(Visual visual, bool isSpinning, double degreesPerSecond = 380.0)
+        public static void SetSpinning(Visual visual, bool isSpinning, double degreesPerSecond = 380.0, bool immediate = false)
         {
-            if (IsReducedMotion)
+            if (IsReducedMotion || !IsVisualHostVisible(visual))
             {
                 SpinScheduler.Stop(visual, immediate: true);
                 return;
@@ -412,17 +432,25 @@ namespace XIVLauncher.Avalonia.Motion
             if (isSpinning)
                 SpinScheduler.Start(visual, degreesPerSecond);
             else
-                SpinScheduler.Stop(visual, immediate: false);
+                SpinScheduler.Stop(visual, immediate: immediate);
         }
 
         /// <summary>
         /// 控制轻微的呼吸透明度脉动（如启动游戏进行中的极光光泽）。
         /// </summary>
-        public static void SetPulseOpacity(Visual visual, bool active, double minOpacity, double maxOpacity, double periodSeconds = 1.6)
+        public static void SetPulseOpacity(
+            Visual visual,
+            bool active,
+            double minOpacity,
+            double maxOpacity,
+            double periodSeconds = 1.6,
+            double? restoreOpacity = null,
+            bool immediate = false)
         {
-            if (IsReducedMotion || !active)
+            var restOpacity = restoreOpacity ?? minOpacity;
+            if (IsReducedMotion || !active || !IsVisualHostVisible(visual))
             {
-                PulseScheduler.Stop(visual, restoreOpacity: minOpacity);
+                PulseScheduler.Stop(visual, restoreOpacity: restOpacity, immediate: immediate || !IsVisualHostVisible(visual));
                 return;
             }
 
@@ -536,6 +564,16 @@ namespace XIVLauncher.Avalonia.Motion
                 return rawT >= 1.0;
             }
 
+            public void SnapToEnd()
+            {
+                _visual.Opacity = _toOpacity;
+                _slot.Translate.X = _toX;
+                _slot.Translate.Y = _toY;
+                _slot.Scale.ScaleX = _toScale;
+                _slot.Scale.ScaleY = _toScale;
+                _slot.Rotate.Angle = _toAngle;
+            }
+
             public void Complete()
             {
                 _onCompleted?.Invoke();
@@ -601,6 +639,15 @@ namespace XIVLauncher.Avalonia.Motion
                     if (TopLevel.GetTopLevel(visual) == null)
                     {
                         PendingFinish.Add(visual);
+                        continue;
+                    }
+
+                    if (!IsVisualHostVisible(visual))
+                    {
+                        // 宿主窗口已隐藏或最小化：立即落位并触发收尾回调，避免隐藏期间持续空跑帧循环
+                        tween.SnapToEnd();
+                        PendingFinish.Add(visual);
+                        FinishCallbacks.Add(tween);
                         continue;
                     }
 
@@ -737,7 +784,7 @@ namespace XIVLauncher.Avalonia.Motion
                 foreach (var pair in Active)
                 {
                     var state = pair.Value;
-                    if (TopLevel.GetTopLevel(state.Visual) == null)
+                    if (!IsVisualHostVisible(state.Visual))
                     {
                         Detached.Add(pair.Key);
                         continue;
@@ -790,9 +837,16 @@ namespace XIVLauncher.Avalonia.Motion
                 EnsureFrameRequested(visual);
             }
 
-            public static void Stop(Visual visual, double restoreOpacity)
+            public static void Stop(Visual visual, double restoreOpacity, bool immediate = false)
             {
                 var wasActive = Active.Remove(visual);
+                if (immediate || !IsVisualHostVisible(visual))
+                {
+                    TweenScheduler.Cancel(visual);
+                    visual.Opacity = restoreOpacity;
+                    return;
+                }
+
                 if (wasActive || Math.Abs(visual.Opacity - restoreOpacity) > 0.005)
                 {
                     AnimateTo(visual, targetOpacity: restoreOpacity, duration: MicroDuration, easing: ModernEasingKind.MicroEase);
@@ -826,7 +880,7 @@ namespace XIVLauncher.Avalonia.Motion
                 foreach (var pair in Active)
                 {
                     var state = pair.Value;
-                    if (TopLevel.GetTopLevel(state.Visual) == null)
+                    if (!IsVisualHostVisible(state.Visual))
                     {
                         Detached.Add(pair.Key);
                         continue;

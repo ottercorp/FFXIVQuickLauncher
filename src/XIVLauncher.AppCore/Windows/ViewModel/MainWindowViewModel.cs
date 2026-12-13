@@ -130,7 +130,7 @@ namespace XIVLauncher.Windows.ViewModel
             LoginRepairCommand = new AsyncRelayCommand(() => ExecuteLoginCommandAsync(AfterLoginAction.Repair), () => !IsLoggingIn);
             LoginCancelCommand = new RelayCommand(CancelLogin);
             LoginForceQRCommand = new AsyncRelayCommand(() => ExecuteLoginCommandAsync(AfterLoginAction.ForceQR), () => !IsLoggingIn);
-            InjectModeSwitchCommand = new RelayCommand(SwitchMode);
+            InjectModeSwitchCommand = new RelayCommand(SwitchMode, () => !IsLoggingIn);
             InjectGameCommand = new AsyncRelayCommand(TryInjectGameAsync, () => !IsInjecting);
             SubmitCaptchaCommand = new RelayCommand(() => _captchaTcs?.TrySetResult(CaptchaCode));
             WorldStatusCommand = new RelayCommand(OpenWorldStatus);
@@ -671,24 +671,53 @@ namespace XIVLauncher.Windows.ViewModel
         }
 
         /// <summary>
-        /// 响应账号管理器删除账号事件：若删除的正是当前现代模式已登录账号，立即清理会话退回登录页。
+        /// 响应账号管理器删除账号事件：
+        /// 1. 若删除的是当前现代模式已登录账号，立即清理会话退回登录页；
+        /// 2. 若未登录（例如退出登录后）或传统模式下删除了当前表单展示的账号，一并清除残留的占位密码。
         /// </summary>
         public void OnAccountRemoved(XivAccount removedAccount)
         {
-            if (removedAccount == null || !IsModernLoggedIn)
+            if (removedAccount == null)
                 return;
 
-            var matchesPinned = !string.IsNullOrEmpty(_modernAccountId)
-                && string.Equals(removedAccount.Id, _modernAccountId, StringComparison.Ordinal);
-            var matchesSndaId = string.IsNullOrEmpty(_modernAccountId)
-                && !string.IsNullOrEmpty(_modernAccountSndaId)
-                && string.Equals(removedAccount.SndaId, _modernAccountSndaId, StringComparison.Ordinal);
-
-            if (matchesPinned || matchesSndaId)
+            if (IsModernLoggedIn)
             {
-                _settings.ModernAutoSignIn = false;
-                ResetModernSession(preserveSavedPasswordPlaceholder: false);
+                var matchesPinned = !string.IsNullOrEmpty(_modernAccountId)
+                    && string.Equals(removedAccount.Id, _modernAccountId, StringComparison.Ordinal);
+                var matchesSndaId = string.IsNullOrEmpty(_modernAccountId)
+                    && !string.IsNullOrEmpty(_modernAccountSndaId)
+                    && string.Equals(removedAccount.SndaId, _modernAccountSndaId, StringComparison.Ordinal);
+
+                if (matchesPinned || matchesSndaId)
+                {
+                    _settings.ModernAutoSignIn = false;
+                    ResetModernSession(preserveSavedPasswordPlaceholder: false);
+                    return;
+                }
             }
+
+            if (Password == PresudoPassword && MatchesCurrentFormAccount(removedAccount))
+            {
+                Password = string.Empty;
+            }
+        }
+
+        private bool MatchesCurrentFormAccount(XivAccount account)
+        {
+            if (account == null || string.IsNullOrWhiteSpace(Username))
+                return false;
+
+            if (!string.Equals(account.UserName, Username, StringComparison.Ordinal))
+                return false;
+
+            var formAccountType = CurrentLoginType switch
+            {
+                LoginType.SdoStatic or LoginType.SdoSlide or LoginType.SdoQrCode => XivAccountType.Sdo,
+                LoginType.WeGameToken or LoginType.WeGameSid => XivAccountType.WeGame,
+                _ => (XivAccountType?)null,
+            };
+
+            return formAccountType.HasValue && account.AccountType == formAccountType.Value;
         }
 
         /// <summary>
@@ -726,7 +755,7 @@ namespace XIVLauncher.Windows.ViewModel
 
             var saved = AccountManager.Accounts.FirstOrDefault(
                 x => x.UserName == Username && x.AccountType == accountType.Value);
-            return saved?.Password != null;
+            return !string.IsNullOrEmpty(saved?.Password);
         }
 
         public void OnWindowClosed()
@@ -820,6 +849,7 @@ namespace XIVLauncher.Windows.ViewModel
                 LoginNoThirdCommand?.NotifyCanExecuteChanged();
                 LoginRepairCommand?.NotifyCanExecuteChanged();
                 LoginForceQRCommand?.NotifyCanExecuteChanged();
+                InjectModeSwitchCommand?.NotifyCanExecuteChanged();
                 ModernSignInCommand?.NotifyCanExecuteChanged();
                 ModernLaunchGameCommand?.NotifyCanExecuteChanged();
                 ModernLaunchNoStartCommand?.NotifyCanExecuteChanged();
