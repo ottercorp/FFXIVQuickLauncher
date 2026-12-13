@@ -1,7 +1,6 @@
 #nullable enable
 
 using System;
-using System.Collections.Generic;
 using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
@@ -26,11 +25,9 @@ namespace XIVLauncher.Avalonia.Views
             Settings = 3,
         }
 
-        private readonly List<ModernWallpaperItem> _wallpaperItems = ModernWallpaperItem.CreateDefaultItems();
         private readonly FrostedGlassPanel[] _glassPanels;
         private ModernSubPage _currentPage = ModernSubPage.Home;
         private MainWindowViewModel? _boundViewModel;
-        private bool _wallpaperItemsBound;
 
         public event EventHandler<PointerPressedEventArgs>? WindowDragRequested;
         public event EventHandler? MinimizeRequested;
@@ -48,7 +45,6 @@ namespace XIVLauncher.Avalonia.Views
             [
                 LoginSidebarGlass,
                 NoticeBarGlass,
-                WallpaperDockGlass,
                 NewsPageGlass,
                 InjectPageGlass,
                 SettingsModalGlass,
@@ -98,25 +94,18 @@ namespace XIVLauncher.Avalonia.Views
         {
             WallpaperImage.Source = null;
             SubPageBlurredWallpaper.Source = null;
-            WallpaperPreviewImage.Source = null;
-            WallpaperPreviewPopup.IsVisible = false;
-
-            if (_wallpaperItemsBound)
-            {
-                WallpaperItemsControl.ItemsSource = null;
-                _wallpaperItemsBound = false;
-            }
 
             foreach (var glass in _glassPanels)
             {
                 glass.BackdropImage = null;
             }
 
+            ModernSettings.ReleaseWallpaperVisuals();
             ModernWallpaperItem.ClearCaches();
         }
 
         /// <summary>
-        /// 根据当前深浅色和壁纸编号同步高清壁纸、高斯模糊底层、全部语义化色彩资源与毛玻璃面板材质。
+        /// 根据当前深浅色和壁纸配置同步高清壁纸、高斯模糊底层、全部语义化色彩资源与毛玻璃面板材质。
         /// </summary>
         public void RefreshThemeVisuals()
         {
@@ -126,15 +115,10 @@ namespace XIVLauncher.Avalonia.Views
 
             var isDark = Model.IsModernDarkTheme;
             var wallpaperIndex = Model.ModernWallpaperIndex;
+            var customWallpaperPath = Model.ModernCustomWallpaperPath;
 
-            foreach (var item in _wallpaperItems)
-            {
-                item.IsDarkTheme = isDark;
-                item.IsSelected = item.Index == wallpaperIndex;
-            }
-
-            var fullWallpaper = ModernWallpaperItem.LoadFullWallpaper(wallpaperIndex, isDark);
-            var blurredWallpaper = ModernWallpaperItem.LoadBlurredWallpaper(wallpaperIndex, isDark);
+            var fullWallpaper = ModernWallpaperItem.LoadFullWallpaper(wallpaperIndex, isDark, customWallpaperPath);
+            var blurredWallpaper = ModernWallpaperItem.LoadBlurredWallpaper(wallpaperIndex, isDark, customWallpaperPath);
 
             WallpaperImage.Source = fullWallpaper;
             SubPageBlurredWallpaper.Source = blurredWallpaper;
@@ -165,6 +149,8 @@ namespace XIVLauncher.Avalonia.Views
             var utilIconBrush = new SolidColorBrush(isDark ? Color.Parse("#FFB4B4BE") : Color.Parse("#FF52525E"));
             BackIconPath.Fill = utilIconBrush;
             RefreshIconPath.Fill = utilIconBrush;
+            InjectTitleIcon.Foreground = utilIconBrush;
+            WorldStatusTitleIcon.Foreground = utilIconBrush;
             SettingsTitleIconPath.Fill = utilIconBrush;
             MiniIconBar.Background = utilIconBrush;
             MaxIconPath.Fill = utilIconBrush;
@@ -182,8 +168,6 @@ namespace XIVLauncher.Avalonia.Views
             // 公告条保留半透明磨砂底色且不绘制边框
             NoticeBarGlass.BorderBrush = Brushes.Transparent;
             NoticeBarGlass.TintBrush = new SolidColorBrush(isDark ? Color.Parse("#780C0C12") : Color.Parse("#9CEEEFF4"));
-            // 壁纸药丸高对比（参考图 2 底部居中圆形按钮）
-            WallpaperDockGlass.TintBrush = new SolidColorBrush(isDark ? Color.Parse("#B8101016") : Color.Parse("#CCFFFFFF"));
             // 二级大弹窗略提高不透明度以保证长文、进程列表与设置表单可读性
             NewsPageGlass.TintBrush = new SolidColorBrush(isDark ? Color.Parse("#D616161C") : Color.Parse("#E0F4F5F8"));
             InjectPageGlass.TintBrush = new SolidColorBrush(isDark ? Color.Parse("#D616161C") : Color.Parse("#E0F4F5F8"));
@@ -205,8 +189,9 @@ namespace XIVLauncher.Avalonia.Views
                 SetResourceBrush("ModernInputFocusBgBrush", "#E014141C");
                 SetResourceBrush("ModernInputBorderBrush", "#33FFFFFF");
                 SetResourceBrush("ModernInputHoverBorderBrush", "#59FFFFFF");
-                SetResourceBrush("ModernPopupBgBrush", "#F5181820");
-                SetResourceBrush("ModernPopupBorderBrush", "#36FFFFFF");
+                // 下拉浮层采用完全不透明纯色背景与实色边框，消除半透明及圆角外露杂色
+                SetResourceBrush("ModernPopupBgBrush", "#FF181820");
+                SetResourceBrush("ModernPopupBorderBrush", "#FF383846");
                 SetResourceBrush("ModernSidebarBgBrush", "#BA121218");
                 SetResourceBrush("ModernHoverBgBrush", "#1CFFFFFF");
                 SetResourceBrush("ModernSelectedBgBrush", "#337C4BFF");
@@ -227,10 +212,11 @@ namespace XIVLauncher.Avalonia.Views
                 SetResourceBrush("ModernInputFocusBgBrush", "#FFFFFFFF");
                 SetResourceBrush("ModernInputBorderBrush", "#29000000");
                 SetResourceBrush("ModernInputHoverBorderBrush", "#4D000000");
-                SetResourceBrush("ModernPopupBgBrush", "#FAFFFFFF");
-                SetResourceBrush("ModernPopupBorderBrush", "#24000000");
+                // 下拉浮层采用完全不透明纯白背景与清晰实色边框，配合加深悬停态确保浅色模式可见性
+                SetResourceBrush("ModernPopupBgBrush", "#FFFFFFFF");
+                SetResourceBrush("ModernPopupBorderBrush", "#FFD2D2DC");
                 SetResourceBrush("ModernSidebarBgBrush", "#CCFFFFFF");
-                SetResourceBrush("ModernHoverBgBrush", "#14000000");
+                SetResourceBrush("ModernHoverBgBrush", "#1A000000");
                 SetResourceBrush("ModernSelectedBgBrush", "#217C4BFF");
                 SetResourceBrush("ModernSecondaryBtnBgBrush", "#14000000");
                 SetResourceBrush("ModernSecondaryBtnHoverBgBrush", "#22000000");
@@ -283,6 +269,7 @@ namespace XIVLauncher.Avalonia.Views
             }
             else if (e.PropertyName is nameof(MainWindowViewModel.ModernThemeMode)
                 or nameof(MainWindowViewModel.ModernWallpaperIndex)
+                or nameof(MainWindowViewModel.ModernCustomWallpaperPath)
                 or nameof(MainWindowViewModel.IsModernDarkTheme))
             {
                 RefreshThemeVisuals();
@@ -344,7 +331,9 @@ namespace XIVLauncher.Avalonia.Views
         {
             HomeNavButton.Classes.Set("active", _currentPage == ModernSubPage.Home);
             NewsNavButton.Classes.Set("active", _currentPage == ModernSubPage.News);
-            InjectNavButton.Classes.Set("active", _currentPage == ModernSubPage.Inject);
+            var isInjectActive = _currentPage == ModernSubPage.Inject
+                || (Model?.IsModernLoggedIn != true && Model?.IsInjectMode == true && _currentPage != ModernSubPage.Settings);
+            TitleInjectButton.Classes.Set("active", isInjectActive);
         }
 
         private void TitleBar_OnPointerPressed(object? sender, PointerPressedEventArgs e)
@@ -378,8 +367,26 @@ namespace XIVLauncher.Avalonia.Views
             ApplyActivePage(ModernSubPage.News);
         }
 
-        private void InjectNavButton_OnClick(object? sender, RoutedEventArgs e)
+        private void TitleInjectButton_OnClick(object? sender, RoutedEventArgs e)
         {
+            // 未登录阶段点击标题栏注入器按钮：关闭设置浮层并在登录侧栏内切换注入器卡片
+            if (Model?.IsModernLoggedIn != true)
+            {
+                if (_currentPage == ModernSubPage.Settings)
+                {
+                    ApplyActivePage(ModernSubPage.Home);
+                    if (Model?.IsInjectMode != true)
+                        Model?.SwitchCard(MainWindowViewModel.LoginCard.InjectMode);
+                }
+                else
+                {
+                    Model?.InjectModeSwitchCommand.Execute(null);
+                }
+
+                UpdateNavIndicators();
+                return;
+            }
+
             if (_currentPage == ModernSubPage.Inject)
             {
                 ApplyActivePage(ModernSubPage.Home);
@@ -387,7 +394,7 @@ namespace XIVLauncher.Avalonia.Views
             }
 
             ApplyActivePage(ModernSubPage.Inject);
-            Model?.SwitchCard(MainWindowViewModel.LoginCard.InjectMode);
+            Model.SwitchCard(MainWindowViewModel.LoginCard.InjectMode);
         }
 
         private void SettingsNavButton_OnClick(object? sender, RoutedEventArgs e)
@@ -453,52 +460,6 @@ namespace XIVLauncher.Avalonia.Views
                 Model.News.OpenBannerCommand.Execute(null);
                 e.Handled = true;
             }
-        }
-
-        private void WallpaperDock_OnPointerEntered(object? sender, PointerEventArgs e)
-        {
-            if (!_wallpaperItemsBound)
-            {
-                WallpaperItemsControl.ItemsSource = _wallpaperItems;
-                _wallpaperItemsBound = true;
-            }
-
-            WallpaperDockCollapsedIcon.IsVisible = false;
-            WallpaperItemsControl.IsVisible = true;
-            WallpaperDockGlass.InvalidateVisual();
-        }
-
-        private void WallpaperDock_OnPointerExited(object? sender, PointerEventArgs e)
-        {
-            WallpaperItemsControl.IsVisible = false;
-            WallpaperDockCollapsedIcon.IsVisible = true;
-            WallpaperPreviewPopup.IsVisible = false;
-            WallpaperPreviewImage.Source = null;
-            WallpaperDockGlass.InvalidateVisual();
-        }
-
-        private void WallpaperItemButton_OnClick(object? sender, RoutedEventArgs e)
-        {
-            if (sender is Button { Tag: int index })
-            {
-                Model?.SelectModernWallpaper(index);
-            }
-        }
-
-        private void WallpaperItemButton_OnPointerEntered(object? sender, PointerEventArgs e)
-        {
-            if (sender is Button { DataContext: ModernWallpaperItem item })
-            {
-                WallpaperPreviewImage.Source = item.PreviewBitmap;
-                WallpaperPreviewName.Text = item.DisplayName;
-                WallpaperPreviewPopup.IsVisible = true;
-            }
-        }
-
-        private void WallpaperItemButton_OnPointerExited(object? sender, PointerEventArgs e)
-        {
-            WallpaperPreviewPopup.IsVisible = false;
-            WallpaperPreviewImage.Source = null;
         }
     }
 }

@@ -127,6 +127,38 @@ namespace XIVLauncher.Avalonia.Controls
             {
                 ResubscribeHost(change.NewValue as Visual);
             }
+            else if (change.Property == CornerRadiusProperty)
+            {
+                UpdateRoundedClip(Bounds.Size);
+            }
+        }
+
+        protected override Size ArrangeOverride(Size finalSize)
+        {
+            var arranged = base.ArrangeOverride(finalSize);
+            UpdateRoundedClip(arranged);
+            return arranged;
+        }
+
+        private void UpdateRoundedClip(Size size)
+        {
+            var radius = Math.Max(
+                Math.Max(CornerRadius.TopLeft, CornerRadius.TopRight),
+                Math.Max(CornerRadius.BottomLeft, CornerRadius.BottomRight));
+
+            if (size.Width <= 0 || size.Height <= 0 || radius <= 0)
+            {
+                Clip = null;
+                return;
+            }
+
+            // 对齐圆角裁剪区域，防止内部子面板（如设置侧栏）的直角背景溢出遮盖玻璃圆角
+            Clip = new RectangleGeometry
+            {
+                Rect = new Rect(size),
+                RadiusX = radius,
+                RadiusY = radius,
+            };
         }
 
         protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)

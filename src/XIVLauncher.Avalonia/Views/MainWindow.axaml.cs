@@ -293,6 +293,8 @@ namespace XIVLauncher.Avalonia.Views
             if (Model != null)
             {
                 Model.RefreshUiAppearanceFromSettings();
+                if (Model.IsModernUi)
+                    ModernView.RefreshThemeVisuals();
                 SettingsControl.ReloadSettings();
                 _ = Model.News.LoadHeadlinesAsync();
             }

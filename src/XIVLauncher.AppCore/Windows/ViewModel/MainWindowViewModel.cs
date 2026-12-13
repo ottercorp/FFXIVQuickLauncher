@@ -180,10 +180,11 @@ namespace XIVLauncher.Windows.ViewModel
             IsInjectMode = false;
             FfxivProcessCollection = new ObservableCollection<FfxivProcess>();
 
-            // 初始化界面风格、现代模式主题色和壁纸编号
+            // 初始化界面风格、现代模式主题色、壁纸编号与自定义壁纸路径
             _uiStyle = _settings.UiStyle.GetValueOrDefault(LauncherUiStyle.Classic);
             _modernThemeMode = _settings.ModernThemeMode.GetValueOrDefault(ModernThemeMode.Dark);
             _modernWallpaperIndex = NormalizeWallpaperIndex(_settings.ModernWallpaperIndex);
+            _modernCustomWallpaperPath = NormalizeCustomWallpaperPath(_settings.ModernCustomWallpaperPath);
         }
 
         private static string BuildWindowTitle()
@@ -480,6 +481,7 @@ namespace XIVLauncher.Windows.ViewModel
             var newStyle = _settings.UiStyle.GetValueOrDefault(LauncherUiStyle.Classic);
             var newTheme = _settings.ModernThemeMode.GetValueOrDefault(ModernThemeMode.Dark);
             var newWallpaper = NormalizeWallpaperIndex(_settings.ModernWallpaperIndex);
+            var newCustomWallpaper = NormalizeCustomWallpaperPath(_settings.ModernCustomWallpaperPath);
 
             var switchedToModern = false;
             var changed = false;
@@ -506,6 +508,12 @@ namespace XIVLauncher.Windows.ViewModel
             if (ModernWallpaperIndex != newWallpaper)
             {
                 ModernWallpaperIndex = newWallpaper;
+                changed = true;
+            }
+
+            if (!string.Equals(ModernCustomWallpaperPath, newCustomWallpaper, StringComparison.Ordinal))
+            {
+                ModernCustomWallpaperPath = newCustomWallpaper;
                 changed = true;
             }
 
@@ -574,6 +582,11 @@ namespace XIVLauncher.Windows.ViewModel
         {
             var value = index.GetValueOrDefault(11);
             return value is >= 1 and <= 12 ? value : 11;
+        }
+
+        private static string NormalizeCustomWallpaperPath(string path)
+        {
+            return string.IsNullOrWhiteSpace(path) ? null : path.Trim();
         }
 
         private void OpenWorldStatus()
@@ -1143,6 +1156,13 @@ namespace XIVLauncher.Windows.ViewModel
         {
             get => _modernWallpaperIndex;
             private set => SetProperty(ref _modernWallpaperIndex, value);
+        }
+
+        private string _modernCustomWallpaperPath;
+        public string ModernCustomWallpaperPath
+        {
+            get => _modernCustomWallpaperPath;
+            private set => SetProperty(ref _modernCustomWallpaperPath, value);
         }
 
         public string ModernVersionText => $"XIVLauncherCN v{AppUtil.GetAssemblyVersion()}";

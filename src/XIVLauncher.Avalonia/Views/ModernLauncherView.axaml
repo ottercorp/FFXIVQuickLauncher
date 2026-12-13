@@ -25,8 +25,8 @@
         <SolidColorBrush x:Key="ModernInputFocusBgBrush" Color="#E014141C" />
         <SolidColorBrush x:Key="ModernInputBorderBrush" Color="#33FFFFFF" />
         <SolidColorBrush x:Key="ModernInputHoverBorderBrush" Color="#59FFFFFF" />
-        <SolidColorBrush x:Key="ModernPopupBgBrush" Color="#F5181820" />
-        <SolidColorBrush x:Key="ModernPopupBorderBrush" Color="#36FFFFFF" />
+        <SolidColorBrush x:Key="ModernPopupBgBrush" Color="#FF181820" />
+        <SolidColorBrush x:Key="ModernPopupBorderBrush" Color="#FF383846" />
         <SolidColorBrush x:Key="ModernSidebarBgBrush" Color="#BA121218" />
         <SolidColorBrush x:Key="ModernHoverBgBrush" Color="#1CFFFFFF" />
         <SolidColorBrush x:Key="ModernSelectedBgBrush" Color="#337C4BFF" />
@@ -155,11 +155,45 @@
                                    IsVisible="{Binding IsModernLoggedIn}"
                                    TextTrimming="CharacterEllipsis" />
 
-                        <!-- 右侧常驻控制组：设置 + 最小化 + 最大化 + 关闭（严格垂直居中对齐） -->
+                        <!-- 右侧常驻控制组：注入器模式 + 服务器状态 | 设置 + 最小化 + 最大化 + 关闭（严格垂直居中对齐） -->
                         <StackPanel Grid.Column="2"
                                     Orientation="Horizontal"
                                     Spacing="6"
                                     VerticalAlignment="Center">
+                            <Button x:Name="TitleInjectButton"
+                                    Classes="modern-util-btn"
+                                    ToolTip.Tip="注入器模式切换"
+                                    Click="TitleInjectButton_OnClick">
+                                <materialIcons:MaterialIcon x:Name="InjectTitleIcon"
+                                                            Kind="Needle"
+                                                            Width="16"
+                                                            Height="16"
+                                                            VerticalAlignment="Center"
+                                                            HorizontalAlignment="Center"
+                                                            Foreground="#FFB4B4BE" />
+                            </Button>
+
+                            <Button x:Name="TitleWorldStatusButton"
+                                    Classes="modern-util-btn"
+                                    ToolTip.Tip="{Binding WorldStatusLoc}"
+                                    Command="{Binding WorldStatusCommand}">
+                                <materialIcons:MaterialIcon x:Name="WorldStatusTitleIcon"
+                                                            Kind="Earth"
+                                                            Width="16"
+                                                            Height="16"
+                                                            VerticalAlignment="Center"
+                                                            HorizontalAlignment="Center"
+                                                            Foreground="#FFB4B4BE" />
+                            </Button>
+
+                            <!-- 功能分区竖向分隔线：区分注入/服务器状态与设置及窗口控制 -->
+                            <Border x:Name="TitleBarActionDivider"
+                                    Width="1"
+                                    Height="14"
+                                    Margin="3,0"
+                                    VerticalAlignment="Center"
+                                    Background="{DynamicResource ModernInputBorderBrush}" />
+
                             <Button x:Name="TitleSettingsButton"
                                     Classes="modern-util-btn"
                                     ToolTip.Tip="{Binding SettingsLoc}"
@@ -225,11 +259,11 @@
                           IsVisible="{Binding IsModernLoggedIn, Converter={StaticResource InvertBoolConverter}}">
                         <!-- 登录页主体：左下角品牌标识 + 右侧整列毛玻璃登录面板 -->
                         <Grid x:Name="LoginContentPanel">
-                        <!-- 左下角：官方 Logo 与版本信息（参考图 1 左下角） -->
+                        <!-- 左下角：仅保留官方 Logo（补偿 PNG 内置透明留白与容器内边距，使视觉左/底边与右侧登录栏 28/24 对齐） -->
                         <Border HorizontalAlignment="Left"
                                 VerticalAlignment="Bottom"
-                                Margin="22,0,0,16"
-                                Padding="12,10"
+                                Margin="15,0,0,14"
+                                Padding="8,6"
                                 CornerRadius="8"
                                 IsHitTestVisible="False">
                             <Border.Background>
@@ -238,16 +272,11 @@
                                     <GradientStop Color="#00000000" Offset="1.0" />
                                 </RadialGradientBrush>
                             </Border.Background>
-                            <StackPanel Spacing="4">
-                                <Image Source="avares://XIVLauncherCN/Resources/Modern/ffxiv_logo.png"
-                                       Width="248"
-                                       Stretch="Uniform"
-                                       HorizontalAlignment="Left"
-                                       RenderOptions.BitmapInterpolationMode="HighQuality" />
-                                <TextBlock Text="{Binding ModernVersionText}"
-                                           FontSize="10.5"
-                                           Foreground="#CCDDDDDD" />
-                            </StackPanel>
+                            <Image Source="avares://XIVLauncherCN/Resources/Modern/ffxiv_logo.png"
+                                   Width="248"
+                                   Stretch="Uniform"
+                                   HorizontalAlignment="Left"
+                                   RenderOptions.BitmapInterpolationMode="HighQuality" />
                         </Border>
 
                     <!-- 右侧整列毛玻璃登录容器（参考图 1 右侧整列毛玻璃） -->
@@ -619,24 +648,6 @@
                                 Classes="modern-gnb-btn"
                                 Content="公告动态"
                                 Click="NewsNavButton_OnClick" />
-
-                        <Button x:Name="InjectNavButton"
-                                Classes="modern-gnb-btn"
-                                Content="注入器模式"
-                                Click="InjectNavButton_OnClick" />
-
-                        <Button Classes="modern-gnb-btn"
-                                Command="{Binding WorldStatusCommand}"
-                                ToolTip.Tip="{Binding WorldStatusLoc}">
-                            <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                                <TextBlock Text="服务器状态" VerticalAlignment="Center" />
-                                <materialIcons:MaterialIcon Kind="OpenInNew"
-                                                            Width="14"
-                                                            Height="14"
-                                                            VerticalAlignment="Center"
-                                                            Opacity="0.82" />
-                            </StackPanel>
-                        </Button>
                     </StackPanel>
 
                     <Border Grid.Column="1"
@@ -780,12 +791,14 @@
                 <Panel Grid.Row="1">
                     <!-- 页面 A：极简开阔主页（参考图 2：中央大面积留白展示壁纸，四周保留边缘功能控件） -->
                     <Grid x:Name="HomePagePanel" IsVisible="True">
-                        <!-- 左上角：物理毛玻璃公告轮播条（无边框、无圆角、固定宽度，超长标题末尾省略号） -->
+                        <!-- 左上角：物理毛玻璃公告轮播条（自动轮换，悬停暂停，超长标题末尾省略号） -->
                         <Border HorizontalAlignment="Left"
                                 VerticalAlignment="Top"
                                 Width="420"
                                 Margin="32,12,0,0"
-                                CornerRadius="0">
+                                CornerRadius="0"
+                                behaviors:HoverCommandBehavior.PointerEnteredCommand="{Binding News.PauseNoticeRotationCommand}"
+                                behaviors:HoverCommandBehavior.PointerExitedCommand="{Binding News.ResumeNoticeRotationCommand}">
                             <controls:FrostedGlassPanel x:Name="NoticeBarGlass"
                                                         Width="420"
                                                         Height="38"
@@ -852,11 +865,11 @@
                             </controls:FrostedGlassPanel>
                         </Border>
 
-                        <!-- 左下角：官方 Logo 与版本信息（已移除 SQUARE ENIX 版权行） -->
+                        <!-- 左下角：仅保留官方 Logo（补偿 PNG 内置透明留白与容器内边距，使视觉左边对齐公告栏 32、底边对齐右下新闻卡 22） -->
                         <Border HorizontalAlignment="Left"
                                 VerticalAlignment="Bottom"
-                                Margin="22,0,0,14"
-                                Padding="12,10"
+                                Margin="19,0,0,12"
+                                Padding="8,6"
                                 CornerRadius="8"
                                 IsHitTestVisible="False">
                             <Border.Background>
@@ -865,107 +878,14 @@
                                     <GradientStop Color="#00000000" Offset="1.0" />
                                 </RadialGradientBrush>
                             </Border.Background>
-                            <StackPanel Spacing="4">
-                                <Image Source="avares://XIVLauncherCN/Resources/Modern/ffxiv_logo.png"
-                                       Width="248"
-                                       Stretch="Uniform"
-                                       HorizontalAlignment="Left"
-                                       RenderOptions.BitmapInterpolationMode="HighQuality" />
-                                <TextBlock Text="{Binding ModernVersionText}"
-                                           FontSize="10.5"
-                                           Foreground="#CCDDDDDD" />
-                            </StackPanel>
+                            <Image Source="avares://XIVLauncherCN/Resources/Modern/ffxiv_logo.png"
+                                   Width="248"
+                                   Stretch="Uniform"
+                                   HorizontalAlignment="Left"
+                                   RenderOptions.BitmapInterpolationMode="HighQuality" />
                         </Border>
 
-                        <!-- 底部居中：物理毛玻璃壁纸切换圆钮（复刻参考图 2 底部居中圆形调色盘按钮，悬停展开 12 张壁纸） -->
-                        <StackPanel HorizontalAlignment="Center"
-                                    VerticalAlignment="Bottom"
-                                    Margin="0,0,0,22"
-                                    Spacing="10"
-                                    PointerEntered="WallpaperDock_OnPointerEntered"
-                                    PointerExited="WallpaperDock_OnPointerExited">
-                            <Border x:Name="WallpaperPreviewPopup"
-                                    Width="220"
-                                    Height="124"
-                                    CornerRadius="6"
-                                    BorderThickness="1"
-                                    BorderBrush="{DynamicResource ModernPopupBorderBrush}"
-                                    Background="#FF111116"
-                                    BoxShadow="0 16 40 0 #99000000"
-                                    HorizontalAlignment="Center"
-                                    ClipToBounds="True"
-                                    IsVisible="False"
-                                    IsHitTestVisible="False">
-                                <Panel>
-                                    <Image x:Name="WallpaperPreviewImage"
-                                           Stretch="UniformToFill"
-                                           RenderOptions.BitmapInterpolationMode="HighQuality" />
-                                    <Border VerticalAlignment="Bottom"
-                                            Padding="8,5">
-                                        <Border.Background>
-                                            <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
-                                                <GradientStop Color="#00000000" Offset="0.0" />
-                                                <GradientStop Color="#CC000000" Offset="1.0" />
-                                            </LinearGradientBrush>
-                                        </Border.Background>
-                                        <TextBlock x:Name="WallpaperPreviewName"
-                                                   FontSize="11.5"
-                                                   FontWeight="SemiBold"
-                                                   Foreground="#FFFFFFFF"
-                                                   HorizontalAlignment="Center" />
-                                    </Border>
-                                </Panel>
-                            </Border>
-
-                            <Border CornerRadius="23"
-                                    BoxShadow="0 8 24 0 #55000000"
-                                    HorizontalAlignment="Center">
-                                <controls:FrostedGlassPanel x:Name="WallpaperDockGlass"
-                                                            Height="46"
-                                                            MinWidth="46"
-                                                            CornerRadius="23"
-                                                            TopHighlightOpacity="0.85">
-                                    <Panel Margin="6,0">
-                                        <materialIcons:MaterialIcon x:Name="WallpaperDockCollapsedIcon"
-                                                                    Kind="PaletteOutline"
-                                                                    Width="20"
-                                                                    Height="20"
-                                                                    Foreground="{DynamicResource ModernTextPrimaryBrush}"
-                                                                    HorizontalAlignment="Center"
-                                                                    VerticalAlignment="Center"
-                                                                    IsVisible="True" />
-
-                                        <ItemsControl x:Name="WallpaperItemsControl"
-                                                      IsVisible="False"
-                                                      VerticalAlignment="Center"
-                                                      Margin="3,0">
-                                            <ItemsControl.ItemsPanel>
-                                                <ItemsPanelTemplate>
-                                                    <StackPanel Orientation="Horizontal" Spacing="6" />
-                                                </ItemsPanelTemplate>
-                                            </ItemsControl.ItemsPanel>
-                                            <ItemsControl.ItemTemplate>
-                                                <DataTemplate DataType="views:ModernWallpaperItem"
-                                                              x:DataType="views:ModernWallpaperItem">
-                                                    <Button Classes="modern-bg-dot"
-                                                            Classes.selected="{Binding IsSelected}"
-                                                            Tag="{Binding Index}"
-                                                            ToolTip.Tip="{Binding DisplayName}"
-                                                            Click="WallpaperItemButton_OnClick"
-                                                            PointerEntered="WallpaperItemButton_OnPointerEntered"
-                                                            PointerExited="WallpaperItemButton_OnPointerExited">
-                                                        <Image Source="{Binding ThumbnailBitmap}"
-                                                               Stretch="UniformToFill" />
-                                                    </Button>
-                                                </DataTemplate>
-                                            </ItemsControl.ItemTemplate>
-                                        </ItemsControl>
-                                    </Panel>
-                                </controls:FrostedGlassPanel>
-                            </Border>
-                        </StackPanel>
-
-                        <!-- 右下角：独立紧凑活动横幅轮播卡片（缩放至原尺寸 80%，左下角展示对应公告标题） -->
+                        <!-- 右下角：独立紧凑活动横幅轮播卡片（标题最多展示两行，超出省略） -->
                         <Border HorizontalAlignment="Right"
                                 VerticalAlignment="Bottom"
                                 Width="270"
@@ -990,12 +910,13 @@
                                 </Panel>
 
                                 <Border VerticalAlignment="Bottom"
-                                        Height="56"
+                                        Height="68"
                                         IsHitTestVisible="False">
                                     <Border.Background>
                                         <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
                                             <GradientStop Color="#00000000" Offset="0.0" />
-                                            <GradientStop Color="#D9000000" Offset="1.0" />
+                                            <GradientStop Color="#99000000" Offset="0.55" />
+                                            <GradientStop Color="#E0000000" Offset="1.0" />
                                         </LinearGradientBrush>
                                     </Border.Background>
                                 </Border>
@@ -1006,17 +927,19 @@
                                     <TextBlock Grid.Column="0"
                                                Text="{Binding News.CurrentBannerTitle}"
                                                FontSize="11.5"
+                                               LineHeight="15.5"
                                                FontWeight="SemiBold"
                                                Foreground="#F5FFFFFF"
-                                               VerticalAlignment="Center"
+                                               VerticalAlignment="Bottom"
                                                Margin="0,0,8,0"
-                                               TextWrapping="NoWrap"
+                                               TextWrapping="Wrap"
+                                               MaxLines="2"
                                                TextTrimming="CharacterEllipsis"
                                                IsHitTestVisible="False" />
 
                                     <StackPanel Grid.Column="1"
                                                 Orientation="Horizontal"
-                                                VerticalAlignment="Center"
+                                                VerticalAlignment="Bottom"
                                                 Spacing="4">
                                         <Button Classes="modern-mini-icon-btn"
                                                 Width="22"

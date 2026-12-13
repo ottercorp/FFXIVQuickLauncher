@@ -1,12 +1,16 @@
 #nullable enable
 
 using System;
+using System.Collections.Generic;
+using System.ComponentModel;
+using System.IO;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Serilog;
 using XIVLauncher.Common.Addon;
 using XIVLauncher.Services;
+using XIVLauncher.Settings;
 using XIVLauncher.Windows.ViewModel;
 
 namespace XIVLauncher.Avalonia.Views
@@ -16,6 +20,9 @@ namespace XIVLauncher.Avalonia.Views
     /// </summary>
     public partial class ModernSettingsView : UserControl
     {
+        private readonly List<ModernWallpaperItem> _wallpaperItems = ModernWallpaperItem.CreateDefaultItems();
+        private bool _wallpaperGalleryBound;
+
         public event EventHandler? SettingsDismissed;
         public event EventHandler? CloseRequested;
         public event EventHandler? CloseMainWindowGracefully;
@@ -31,6 +38,7 @@ namespace XIVLauncher.Avalonia.Views
                 var viewModel = new SettingsControlViewModel();
                 viewModel.SettingsDismissedRequested += (_, _) => SettingsDismissed?.Invoke(this, EventArgs.Empty);
                 viewModel.CloseMainWindowRequested += (_, _) => CloseMainWindowGracefully?.Invoke(this, EventArgs.Empty);
+                viewModel.PropertyChanged += OnViewModelPropertyChanged;
 
                 DataContext = viewModel;
                 ReloadSettings();
@@ -44,6 +52,81 @@ namespace XIVLauncher.Avalonia.Views
         public void ReloadSettings()
         {
             ViewModel?.Load();
+            RefreshWallpaperPickerState();
+        }
+
+        /// <summary>
+        /// 解绑设置页中的壁纸缩略图引用，便于外部释放缓存位图。
+        /// </summary>
+        public void ReleaseWallpaperVisuals()
+        {
+            CurrentWallpaperPreviewImage.Source = null;
+            if (_wallpaperGalleryBound)
+            {
+                WallpaperGalleryItemsControl.ItemsSource = null;
+                _wallpaperGalleryBound = false;
+            }
+        }
+
+        private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
+        {
+            if (e.PropertyName is nameof(SettingsControlViewModel.SelectedModernThemeModeIndex)
+                or nameof(SettingsControlViewModel.SelectedModernWallpaperIndex)
+                or nameof(SettingsControlViewModel.ModernCustomWallpaperPath)
+                or nameof(SettingsControlViewModel.SelectedUiStyleIndex))
+            {
+                RefreshWallpaperPickerState();
+            }
+        }
+
+        private void EnsureWallpaperGalleryBound()
+        {
+            if (_wallpaperGalleryBound)
+                return;
+
+            WallpaperGalleryItemsControl.ItemsSource = _wallpaperItems;
+            _wallpaperGalleryBound = true;
+        }
+
+        private void RefreshWallpaperPickerState()
+        {
+            if (ViewModel == null)
+                return;
+
+            var isDark = ViewModel.SelectedModernThemeModeIndex != (int)ModernThemeMode.Light;
+            var selectedIndex = ViewModel.SelectedModernWallpaperIndex;
+            var customPath = ViewModel.ModernCustomWallpaperPath;
+            var isCustom = !string.IsNullOrWhiteSpace(customPath);
+
+            foreach (var item in _wallpaperItems)
+            {
+                item.IsDarkTheme = isDark;
+                item.IsSelected = !isCustom && item.Index == selectedIndex;
+            }
+
+            // 仅在界面与通用页可见时解码预览图，避免未打开该分类时的额外开销
+            if (!SectionAppearancePanel.IsVisible || !ViewModel.IsModernUiSelected)
+                return;
+
+            EnsureWallpaperGalleryBound();
+
+            if (isCustom)
+            {
+                var customPreview = ModernWallpaperItem.TryLoadCustomPreview(customPath, decodeWidth: 360);
+                if (customPreview != null)
+                {
+                    CurrentWallpaperPreviewImage.Source = customPreview;
+                    CurrentWallpaperTitleText.Text = "自定义图片";
+                    CurrentWallpaperSubtitleText.Text = Path.GetFileName(customPath);
+                    return;
+                }
+            }
+
+            CurrentWallpaperPreviewImage.Source = ModernWallpaperItem.LoadThumbnail(selectedIndex, isDark, decodeWidth: 360);
+            CurrentWallpaperTitleText.Text = ModernWallpaperItem.GetDisplayName(selectedIndex);
+            CurrentWallpaperSubtitleText.Text = isDark
+                ? "内置官方壁纸（深色主题）"
+                : "内置官方壁纸（浅色主题）";
         }
 
         private void CategoryNavButton_OnClick(object? sender, RoutedEventArgs e)
@@ -80,6 +163,69 @@ namespace XIVLauncher.Avalonia.Views
                 5 => "关于 XIVLauncherCN",
                 _ => "设置",
             };
+
+            if (index == 1)
+                RefreshWallpaperPickerState();
+        }
+
+        private void WallpaperTileButton_OnClick(object? sender, RoutedEventArgs e)
+        {
+            if (ViewModel == null || sender is not Button { Tag: int index })
+                return;
+
+            ViewModel.SelectedModernWallpaperIndex = index;
+            ViewModel.ModernCustomWallpaperPath = null;
+        }
+
+        private async void UploadWallpaperButton_OnClick(object? sender, RoutedEventArgs e)
+        {
+            if (ViewModel == null)
+                return;
+
+            try
+            {
+                var selectedPath = await AppServices.FilePicker.PickFileAsync(new FilePickerOptions
+                {
+                    Title = "选择自定义背景图片",
+                    Filters =
+                    [
+                        new FilePickerFilter("图片文件 (*.png;*.jpg;*.jpeg;*.webp;*.bmp)", "*.png;*.jpg;*.jpeg;*.webp;*.bmp"),
+                    ],
+                });
+
+                if (string.IsNullOrWhiteSpace(selectedPath))
+                    return;
+
+                // 预先校验图片能否正常解码，避免保存损坏或不受支持的文件
+                if (ModernWallpaperItem.TryLoadCustomPreview(selectedPath, decodeWidth: 360) == null)
+                {
+                    AppServices.Dialog.Show(
+                        "无法读取所选图片文件，请确认文件未损坏且为常见图片格式（PNG / JPG / WEBP / BMP）。",
+                        "XIVLauncherCN",
+                        DialogButtons.OK,
+                        DialogIcon.Error);
+                    return;
+                }
+
+                ViewModel.ModernCustomWallpaperPath = selectedPath;
+            }
+            catch (Exception ex)
+            {
+                Log.Error(ex, "选择自定义背景图片失败");
+                AppServices.Dialog.Show(
+                    $"选择图片失败：{ex.Message}",
+                    "XIVLauncherCN",
+                    DialogButtons.OK,
+                    DialogIcon.Error);
+            }
+        }
+
+        private void ClearCustomWallpaperButton_OnClick(object? sender, RoutedEventArgs e)
+        {
+            if (ViewModel == null)
+                return;
+
+            ViewModel.ModernCustomWallpaperPath = null;
         }
 
         private void CloseSettingsButton_OnClick(object? sender, RoutedEventArgs e)

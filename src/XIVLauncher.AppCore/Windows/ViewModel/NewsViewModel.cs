@@ -87,6 +87,8 @@ namespace XIVLauncher.Windows.ViewModel
         private readonly object _rotationLock = new();
         private CancellationTokenSource? _rotationCts;
         private bool _isRotationPaused;
+        private bool _isNoticeRotationPaused;
+        private int _noticeCount;
         private int _disposed;
         private int _loadGeneration;
 
@@ -185,6 +187,8 @@ namespace XIVLauncher.Windows.ViewModel
 
         public IRelayCommand PauseRotationCommand { get; }
         public IRelayCommand ResumeRotationCommand { get; }
+        public IRelayCommand PauseNoticeRotationCommand { get; }
+        public IRelayCommand ResumeNoticeRotationCommand { get; }
         public IRelayCommand<BannerDotViewModel?> SelectBannerCommand { get; }
         public IRelayCommand PrevBannerCommand { get; }
         public IRelayCommand NextBannerCommand { get; }
@@ -208,6 +212,8 @@ namespace XIVLauncher.Windows.ViewModel
 
             PauseRotationCommand = new RelayCommand(PauseRotation);
             ResumeRotationCommand = new RelayCommand(ResumeRotation);
+            PauseNoticeRotationCommand = new RelayCommand(PauseNoticeRotation);
+            ResumeNoticeRotationCommand = new RelayCommand(ResumeNoticeRotation);
             SelectBannerCommand = new RelayCommand<BannerDotViewModel?>(SelectBanner);
             PrevBannerCommand = new RelayCommand(SelectPreviousBanner);
             NextBannerCommand = new RelayCommand(SelectNextBanner);
@@ -312,6 +318,7 @@ namespace XIVLauncher.Windows.ViewModel
                         }
                     }
 
+                    Volatile.Write(ref _noticeCount, NewsItems.Count);
                     ApplyNoticeSelection(0);
 
                     if (modernItemsToLoad.Count > 0)
@@ -353,6 +360,7 @@ namespace XIVLauncher.Windows.ViewModel
                     };
                     NewsItems.Add(failedNotice);
                     ModernNewsItems.Add(new ModernNewsItemViewModel(failedNotice));
+                    Volatile.Write(ref _noticeCount, NewsItems.Count);
                     ApplyNoticeSelection(0);
                 }).ConfigureAwait(false);
             }
@@ -366,6 +374,16 @@ namespace XIVLauncher.Windows.ViewModel
         public void ResumeRotation()
         {
             Volatile.Write(ref _isRotationPaused, false);
+        }
+
+        public void PauseNoticeRotation()
+        {
+            Volatile.Write(ref _isNoticeRotationPaused, true);
+        }
+
+        public void ResumeNoticeRotation()
+        {
+            Volatile.Write(ref _isNoticeRotationPaused, false);
         }
 
         public void SelectBanner(BannerDotViewModel? dot)
@@ -540,7 +558,7 @@ namespace XIVLauncher.Windows.ViewModel
             lock (_rotationLock)
             {
                 StopRotationLoopLocked();
-                if (Volatile.Read(ref _disposed) != 0 || _bannerImages.Length <= 1)
+                if (Volatile.Read(ref _disposed) != 0 || (_bannerImages.Length <= 1 && Volatile.Read(ref _noticeCount) <= 1))
                     return;
 
                 _rotationCts = new CancellationTokenSource();
@@ -582,20 +600,28 @@ namespace XIVLauncher.Windows.ViewModel
                 using var timer = new PeriodicTimer(BannerRotationInterval);
                 while (await timer.WaitForNextTickAsync(token).ConfigureAwait(false))
                 {
-                    if (Volatile.Read(ref _isRotationPaused))
+                    var pauseBanner = Volatile.Read(ref _isRotationPaused);
+                    var pauseNotice = Volatile.Read(ref _isNoticeRotationPaused);
+                    if (pauseBanner && pauseNotice)
                         continue;
 
                     await RunOnUiThreadAsync(() =>
                     {
-                        if (token.IsCancellationRequested ||
-                            Volatile.Read(ref _isRotationPaused) ||
-                            _bannerImages.Length == 0)
-                        {
+                        if (token.IsCancellationRequested)
                             return;
+
+                        if (!Volatile.Read(ref _isRotationPaused) && _bannerImages.Length > 1)
+                        {
+                            var nextBannerIndex = (_currentBannerIndex + 1) % _bannerImages.Length;
+                            ApplyBannerSelection(nextBannerIndex);
                         }
 
-                        var nextIndex = (_currentBannerIndex + 1) % _bannerImages.Length;
-                        ApplyBannerSelection(nextIndex);
+                        // 现代模式左上角公告栏与右下角活动卡片保持相同轮换频率
+                        if (!Volatile.Read(ref _isNoticeRotationPaused) && NewsItems.Count > 1)
+                        {
+                            var nextNoticeIndex = (_currentNoticeIndex + 1) % NewsItems.Count;
+                            ApplyNoticeSelection(nextNoticeIndex);
+                        }
                     }).ConfigureAwait(false);
                 }
             }

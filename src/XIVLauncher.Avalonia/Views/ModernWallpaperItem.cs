@@ -3,6 +3,7 @@
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
+using System.IO;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using Avalonia;
@@ -65,20 +66,27 @@ namespace XIVLauncher.Avalonia.Views
         }
 
         /// <summary>
-        /// 底部圆形切换按钮使用的轻量缩略图（解码宽度 96px 以降低内存占用）。
+        /// 设置页壁纸卡片使用的缩略图（解码宽度 240px 以兼顾清晰度与内存占用）。
         /// </summary>
-        public Bitmap? ThumbnailBitmap => LoadThumbnail(Index, IsDarkTheme, decodeWidth: 96);
+        public Bitmap? ThumbnailBitmap => LoadThumbnail(Index, IsDarkTheme, decodeWidth: 240);
 
         /// <summary>
-        /// 鼠标悬停时弹出的预览图（解码宽度 320px）。
+        /// 预览区使用的高清缩略图（解码宽度 360px）。
         /// </summary>
-        public Bitmap? PreviewBitmap => LoadThumbnail(Index, IsDarkTheme, decodeWidth: 320);
+        public Bitmap? PreviewBitmap => LoadThumbnail(Index, IsDarkTheme, decodeWidth: 360);
 
         /// <summary>
-        /// 获取指定编号与主题模式下的高清主背景图。
+        /// 获取高清主背景图：若指定了有效的本地自定义壁纸则优先加载，否则回退到内置官方壁纸。
         /// </summary>
-        public static Bitmap? LoadFullWallpaper(int index, bool isDarkTheme)
+        public static Bitmap? LoadFullWallpaper(int index, bool isDarkTheme, string? customWallpaperPath = null)
         {
+            if (TryBuildCustomCacheKey(customWallpaperPath, out var filePath, out var fileKey))
+            {
+                var customBitmap = FullWallpaperCache.GetOrAdd(fileKey, _ => LoadBitmapFromLocalFile(filePath, decodeWidth: null));
+                if (customBitmap != null)
+                    return customBitmap;
+            }
+
             var uriText = BuildWallpaperUri(index, isDarkTheme);
             return FullWallpaperCache.GetOrAdd(uriText, static key =>
             {
@@ -96,11 +104,31 @@ namespace XIVLauncher.Avalonia.Views
         }
 
         /// <summary>
-        /// 获取指定编号与主题模式下的高斯模糊背景图，用于实时物理毛玻璃卡片的像素对齐采样。
-        /// 采用降采样 + 三次可分离盒式模糊（等价高斯模糊）+ 轻微饱和度增强，边缘夹紧零黑边。
+        /// 获取高斯模糊背景图，用于实时物理毛玻璃卡片的像素对齐采样。
+        /// 若指定了有效的本地自定义壁纸则基于该图片生成模糊底图，否则回退到内置壁纸。
         /// </summary>
-        public static Bitmap? LoadBlurredWallpaper(int index, bool isDarkTheme)
+        public static Bitmap? LoadBlurredWallpaper(int index, bool isDarkTheme, string? customWallpaperPath = null)
         {
+            if (TryBuildCustomCacheKey(customWallpaperPath, out var filePath, out var fileKey))
+            {
+                var customBlurred = BlurredCache.GetOrAdd(fileKey, _ =>
+                {
+                    try
+                    {
+                        using var small = LoadBitmapFromLocalFile(filePath, decodeWidth: 420);
+                        return small != null ? CreateFrostedBackdropBitmap(small, blurRadius: 11, saturationBoost: 1.18f) : null;
+                    }
+                    catch (Exception ex)
+                    {
+                        Log.Error(ex, "生成自定义壁纸模糊背景图失败: {WallpaperPath}", filePath);
+                        return null;
+                    }
+                });
+
+                if (customBlurred != null)
+                    return customBlurred;
+            }
+
             var uriText = BuildWallpaperUri(index, isDarkTheme);
             return BlurredCache.GetOrAdd(uriText, static key =>
             {
@@ -119,13 +147,25 @@ namespace XIVLauncher.Avalonia.Views
         }
 
         /// <summary>
+        /// 加载本地自定义图片缩略图用于设置页预览与图片格式校验。
+        /// </summary>
+        public static Bitmap? TryLoadCustomPreview(string? customWallpaperPath, int decodeWidth = 360)
+        {
+            if (!TryBuildCustomCacheKey(customWallpaperPath, out var filePath, out var fileKey))
+                return null;
+
+            var cacheKey = $"{fileKey}@{decodeWidth}";
+            return PreviewCache.GetOrAdd(cacheKey, _ => LoadBitmapFromLocalFile(filePath, decodeWidth));
+        }
+
+        /// <summary>
         /// 按指定宽度解码并缓存缩略图或预览图。
         /// </summary>
         public static Bitmap? LoadThumbnail(int index, bool isDarkTheme, int decodeWidth)
         {
             var uriText = BuildWallpaperUri(index, isDarkTheme);
             var cacheKey = $"{uriText}@{decodeWidth}";
-            var cache = decodeWidth > 96 ? PreviewCache : ThumbnailCache;
+            var cache = decodeWidth > 240 ? PreviewCache : ThumbnailCache;
             return cache.GetOrAdd(cacheKey, _ =>
             {
                 try
@@ -139,6 +179,73 @@ namespace XIVLauncher.Avalonia.Views
                     return null;
                 }
             });
+        }
+
+        /// <summary>
+        /// 根据编号查找内置壁纸展示名称。
+        /// </summary>
+        public static string GetDisplayName(int index)
+        {
+            return index switch
+            {
+                1 => "重生之境 I",
+                2 => "重生之境 II",
+                3 => "苍穹之禁城 I",
+                4 => "苍穹之禁城 II",
+                5 => "红莲之狂潮 I",
+                6 => "红莲之狂潮 II",
+                7 => "暗影之逆焰 I",
+                8 => "暗影之逆焰 II",
+                9 => "晓月之终途 I",
+                10 => "晓月之终途 II",
+                11 => "黄金的遗产 I",
+                12 => "黄金的遗产 II",
+                _ => "黄金的遗产 I",
+            };
+        }
+
+        private static bool TryBuildCustomCacheKey(string? customWallpaperPath, out string fullPath, out string cacheKey)
+        {
+            fullPath = string.Empty;
+            cacheKey = string.Empty;
+
+            if (string.IsNullOrWhiteSpace(customWallpaperPath))
+                return false;
+
+            try
+            {
+                var info = new FileInfo(customWallpaperPath.Trim());
+                if (!info.Exists || info.Length <= 0)
+                    return false;
+
+                fullPath = info.FullName;
+                // 缓存键纳入文件修改时间与字节数，确保同名覆盖上传新图片时立即失效重绘
+                cacheKey = $"file:{fullPath}|{info.LastWriteTimeUtc.Ticks}|{info.Length}";
+                return true;
+            }
+            catch (Exception ex)
+            {
+                Log.Warning(ex, "检查自定义壁纸文件失败: {WallpaperPath}", customWallpaperPath);
+                return false;
+            }
+        }
+
+        private static Bitmap? LoadBitmapFromLocalFile(string filePath, int? decodeWidth)
+        {
+            try
+            {
+                // 读入内存流再解码，避免占用本地文件句柄导致后续覆盖失败
+                var bytes = File.ReadAllBytes(filePath);
+                using var ms = new MemoryStream(bytes, writable: false);
+                return decodeWidth.HasValue
+                    ? Bitmap.DecodeToWidth(ms, decodeWidth.Value, BitmapInterpolationMode.MediumQuality)
+                    : new Bitmap(ms);
+            }
+            catch (Exception ex)
+            {
+                Log.Error(ex, "解码本地自定义壁纸失败: {WallpaperPath}", filePath);
+                return null;
+            }
         }
 
         /// <summary>
