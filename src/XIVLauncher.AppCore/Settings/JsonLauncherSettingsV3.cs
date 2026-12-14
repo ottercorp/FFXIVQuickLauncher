@@ -352,6 +352,12 @@ namespace XIVLauncher.Settings
             set => SetInt32(nameof(ModernWallpaperIndex), value);
         }
 
+        public string ModernCustomWallpaperPath
+        {
+            get => GetString(nameof(ModernCustomWallpaperPath))!;
+            set => SetString(nameof(ModernCustomWallpaperPath), value);
+        }
+
         public bool? ModernAutoSignIn
         {
             get => GetBool(nameof(ModernAutoSignIn));
