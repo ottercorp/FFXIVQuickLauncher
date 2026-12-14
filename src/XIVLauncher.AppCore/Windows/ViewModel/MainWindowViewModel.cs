@@ -1009,7 +1009,14 @@ namespace XIVLauncher.Windows.ViewModel
         public string Username
         {
             get => _username;
-            set => SetProperty(ref _username, value);
+            set
+            {
+                // 用户名变更时清除旧账号残留的密码占位符，保留用户手动输入的真实密码
+                if (SetProperty(ref _username, value) && Password == PresudoPassword)
+                {
+                    Password = string.Empty;
+                }
+            }
         }
 
         private GuiLoginType _selectedLoginType;
