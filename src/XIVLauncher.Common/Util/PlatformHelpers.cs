@@ -207,7 +207,6 @@ public static class PlatformHelpers
         Assembly assembly = Assembly.GetEntryAssembly() ?? Assembly.GetExecutingAssembly();
         AssemblyInformationalVersionAttribute attribute = (AssemblyInformationalVersionAttribute)Attribute.GetCustomAttribute(assembly, typeof(AssemblyInformationalVersionAttribute));
         AssemblyProductAttribute name = (AssemblyProductAttribute)Attribute.GetCustomAttribute(assembly, typeof(AssemblyProductAttribute));
-        Console.WriteLine(name?.Product + " v" + attribute?.InformationalVersion);
         return name?.Product + " v" + attribute?.InformationalVersion;
     }
 }
