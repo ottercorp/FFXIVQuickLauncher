@@ -2,6 +2,7 @@
 
 using System;
 using Avalonia.Controls;
+using Avalonia.Threading;
 using XIVLauncher.Windows.ViewModel;
 
 namespace XIVLauncher.Avalonia.Views
@@ -24,7 +25,17 @@ namespace XIVLauncher.Avalonia.Views
         protected override void OnOpened(EventArgs e)
         {
             base.OnOpened(e);
-            _viewModel.Initialize();
+
+            if (SetupCarousel.SelectedIndex != _viewModel.SelectedTabIndex)
+            {
+                SetupCarousel.SelectedIndex = _viewModel.SelectedTabIndex;
+            }
+
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (IsVisible)
+                    _viewModel.Initialize();
+            }, DispatcherPriority.Loaded);
         }
 
         private void OnViewModelRequestClose(object? sender, EventArgs e)
