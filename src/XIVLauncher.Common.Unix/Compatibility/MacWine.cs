@@ -11,30 +11,26 @@ public sealed class MacWine : UnixGameRuntime
 {
     private string? wine;
     private string? prefix;
+    private string? frameworks;
 
-    public override string PathHint => "Wine 路径（可选 XIV on Mac.app、Wine 目录或 wine64 文件，留空自动查找）";
+    public override string PathHint => "Wine 路径（目录或 wine / wine64 文件，留空自动下载 Wine 和 DXMT）";
 
-    public override Task PrepareAsync(string? customPath, DirectoryInfo gameDirectory,
+    public override async Task PrepareAsync(string? customPath, DirectoryInfo gameDirectory,
         Action<string> progress, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (!string.IsNullOrWhiteSpace(customPath))
+        if (string.IsNullOrWhiteSpace(customPath))
         {
-            wine = RequireExecutable(FindWine(customPath) ?? customPath);
+            wine = RequireExecutable(await MacWineInstaller.EnsureInstalledAsync(progress, cancellationToken).ConfigureAwait(false));
+            frameworks = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(wine)!, "..", "Frameworks"));
         }
         else
         {
-            var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-            wine = FindWine(Path.Combine(AppContext.BaseDirectory, "..", "Resources", "wine"))
-                ?? FindWine(Path.Combine(AppContext.BaseDirectory, "wine"))
-                ?? FindWine("/Applications/XIV on Mac.app")
-                ?? FindWine(Path.Combine(home, "Applications", "XIV on Mac.app"))
-                ?? throw new FileNotFoundException("未找到 Wine。请安装 XIV on Mac，或在游戏设置中指定 Wine 路径。");
-            RequireExecutable(wine);
+            wine = RequireExecutable(FindWine(customPath) ?? customPath);
+            frameworks = null;
         }
 
         prefix = Directory.CreateDirectory(Path.Combine(Paths.RoamingPath, "wineprefix")).FullName;
-        return Task.CompletedTask;
     }
 
     private static string? FindWine(string path)
@@ -60,7 +56,14 @@ public sealed class MacWine : UnixGameRuntime
         if (Directory.Exists(dllPath))
             env["WINEDLLPATH"] = dllPath;
 
-        // Match XIV on Mac's Wine.swift, keeping the CN prefix separate from its installation.
+        if (frameworks != null)
+        {
+            var gst = Path.Combine(frameworks, "GStreamer.framework", "Versions", "1.0");
+            env["DYLD_FALLBACK_LIBRARY_PATH"] = $"{frameworks}:{gst}/lib:/usr/local/lib:/usr/lib";
+            env["GST_PLUGIN_PATH"] = Path.Combine(gst, "lib", "gstreamer-1.0");
+            env["GST_PLUGIN_SCANNER"] = Path.Combine(gst, "libexec", "gstreamer-1.0", "gst-plugin-scanner");
+        }
+
         env["WINEPREFIX"] = prefix;
         env["WINEMSYNC"] = "1";
         env["DXMT_ENABLE_NVEXT"] = "1";
