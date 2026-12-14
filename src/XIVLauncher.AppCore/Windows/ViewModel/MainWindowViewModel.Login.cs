@@ -991,7 +991,7 @@ namespace XIVLauncher.Windows.ViewModel
                             || ((!string.IsNullOrEmpty(pinnedAccountId) || !string.IsNullOrEmpty(pinnedSndaId)) && pinnedAccount == null))
                         {
                             _dialogService.Show("当前登录账号已失效或已被移除，请重新登录。", "XIVLauncherCN", DialogButtons.OK, DialogIcon.Information);
-                            await RunOnUiThreadAsync(ResetModernSession).ConfigureAwait(false);
+                            await RunOnUiThreadAsync(() => ResetModernSession()).ConfigureAwait(false);
                             return;
                         }
 
@@ -1026,7 +1026,7 @@ namespace XIVLauncher.Windows.ViewModel
                             || ((!string.IsNullOrEmpty(pinnedAccountId) || !string.IsNullOrEmpty(pinnedSndaId)) && pinnedAccount == null))
                         {
                             _dialogService.Show("当前登录账号已失效或已被移除，请重新登录。", "XIVLauncherCN", DialogButtons.OK, DialogIcon.Information);
-                            await RunOnUiThreadAsync(ResetModernSession).ConfigureAwait(false);
+                            await RunOnUiThreadAsync(() => ResetModernSession()).ConfigureAwait(false);
                             return;
                         }
 
@@ -1039,7 +1039,7 @@ namespace XIVLauncher.Windows.ViewModel
                             if (pinnedAccount == null)
                             {
                                 _dialogService.Show("登录会话已过期，请重新登录。", "XIVLauncherCN", DialogButtons.OK, DialogIcon.Information);
-                                await RunOnUiThreadAsync(ResetModernSession).ConfigureAwait(false);
+                                await RunOnUiThreadAsync(() => ResetModernSession()).ConfigureAwait(false);
                                 return;
                             }
 
@@ -1057,7 +1057,7 @@ namespace XIVLauncher.Windows.ViewModel
                             if (refreshed == null || refreshed.State != Launcher.LoginState.Ok || sndaMismatch)
                             {
                                 _dialogService.Show("登录会话已过期，请重新登录。", "XIVLauncherCN", DialogButtons.OK, DialogIcon.Information);
-                                await RunOnUiThreadAsync(ResetModernSession).ConfigureAwait(false);
+                                await RunOnUiThreadAsync(() => ResetModernSession()).ConfigureAwait(false);
                                 return;
                             }
 
@@ -1092,7 +1092,7 @@ namespace XIVLauncher.Windows.ViewModel
                         }
                         else
                         {
-                            await RunOnUiThreadAsync(ResetModernSession).ConfigureAwait(false);
+                            await RunOnUiThreadAsync(() => ResetModernSession()).ConfigureAwait(false);
                         }
                     }
                 }

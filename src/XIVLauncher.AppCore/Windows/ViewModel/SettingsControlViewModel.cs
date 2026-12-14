@@ -46,6 +46,8 @@ namespace XIVLauncher.Windows.ViewModel
         private int _selectedPatchAcquisitionMethodIndex = (int)AcquisitionMethod.Aria;
         private int _selectedUiStyleIndex = (int)LauncherUiStyle.Classic;
         private int _selectedModernThemeModeIndex = (int)ModernThemeMode.Dark;
+        private int _selectedModernWallpaperIndex = 11;
+        private string _modernCustomWallpaperPath;
 
         private bool _otpServerEnabled;
         private bool _autoStartSteam;
@@ -238,6 +240,25 @@ namespace XIVLauncher.Windows.ViewModel
             get => _selectedModernThemeModeIndex;
             set => SetProperty(ref _selectedModernThemeModeIndex, value);
         }
+
+        public int SelectedModernWallpaperIndex
+        {
+            get => _selectedModernWallpaperIndex;
+            set => SetProperty(ref _selectedModernWallpaperIndex, NormalizeWallpaperIndex(value));
+        }
+
+        public string ModernCustomWallpaperPath
+        {
+            get => _modernCustomWallpaperPath;
+            set
+            {
+                var normalized = string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+                if (SetProperty(ref _modernCustomWallpaperPath, normalized))
+                    OnPropertyChanged(nameof(IsCustomWallpaperSelected));
+            }
+        }
+
+        public bool IsCustomWallpaperSelected => !string.IsNullOrEmpty(ModernCustomWallpaperPath);
 
         public int SelectedPatchAcquisitionMethodIndex
         {
@@ -454,6 +475,8 @@ namespace XIVLauncher.Windows.ViewModel
                 SelectedCredTypeIndex = (int)settings.CredType.GetValueOrDefault(CredType.WindowsCredManager);
                 SelectedUiStyleIndex = (int)settings.UiStyle.GetValueOrDefault(LauncherUiStyle.Classic);
                 SelectedModernThemeModeIndex = (int)settings.ModernThemeMode.GetValueOrDefault(ModernThemeMode.Dark);
+                SelectedModernWallpaperIndex = NormalizeWallpaperIndex(settings.ModernWallpaperIndex);
+                ModernCustomWallpaperPath = settings.ModernCustomWallpaperPath;
 
                 UpdateGamePathSafeguard();
             }
@@ -491,6 +514,22 @@ namespace XIVLauncher.Windows.ViewModel
             var settings = Settings;
             if (settings != null)
             {
+                // 在修改任何持久化设置（尤其是 CredType）之前先校验并复制自定义壁纸，
+                // 避免壁纸失败提前返回导致配置部分写入或跳过凭据迁移。
+                string persistedCustomWallpaperPath = null;
+                if (!string.IsNullOrWhiteSpace(ModernCustomWallpaperPath))
+                {
+                    if (!TryPersistCustomWallpaper(ModernCustomWallpaperPath, out persistedCustomWallpaperPath, out var copyError))
+                    {
+                        DialogService.Show(
+                            $"保存自定义壁纸失败：{copyError}",
+                            "XIVLauncher Error",
+                            DialogButtons.OK,
+                            DialogIcon.Error);
+                        return;
+                    }
+                }
+
                 settings.GamePath = !string.IsNullOrEmpty(GamePath) ? new DirectoryInfo(GamePath) : null;
                 settings.PatchPath = !string.IsNullOrEmpty(PatchPath) ? new DirectoryInfo(PatchPath) : null;
 
@@ -537,6 +576,17 @@ namespace XIVLauncher.Windows.ViewModel
                 settings.ModernThemeMode = SelectedModernThemeModeIndex == (int)ModernThemeMode.Light
                     ? ModernThemeMode.Light
                     : ModernThemeMode.Dark;
+                settings.ModernWallpaperIndex = NormalizeWallpaperIndex(SelectedModernWallpaperIndex);
+
+                if (persistedCustomWallpaperPath == null)
+                {
+                    settings.ModernCustomWallpaperPath = null;
+                }
+                else
+                {
+                    ModernCustomWallpaperPath = persistedCustomWallpaperPath;
+                    settings.ModernCustomWallpaperPath = persistedCustomWallpaperPath;
+                }
 
                 if (AccountManager != null)
                 {
@@ -569,6 +619,52 @@ namespace XIVLauncher.Windows.ViewModel
         private static string GetStagingKeyOrNull(string stagingKey)
         {
             return string.IsNullOrWhiteSpace(stagingKey) ? null : stagingKey.Trim();
+        }
+
+        private static int NormalizeWallpaperIndex(int? index)
+        {
+            var value = index.GetValueOrDefault(11);
+            return value is >= 1 and <= 12 ? value : 11;
+        }
+
+        private static bool TryPersistCustomWallpaper(string sourcePath, out string persistedPath, out string errorMessage)
+        {
+            persistedPath = null;
+            errorMessage = null;
+
+            try
+            {
+                var fullSource = Path.GetFullPath(sourcePath.Trim());
+                if (!File.Exists(fullSource))
+                {
+                    errorMessage = "所选图片文件不存在。";
+                    return false;
+                }
+
+                var wallpaperDir = Path.Combine(Paths.RoamingPath, "modern_wallpapers");
+                Directory.CreateDirectory(wallpaperDir);
+
+                var extension = Path.GetExtension(fullSource);
+                if (string.IsNullOrWhiteSpace(extension))
+                    extension = ".png";
+
+                var targetPath = Path.GetFullPath(Path.Combine(wallpaperDir, $"custom_wallpaper{extension.ToLowerInvariant()}"));
+
+                // 若当前已指向托管目录内的同一文件则无需重复拷贝
+                if (!string.Equals(fullSource, targetPath, StringComparison.OrdinalIgnoreCase))
+                {
+                    File.Copy(fullSource, targetPath, overwrite: true);
+                }
+
+                persistedPath = targetPath;
+                return true;
+            }
+            catch (Exception ex)
+            {
+                Log.Error(ex, "复制自定义壁纸文件失败: {SourcePath}", sourcePath);
+                errorMessage = ex.Message;
+                return false;
+            }
         }
 
         private void UpdateGamePathSafeguard()

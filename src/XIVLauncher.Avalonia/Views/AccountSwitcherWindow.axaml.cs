@@ -5,6 +5,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using XIVLauncher.Accounts;
 using XIVLauncher.Windows.ViewModel;
@@ -51,11 +52,7 @@ namespace XIVLauncher.Avalonia.Views
             };
             viewModel.RequestClose += (_, _) =>
             {
-                if (!_closing)
-                {
-                    _closing = true;
-                    Close();
-                }
+                CloseGracefully(reactivateOwner: true);
             };
 
             DataContext = viewModel;
@@ -72,11 +69,26 @@ namespace XIVLauncher.Avalonia.Views
 
         private void AccountSwitcher_OnDeactivated(object? sender, EventArgs e)
         {
-            if (!_closing)
+            // 延迟到当前 Win32 WM_ACTIVATE 焦点切换完成后再销毁窗口，
+            // 避免在激活主窗口中途同步触发 DestroyWindow 导致系统将焦点错误回退到背后的其他应用。
+            CloseGracefully(reactivateOwner: false);
+        }
+
+        private void CloseGracefully(bool reactivateOwner)
+        {
+            if (_closing)
+                return;
+
+            _closing = true;
+            Dispatcher.UIThread.Post(() =>
             {
-                _closing = true;
+                if (reactivateOwner && Owner is Window ownerWindow && ownerWindow.IsVisible)
+                {
+                    ownerWindow.Activate();
+                }
+
                 Close();
-            }
+            }, DispatcherPriority.Input);
         }
 
         private void AccountListBox_OnPointerPressed(object? sender, PointerPressedEventArgs e)
