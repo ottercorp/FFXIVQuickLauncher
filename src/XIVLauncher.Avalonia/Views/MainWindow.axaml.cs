@@ -188,7 +188,9 @@ namespace XIVLauncher.Avalonia.Views
 
             if (isModern)
             {
-                WindowDecorations = global::Avalonia.Controls.WindowDecorations.None;
+                WindowDecorations = global::Avalonia.Controls.WindowDecorations.BorderOnly;
+                ExtendClientAreaToDecorationsHint = OperatingSystem.IsWindows();
+                Win32Properties.SetWindowCornerPreference(this, Win32Properties.WindowCornerPreference.Round);
                 CanResize = true;
                 Background = Brush.Parse(Model?.IsModernDarkTheme == false ? "#FFFFFFFF" : "#FF0E0E0E");
 
@@ -213,6 +215,8 @@ namespace XIVLauncher.Avalonia.Views
                     WindowState = WindowState.Normal;
 
                 WindowDecorations = global::Avalonia.Controls.WindowDecorations.Full;
+                ExtendClientAreaToDecorationsHint = false;
+                Win32Properties.SetWindowCornerPreference(this, Win32Properties.WindowCornerPreference.Default);
                 CanResize = false;
                 MinWidth = ClassicWidth;
                 MinHeight = ClassicHeight;
