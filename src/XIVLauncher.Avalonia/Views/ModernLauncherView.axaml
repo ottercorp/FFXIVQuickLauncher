@@ -159,9 +159,15 @@
                             </Button>
                         </StackPanel>
 
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Center"
+                                    IsVisible="{Binding IsPreparingRuntime}" Spacing="8">
+                            <TextBlock Text="{Binding LoginMessage}" VerticalAlignment="Center"
+                                       Foreground="{DynamicResource ModernTextPrimaryBrush}" />
+                            <Button Content="取消" Command="{Binding LoginCancelCommand}" Classes="modern-footer-link" />
+                        </StackPanel>
                         <TextBlock Grid.Column="1"
                                    x:Name="TitleBarLabel"
-                                   Text="{Binding WindowTitle}"
+                                   Text="{Binding LobbyTitle}"
                                    FontSize="11.5"
                                    Foreground="{DynamicResource ModernTextMutedBrush}"
                                    VerticalAlignment="Center"
@@ -176,6 +182,7 @@
                                     Spacing="6"
                                     VerticalAlignment="Center">
                             <Button x:Name="TitleInjectButton"
+                                    IsVisible="{Binding SupportsManualInjection}"
                                     Classes="modern-util-btn"
                                     IsEnabled="{Binding !IsLoggingIn}"
                                     ToolTip.Tip="注入器模式切换"
@@ -380,11 +387,13 @@
                                                             ToolTip.Tip="{Binding OpenAccountSwitcherLoc}"
                                                             Click="AccountSwitcherButton_OnClick" />
                                                     <Border Width="1"
+                                                            IsVisible="{Binding SupportsManualInjection}"
                                                             Height="12"
                                                             VerticalAlignment="Center"
                                                             Background="{DynamicResource ModernSeparatorBrush}" />
                                                     <Button Classes="modern-footer-link"
                                                             Content="注入器模式"
+                                                            IsVisible="{Binding SupportsManualInjection}"
                                                             ToolTip.Tip="切换到 Dalamud 进程注入模式"
                                                             Command="{Binding InjectModeSwitchCommand}" />
                                                 </StackPanel>

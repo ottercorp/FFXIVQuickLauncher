@@ -9,8 +9,9 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Serilog;
+using XIVLauncher.Common;
 
-namespace XIVLauncher.Common.Game.WeGame
+namespace XIVLauncher.Platform.Windows.WeGame
 {
     public sealed class WeGameLoginCapturer
     {
@@ -136,7 +137,7 @@ namespace XIVLauncher.Common.Game.WeGame
             await pipe.FlushAsync(ct).ConfigureAwait(false);
         }
 
-        private static void TryLaunchWeGame(IProgress<string> progress)
+        private static void TryLaunchWeGame(IProgress<string>? progress)
         {
             try
             {
@@ -203,7 +204,7 @@ namespace XIVLauncher.Common.Game.WeGame
 
     public sealed class VersionDllPermissionDeniedException : Exception
     {
-        public string Source { get; }
+        public new string Source { get; }
         public string Destination { get; }
 
         public VersionDllPermissionDeniedException(string src, string dst, Exception inner)

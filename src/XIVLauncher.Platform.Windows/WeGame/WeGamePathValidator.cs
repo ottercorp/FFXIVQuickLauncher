@@ -1,7 +1,7 @@
 using System.IO;
 using System.Text.Json;
 
-namespace XIVLauncher.Common.Game.WeGame
+namespace XIVLauncher.Platform.Windows.WeGame
 {
     public static class WeGamePathValidator
     {

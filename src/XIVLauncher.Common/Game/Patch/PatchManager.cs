@@ -108,6 +108,10 @@ namespace XIVLauncher.Common.Game.Patch
 
         public async Task PatchAsync(FileInfo aria2LogFile, bool external = true)
         {
+            // Unix checks free space on the actual install directory, including on first install.
+            if (!external && !this.gamePath.Exists)
+                this.gamePath.Create();
+
             if (!EnvironmentSettings.IsIgnoreSpaceRequirements)
             {
                 var freeSpaceDownload = PlatformHelpers.GetDiskFreeSpace(this.patchStore);

@@ -27,18 +27,12 @@
         </Style>
     </Window.Styles>
 
-    <TabControl x:Name="SetupTabControl"
-                SelectedIndex="{Binding SelectedTabIndex, Mode=TwoWay}"
-                Background="#FF303030"
-                Padding="0">
-        <TabControl.Styles>
-            <Style Selector="TabItem">
-                <Setter Property="IsVisible" Value="False" />
-            </Style>
-        </TabControl.Styles>
+    <Carousel x:Name="SetupCarousel"
+              SelectedIndex="{Binding SelectedTabIndex, Mode=OneWay}"
+              Focusable="False"
+              Background="#FF303030">
 
-        <TabItem Header="Path">
-            <Grid RowDefinitions="*,Auto" Margin="16,14,16,14" Background="#FF303030">
+        <Grid RowDefinitions="*,Auto" Margin="16,14,16,14" Background="#FF303030">
                 <StackPanel Grid.Row="0" Spacing="10">
                     <TextBlock Text="{Binding FirstTimeGamePathLoc}"
                                FontSize="12.5"
@@ -68,10 +62,8 @@
                         MinWidth="80"
                         HorizontalAlignment="Right" />
             </Grid>
-        </TabItem>
 
-        <TabItem Header="Language">
-            <Grid RowDefinitions="*,Auto" Margin="16,14,16,14" Background="#FF303030">
+        <Grid RowDefinitions="*,Auto" Margin="16,14,16,14" Background="#FF303030">
                 <StackPanel Grid.Row="0" Spacing="10">
                     <TextBlock Text="{Binding FirstTimeLanguageLoc}"
                                FontSize="12.5"
@@ -101,10 +93,8 @@
                         MinWidth="80"
                         HorizontalAlignment="Right" />
             </Grid>
-        </TabItem>
 
-        <TabItem Header="Hooks">
-            <Grid RowDefinitions="*,Auto" Margin="16,14,16,14" Background="#FF303030">
+        <Grid RowDefinitions="*,Auto" Margin="16,14,16,14" Background="#FF303030">
                 <StackPanel Grid.Row="0" Spacing="14">
                     <TextBlock Text="{Binding FirstTimeDalamudLoc}"
                                FontSize="12.5"
@@ -124,6 +114,5 @@
                         MinWidth="80"
                         HorizontalAlignment="Right" />
             </Grid>
-        </TabItem>
-    </TabControl>
+    </Carousel>
 </Window>

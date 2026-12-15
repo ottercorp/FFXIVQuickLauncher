@@ -167,6 +167,15 @@ namespace XIVLauncher.Common.Game.Patch
 
         public void Dispose()
         {
+            if (this.internalPatchInstaller != null)
+            {
+                this.internalPatchInstaller.StopInProcess();
+                this.internalPatchInstaller = null;
+                (this.rpc as IDisposable)?.Dispose();
+                State = InstallerState.NotStarted;
+                return;
+            }
+
             Stop();
         }
     }

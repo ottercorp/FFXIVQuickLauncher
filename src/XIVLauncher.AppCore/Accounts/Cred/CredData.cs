@@ -10,7 +10,8 @@ public enum CredType
 {
     NoEncryption,
     WindowsCredManager,
-    WindowsHello
+    WindowsHello,
+    LocalKey
 }
 
 public class CredData
