@@ -541,6 +541,15 @@ namespace XIVLauncher.Windows.ViewModel
             }
         }
 
+        public void SwitchToModernUi()
+        {
+            if (IsModernUi)
+                return;
+
+            _settings.UiStyle = LauncherUiStyle.Modern;
+            RefreshUiAppearanceFromSettings();
+        }
+
         /// <summary>
         /// 在现代风格下切换深色/浅色主题并立即保存。
         /// </summary>

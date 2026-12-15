@@ -341,6 +341,11 @@ namespace XIVLauncher.Avalonia.Views
             MainPageCarousel.SelectedIndex = 1;
         }
 
+        private void SwitchToModernUiButton_OnClick(object? sender, RoutedEventArgs e)
+        {
+            Model?.SwitchToModernUi();
+        }
+
         private void SettingsControl_OnSettingsDismissed(object? sender, EventArgs e)
         {
             MainPageCarousel.SelectedIndex = 0;
