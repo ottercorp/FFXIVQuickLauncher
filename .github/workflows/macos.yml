@@ -18,7 +18,7 @@ permissions:
 
 jobs:
   build:
-    runs-on: macos-15
+    runs-on: macos-latest
     timeout-minutes: 45
     outputs:
       sign: ${{ steps.mode.outputs.sign }}
@@ -56,7 +56,7 @@ jobs:
   sign:
     needs: build
     if: needs.build.outputs.sign == 'true' && github.event_name != 'pull_request'
-    runs-on: macos-15
+    runs-on: macos-latest
     environment: macos-signing
     timeout-minutes: 100
     steps:
