@@ -150,13 +150,21 @@ public static class PlatformHelpers
             throw new Exception("Could not untar.");
     }
 
+    private const long TrustedLzmaDictionarySizeLimit = 512L * 1024 * 1024;
+
     public static void Un7za(string path, string output)
     {
         Log.Information("[DUPDATE] Extracting 7z dalamud fastly.");
 
+        if (DictionarySizeLimits.Lzma < TrustedLzmaDictionarySizeLimit)
+            DictionarySizeLimits.Lzma = TrustedLzmaDictionarySizeLimit;
+
+        if (DictionarySizeLimits.Lzma2 < TrustedLzmaDictionarySizeLimit)
+            DictionarySizeLimits.Lzma2 = TrustedLzmaDictionarySizeLimit;
+
         using (var archive = ArchiveFactory.OpenArchive(path))
         {
-            var reader = archive.ExtractAllEntries();
+            using var reader = archive.ExtractAllEntries();
 
             while (reader.MoveToNextEntry())
             {
