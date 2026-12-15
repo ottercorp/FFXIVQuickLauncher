@@ -16,13 +16,19 @@ dotnet publish "$project" -c Release -r osx-arm64 --self-contained true -o "$bin
 test -x "$bin/XIVLauncherCN"
 lipo "$bin/XIVLauncherCN" -verify_arch arm64
 test -s "$bin/FfxivArgLauncher/FfxivArgLauncher.exe"
+find "$bin" -type f -name '*.pdb' -delete
 find "$bin" -name '*.dSYM' -type d -prune -exec rm -rf {} +
 
 # Preserve the paths relative to AppContext.BaseDirectory used by UnixGameRunner.
-mv "$bin/FfxivArgLauncher" "$res/"
-ln -s ../Resources/FfxivArgLauncher "$bin/FfxivArgLauncher"
 mv "$bin/Resources/"* "$res/"
 rmdir "$bin/Resources"
+# codesign treats regular files in Contents/MacOS as nested native code.
+for item in "$bin"/*; do
+    if [[ -f "$item" && $(file -b "$item") == *Mach-O* ]]; then continue; fi
+    name=${item##*/}
+    mv "$item" "$res/$name"
+    ln -s "../Resources/$name" "$item"
+done
 ln -s ../Resources "$bin/Resources"
 
 icons="$RUNNER_TEMP/AppIcon.iconset"
