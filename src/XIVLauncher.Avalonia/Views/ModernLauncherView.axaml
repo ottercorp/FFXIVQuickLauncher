@@ -726,7 +726,7 @@
                                     BoxShadow="0 6 22 0 #78581AFF"
                                     ClipToBounds="True"
                                     VerticalAlignment="Center">
-                                <Panel>
+                                <controls:RoundedClipPanel CornerRadius="7">
                                     <Border>
                                         <Border.Background>
                                             <LinearGradientBrush StartPoint="0%,50%" EndPoint="100%,50%">
@@ -1017,7 +1017,7 @@
                                             </Button.Flyout>
                                         </Button>
                                     </Grid>
-                                </Panel>
+                                </controls:RoundedClipPanel>
                             </Border>
                         </Grid>
 
@@ -1030,13 +1030,13 @@
                                         VerticalAlignment="Top"
                                         Width="420"
                                         Margin="32,12,0,0"
-                                        CornerRadius="0"
+                                        CornerRadius="4"
                                         behaviors:HoverCommandBehavior.PointerEnteredCommand="{Binding News.PauseNoticeRotationCommand}"
                                         behaviors:HoverCommandBehavior.PointerExitedCommand="{Binding News.ResumeNoticeRotationCommand}">
                                     <controls:FrostedGlassPanel x:Name="NoticeBarGlass"
                                                                 Width="420"
                                                                 Height="38"
-                                                                CornerRadius="0"
+                                                                CornerRadius="4"
                                                                 BorderWidth="0"
                                                                 TopHighlightOpacity="0">
                                         <Grid ColumnDefinitions="*,Auto" Margin="8,0,8,0">
@@ -1171,12 +1171,14 @@
                                         </Transitions>
                                     </Border.Transitions>
                                     <Panel>
-                                        <!-- 整页左右滑动视口：图片与文字绑定为同一整页同步平移 -->
-                                        <Panel x:Name="BannerSlideViewport"
-                                               Cursor="Hand"
-                                               ClipToBounds="True"
-                                               ToolTip.Tip="{Binding News.CurrentBannerTitle}"
-                                               PointerPressed="BannerImage_OnPointerPressed">
+                                        <!-- 整页左右滑动视口：图片与文字绑定为同一整页同步平移；
+                                             外框圆角 6 减去 1px 描边后，内部圆角为 5，显式几何裁剪防止图片直角溢出 -->
+                                        <controls:RoundedClipPanel x:Name="BannerSlideViewport"
+                                                                   CornerRadius="5"
+                                                                   Cursor="Hand"
+                                                                   ClipToBounds="True"
+                                                                   ToolTip.Tip="{Binding News.CurrentBannerTitle}"
+                                                                   PointerPressed="BannerImage_OnPointerPressed">
                                             <Image Source="avares://XIVLauncherCN/Resources/placeholder-news.png"
                                                    Stretch="UniformToFill" />
 
@@ -1243,7 +1245,7 @@
                                                            TextTrimming="CharacterEllipsis"
                                                            IsHitTestVisible="False" />
                                             </Panel>
-                                        </Panel>
+                                        </controls:RoundedClipPanel>
 
                                         <!-- 固定在右下角的左右切换按钮（不显示 tooltip） -->
                                         <StackPanel HorizontalAlignment="Right"
@@ -1430,7 +1432,7 @@
                                                                             BorderBrush="{DynamicResource ModernInputBorderBrush}"
                                                                             Background="#FF16161C"
                                                                             ClipToBounds="True">
-                                                                        <Panel>
+                                                                        <controls:RoundedClipPanel CornerRadius="3">
                                                                             <Image Source="avares://XIVLauncherCN/Resources/placeholder-news.png"
                                                                                    Stretch="UniformToFill"
                                                                                    Opacity="0.45" />
@@ -1438,7 +1440,7 @@
                                                                                    Source="{Binding CoverImageBytes, Converter={StaticResource ModernCachedBitmapConverter}}"
                                                                                    Stretch="UniformToFill"
                                                                                    RenderOptions.BitmapInterpolationMode="HighQuality" />
-                                                                        </Panel>
+                                                                        </controls:RoundedClipPanel>
                                                                     </Border>
 
                                                                     <Grid Grid.Column="1"

@@ -373,7 +373,7 @@
                                                     BorderBrush="{DynamicResource ModernInputBorderBrush}"
                                                     Background="#FF16161C"
                                                     ClipToBounds="True">
-                                                <Panel>
+                                                <controls:RoundedClipPanel CornerRadius="3">
                                                     <Image x:Name="CurrentWallpaperPreviewImage"
                                                            Stretch="UniformToFill"
                                                            RenderOptions.BitmapInterpolationMode="HighQuality" />
@@ -382,7 +382,7 @@
                                                            Opacity="0"
                                                            Stretch="UniformToFill"
                                                            RenderOptions.BitmapInterpolationMode="HighQuality" />
-                                                </Panel>
+                                                </controls:RoundedClipPanel>
                                             </Border>
 
                                             <StackPanel Grid.Column="1"
