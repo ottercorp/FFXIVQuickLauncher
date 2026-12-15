@@ -82,6 +82,11 @@ namespace XIVLauncher.Settings
         int? ModernWallpaperIndex { get; set; }
 
         /// <summary>
+        /// 现代界面风格自定义壁纸图片路径（为空时使用内置官方壁纸）。
+        /// </summary>
+        string ModernCustomWallpaperPath { get; set; }
+
+        /// <summary>
         /// 现代模式下是否在下次启动时自动登录并直接进入最终大厅阶段。
         /// </summary>
         bool? ModernAutoSignIn { get; set; }

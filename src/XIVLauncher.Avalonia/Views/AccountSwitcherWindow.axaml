@@ -16,7 +16,7 @@
         TransparencyLevelHint="Transparent"
         Background="Transparent"
         ShowInTaskbar="False"
-        Topmost="True"
+        Topmost="False"
         CanResize="False"
         SizeToContent="Height"
         Width="268"

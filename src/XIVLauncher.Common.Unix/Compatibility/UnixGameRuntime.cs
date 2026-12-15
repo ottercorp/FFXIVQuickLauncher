@@ -29,7 +29,7 @@ public abstract class UnixGameRuntime : IGameRuntime
         return path;
     }
 
-    // Proton and the XIV on Mac Wine runtime both map the host filesystem to Z:.
+    // Proton and Wine both map the host filesystem to Z:.
     public static string WindowsPath(string path) => @"Z:" + Path.GetFullPath(path).Replace('/', '\\');
 
     public Process Start(string executable, string workingDirectory, string arguments,
