@@ -3,8 +3,6 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
-using System.Linq;
-using System.Threading;
 using XIVLauncher.Common.Dalamud;
 using XIVLauncher.Common.PlatformAbstractions;
 using XIVLauncher.Common.Unix.Compatibility;
@@ -70,29 +68,10 @@ public class UnixDalamudRunner : IDalamudRunner
 
         // Stock Proton does not provide the patched Wine debugger's "info procmap".
         // Track the newly launched client, not the short-lived launcher or an existing client.
-        var previous = GameProcesses(gameExe).Select(p =>
-        {
-            using (p) return p.Id;
-        }).ToHashSet();
-        using var launcher = compatibility.Start(runner.FullName, gameExe.DirectoryName!,
-            string.Join(" ", launchArguments), environment);
-        var timer = Stopwatch.StartNew();
-        while (timer.Elapsed < TimeSpan.FromMinutes(2))
-        {
-            foreach (var process in GameProcesses(gameExe))
-            {
-                if (!previous.Contains(process.Id))
-                    return process;
-                process.Dispose();
-            }
-            if (launcher.HasExited && launcher.ExitCode != 0)
-                throw new DalamudRunnerException($"Game launcher exited with code {launcher.ExitCode}.");
-            Thread.Sleep(250);
-        }
-        throw new DalamudRunnerException("Timed out waiting for the Wine game client.");
+        return compatibility.StartAndWaitForGame(
+            gameExe,
+            () => compatibility.Start(runner.FullName, gameExe.DirectoryName!,
+                string.Join(" ", launchArguments), environment),
+            message => new DalamudRunnerException(message));
     }
-
-    private static IEnumerable<Process> GameProcesses(FileInfo gameExe)
-        => Process.GetProcessesByName(gameExe.Name)
-            .Concat(Process.GetProcessesByName(Path.GetFileNameWithoutExtension(gameExe.Name)));
 }

@@ -1,5 +1,6 @@
 #nullable enable
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Threading;
@@ -15,6 +16,13 @@ public sealed class LinuxProton : UnixGameRuntime
 
     public override string PathHint => "Proton 路径（目录或 proton 文件，留空自动下载并使用 CachyOS Proton）";
 
+    internal void ConfigureForTest(string protonPath, string gameInstallPath, string compatDataPath)
+    {
+        proton = protonPath;
+        installPath = gameInstallPath;
+        dataPath = compatDataPath;
+    }
+
     public override async Task PrepareAsync(string? customPath, DirectoryInfo gameDirectory,
         Action<string> progress, CancellationToken cancellationToken)
     {
@@ -29,7 +37,7 @@ public sealed class LinuxProton : UnixGameRuntime
         dataPath = Directory.CreateDirectory(Path.Combine(root, "compatdata")).FullName;
     }
 
-    protected override ProcessStartInfo CreateStartInfo(string executable)
+    protected override ProcessStartInfo CreateBaseStartInfo()
     {
         var info = new ProcessStartInfo(proton ?? throw new InvalidOperationException("Proton 尚未初始化。"));
         var env = info.Environment;
@@ -45,8 +53,15 @@ public sealed class LinuxProton : UnixGameRuntime
         env["STEAM_COMPAT_APP_ID"] = env["SteamAppId"] = env["SteamGameId"] = "0";
         // Standalone CN game. CachyOS can launch it without a running Steam client.
         env["UMU_ID"] = "umu-0";
+        if (!env.ContainsKey("DOTNET_EnableWriteXorExecute"))
+            env["DOTNET_EnableWriteXorExecute"] = "0";
         env["XL_WINEONLINUX"] = "true";
-        info.Arguments = $"run \"{WindowsPath(executable)}\"";
         return info;
     }
+
+    protected override IReadOnlyList<string> CreateExecutableArguments(string executable)
+        => new[] { "run", WindowsPath(executable) };
+
+    protected override string FormatExecutableArguments(string executable)
+        => $"run \"{WindowsPath(executable)}\"";
 }

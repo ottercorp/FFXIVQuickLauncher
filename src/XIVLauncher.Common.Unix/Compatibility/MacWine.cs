@@ -1,5 +1,6 @@
 #nullable enable
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Threading;
@@ -14,6 +15,13 @@ public sealed class MacWine : UnixGameRuntime
     private string? frameworks;
 
     public override string PathHint => "Wine 路径（目录或 wine / wine64 文件，留空自动下载 Wine 和 DXMT）";
+
+    internal void ConfigureForTest(string winePath, string winePrefix, string? frameworksPath = null)
+    {
+        wine = winePath;
+        prefix = winePrefix;
+        frameworks = frameworksPath;
+    }
 
     public override async Task PrepareAsync(string? customPath, DirectoryInfo gameDirectory,
         Action<string> progress, CancellationToken cancellationToken)
@@ -48,7 +56,7 @@ public sealed class MacWine : UnixGameRuntime
         return null;
     }
 
-    protected override ProcessStartInfo CreateStartInfo(string executable)
+    protected override ProcessStartInfo CreateBaseStartInfo()
     {
         var info = new ProcessStartInfo(wine ?? throw new InvalidOperationException("Wine 尚未初始化。"));
         var env = info.Environment;
@@ -72,7 +80,12 @@ public sealed class MacWine : UnixGameRuntime
         env["DOTNET_EnableWriteXorExecute"] = "0";
         env["LANG"] = "en_US";
         env["XL_WINEONLINUX"] = env["XL_WINEONMAC"] = "true";
-        info.Arguments = $"\"{executable}\"";
         return info;
     }
+
+    protected override IReadOnlyList<string> CreateExecutableArguments(string executable)
+        => new[] { executable };
+
+    protected override string FormatExecutableArguments(string executable)
+        => $"\"{executable}\"";
 }
