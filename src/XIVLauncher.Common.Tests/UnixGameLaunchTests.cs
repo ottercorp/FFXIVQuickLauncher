@@ -262,5 +262,51 @@ namespace XIVLauncher.Common.Tests
                 Environment.SetEnvironmentVariable("DOTNET_HOST_PATH", origHostPath);
             }
         }
+
+        [TestMethod]
+        public void UnixGameRuntime_ParseMatchingGamePids_MatchesMacOsWineGameAndIgnoresLaunchers()
+        {
+            var gameExe = new FileInfo(Path.Combine(Path.GetTempPath(), "FINAL FANTASY XIV - A Realm Reborn", "game", "ffxiv_dx11.exe"));
+            var psOutput = string.Join("\n", new[]
+            {
+                @" 1001 Dalamud.Injector.exe launch --mode=entrypoint --game=Z:\Users\alice\Games\FINAL FANTASY XIV - A Realm Reborn\game\ffxiv_dx11.exe",
+                @" 1002 /Users/alice/Library/Application Support/XIVLauncherCN/wine/WS12WineSikarugir11.0_1/bin/wine /Users/alice/FfxivArgLauncher.exe Z:\Users\alice\Games\FINAL FANTASY XIV - A Realm Reborn\game\ffxiv_dx11.exe //**sqex**//",
+                @" 1003 Z:\Applications\XIVLauncher\FfxivArgLauncher.exe Z:\Users\alice\Games\FINAL FANTASY XIV - A Realm Reborn\game\ffxiv_dx11.exe //**sqex**//",
+                @" 1004 /usr/bin/tail /Users/alice/Games/FINAL FANTASY XIV - A Realm Reborn/game/ffxiv_dx11.exe",
+                @" 2001 Z:\Users\alice\Games\FINAL FANTASY XIV - A Realm Reborn\game\ffxiv_dx11.exe //**sqex**//",
+                @" 2002 C:\SquareEnix\FFXIV\game\ffxiv_dx11.exe //**sqex**//",
+                @" 2003 /Users/alice/Library/Application Support/XIVLauncherCN/wine/WS12WineSikarugir11.0_1/bin/wine64-preloader Z:\Users\alice\Games\FINAL FANTASY XIV - A Realm Reborn\game\ffxiv_dx11.exe //**sqex**//",
+                @" 2004 ffxiv_dx11.exe //**sqex**//",
+                $" 2005 \"{UnixGameRuntime.WindowsPath(gameExe.FullName)}\" //**sqex**//"
+            });
+
+            var pids = UnixGameRuntime.ParseMatchingGamePids(psOutput, gameExe);
+
+            CollectionAssert.AreEqual(new[] { 2001, 2002, 2003, 2004, 2005 }, pids.ToArray());
+        }
+
+        [TestMethod]
+        public void MacWine_BuildStartInfo_SetsDefaultDllOverridesAndPreservesExisting()
+        {
+            var origOverrides = Environment.GetEnvironmentVariable("WINEDLLOVERRIDES");
+            try
+            {
+                var wine = new MacWine();
+                wine.ConfigureForTest("/opt/wine/bin/wine", "/wineprefix");
+                var exePath = Path.Combine(Path.GetTempPath(), "ffxiv_dx11.exe");
+
+                Environment.SetEnvironmentVariable("WINEDLLOVERRIDES", null);
+                var defaultInfo = wine.BuildStartInfo(exePath, Path.GetTempPath(), Array.Empty<string>(), new Dictionary<string, string>());
+                Assert.AreEqual(MacWine.DefaultDllOverrides, defaultInfo.Environment["WINEDLLOVERRIDES"]);
+
+                Environment.SetEnvironmentVariable("WINEDLLOVERRIDES", "d3d11=b");
+                var mergedInfo = wine.BuildStartInfo(exePath, Path.GetTempPath(), Array.Empty<string>(), new Dictionary<string, string>());
+                Assert.AreEqual($"{MacWine.DefaultDllOverrides};d3d11=b", mergedInfo.Environment["WINEDLLOVERRIDES"]);
+            }
+            finally
+            {
+                Environment.SetEnvironmentVariable("WINEDLLOVERRIDES", origOverrides);
+            }
+        }
     }
 }

@@ -115,6 +115,14 @@ public abstract class UnixGameRuntime : IGameRuntime
         }).ToHashSet();
 
         using var launcher = startLauncher();
+        try
+        {
+            previous.Add(launcher.Id);
+        }
+        catch (InvalidOperationException)
+        {
+            // Launcher may have exited or have no associated PID.
+        }
         var timer = Stopwatch.StartNew();
         DateTime? launcherExitedAt = null;
         var exitGraceWindow = TimeSpan.FromSeconds(5);
@@ -163,6 +171,255 @@ public abstract class UnixGameRuntime : IGameRuntime
     }
 
     private static IEnumerable<Process> GameProcesses(FileInfo gameExe)
-        => Process.GetProcessesByName(gameExe.Name)
-            .Concat(Process.GetProcessesByName(Path.GetFileNameWithoutExtension(gameExe.Name)));
+    {
+        var seenPids = new HashSet<int> { Environment.ProcessId };
+        var matches = new List<Process>();
+
+        foreach (var candidate in Process.GetProcessesByName(gameExe.Name)
+                     .Concat(Process.GetProcessesByName(Path.GetFileNameWithoutExtension(gameExe.Name))))
+        {
+            if (seenPids.Add(candidate.Id))
+                matches.Add(candidate);
+            else
+                candidate.Dispose();
+        }
+
+        if (OperatingSystem.IsMacOS())
+        {
+            foreach (var candidate in FindMacOsGameProcesses(gameExe, seenPids))
+                matches.Add(candidate);
+        }
+
+        return matches;
+    }
+
+    private static IEnumerable<Process> FindMacOsGameProcesses(FileInfo gameExe, HashSet<int> seenPids)
+    {
+        string output;
+        try
+        {
+            var info = new ProcessStartInfo("/bin/ps")
+            {
+                UseShellExecute = false,
+                RedirectStandardOutput = true,
+                CreateNoWindow = true,
+            };
+            info.ArgumentList.Add("-axww");
+            info.ArgumentList.Add("-o");
+            info.ArgumentList.Add("pid=,args=");
+
+            using var ps = Process.Start(info);
+            if (ps == null)
+                return Array.Empty<Process>();
+
+            output = ps.StandardOutput.ReadToEnd();
+            if (!ps.WaitForExit(5000))
+            {
+                try { ps.Kill(); } catch { /* ignored */ }
+            }
+        }
+        catch
+        {
+            return Array.Empty<Process>();
+        }
+
+        var processes = new List<Process>();
+        foreach (var pid in ParseMatchingGamePids(output, gameExe))
+        {
+            if (!seenPids.Add(pid))
+                continue;
+
+            try
+            {
+                processes.Add(Process.GetProcessById(pid));
+            }
+            catch (ArgumentException)
+            {
+                // Process exited between ps and GetProcessById.
+            }
+            catch (InvalidOperationException)
+            {
+                // Process exited between ps and GetProcessById.
+            }
+        }
+
+        return processes;
+    }
+
+    internal static IReadOnlyList<int> ParseMatchingGamePids(string psOutput, FileInfo gameExe)
+    {
+        var pids = new List<int>();
+        if (string.IsNullOrWhiteSpace(psOutput))
+            return pids;
+
+        using var reader = new StringReader(psOutput);
+        string? line;
+        while ((line = reader.ReadLine()) != null)
+        {
+            var trimmed = line.TrimStart();
+            if (trimmed.Length == 0)
+                continue;
+
+            var splitIndex = 0;
+            while (splitIndex < trimmed.Length && !char.IsWhiteSpace(trimmed[splitIndex]))
+                splitIndex++;
+
+            if (splitIndex == 0 || !int.TryParse(trimmed.AsSpan(0, splitIndex), out var pid) || pid <= 0)
+                continue;
+
+            var commandLine = trimmed[splitIndex..].TrimStart();
+            if (IsMatchingGameCommandLine(commandLine, gameExe))
+                pids.Add(pid);
+        }
+
+        return pids;
+    }
+
+    internal static bool IsMatchingGameCommandLine(string commandLine, FileInfo gameExe)
+    {
+        if (string.IsNullOrWhiteSpace(commandLine))
+            return false;
+
+        var trimmed = commandLine.TrimStart();
+        var unquoted = trimmed.StartsWith('"') ? trimmed[1..] : trimmed;
+
+        if (StartsWithExecutableToken(unquoted, WindowsPath(gameExe.FullName)) ||
+            StartsWithExecutableToken(unquoted, Path.GetFullPath(gameExe.FullName)))
+        {
+            return true;
+        }
+
+        var exeName = gameExe.Name;
+        var searchStart = 0;
+        while (searchStart <= unquoted.Length - exeName.Length)
+        {
+            var index = unquoted.IndexOf(exeName, searchStart, StringComparison.OrdinalIgnoreCase);
+            if (index < 0)
+                break;
+
+            searchStart = index + 1;
+
+            var leftOk = index == 0 || unquoted[index - 1] is '\\' or '/' or '"' || char.IsWhiteSpace(unquoted[index - 1]);
+            var rightIndex = index + exeName.Length;
+            var rightOk = rightIndex == unquoted.Length || char.IsWhiteSpace(unquoted[rightIndex]) || unquoted[rightIndex] == '"';
+            if (!leftOk || !rightOk)
+                continue;
+
+            var prefix = unquoted[..index];
+            if (prefix.Length == 0)
+                return true;
+
+            if (ContainsEarlierExecutable(prefix) ||
+                prefix.Contains("--", StringComparison.Ordinal) ||
+                prefix.Contains('='))
+            {
+                continue;
+            }
+
+            if (prefix[^1] is '\\' or '/')
+            {
+                if (IsDirectExecutablePathPrefix(prefix) || IsWineLauncherPrefix(prefix))
+                    return true;
+            }
+            else if (char.IsWhiteSpace(prefix[^1]) || prefix[^1] == '"')
+            {
+                if (IsWineLauncherPrefix(prefix))
+                    return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool StartsWithExecutableToken(string text, string target)
+        => text.StartsWith(target, StringComparison.OrdinalIgnoreCase) &&
+           (text.Length == target.Length || char.IsWhiteSpace(text[target.Length]) || text[target.Length] == '"');
+
+    private static bool ContainsEarlierExecutable(string prefix)
+    {
+        var searchStart = 0;
+        while (searchStart <= prefix.Length - 4)
+        {
+            var index = prefix.IndexOf(".exe", searchStart, StringComparison.OrdinalIgnoreCase);
+            if (index < 0)
+                break;
+
+            var endIndex = index + 4;
+            if (endIndex == prefix.Length || char.IsWhiteSpace(prefix[endIndex]) || prefix[endIndex] == '"')
+                return true;
+
+            searchStart = index + 1;
+        }
+
+        return false;
+    }
+
+    private static bool IsDirectExecutablePathPrefix(string prefix)
+    {
+        var hasRootedStart =
+            (prefix.Length >= 3 && char.IsLetter(prefix[0]) && prefix[1] == ':' && (prefix[2] == '\\' || prefix[2] == '/')) ||
+            prefix.StartsWith('/') ||
+            prefix.StartsWith(".\\", StringComparison.Ordinal) ||
+            prefix.StartsWith("./", StringComparison.Ordinal);
+        if (!hasRootedStart)
+            return false;
+
+        for (var i = 1; i < prefix.Length; i++)
+        {
+            if (!char.IsWhiteSpace(prefix[i - 1]))
+                continue;
+
+            if (prefix[i] == '/')
+                return false;
+
+            if (i + 2 < prefix.Length && char.IsLetter(prefix[i]) && prefix[i + 1] == ':' && (prefix[i + 2] == '\\' || prefix[i + 2] == '/'))
+                return false;
+        }
+
+        return true;
+    }
+
+    private static bool IsWineLauncherPrefix(string prefix)
+    {
+        string launcherPart;
+        if (prefix[^1] is '\\' or '/')
+        {
+            var boundary = -1;
+            for (var i = prefix.Length - 2; i >= 0; i--)
+            {
+                if (!char.IsWhiteSpace(prefix[i]))
+                    continue;
+
+                var next = i + 1;
+                if (next < prefix.Length &&
+                    (prefix[next] == '/' ||
+                     prefix[next] == '"' ||
+                     (next + 2 < prefix.Length && char.IsLetter(prefix[next]) && prefix[next + 1] == ':' && (prefix[next + 2] == '\\' || prefix[next + 2] == '/'))))
+                {
+                    boundary = i;
+                    break;
+                }
+            }
+
+            if (boundary < 0)
+                return false;
+
+            launcherPart = prefix[..boundary];
+        }
+        else
+        {
+            launcherPart = prefix;
+        }
+
+        var trimmedLauncher = launcherPart.Trim().TrimEnd('"');
+        if (trimmedLauncher.Length == 0)
+            return false;
+
+        var lastSep = trimmedLauncher.LastIndexOfAny(new[] { '/', '\\' });
+        var binaryName = lastSep >= 0 ? trimmedLauncher[(lastSep + 1)..] : trimmedLauncher;
+        return binaryName.Equals("wine", StringComparison.OrdinalIgnoreCase) ||
+               binaryName.Equals("wine64", StringComparison.OrdinalIgnoreCase) ||
+               binaryName.Equals("wine-preloader", StringComparison.OrdinalIgnoreCase) ||
+               binaryName.Equals("wine64-preloader", StringComparison.OrdinalIgnoreCase);
+    }
 }

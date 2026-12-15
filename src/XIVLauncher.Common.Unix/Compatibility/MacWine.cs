@@ -10,6 +10,8 @@ namespace XIVLauncher.Common.Unix.Compatibility;
 
 public sealed class MacWine : UnixGameRuntime
 {
+    internal const string DefaultDllOverrides = "msquic=;icuuc=d;mscoree=n,b;d3dcompiler_47=n,b";
+
     private string? wine;
     private string? prefix;
     private string? frameworks;
@@ -80,6 +82,9 @@ public sealed class MacWine : UnixGameRuntime
         env["DOTNET_EnableWriteXorExecute"] = "0";
         env["LANG"] = "en_US";
         env["XL_WINEONLINUX"] = env["XL_WINEONMAC"] = "true";
+        env["WINEDLLOVERRIDES"] = env.TryGetValue("WINEDLLOVERRIDES", out var existingOverrides) && !string.IsNullOrWhiteSpace(existingOverrides)
+            ? $"{DefaultDllOverrides};{existingOverrides}"
+            : DefaultDllOverrides;
         return info;
     }
 
