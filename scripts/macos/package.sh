@@ -72,6 +72,25 @@ if [[ $1 == release ]]; then
     spctl --assess --type execute --verbose "$app"
 fi
 
+# Exercise the packaged executable without exposing signing credentials.
+if [[ $1 == test && ${GITHUB_ACTIONS:-} == true ]]; then
+    executable="$PWD/$app/Contents/MacOS/XIVLauncherCN"
+    (
+        cd /
+        exec "$executable"
+    ) > "$tmp/launch.log" 2>&1 &
+    pid=$!
+    sleep 12
+    if ! kill -0 "$pid" 2>/dev/null; then
+        wait "$pid" || true
+        tail -100 "$tmp/launch.log"
+        echo "::error::XIVLauncherCN exited during startup"
+        exit 1
+    fi
+    kill "$pid" || true
+    wait "$pid" || true
+fi
+
 mkdir -p dist
 dmg="XIVLauncherCN-macos-arm64$suffix.dmg"
 ln -s /Applications stage/Applications
