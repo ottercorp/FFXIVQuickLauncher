@@ -188,18 +188,9 @@ namespace XIVLauncher.Avalonia.Views
 
             if (isModern)
             {
-                if (OperatingSystem.IsMacOS())
-                {
-                    WindowDecorations = global::Avalonia.Controls.WindowDecorations.Full;
-                    ExtendClientAreaToDecorationsHint = true;
-                }
-                else
-                {
-                    WindowDecorations = global::Avalonia.Controls.WindowDecorations.BorderOnly;
-                    ExtendClientAreaToDecorationsHint = OperatingSystem.IsWindows();
-                    Win32Properties.SetWindowCornerPreference(this, Win32Properties.WindowCornerPreference.Round);
-                }
-
+                WindowDecorations = global::Avalonia.Controls.WindowDecorations.BorderOnly;
+                ExtendClientAreaToDecorationsHint = OperatingSystem.IsWindows();
+                Win32Properties.SetWindowCornerPreference(this, Win32Properties.WindowCornerPreference.Round);
                 CanResize = true;
                 Background = Brush.Parse(Model?.IsModernDarkTheme == false ? "#FFFFFFFF" : "#FF0E0E0E");
 
