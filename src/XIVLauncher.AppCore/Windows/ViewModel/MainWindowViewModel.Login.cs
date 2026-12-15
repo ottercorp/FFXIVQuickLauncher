@@ -1541,7 +1541,7 @@ namespace XIVLauncher.Windows.ViewModel
                         return await Launcher.SdoAuth.LoginBySlide(username, autoLogin, loginCts, (code) =>
                         {
                             Log.Information("叨鱼确认码:{Code}", code);
-                            LoginMessage = $"确认码: {code}";
+                            _ = RunOnUiThreadAsync(() => LoginMessage = $"确认码: {code}");
                         },
                         null
                         ).ConfigureAwait(false);
@@ -1549,7 +1549,7 @@ namespace XIVLauncher.Windows.ViewModel
                     case LoginType.SdoQrCode:
                         return await Launcher.SdoAuth.LoginByScanQrCode(autoLogin, loginCts, (qrBytes) =>
                         {
-                            QrCodeBytes = qrBytes;
+                            _ = RunOnUiThreadAsync(() => QrCodeBytes = qrBytes);
                         },
                         null
                         ).ConfigureAwait(false);
