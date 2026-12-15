@@ -9,6 +9,7 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Serilog;
+using XIVLauncher.Avalonia.Services;
 using XIVLauncher.Common.Game;
 using XIVLauncher.Services;
 using XIVLauncher.Windows.ViewModel;
@@ -49,6 +50,7 @@ namespace XIVLauncher.Avalonia.Views
                 viewModel.OnWindowClosed();
             };
             PropertyChanged += OnWindowPropertyChanged;
+            SizeChanged += OnWindowSizeChanged;
 
             viewModel.ActivateRequested += () => Dispatcher.UIThread.Invoke(() =>
             {
@@ -94,12 +96,19 @@ namespace XIVLauncher.Avalonia.Views
             if (e.Property == WindowStateProperty)
             {
                 ModernView.UpdateMaximizeIcon(WindowState == WindowState.Maximized);
+                ScheduleMacTrafficLightsLayout();
             }
+        }
+
+        private void OnWindowSizeChanged(object? sender, SizeChangedEventArgs e)
+        {
+            ScheduleMacTrafficLightsLayout();
         }
 
         private void OnWindowOpened(object? sender, EventArgs e)
         {
             _everShown = true;
+            ScheduleMacTrafficLightsLayout();
 
             if (Model != null && LoginCardCarousel.SelectedIndex != Model.LoginCardTransitionerIndex)
             {
@@ -188,8 +197,18 @@ namespace XIVLauncher.Avalonia.Views
 
             if (isModern)
             {
-                WindowDecorations = global::Avalonia.Controls.WindowDecorations.BorderOnly;
-                ExtendClientAreaToDecorationsHint = OperatingSystem.IsWindows();
+                if (OperatingSystem.IsMacOS())
+                {
+                    // macOS：保留原生红黄绿交通灯，同时把内容延伸到透明标题栏后方
+                    WindowDecorations = global::Avalonia.Controls.WindowDecorations.Full;
+                    ExtendClientAreaToDecorationsHint = true;
+                }
+                else
+                {
+                    WindowDecorations = global::Avalonia.Controls.WindowDecorations.BorderOnly;
+                    ExtendClientAreaToDecorationsHint = OperatingSystem.IsWindows();
+                }
+
                 Win32Properties.SetWindowCornerPreference(this, Win32Properties.WindowCornerPreference.Round);
                 CanResize = true;
                 Background = Brush.Parse(Model?.IsModernDarkTheme == false ? "#FFFFFFFF" : "#FF0E0E0E");
@@ -226,6 +245,51 @@ namespace XIVLauncher.Avalonia.Views
 
                 if (_everShown)
                     CenterWindowOnCurrentScreen(ClassicWidth, ClassicHeight);
+            }
+
+            if (OperatingSystem.IsMacOS() && _everShown)
+                ScheduleMacTrafficLightsLayout();
+        }
+
+        private bool _macTrafficLightsPostPending;
+
+        private void ScheduleMacTrafficLightsLayout()
+        {
+            if (!OperatingSystem.IsMacOS())
+                return;
+
+            ApplyMacTrafficLightsLayout();
+
+            if (_macTrafficLightsPostPending)
+                return;
+
+            _macTrafficLightsPostPending = true;
+            Dispatcher.UIThread.Post(() =>
+            {
+                _macTrafficLightsPostPending = false;
+                ApplyMacTrafficLightsLayout();
+            }, DispatcherPriority.Background);
+        }
+
+        private void ApplyMacTrafficLightsLayout()
+        {
+            if (!OperatingSystem.IsMacOS())
+                return;
+
+            try
+            {
+                var handle = TryGetPlatformHandle()?.Handle ?? IntPtr.Zero;
+                if (handle == IntPtr.Zero)
+                    return;
+
+                if (_appliedModernStyle == true)
+                    MacWindowTrafficLights.Apply(handle);
+                else
+                    MacWindowTrafficLights.Restore(handle);
+            }
+            catch (Exception ex)
+            {
+                Log.Warning(ex, "Couldn't reposition macOS window buttons");
             }
         }
 

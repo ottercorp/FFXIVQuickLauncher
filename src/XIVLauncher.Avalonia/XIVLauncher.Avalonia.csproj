@@ -76,6 +76,11 @@
         </Content>
     </ItemGroup>
 
+    <!-- The prebuilt .NET apphost is linked against an old macOS SDK, which makes AppKit use legacy window metrics on newer macOS. -->
+    <Target Name="UpdateMacOSAppHostSdkVersion" AfterTargets="Build" Condition="'$(IsWindowsTarget)' != 'true'">
+        <Exec Command="apphost=&quot;$(TargetDir)$(AssemblyName)&quot;; [ -f &quot;$apphost&quot; ] || exit 0; command -v xcrun &gt;/dev/null 2&gt;&amp;1 &amp;&amp; command -v vtool &gt;/dev/null 2&gt;&amp;1 &amp;&amp; command -v codesign &gt;/dev/null 2&gt;&amp;1 || exit 0; sdk=`xcrun --show-sdk-version 2&gt;/dev/null || true`; major=${sdk%%.*}; case &quot;$major&quot; in ''|*[!0-9]*) exit 0;; esac; [ &quot;$major&quot; -ge 26 ] || exit 0; tmp=&quot;$apphost.sdkpatch&quot;; vtool -set-build-version macos 12.0 &quot;$sdk&quot; -replace -output &quot;$tmp&quot; &quot;$apphost&quot; &gt;/dev/null 2&gt;&amp;1; mv &quot;$tmp&quot; &quot;$apphost&quot;; chmod +x &quot;$apphost&quot;; codesign --force --sign - &quot;$apphost&quot; &gt;/dev/null 2&gt;&amp;1" />
+    </Target>
+
     <ItemGroup>
         <PackageReference Include="Avalonia" Version="12.2.1" />
         <PackageReference Include="Avalonia.Desktop" Version="12.2.1" />

@@ -55,6 +55,7 @@ namespace XIVLauncher.Avalonia.Views
         public ModernLauncherView()
         {
             InitializeComponent();
+            ApplyPlatformChrome();
 
             _glassPanels =
             [
@@ -79,6 +80,17 @@ namespace XIVLauncher.Avalonia.Views
         }
 
         private MainWindowViewModel? Model => DataContext as MainWindowViewModel;
+
+        private void ApplyPlatformChrome()
+        {
+            if (!OperatingSystem.IsMacOS())
+                return;
+
+            // macOS 使用左上角原生红黄绿交通灯；隐藏自绘的 Windows 风格窗口按钮并为其预留位置
+            // 保持原来的 42px 顶栏高度与 5/12 边距；交通灯由原生布局移到 (12, 14)，右侧留 12px 间隔
+            WindowCaptionButtons.IsVisible = false;
+            TitleBarRegion.Padding = new Thickness(84, 5, 12, 5);
+        }
 
         private void OnAttachedToVisualTree(object? sender, VisualTreeAttachmentEventArgs e)
         {
