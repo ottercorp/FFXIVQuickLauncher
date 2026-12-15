@@ -159,8 +159,12 @@
                             </Button>
                         </StackPanel>
 
-                        <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Center"
-                                    IsVisible="{Binding IsPreparingRuntime}" Spacing="8">
+                        <StackPanel x:Name="TitleBarPreparingPanel"
+                                    Grid.Column="1"
+                                    Orientation="Horizontal"
+                                    HorizontalAlignment="Center"
+                                    IsVisible="{Binding IsPreparingRuntime}"
+                                    Spacing="8">
                             <TextBlock Text="{Binding LoginMessage}" VerticalAlignment="Center"
                                        Foreground="{DynamicResource ModernTextPrimaryBrush}" />
                             <Button Content="取消" Command="{Binding LoginCancelCommand}" Classes="modern-footer-link" />
@@ -233,7 +237,8 @@
                             <StackPanel x:Name="WindowCaptionButtons"
                                         Orientation="Horizontal"
                                         Spacing="6">
-                                <Button Classes="modern-util-btn"
+                                <Button x:Name="TitleMinimizeButton"
+                                        Classes="modern-util-btn"
                                         ToolTip.Tip="最小化"
                                         Click="MinimizeButton_OnClick">
                                     <Border x:Name="MiniIconBar"
@@ -245,7 +250,8 @@
                                             Background="#FFB4B4BE" />
                                 </Button>
 
-                                <Button Classes="modern-util-btn"
+                                <Button x:Name="TitleMaximizeButton"
+                                        Classes="modern-util-btn"
                                         ToolTip.Tip="最大化 / 还原"
                                         Click="MaximizeButton_OnClick">
                                     <Path x:Name="MaxIconPath"
@@ -258,7 +264,8 @@
                                           Data="M21 21H11V11H21V21ZM12 20H20V12H12V20Z" />
                                 </Button>
 
-                                <Button Classes="modern-close-btn"
+                                <Button x:Name="TitleCloseButton"
+                                        Classes="modern-close-btn"
                                         ToolTip.Tip="关闭启动器"
                                         Click="CloseButton_OnClick">
                                     <Path x:Name="CloseIconPath"
@@ -687,7 +694,8 @@
                                         Click="NewsNavButton_OnClick" />
                             </StackPanel>
 
-                            <Border Grid.Column="1"
+                            <Border x:Name="LobbyHeaderDragArea"
+                                    Grid.Column="1"
                                     Background="Transparent"
                                     PointerPressed="TitleBar_OnPointerPressed" />
 

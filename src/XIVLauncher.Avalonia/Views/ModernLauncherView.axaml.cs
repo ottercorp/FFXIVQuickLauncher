@@ -4,6 +4,7 @@ using System;
 using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Chrome;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
@@ -56,6 +57,7 @@ namespace XIVLauncher.Avalonia.Views
         {
             InitializeComponent();
             ApplyPlatformChrome();
+            ApplyWindowsChromeRoles();
 
             _glassPanels =
             [
@@ -90,6 +92,24 @@ namespace XIVLauncher.Avalonia.Views
             // 保持原来的 42px 顶栏高度与 5/12 边距；交通灯由原生布局移到 (12, 14)，右侧留 12px 间隔
             WindowCaptionButtons.IsVisible = false;
             TitleBarRegion.Padding = new Thickness(84, 5, 12, 5);
+        }
+
+        private void ApplyWindowsChromeRoles()
+        {
+            if (!OperatingSystem.IsWindows())
+                return;
+
+            WindowDecorationProperties.SetElementRole(TitleBarRegion, WindowDecorationsElementRole.TitleBar);
+            WindowDecorationProperties.SetElementRole(LobbyHeaderDragArea, WindowDecorationsElementRole.TitleBar);
+            WindowDecorationProperties.SetElementRole(TitleBarPreparingPanel, WindowDecorationsElementRole.User);
+            WindowDecorationProperties.SetElementRole(BackNavButton, WindowDecorationsElementRole.User);
+            WindowDecorationProperties.SetElementRole(RefreshContentButton, WindowDecorationsElementRole.User);
+            WindowDecorationProperties.SetElementRole(TitleInjectButton, WindowDecorationsElementRole.User);
+            WindowDecorationProperties.SetElementRole(TitleWorldStatusButton, WindowDecorationsElementRole.User);
+            WindowDecorationProperties.SetElementRole(TitleSettingsButton, WindowDecorationsElementRole.User);
+            WindowDecorationProperties.SetElementRole(TitleMinimizeButton, WindowDecorationsElementRole.MinimizeButton);
+            WindowDecorationProperties.SetElementRole(TitleMaximizeButton, WindowDecorationsElementRole.MaximizeButton);
+            WindowDecorationProperties.SetElementRole(TitleCloseButton, WindowDecorationsElementRole.CloseButton);
         }
 
         private void OnAttachedToVisualTree(object? sender, VisualTreeAttachmentEventArgs e)
