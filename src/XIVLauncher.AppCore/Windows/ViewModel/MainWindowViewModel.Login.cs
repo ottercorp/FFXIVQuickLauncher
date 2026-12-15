@@ -44,7 +44,7 @@ namespace XIVLauncher.Windows.ViewModel
                     _settings.HasShownAutoLaunchDisclaimer = true;
                 }
 
-                if (GameHelpers.CheckIsGameOpen() && action == AfterLoginAction.Repair)
+                if (action == AfterLoginAction.Repair && IsGameOpen())
                 {
                     await DialogBuilder
                         .NewFrom(Loc.Localize("GameIsOpenRepairError", "The game and/or the official launcher are open. XIVLauncher cannot repair the game if this is the case.\nPlease close them and try again."))
@@ -849,7 +849,7 @@ namespace XIVLauncher.Windows.ViewModel
 
             try
             {
-                if (GameHelpers.CheckIsGameOpen() && action == AfterLoginAction.Repair)
+                if (action == AfterLoginAction.Repair && IsGameOpen())
                 {
                     await DialogBuilder
                         .NewFrom(Loc.Localize("GameIsOpenRepairError", "The game and/or the official launcher are open. XIVLauncher cannot repair the game if this is the case.\nPlease close them and try again."))

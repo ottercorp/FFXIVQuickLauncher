@@ -712,6 +712,8 @@ namespace XIVLauncher.Windows.ViewModel
             return TryHandlePatchAsync(Repository.Ffxiv, loginResult.PendingPatches, loginResult.UniqueId);
         }
 
+        private bool IsGameOpen() => GameHelpers.CheckIsGameOpen(AppServices.Platform.GameRuntime, _settings.GamePath);
+
         private async Task<bool> TryHandlePatchAsync(Repository repository, PatchListEntry[] pendingPatches, string sid)
         {
             using var patchLock = TryAcquirePatchLock();
@@ -723,21 +725,18 @@ namespace XIVLauncher.Windows.ViewModel
                 return false; // This line will not be run.
             }
 
-            if (GameHelpers.CheckIsGameOpen())
+            while (IsGameOpen())
             {
-                while (GameHelpers.CheckIsGameOpen())
+                if (DialogBuilder
+                    .NewFrom(Loc.Localize("GameIsOpenError",
+                        "The game and/or the official launcher are open. XIVLauncher cannot patch the game if this is the case.\nPlease close the official launcher and try again."))
+                    .WithIcon(DialogIcon.Warning)
+                    .WithButtons(DialogButtons.OKCancel)
+                    .WithOkButtonText(Loc.Localize("Refresh", "_Refresh"))
+                    .WithDefaultResult(DialogResult.OK)
+                    .Show(_dialogService) == DialogResult.Cancel)
                 {
-                    if (DialogBuilder
-                        .NewFrom(Loc.Localize("GameIsOpenError",
-                            "The game and/or the official launcher are open. XIVLauncher cannot patch the game if this is the case.\nPlease close the official launcher and try again."))
-                        .WithIcon(DialogIcon.Warning)
-                        .WithButtons(DialogButtons.OKCancel)
-                        .WithOkButtonText(Loc.Localize("Refresh", "_Refresh"))
-                        .WithDefaultResult(DialogResult.OK)
-                        .Show(_dialogService) == DialogResult.Cancel)
-                    {
-                        return false;
-                    }
+                    return false;
                 }
             }
 

@@ -3,7 +3,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Linq;
-using System.Runtime.CompilerServices;
+using XIVLauncher.Common.PlatformAbstractions;
 
 namespace XIVLauncher.Common.Util;
 
@@ -81,7 +81,7 @@ public static class GameHelpers
         Process.Start(startInfo);
     }
 
-    public static bool CheckIsGameOpen()
+    public static bool CheckIsGameOpen(IGameRuntime runtime = null, DirectoryInfo gameDirectory = null)
     {
 #if DEBUG
         return false;
@@ -89,7 +89,8 @@ public static class GameHelpers
 
         // Wine keeps the .exe suffix in Unix process names.
         return Process.GetProcesses().Any(process =>
-            Path.GetFileNameWithoutExtension(process.ProcessName) is "ffxiv" or "ffxiv_dx11" or "ffxivboot" or "ffxivlauncher");
+            Path.GetFileNameWithoutExtension(process.ProcessName) is "ffxiv" or "ffxiv_dx11" or "ffxivboot" or "ffxivlauncher")
+            || (gameDirectory != null && runtime?.IsGameRunningByCommandLine(gameDirectory) == true);
     }
 
     public static string ToMangledSeBase64(byte[] input)

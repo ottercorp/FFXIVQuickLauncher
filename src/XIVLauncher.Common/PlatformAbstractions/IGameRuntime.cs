@@ -10,5 +10,6 @@ namespace XIVLauncher.Common.PlatformAbstractions;
 public interface IGameRuntime
 {
     string PathHint { get; }
+    bool IsGameRunningByCommandLine(DirectoryInfo gameDirectory);
     Task PrepareAsync(string? customPath, DirectoryInfo gameDirectory, Action<string> progress, CancellationToken cancellationToken);
 }

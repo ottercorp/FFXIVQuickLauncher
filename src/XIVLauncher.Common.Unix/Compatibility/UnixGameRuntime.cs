@@ -193,7 +193,16 @@ public abstract class UnixGameRuntime : IGameRuntime
         return matches;
     }
 
-    private static IEnumerable<Process> FindMacOsGameProcesses(FileInfo gameExe, HashSet<int> seenPids)
+    public bool IsGameRunningByCommandLine(DirectoryInfo gameDirectory)
+    {
+        if (!OperatingSystem.IsMacOS())
+            return false;
+
+        var gameExe = new FileInfo(Path.Combine(gameDirectory.FullName, "game", "ffxiv_dx11.exe"));
+        return FindMacOsGamePids(gameExe).Count != 0;
+    }
+
+    private static IReadOnlyList<int> FindMacOsGamePids(FileInfo gameExe)
     {
         string output;
         try
@@ -210,7 +219,7 @@ public abstract class UnixGameRuntime : IGameRuntime
 
             using var ps = Process.Start(info);
             if (ps == null)
-                return Array.Empty<Process>();
+                return Array.Empty<int>();
 
             output = ps.StandardOutput.ReadToEnd();
             if (!ps.WaitForExit(5000))
@@ -220,11 +229,16 @@ public abstract class UnixGameRuntime : IGameRuntime
         }
         catch
         {
-            return Array.Empty<Process>();
+            return Array.Empty<int>();
         }
 
+        return ParseMatchingGamePids(output, gameExe);
+    }
+
+    private static IEnumerable<Process> FindMacOsGameProcesses(FileInfo gameExe, HashSet<int> seenPids)
+    {
         var processes = new List<Process>();
-        foreach (var pid in ParseMatchingGamePids(output, gameExe))
+        foreach (var pid in FindMacOsGamePids(gameExe))
         {
             if (!seenPids.Add(pid))
                 continue;
