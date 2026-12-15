@@ -13,6 +13,15 @@ namespace XIVLauncher.Common.Unix.Compatibility;
 
 public abstract class UnixGameRuntime : IGameRuntime
 {
+    private static readonly string[] HostDotnetEnvironmentVariables =
+    {
+        "DOTNET_ROOT",
+        "DOTNET_ROOT_X64",
+        "DOTNET_ROOT_ARM64",
+        "DOTNET_ROOT(x86)",
+        "DOTNET_HOST_PATH",
+    };
+
     public abstract string PathHint { get; }
 
     public abstract Task PrepareAsync(string? customPath, DirectoryInfo gameDirectory,
@@ -38,14 +47,22 @@ public abstract class UnixGameRuntime : IGameRuntime
     // Proton and Wine both map the host filesystem to Z:.
     public static string WindowsPath(string path) => @"Z:" + Path.GetFullPath(path).Replace('/', '\\');
 
-    internal ProcessStartInfo BuildStartInfo(string executable, string workingDirectory, string arguments,
-        IDictionary<string, string> environment)
+    private ProcessStartInfo CreateConfiguredStartInfo(string workingDirectory, IDictionary<string, string> environment)
     {
         var info = CreateBaseStartInfo();
         info.UseShellExecute = false;
         info.WorkingDirectory = workingDirectory;
+        foreach (var key in HostDotnetEnvironmentVariables)
+            info.Environment.Remove(key);
         foreach (var pair in environment)
             info.Environment[pair.Key] = pair.Value;
+        return info;
+    }
+
+    internal ProcessStartInfo BuildStartInfo(string executable, string workingDirectory, string arguments,
+        IDictionary<string, string> environment)
+    {
+        var info = CreateConfiguredStartInfo(workingDirectory, environment);
 
         // The launcher supplies an already formatted Windows argument string. No shell involved.
         info.Arguments = FormatExecutableArguments(executable);
@@ -58,11 +75,7 @@ public abstract class UnixGameRuntime : IGameRuntime
     internal ProcessStartInfo BuildStartInfo(string executable, string workingDirectory, IReadOnlyList<string> arguments,
         IDictionary<string, string> environment)
     {
-        var info = CreateBaseStartInfo();
-        info.UseShellExecute = false;
-        info.WorkingDirectory = workingDirectory;
-        foreach (var pair in environment)
-            info.Environment[pair.Key] = pair.Value;
+        var info = CreateConfiguredStartInfo(workingDirectory, environment);
 
         foreach (var arg in CreateExecutableArguments(executable))
             info.ArgumentList.Add(arg);

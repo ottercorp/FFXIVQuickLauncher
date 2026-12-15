@@ -20,10 +20,30 @@ public class UnixDalamudRunner : IDalamudRunner
         this.dotnetRuntime = dotnetRuntime;
     }
 
+    internal static string ResolveRuntimeWindowsPath(string? overrideRuntime, DirectoryInfo defaultRuntime)
+    {
+        if (string.IsNullOrWhiteSpace(overrideRuntime))
+            return UnixGameRuntime.WindowsPath(defaultRuntime.FullName);
+
+        var trimmed = overrideRuntime.Trim();
+        if (trimmed.Length >= 3 && char.IsLetter(trimmed[0]) && trimmed[1] == ':' && (trimmed[2] == '\\' || trimmed[2] == '/'))
+            return trimmed.Replace('/', '\\');
+
+        return UnixGameRuntime.WindowsPath(trimmed);
+    }
+
+    internal static void ApplyRuntimeEnvironment(IDictionary<string, string> environment, DirectoryInfo defaultRuntime, string? overrideRuntime = null)
+    {
+        var runtimeWindowsPath = ResolveRuntimeWindowsPath(overrideRuntime, defaultRuntime);
+        environment["DALAMUD_RUNTIME"] = runtimeWindowsPath;
+        environment["DOTNET_ROOT"] = runtimeWindowsPath;
+        environment["DOTNET_ROOT_X64"] = runtimeWindowsPath;
+        environment["DOTNET_MULTILEVEL_LOOKUP"] = "0";
+    }
+
     public Process? Run(FileInfo runner, bool fakeLogin, bool noPlugins, bool noThirdPlugins, FileInfo gameExe, string gameArgs, IDictionary<string, string> environment, DalamudLoadMethod loadMethod, DalamudStartInfo startInfo)
     {
         var gameExePath = UnixGameRuntime.WindowsPath(gameExe.FullName);
-        var dotnetRuntimePath = UnixGameRuntime.WindowsPath(dotnetRuntime.FullName);
         startInfo.LoggingPath = UnixGameRuntime.WindowsPath(startInfo.LoggingPath);
         startInfo.WorkingDirectory = UnixGameRuntime.WindowsPath(startInfo.WorkingDirectory);
         startInfo.ConfigurationPath = UnixGameRuntime.WindowsPath(startInfo.ConfigurationPath);
@@ -31,9 +51,7 @@ public class UnixDalamudRunner : IDalamudRunner
         startInfo.AssetDirectory = UnixGameRuntime.WindowsPath(startInfo.AssetDirectory);
         startInfo.LauncherDirectory = UnixGameRuntime.WindowsPath(startInfo.LauncherDirectory);
 
-        var prevDalamudRuntime = Environment.GetEnvironmentVariable("DALAMUD_RUNTIME");
-        if (string.IsNullOrWhiteSpace(prevDalamudRuntime))
-            environment.Add("DALAMUD_RUNTIME", dotnetRuntimePath);
+        ApplyRuntimeEnvironment(environment, dotnetRuntime, Environment.GetEnvironmentVariable("DALAMUD_RUNTIME"));
 
         var launchArguments = new List<string>
         {

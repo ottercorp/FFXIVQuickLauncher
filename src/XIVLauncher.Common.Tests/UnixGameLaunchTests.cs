@@ -172,5 +172,95 @@ namespace XIVLauncher.Common.Tests
                     Directory.Delete(tempRoot, true);
             }
         }
+
+        [TestMethod]
+        public void UnixDalamudRunner_ApplyRuntimeEnvironment_SetsDalamudAndDotnetRootVariables()
+        {
+            var runtimeDir = new DirectoryInfo(Path.Combine(Path.GetTempPath(), "xl-runtime"));
+            var expectedPath = UnixGameRuntime.WindowsPath(runtimeDir.FullName);
+            var env = new Dictionary<string, string>
+            {
+                ["DALAMUD_RUNTIME"] = "old-value",
+                ["DOTNET_ROOT"] = "old-root"
+            };
+
+            UnixDalamudRunner.ApplyRuntimeEnvironment(env, runtimeDir);
+
+            Assert.AreEqual(expectedPath, env["DALAMUD_RUNTIME"]);
+            Assert.AreEqual(expectedPath, env["DOTNET_ROOT"]);
+            Assert.AreEqual(expectedPath, env["DOTNET_ROOT_X64"]);
+            Assert.AreEqual("0", env["DOTNET_MULTILEVEL_LOOKUP"]);
+        }
+
+        [TestMethod]
+        public void UnixDalamudRunner_ApplyRuntimeEnvironment_RespectsOverrideRuntime()
+        {
+            var defaultRuntimeDir = new DirectoryInfo(Path.Combine(Path.GetTempPath(), "xl-runtime-default"));
+
+            var windowsOverrideEnv = new Dictionary<string, string>();
+            UnixDalamudRunner.ApplyRuntimeEnvironment(windowsOverrideEnv, defaultRuntimeDir, "Z:/custom/runtime");
+            Assert.AreEqual(@"Z:\custom\runtime", windowsOverrideEnv["DALAMUD_RUNTIME"]);
+            Assert.AreEqual(@"Z:\custom\runtime", windowsOverrideEnv["DOTNET_ROOT"]);
+            Assert.AreEqual(@"Z:\custom\runtime", windowsOverrideEnv["DOTNET_ROOT_X64"]);
+
+            var hostOverridePath = "/opt/custom/runtime";
+            var expectedHostPath = UnixGameRuntime.WindowsPath(hostOverridePath);
+            var hostOverrideEnv = new Dictionary<string, string>();
+            UnixDalamudRunner.ApplyRuntimeEnvironment(hostOverrideEnv, defaultRuntimeDir, hostOverridePath);
+            Assert.AreEqual(expectedHostPath, hostOverrideEnv["DALAMUD_RUNTIME"]);
+            Assert.AreEqual(expectedHostPath, hostOverrideEnv["DOTNET_ROOT"]);
+            Assert.AreEqual(expectedHostPath, hostOverrideEnv["DOTNET_ROOT_X64"]);
+        }
+
+        [TestMethod]
+        public void UnixGameRuntime_BuildStartInfo_StripsInheritedHostDotnetRootAndAppliesExplicitEnv()
+        {
+            var origRoot = Environment.GetEnvironmentVariable("DOTNET_ROOT");
+            var origRootX64 = Environment.GetEnvironmentVariable("DOTNET_ROOT_X64");
+            var origHostPath = Environment.GetEnvironmentVariable("DOTNET_HOST_PATH");
+
+            try
+            {
+                Environment.SetEnvironmentVariable("DOTNET_ROOT", "/usr/share/dotnet");
+                Environment.SetEnvironmentVariable("DOTNET_ROOT_X64", "/usr/share/dotnet");
+                Environment.SetEnvironmentVariable("DOTNET_HOST_PATH", "/usr/share/dotnet/dotnet");
+
+                var proton = new LinuxProton();
+                proton.ConfigureForTest("/opt/proton/proton", "/games/ffxiv", "/compatdata");
+                var wine = new MacWine();
+                wine.ConfigureForTest("/opt/wine/bin/wine", "/wineprefix");
+
+                var injectorPath = Path.Combine(Path.GetTempPath(), "Dalamud.Injector.exe");
+                var workingDir = Path.GetTempPath();
+
+                var emptyEnvStartInfo = proton.BuildStartInfo(injectorPath, workingDir, "launch", new Dictionary<string, string>());
+                Assert.IsFalse(emptyEnvStartInfo.Environment.ContainsKey("DOTNET_ROOT"));
+                Assert.IsFalse(emptyEnvStartInfo.Environment.ContainsKey("DOTNET_ROOT_X64"));
+                Assert.IsFalse(emptyEnvStartInfo.Environment.ContainsKey("DOTNET_HOST_PATH"));
+
+                var runtimeDir = new DirectoryInfo(Path.Combine(Path.GetTempPath(), "xl-runtime"));
+                var expectedRuntimePath = UnixGameRuntime.WindowsPath(runtimeDir.FullName);
+                var explicitEnv = new Dictionary<string, string>();
+                UnixDalamudRunner.ApplyRuntimeEnvironment(explicitEnv, runtimeDir);
+
+                var protonInfo = proton.BuildStartInfo(injectorPath, workingDir, "launch", explicitEnv);
+                var wineInfo = wine.BuildStartInfo(injectorPath, workingDir, "launch", explicitEnv);
+
+                foreach (var info in new[] { protonInfo, wineInfo })
+                {
+                    Assert.AreEqual(expectedRuntimePath, info.Environment["DALAMUD_RUNTIME"]);
+                    Assert.AreEqual(expectedRuntimePath, info.Environment["DOTNET_ROOT"]);
+                    Assert.AreEqual(expectedRuntimePath, info.Environment["DOTNET_ROOT_X64"]);
+                    Assert.AreEqual("0", info.Environment["DOTNET_MULTILEVEL_LOOKUP"]);
+                    Assert.IsFalse(info.Environment.ContainsKey("DOTNET_HOST_PATH"));
+                }
+            }
+            finally
+            {
+                Environment.SetEnvironmentVariable("DOTNET_ROOT", origRoot);
+                Environment.SetEnvironmentVariable("DOTNET_ROOT_X64", origRootX64);
+                Environment.SetEnvironmentVariable("DOTNET_HOST_PATH", origHostPath);
+            }
+        }
     }
 }
