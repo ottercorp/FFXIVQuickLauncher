@@ -49,7 +49,8 @@ public class UnixDalamudRunner : IDalamudRunner
         startInfo.ConfigurationPath = UnixGameRuntime.WindowsPath(startInfo.ConfigurationPath);
         startInfo.PluginDirectory = UnixGameRuntime.WindowsPath(startInfo.PluginDirectory);
         startInfo.AssetDirectory = UnixGameRuntime.WindowsPath(startInfo.AssetDirectory);
-        startInfo.LauncherDirectory = UnixGameRuntime.WindowsPath(startInfo.LauncherDirectory);
+        // Finder can start us in /. Its Wine path (Z:\) escapes the closing quote.
+        var launcherDirectory = UnixGameRuntime.WindowsPath(Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory));
 
         ApplyRuntimeEnvironment(environment, dotnetRuntime, Environment.GetEnvironmentVariable("DALAMUD_RUNTIME"));
 
@@ -66,7 +67,7 @@ public class UnixDalamudRunner : IDalamudRunner
             DalamudInjectorArgs.ClientLanguage((int)startInfo.Language),
             DalamudInjectorArgs.DelayInitialize(startInfo.DelayInitializeMs),
             DalamudInjectorArgs.TsPackB64(Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(startInfo.TroubleshootingPackData))),
-            DalamudInjectorArgs.LauncherDirectory(startInfo.LauncherDirectory)
+            DalamudInjectorArgs.LauncherDirectory(launcherDirectory)
         };
 
         if (loadMethod == DalamudLoadMethod.ACLonly)
