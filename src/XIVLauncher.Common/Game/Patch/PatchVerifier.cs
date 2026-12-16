@@ -348,8 +348,8 @@ namespace XIVLauncher.Common.Game.Patch
 
         private static string NormalizeSdoTargetRelativePath(string path)
         {
-            var normalized = path.TrimStart('\\').Replace('\\',Path.DirectorySeparatorChar).Substring("\\game\\".Length-1);
-            return normalized;
+            // Keep the manifest separators for matching broken files and queueing downloads.
+            return path[@"\game\".Length..];
         }
 
         private async Task RunVerifier()

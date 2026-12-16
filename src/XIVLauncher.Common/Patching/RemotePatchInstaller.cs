@@ -48,6 +48,14 @@ public class RemotePatchInstaller
         this.patcherThread.Start();
     }
 
+    internal void StopInProcess()
+    {
+        this.patcherCancelToken.Cancel();
+        this.patcherThread.Join();
+        this.patcherCancelToken.Dispose();
+        (this.rpc as IDisposable)?.Dispose();
+    }
+
     private void ProcessPatches()
     {
         try
@@ -60,7 +68,7 @@ public class RemotePatchInstaller
                     return;
                 }
 
-                Thread.Sleep(1000);
+                this.patcherCancelToken.Token.WaitHandle.WaitOne(1000);
             }
         }
         catch (Exception ex)

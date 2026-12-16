@@ -684,7 +684,7 @@
                             <GradientStop Color="#FF4A21B8" Offset="1.0" />
                         </LinearGradientBrush>
                     </Border.Background>
-                    <Panel>
+                    <controls:RoundedClipPanel CornerRadius="{TemplateBinding CornerRadius}">
                         <Border x:Name="PART_HoverSheen"
                                 Background="#FFFFFFFF"
                                 Opacity="0"
@@ -710,7 +710,7 @@
                                           ContentTemplate="{TemplateBinding ContentTemplate}"
                                           HorizontalAlignment="Center"
                                           VerticalAlignment="Center" />
-                    </Panel>
+                    </controls:RoundedClipPanel>
                 </Border>
             </ControlTemplate>
         </Setter>
@@ -862,7 +862,7 @@
                             <GradientStop Color="#FF02B551" Offset="1.0" />
                         </LinearGradientBrush>
                     </Border.Background>
-                    <Panel>
+                    <controls:RoundedClipPanel CornerRadius="{TemplateBinding CornerRadius}">
                         <Border x:Name="PART_HoverSheen"
                                 Background="#FFFFFFFF"
                                 Opacity="0"
@@ -888,7 +888,7 @@
                                           ContentTemplate="{TemplateBinding ContentTemplate}"
                                           HorizontalAlignment="Center"
                                           VerticalAlignment="Center" />
-                    </Panel>
+                    </controls:RoundedClipPanel>
                 </Border>
             </ControlTemplate>
         </Setter>
@@ -1143,7 +1143,7 @@
                         BorderThickness="{TemplateBinding BorderThickness}"
                         CornerRadius="{TemplateBinding CornerRadius}"
                         ClipToBounds="True">
-                    <Panel>
+                    <controls:RoundedClipPanel CornerRadius="3">
                         <ContentPresenter x:Name="PART_CardContent"
                                           Content="{TemplateBinding Content}"
                                           HorizontalAlignment="Stretch"
@@ -1166,7 +1166,7 @@
                                 </Transitions>
                             </Border.Transitions>
                         </Border>
-                    </Panel>
+                    </controls:RoundedClipPanel>
                 </Border>
             </ControlTemplate>
         </Setter>
@@ -1316,9 +1316,11 @@
                         BorderThickness="{TemplateBinding BorderThickness}"
                         CornerRadius="{TemplateBinding CornerRadius}"
                         ClipToBounds="True">
-                    <ContentPresenter Content="{TemplateBinding Content}"
-                                      HorizontalAlignment="Center"
-                                      VerticalAlignment="Center" />
+                    <controls:RoundedClipPanel CornerRadius="17.5">
+                        <ContentPresenter Content="{TemplateBinding Content}"
+                                          HorizontalAlignment="Center"
+                                          VerticalAlignment="Center" />
+                    </controls:RoundedClipPanel>
                 </Border>
             </ControlTemplate>
         </Setter>
@@ -1451,9 +1453,11 @@
                         BorderThickness="{TemplateBinding BorderThickness}"
                         CornerRadius="{TemplateBinding CornerRadius}"
                         ClipToBounds="True">
-                    <ContentPresenter Content="{TemplateBinding Content}"
-                                      HorizontalAlignment="Stretch"
-                                      VerticalAlignment="Stretch" />
+                    <controls:RoundedClipPanel CornerRadius="4">
+                        <ContentPresenter Content="{TemplateBinding Content}"
+                                          HorizontalAlignment="Stretch"
+                                          VerticalAlignment="Stretch" />
+                    </controls:RoundedClipPanel>
                 </Border>
             </ControlTemplate>
         </Setter>

@@ -651,44 +651,84 @@
                     </Carousel>
                 </material:Card>
 
-                <!-- Right Bottom: 3-Icon Action Bar (transparent on window background, no Card) -->
+                <!-- Classic mode quick actions and modern UI switch -->
                 <StackPanel Grid.Row="2"
                             Grid.Column="2"
-                            Orientation="Horizontal"
+                            Orientation="Vertical"
                             HorizontalAlignment="Center"
                             VerticalAlignment="Center"
-                            Spacing="22">
-                    <Button Classes="flat action-icon-btn"
-                            Width="48"
-                            Height="48"
-                            ToolTip.Tip="注入器模式切换"
-                            Command="{Binding InjectModeSwitchCommand}">
-                        <materialIcons:MaterialIcon Width="38"
-                                                    Height="38"
-                                                    Foreground="#FF2196F3"
-                                                    Kind="{Binding IsInjectMode, Converter={StaticResource BoolToMaterialIconKindConverter}, ConverterParameter='Login|Needle'}" />
-                    </Button>
+                            Spacing="12">
+                    <StackPanel Orientation="Horizontal"
+                                HorizontalAlignment="Center"
+                                Spacing="22">
+                        <Button Classes="flat action-icon-btn"
+                                Width="48"
+                                Height="48"
+                                IsVisible="{Binding SupportsManualInjection}"
+                                ToolTip.Tip="注入器模式切换"
+                                Command="{Binding InjectModeSwitchCommand}">
+                            <materialIcons:MaterialIcon Width="38"
+                                                        Height="38"
+                                                        Foreground="#FF2196F3"
+                                                        Kind="{Binding IsInjectMode, Converter={StaticResource BoolToMaterialIconKindConverter}, ConverterParameter='Login|Needle'}" />
+                        </Button>
 
-                    <Button Classes="flat action-icon-btn"
-                            Width="48"
-                            Height="48"
-                            ToolTip.Tip="{Binding WorldStatusLoc}"
-                            Command="{Binding WorldStatusCommand}">
-                        <materialIcons:MaterialIcon Kind="Earth"
-                                                    Width="38"
-                                                    Height="38"
-                                                    Foreground="{Binding WorldStatusColor, Converter={StaticResource WorldStatusToBrushConverter}}" />
-                    </Button>
+                        <Button Classes="flat action-icon-btn"
+                                Width="48"
+                                Height="48"
+                                ToolTip.Tip="{Binding WorldStatusLoc}"
+                                Command="{Binding WorldStatusCommand}">
+                            <materialIcons:MaterialIcon Kind="Earth"
+                                                        Width="38"
+                                                        Height="38"
+                                                        Foreground="{Binding WorldStatusColor, Converter={StaticResource WorldStatusToBrushConverter}}" />
+                        </Button>
 
-                    <Button Classes="flat action-icon-btn"
-                            Width="48"
-                            Height="48"
-                            ToolTip.Tip="{Binding SettingsLoc}"
-                            Click="OpenSettingsButton_OnClick">
-                        <materialIcons:MaterialIcon Kind="Cog"
-                                                    Width="38"
-                                                    Height="38"
-                                                    Foreground="#FF2196F3" />
+                        <Button Classes="flat action-icon-btn"
+                                Width="48"
+                                Height="48"
+                                ToolTip.Tip="{Binding SettingsLoc}"
+                                Click="OpenSettingsButton_OnClick">
+                            <materialIcons:MaterialIcon Kind="Cog"
+                                                        Width="38"
+                                                        Height="38"
+                                                        Foreground="#FF2196F3" />
+                        </Button>
+                    </StackPanel>
+
+                    <Button Classes="flat"
+                            HorizontalAlignment="Center"
+                            Padding="0"
+                            MinWidth="0"
+                            MinHeight="0"
+                            Background="Transparent"
+                            BorderThickness="0"
+                            Cursor="Hand"
+                            Focusable="False"
+                            Click="SwitchToModernUiButton_OnClick">
+                        <Border Padding="9,6"
+                                Background="#1A2196F3"
+                                BorderBrush="#6642A5F5"
+                                BorderThickness="1"
+                                CornerRadius="5">
+                            <StackPanel Orientation="Horizontal" Spacing="7">
+                                <materialIcons:MaterialIcon Kind="Palette"
+                                                            Width="15"
+                                                            Height="15"
+                                                            Foreground="#FF90CAF9"
+                                                            VerticalAlignment="Center" />
+                                <TextBlock Text="切换到新版现代 UI"
+                                           FontSize="12"
+                                           FontWeight="SemiBold"
+                                           Foreground="#FF90CAF9"
+                                           VerticalAlignment="Center" />
+                                <materialIcons:MaterialIcon Kind="ArrowRight"
+                                                            Width="14"
+                                                            Height="14"
+                                                            Foreground="#FF90CAF9"
+                                                            VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Border>
                     </Button>
                 </StackPanel>
             </Grid>

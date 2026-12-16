@@ -15,6 +15,10 @@ namespace XIVLauncher.Services
 
     public interface IPlatformService
     {
+        IWeGameLoginService? WeGameLogin { get; }
+
+        IGameRuntime? GameRuntime { get; }
+
         ISteam? CreateSteam();
 
         IDalamudRunner CreateDalamudRunner();
@@ -22,6 +26,8 @@ namespace XIVLauncher.Services
         IGameRunner CreateGameRunner(DalamudLauncher dalamudLauncher, bool dalamudOk, DirectoryInfo dalamudRuntime);
 
         IDalamudCompatibilityCheck? CreateDalamudCompatibilityCheck();
+
+        CredType GetCredentialType(CredType? configured);
 
         ICredProvider? CreateCredProvider(CredType credType, CredData credData);
 
@@ -50,6 +56,10 @@ namespace XIVLauncher.Services
 
     public class DefaultPlatformService : IPlatformService
     {
+        public virtual IWeGameLoginService? WeGameLogin => null;
+
+        public virtual IGameRuntime? GameRuntime => null;
+
         public virtual ISteam? CreateSteam() => null;
 
         public virtual IDalamudRunner CreateDalamudRunner()
@@ -59,6 +69,8 @@ namespace XIVLauncher.Services
             => throw new PlatformNotSupportedException("No IGameRunner registered for the current platform.");
 
         public virtual IDalamudCompatibilityCheck? CreateDalamudCompatibilityCheck() => null;
+
+        public virtual CredType GetCredentialType(CredType? configured) => configured ?? CredType.WindowsCredManager;
 
         public virtual ICredProvider? CreateCredProvider(CredType credType, CredData credData) => null;
 

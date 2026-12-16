@@ -17,6 +17,7 @@
 
     <ItemGroup>
       <ProjectReference Include="..\XIVLauncher.Common\XIVLauncher.Common.csproj" />
+      <ProjectReference Include="..\XIVLauncher.Common.Unix\XIVLauncher.Common.Unix.csproj" />
     </ItemGroup>
 
 </Project>

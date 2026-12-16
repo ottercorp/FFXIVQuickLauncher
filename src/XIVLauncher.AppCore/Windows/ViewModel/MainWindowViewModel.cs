@@ -91,7 +91,8 @@ namespace XIVLauncher.Windows.ViewModel
             UpdateOnly,
             Repair,
             CancelLogin,
-            ForceQR
+            ForceQR,
+            SignInOnly
         }
 
         public enum LoginCard
@@ -168,7 +169,10 @@ namespace XIVLauncher.Windows.ViewModel
                 () => _shellService);
             ReloadHeadlinesRequested += () => _ = News.LoadHeadlinesAsync();
 
-            LoginTypes = new ObservableCollection<GuiLoginType>(GuiLoginType.Get());
+            var loginTypes = GuiLoginType.Get();
+            if (AppServices.Platform.WeGameLogin == null && AccountManager?.Accounts.Any(a => a.IsWeGame) != true)
+                loginTypes.RemoveAll(type => type.LoginType == LoginType.WeGameToken);
+            LoginTypes = new ObservableCollection<GuiLoginType>(loginTypes);
             var initialLoginType = _settings.SelectedLoginType.GetValueOrDefault(LoginType.SdoSlide);
             _selectedLoginType = LoginTypes.FirstOrDefault(x => x.LoginType == initialLoginType) ?? LoginTypes.FirstOrDefault();
 
@@ -218,6 +222,7 @@ namespace XIVLauncher.Windows.ViewModel
         {
             try
             {
+                startInInjectMode &= SupportsManualInjection;
                 SettingsMigrator.ApplyDefaults(_settings);
 
                 IsFastLogin = _settings.FastLogin;
@@ -534,6 +539,15 @@ namespace XIVLauncher.Windows.ViewModel
                     IsFastLogin = true;
                 }
             }
+        }
+
+        public void SwitchToModernUi()
+        {
+            if (IsModernUi)
+                return;
+
+            _settings.UiStyle = LauncherUiStyle.Modern;
+            RefreshUiAppearanceFromSettings();
         }
 
         /// <summary>
@@ -915,10 +929,16 @@ namespace XIVLauncher.Windows.ViewModel
                 if (SetProperty(ref _isLaunchingGame, value))
                 {
                     OnPropertyChanged(nameof(CanSwitchAccount));
+                    OnPropertyChanged(nameof(IsPreparingRuntime));
+                    OnPropertyChanged(nameof(LobbyTitle));
                     NotifyLoginCommandsCanExecuteChanged();
                 }
             }
         }
+
+        public bool SupportsManualInjection => OperatingSystem.IsWindows();
+        public string LobbyTitle => IsPreparingRuntime ? string.Empty : WindowTitle;
+        public bool IsPreparingRuntime => IsLaunchingGame && !string.IsNullOrEmpty(LoginMessage) && AppServices.Platform.GameRuntime != null;
 
         public bool CanSwitchAccount => !IsLoggingIn && !IsLaunchingGame;
 
@@ -1061,7 +1081,7 @@ namespace XIVLauncher.Windows.ViewModel
 
         public string UsernameHint => CurrentLoginType switch
         {
-            LoginType.WeGameToken => "SndaId (可留空, 自动抓取)",
+            LoginType.WeGameToken => AppServices.Platform.WeGameLogin != null ? "SndaId (可留空, 自动抓取)" : "已保存的 WeGame 账号",
             _ => "盛趣账号",
         };
 
@@ -1139,7 +1159,14 @@ namespace XIVLauncher.Windows.ViewModel
         public string LoginMessage
         {
             get => _loginMessage;
-            set => SetProperty(ref _loginMessage, value);
+            set
+            {
+                if (SetProperty(ref _loginMessage, value))
+                {
+                    OnPropertyChanged(nameof(IsPreparingRuntime));
+                    OnPropertyChanged(nameof(LobbyTitle));
+                }
+            }
         }
 
         private WorldStatusColorState _worldStatusColor = WorldStatusColorState.Online;

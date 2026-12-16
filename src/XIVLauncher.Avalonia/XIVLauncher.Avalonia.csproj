@@ -9,6 +9,7 @@
 
     <PropertyGroup>
         <OutputType>WinExe</OutputType>
+        <EnableWindowsPlatform Condition="'$(EnableWindowsPlatform)' == '' and '$(RuntimeIdentifier)' != ''">$(RuntimeIdentifier.StartsWith('win'))</EnableWindowsPlatform>
         <EnableWindowsPlatform Condition="'$(EnableWindowsPlatform)' == ''">$([MSBuild]::IsOSPlatform('Windows'))</EnableWindowsPlatform>
         <TargetFramework Condition="'$(EnableWindowsPlatform)' == 'true'">net10.0-windows10.0.19041.0</TargetFramework>
         <TargetFramework Condition="'$(EnableWindowsPlatform)' != 'true'">net10.0</TargetFramework>
@@ -75,6 +76,11 @@
         </Content>
     </ItemGroup>
 
+    <!-- The prebuilt .NET apphost is linked against an old macOS SDK, which makes AppKit use legacy window metrics on newer macOS. -->
+    <Target Name="UpdateMacOSAppHostSdkVersion" AfterTargets="Build" Condition="'$(IsWindowsTarget)' != 'true'">
+        <Exec Command="apphost=&quot;$(TargetDir)$(AssemblyName)&quot;; [ -f &quot;$apphost&quot; ] || exit 0; command -v xcrun &gt;/dev/null 2&gt;&amp;1 &amp;&amp; command -v vtool &gt;/dev/null 2&gt;&amp;1 &amp;&amp; command -v codesign &gt;/dev/null 2&gt;&amp;1 || exit 0; sdk=`xcrun --show-sdk-version 2&gt;/dev/null || true`; major=${sdk%%.*}; case &quot;$major&quot; in ''|*[!0-9]*) exit 0;; esac; [ &quot;$major&quot; -ge 26 ] || exit 0; tmp=&quot;$apphost.sdkpatch&quot;; vtool -set-build-version macos 12.0 &quot;$sdk&quot; -replace -output &quot;$tmp&quot; &quot;$apphost&quot; &gt;/dev/null 2&gt;&amp;1; mv &quot;$tmp&quot; &quot;$apphost&quot;; chmod +x &quot;$apphost&quot;; codesign --force --sign - &quot;$apphost&quot; &gt;/dev/null 2&gt;&amp;1" />
+    </Target>
+
     <ItemGroup>
         <PackageReference Include="Avalonia" Version="12.2.1" />
         <PackageReference Include="Avalonia.Desktop" Version="12.2.1" />
@@ -88,6 +94,7 @@
     <ItemGroup>
         <ProjectReference Include="..\XIVLauncher.AppCore\XIVLauncher.AppCore.csproj" />
         <ProjectReference Include="..\XIVLauncher.Common\XIVLauncher.Common.csproj" />
+        <ProjectReference Include="..\XIVLauncher.Platform.Unix\XIVLauncher.Platform.Unix.csproj" Condition="'$(IsWindowsTarget)' != 'true'" />
         <ProjectReference Include="..\XIVLauncher.Platform.Windows\XIVLauncher.Platform.Windows.csproj" Condition="'$(IsWindowsTarget)' == 'true'" />
     </ItemGroup>
 
@@ -160,5 +167,52 @@
         <Copy SourceFiles="$(ApkalluCallerOutput)"
               DestinationFiles="$(ApkalluCallerStage)"
               SkipUnchangedFiles="true" />
+    </Target>
+
+    <!-- FfxivArgLauncher: Windows helper (ArgFixer) run inside Wine/Proton on macOS and Linux when Dalamud is disabled. -->
+    <PropertyGroup>
+        <FfxivArgLauncherDir>$(MSBuildProjectDirectory)/../FfxivArgLauncher</FfxivArgLauncherDir>
+        <FfxivArgLauncherProject>$(FfxivArgLauncherDir)/FfxivArgLauncher.csproj</FfxivArgLauncherProject>
+        <FfxivArgLauncherStage>$(MSBuildProjectDirectory)/obj/FfxivArgLauncher/win-x64</FfxivArgLauncherStage>
+        <SkipFfxivArgLauncher Condition="'$(SkipFfxivArgLauncher)' == ''">false</SkipFfxivArgLauncher>
+    </PropertyGroup>
+
+    <ItemGroup Condition="'$(IsWindowsTarget)' != 'true' and '$(SkipFfxivArgLauncher)' != 'true'">
+        <_FfxivArgLauncherSources Include="$(FfxivArgLauncherDir)/*.cs;$(FfxivArgLauncherProject)" />
+    </ItemGroup>
+
+    <Target Name="PublishFfxivArgLauncher"
+            Inputs="@(_FfxivArgLauncherSources)"
+            Outputs="$(FfxivArgLauncherStage)/FfxivArgLauncher.exe"
+            Condition="'$(IsWindowsTarget)' != 'true' and '$(SkipFfxivArgLauncher)' != 'true'">
+        <Error Condition="!Exists('$(FfxivArgLauncherProject)')"
+               Text="FfxivArgLauncher submodule not initialized. Run 'git submodule update --init --recursive' from the repo root." />
+
+        <MSBuild Projects="$(FfxivArgLauncherProject)"
+                 Targets="Restore"
+                 RemoveProperties="TargetFramework;OutputPath;OutDir;PublishDir;EnableWindowsPlatform;_IsPublishing"
+                 Properties="Configuration=Release;RuntimeIdentifier=win-x64;SelfContained=true;PublishAot=false;PublishSingleFile=false;PublishTrimmed=false" />
+
+        <MSBuild Projects="$(FfxivArgLauncherProject)"
+                 Targets="Publish"
+                 RemoveProperties="TargetFramework;OutputPath;OutDir;EnableWindowsPlatform;_IsPublishing"
+                 Properties="Configuration=Release;RuntimeIdentifier=win-x64;SelfContained=true;PublishAot=false;PublishSingleFile=false;PublishTrimmed=false;DebugSymbols=false;DebugType=None;PublishDir=$(FfxivArgLauncherStage)/" />
+
+        <Error Condition="!Exists('$(FfxivArgLauncherStage)/FfxivArgLauncher.exe')"
+               Text="FfxivArgLauncher publish succeeded but '$(FfxivArgLauncherStage)/FfxivArgLauncher.exe' is missing." />
+    </Target>
+
+    <Target Name="IncludeFfxivArgLauncherFiles"
+            BeforeTargets="AssignTargetPaths"
+            DependsOnTargets="PublishFfxivArgLauncher"
+            Condition="'$(IsWindowsTarget)' != 'true' and '$(SkipFfxivArgLauncher)' != 'true'">
+        <ItemGroup>
+            <_FfxivArgLauncherPublished Include="$(FfxivArgLauncherStage)/**/*" />
+            <Content Include="@(_FfxivArgLauncherPublished)">
+                <Link>FfxivArgLauncher/%(RecursiveDir)%(Filename)%(Extension)</Link>
+                <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+                <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+            </Content>
+        </ItemGroup>
     </Target>
 </Project>
