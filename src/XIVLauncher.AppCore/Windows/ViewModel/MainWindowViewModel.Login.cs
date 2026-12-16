@@ -420,7 +420,7 @@ namespace XIVLauncher.Windows.ViewModel
                 if (IsLoggingIn || IsLaunchingGame || IsModernLoggedIn)
                     return;
 
-                LoginMessage = "正在自动登录...";
+                LoginMessage = string.Empty;
                 IsLoadingDialogCancelVisible = false;
                 IsEnabled = false;
                 SwitchCard(LoginCard.Logining);
@@ -750,6 +750,88 @@ namespace XIVLauncher.Windows.ViewModel
             }
 
             return true;
+        }
+
+        /// <summary>
+        /// 在外部浏览器中打开现代模式顶栏或当前活动链接。
+        /// 对盛趣域名（*.sdo.com）按目标站点对应的 appId（充值中心=211、道具商城=6666、活动页=100001900 等）
+        /// 签发一次性 ticket 并附加至 URL 查询参数中；若当前登录方式不支持或票据获取失败，则记录警告并回退打开原始链接。
+        /// </summary>
+        private async Task OpenSdoWebLinkAsync(string url, int? explicitAppId = null)
+        {
+            if (string.IsNullOrWhiteSpace(url))
+                return;
+
+            var finalUrl = url.Trim();
+
+            if (SdoWebUrlHelper.ShouldAttachSdoTicket(finalUrl))
+            {
+                try
+                {
+                    var appId = SdoWebUrlHelper.ResolveWebAppId(finalUrl, explicitAppId);
+                    var ticket = await AcquireSdoWebTicketAsync(finalUrl, appId).ConfigureAwait(false);
+                    if (!string.IsNullOrEmpty(ticket))
+                    {
+                        finalUrl = SdoWebUrlHelper.AppendTicketQueryParam(finalUrl, ticket);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Log.Warning(ex, "获取盛趣网页免登 ticket 失败，将直接打开原始链接: {Url}", url);
+                }
+            }
+
+            _shellService.OpenUrl(finalUrl);
+        }
+
+        private async Task<string> AcquireSdoWebTicketAsync(string serviceUrl, int appId)
+        {
+            var cachedOauth = _modernLoginResult?.OauthLogin;
+            if (cachedOauth != null && !string.IsNullOrEmpty(cachedOauth.Tgt) && !string.IsNullOrEmpty(cachedOauth.Guid))
+            {
+                try
+                {
+                    return await Launcher.SdoAuth.GetWebServiceTicketAsync(cachedOauth.Tgt, cachedOauth.Guid, serviceUrl, appId).ConfigureAwait(false);
+                }
+                catch (SdoLoginException ex) when (ex.ErrorCode == -10515004)
+                {
+                    // 登录态过期（与 DcTraveler.RefreshGameSessionId 一致），尝试静默续期后重试一次
+                    Log.Information("通行证 tgt 已过期，尝试静默刷新以重新签发网页免登 ticket");
+                }
+            }
+
+            var pinnedAccountId = _modernAccountId;
+            var pinnedSndaId = _modernAccountSndaId;
+            var pinnedAccount = ResolvePinnedModernAccount(pinnedAccountId, pinnedSndaId);
+            if (pinnedAccount == null || !CanModernSilentAutoSignIn(pinnedAccount))
+                return null;
+
+            using var refreshCts = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+            var refreshed = await AuthenticateModernSilentAsync(pinnedAccount, refreshCts, allowCaptcha: false).ConfigureAwait(false);
+            var refreshedOauth = refreshed?.OauthLogin;
+            if (refreshed == null || refreshed.State != Launcher.LoginState.Ok || refreshedOauth == null)
+                return null;
+
+            if (!string.IsNullOrEmpty(pinnedSndaId)
+                && !string.IsNullOrEmpty(refreshedOauth.SndaId)
+                && !string.Equals(refreshedOauth.SndaId, pinnedSndaId, StringComparison.Ordinal))
+            {
+                return null;
+            }
+
+            await RunOnUiThreadAsync(() =>
+            {
+                if (IsModernLoggedIn && string.Equals(_modernAccountId, pinnedAccountId, StringComparison.Ordinal))
+                {
+                    _modernLoginResult = refreshed;
+                    _modernLoginObtainedAtUtc = DateTime.UtcNow;
+                }
+            }).ConfigureAwait(false);
+
+            if (string.IsNullOrEmpty(refreshedOauth.Tgt) || string.IsNullOrEmpty(refreshedOauth.Guid))
+                return null;
+
+            return await Launcher.SdoAuth.GetWebServiceTicketAsync(refreshedOauth.Tgt, refreshedOauth.Guid, serviceUrl, appId).ConfigureAwait(false);
         }
 
         /// <summary>
