@@ -43,9 +43,24 @@
                       Visibility="Collapsed"
                       Content="{Binding ForceNorthAmericaLoc}"
                       HorizontalAlignment="Left" Margin="0,0,0,7" Foreground="DarkGray" />
-            <CheckBox x:Name="EnableBeta"
-                      Content="接收Beta版更新"
-                      HorizontalAlignment="Left" Margin="0,0,0,7" Foreground="DarkGray" />
+            <StackPanel Orientation="Horizontal" Margin="0,4,0,10">
+                <TextBlock Text="更新通道" VerticalAlignment="Center" Margin="0,0,14,0" />
+                <RadioButton x:Name="StableChannel" Content="正式版" Margin="0,0,14,0" />
+                <RadioButton x:Name="BetaChannel" Content="测试版" Margin="0,0,14,0" />
+                <RadioButton x:Name="CustomChannel" Content="其他分支" />
+            </StackPanel>
+            <StackPanel Margin="0,0,12,10">
+                <StackPanel.Resources>
+                    <BooleanToVisibilityConverter x:Key="ShowWhenChecked" />
+                </StackPanel.Resources>
+                <StackPanel Visibility="{Binding IsChecked, ElementName=CustomChannel, Converter={StaticResource ShowWhenChecked}}">
+                    <DockPanel>
+                        <TextBlock Text="分支名" VerticalAlignment="Center" Margin="0,0,12,0" />
+                        <TextBox x:Name="BranchName" />
+                    </DockPanel>
+                    <TextBlock Text="找不到该分支时，将临时检查正式版更新。" Foreground="DarkGray" Margin="0,4,0,0" />
+                </StackPanel>
+            </StackPanel>
             <CheckBox x:Name="EnableVerboseLog"
                       Content="将Log等级调整为Verbose"
                       HorizontalAlignment="Left" Margin="0,0,0,7" Foreground="DarkGray" />

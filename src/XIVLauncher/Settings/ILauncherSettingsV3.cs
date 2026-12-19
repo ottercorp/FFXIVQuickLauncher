@@ -53,7 +53,8 @@ namespace XIVLauncher.Settings
         int? SelectedServer { get; set; }
         bool FastLogin { get; set; }
         bool EnableInjector { get; set; }
-        bool? EnableBeta { get; set; }
+        string UpdateChannel { get; set; }
+        bool? EnableBeta { get; set; } // Compatibility with older launchers.
         bool? HasAgreeWeGameUsage { get; set; }
         bool? ShowWeGameTokenLogin { get; set; }
         string WeGameLauncherPath { get; set; }

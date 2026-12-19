@@ -143,6 +143,9 @@ namespace XIVLauncher
                        .UseTypeParser(new CommonJsonParser<PreserveWindowPosition.WindowPlacement>())
                        .Build();
 
+            if (string.IsNullOrWhiteSpace(Settings.UpdateChannel))
+                Settings.UpdateChannel = Settings.EnableBeta == true ? "beta" : "win";
+
             if (Settings.EnableVerboseLog.GetValueOrDefault(false)) {
                 LogInit.LevelSwitch.MinimumLevel = LogEventLevel.Verbose;
             }
