@@ -292,6 +292,16 @@ namespace XIVLauncher.Settings
             set => SetBool(nameof(EnableInjector), value);
         }
 
+        public string UpdateChannel
+        {
+            get
+            {
+                var channel = GetString(nameof(UpdateChannel));
+                return string.IsNullOrWhiteSpace(channel) ? (EnableBeta == true ? "beta" : "win") : channel;
+            }
+            set => SetString(nameof(UpdateChannel), value);
+        }
+
         public bool? EnableBeta
         {
             get => GetBool(nameof(EnableBeta));

@@ -15,7 +15,8 @@ public class AdvancedSettingsViewModel : ViewModelBase
     private bool _exitLauncherAfterGameExit = true;
     private bool _treatNonZeroExitCodeAsFailure;
     private bool _forceNorthAmerica;
-    private bool _enableBeta;
+    private int _channelIndex;
+    private string _branchName = string.Empty;
     private bool _enableVerboseLog;
     private bool _wasCompleted;
 
@@ -35,7 +36,7 @@ public class AdvancedSettingsViewModel : ViewModelBase
         TreatNonZeroExitCodeAsFailureLoc = Loc.Localize("TreatNonZeroExitCodeAsFailureLoc", "Treat non-zero game exit code as failure");
         ForceNorthAmericaLoc = Loc.Localize("ForceNorthAmerica", "Always download North American news, headlines and banners");
 
-        SaveCommand = new RelayCommand(Save);
+        SaveCommand = new RelayCommand(Save, CanSave);
         CancelCommand = new RelayCommand(Cancel);
         ResetCacheCommand = new RelayCommand(ResetCache);
 
@@ -72,10 +73,48 @@ public class AdvancedSettingsViewModel : ViewModelBase
         set => SetProperty(ref _forceNorthAmerica, value);
     }
 
-    public bool EnableBeta
+    public int ChannelIndex
     {
-        get => _enableBeta;
-        set => SetProperty(ref _enableBeta, value);
+        get => _channelIndex;
+        set
+        {
+            if (SetProperty(ref _channelIndex, value))
+            {
+                OnPropertyChanged(nameof(IsCustomChannel));
+                SaveCommand.NotifyCanExecuteChanged();
+            }
+        }
+    }
+
+    public bool IsCustomChannel => ChannelIndex == 2;
+
+    public string BranchName
+    {
+        get => _branchName;
+        set
+        {
+            if (SetProperty(ref _branchName, value))
+            {
+                OnPropertyChanged(nameof(BranchHint));
+                SaveCommand.NotifyCanExecuteChanged();
+            }
+        }
+    }
+
+    public string BranchHint => Updates.NormalizeChannel(BranchName) switch
+    {
+        "win" or "beta" => "win 和 beta 是保留通道，请直接选择正式版或测试版。",
+        var name when !Updates.IsValidChannel(name) => "请输入分支名，仅支持英文字母、数字、点、下划线和短横线。",
+        _ => "找不到该分支时，将临时检查正式版更新。",
+    };
+
+    private bool CanSave()
+    {
+        if (!IsCustomChannel)
+            return ChannelIndex is 0 or 1;
+
+        var channel = Updates.NormalizeChannel(BranchName);
+        return channel is not ("win" or "beta") && Updates.IsValidChannel(channel);
     }
 
     public bool EnableVerboseLog
@@ -99,7 +138,9 @@ public class AdvancedSettingsViewModel : ViewModelBase
             ExitLauncherAfterGameExit = settings.ExitLauncherAfterGameExit ?? true;
             TreatNonZeroExitCodeAsFailure = settings.TreatNonZeroExitCodeAsFailure ?? false;
             ForceNorthAmerica = settings.ForceNorthAmerica ?? false;
-            EnableBeta = settings.EnableBeta ?? false;
+            var channel = Updates.NormalizeChannel(settings.UpdateChannel);
+            ChannelIndex = channel switch { "win" => 0, "beta" => 1, _ => 2 };
+            BranchName = IsCustomChannel ? channel : string.Empty;
         }
 
         EnableVerboseLog = LogInit.LevelSwitch.MinimumLevel == LogEventLevel.Verbose;
@@ -110,11 +151,17 @@ public class AdvancedSettingsViewModel : ViewModelBase
         var settings = Settings;
         if (settings != null)
         {
+            var channel = IsCustomChannel ? Updates.NormalizeChannel(BranchName)
+                : ChannelIndex == 1 ? "beta" : "win";
+            if (!CanSave())
+                return;
+
             settings.UniqueIdCacheEnabled = UniqueIdCacheEnabled;
             settings.ExitLauncherAfterGameExit = ExitLauncherAfterGameExit;
             settings.TreatNonZeroExitCodeAsFailure = TreatNonZeroExitCodeAsFailure;
             settings.ForceNorthAmerica = ForceNorthAmerica;
-            settings.EnableBeta = EnableBeta;
+            settings.UpdateChannel = channel;
+            settings.EnableBeta = channel == "beta";
             settings.EnableVerboseLog = EnableVerboseLog;
         }
 

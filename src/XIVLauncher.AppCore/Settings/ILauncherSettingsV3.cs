@@ -54,6 +54,7 @@ namespace XIVLauncher.Settings
         int? SelectedServer { get; set; }
         bool FastLogin { get; set; }
         bool EnableInjector { get; set; }
+        string UpdateChannel { get; set; }
         bool? EnableBeta { get; set; }
         bool? HasAgreeWeGameUsage { get; set; }
         bool? ShowWeGameTokenLogin { get; set; }
