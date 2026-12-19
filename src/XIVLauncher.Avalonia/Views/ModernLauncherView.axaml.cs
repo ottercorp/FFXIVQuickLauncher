@@ -11,6 +11,7 @@ using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Media.Transformation;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using XIVLauncher.Avalonia.Controls;
 using XIVLauncher.Avalonia.Converters;
 using XIVLauncher.Avalonia.Motion;
@@ -44,6 +45,9 @@ namespace XIVLauncher.Avalonia.Views
         private string _lastNoticeTitle = string.Empty;
         private string _lastBannerTitle = string.Empty;
         private Bitmap? _currentBannerBitmap;
+        private readonly DispatcherTimer _activitiesCloseTimer;
+        private bool _activitiesPinnedByClick;
+        private long _activitiesOpenedByHoverTicks;
 
         public event EventHandler<PointerPressedEventArgs>? WindowDragRequested;
         public event EventHandler? MinimizeRequested;
@@ -77,6 +81,15 @@ namespace XIVLauncher.Avalonia.Views
             AttachedToVisualTree += OnAttachedToVisualTree;
             DetachedFromVisualTree += OnDetachedFromVisualTree;
 
+            _activitiesCloseTimer = new DispatcherTimer
+            {
+                Interval = TimeSpan.FromMilliseconds(180),
+            };
+            _activitiesCloseTimer.Tick += ActivitiesCloseTimer_OnTick;
+
+            ModernRootBorder.AddHandler(PointerPressedEvent, OnRootPointerPressedTunnel, RoutingStrategies.Tunnel);
+            ModernRootBorder.AddHandler(KeyDownEvent, OnRootKeyDownTunnel, RoutingStrategies.Tunnel);
+
             SyncReducedMotionClass(ModernMotion.IsReducedMotion);
             ApplyActivePage(ModernSubPage.Home, animate: false);
         }
@@ -107,6 +120,9 @@ namespace XIVLauncher.Avalonia.Views
             WindowDecorationProperties.SetElementRole(TitleInjectButton, WindowDecorationsElementRole.User);
             WindowDecorationProperties.SetElementRole(TitleWorldStatusButton, WindowDecorationsElementRole.User);
             WindowDecorationProperties.SetElementRole(TitleSettingsButton, WindowDecorationsElementRole.User);
+            WindowDecorationProperties.SetElementRole(ActivitiesNavButton, WindowDecorationsElementRole.User);
+            WindowDecorationProperties.SetElementRole(RechargeNavButton, WindowDecorationsElementRole.User);
+            WindowDecorationProperties.SetElementRole(ItemShopNavButton, WindowDecorationsElementRole.User);
             WindowDecorationProperties.SetElementRole(TitleMinimizeButton, WindowDecorationsElementRole.MinimizeButton);
             WindowDecorationProperties.SetElementRole(TitleMaximizeButton, WindowDecorationsElementRole.MaximizeButton);
             WindowDecorationProperties.SetElementRole(TitleCloseButton, WindowDecorationsElementRole.CloseButton);
@@ -122,11 +138,13 @@ namespace XIVLauncher.Avalonia.Views
                 if (_hookedWindow != null)
                 {
                     _hookedWindow.Activated -= OnHostWindowActivated;
+                    _hookedWindow.Deactivated -= OnHostWindowDeactivated;
                     _hookedWindow.PropertyChanged -= OnHostWindowPropertyChanged;
                 }
 
                 _hookedWindow = window;
                 _hookedWindow.Activated += OnHostWindowActivated;
+                _hookedWindow.Deactivated += OnHostWindowDeactivated;
                 _hookedWindow.PropertyChanged += OnHostWindowPropertyChanged;
             }
 
@@ -139,12 +157,16 @@ namespace XIVLauncher.Avalonia.Views
             if (_hookedWindow != null)
             {
                 _hookedWindow.Activated -= OnHostWindowActivated;
+                _hookedWindow.Deactivated -= OnHostWindowDeactivated;
                 _hookedWindow.PropertyChanged -= OnHostWindowPropertyChanged;
                 _hookedWindow = null;
             }
 
+            CloseActivitiesPopup();
             ModernMotion.SetSpinning(RefreshIconPath, isSpinning: false, immediate: true);
             ModernMotion.SetPulseOpacity(PlayAuroraGlow, active: false, minOpacity: 0.45, maxOpacity: 0.85, restoreOpacity: 0.55, immediate: true);
+            LoginProgressSpinner.IsActive = false;
+            LaunchProgressSpinner.IsActive = false;
         }
 
         protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
@@ -154,7 +176,10 @@ namespace XIVLauncher.Avalonia.Views
             // 切回传统模式或视图显隐变化时同步暂停/恢复持续性后台动效
             if (change.Property == IsVisibleProperty)
             {
-                SyncContinuousAnimations(immediateStop: !change.GetNewValue<bool>());
+                var isVisible = change.GetNewValue<bool>();
+                if (!isVisible)
+                    CloseActivitiesPopup();
+                SyncContinuousAnimations(immediateStop: !isVisible);
             }
         }
 
@@ -162,6 +187,11 @@ namespace XIVLauncher.Avalonia.Views
         {
             // 用户在系统设置中切换“视觉效果 -> 动画效果”并切回窗口时即时生效
             SyncReducedMotionClass(ModernMotion.RefreshSystemReducedMotion());
+        }
+
+        private void OnHostWindowDeactivated(object? sender, EventArgs e)
+        {
+            CloseActivitiesPopup();
         }
 
         private void OnHostWindowPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
@@ -197,6 +227,12 @@ namespace XIVLauncher.Avalonia.Views
             var canAnimate = CanRunContinuousAnimations();
             var shouldPulse = canAnimate && Model?.IsLaunchingGame == true;
             var shouldSpin = canAnimate && Model?.IsRefreshingContent == true;
+            var shouldSpinLogin = canAnimate && !immediateStop
+                && Model?.IsModernLoggedIn != true
+                && Model?.LoginCardTransitionerIndex == (int)MainWindowViewModel.LoginCard.Logining;
+            var shouldSpinLaunch = canAnimate && !immediateStop
+                && Model?.IsModernLoggedIn == true
+                && Model?.IsLaunchingGame == true;
 
             ModernMotion.SetPulseOpacity(
                 PlayAuroraGlow,
@@ -212,6 +248,9 @@ namespace XIVLauncher.Avalonia.Views
                 isSpinning: shouldSpin,
                 degreesPerSecond: 380.0,
                 immediate: immediateStop || !canAnimate);
+
+            LoginProgressSpinner.IsActive = shouldSpinLogin;
+            LaunchProgressSpinner.IsActive = shouldSpinLaunch;
         }
 
         /// <summary>
@@ -428,6 +467,10 @@ namespace XIVLauncher.Avalonia.Views
                 SetResourceBrush("ModernScrollThumbBrush", "#4DFFFFFF");
                 SetResourceBrush("ModernToggleOffBrush", "#FF2D2D36");
                 SetResourceBrush("ModernToggleKnobOffBrush", "#FF9E9EA8");
+                SetResourceBrush("ModernActivityUrgentBrush", "#FFFF9D5C");
+                SetResourceBrush("ModernActivityUrgentBgBrush", "#26FF8A4C");
+                SetResourceBrush("ModernActivityUpcomingBrush", "#FFB197FF");
+                SetResourceBrush("ModernActivityUpcomingBgBrush", "#247C4BFF");
             }
             else
             {
@@ -450,6 +493,10 @@ namespace XIVLauncher.Avalonia.Views
                 SetResourceBrush("ModernScrollThumbBrush", "#40000000");
                 SetResourceBrush("ModernToggleOffBrush", "#FFD0D0DA");
                 SetResourceBrush("ModernToggleKnobOffBrush", "#FFFFFFFF");
+                SetResourceBrush("ModernActivityUrgentBrush", "#FFD45B12");
+                SetResourceBrush("ModernActivityUrgentBgBrush", "#1EE06E28");
+                SetResourceBrush("ModernActivityUpcomingBrush", "#FF6232E6");
+                SetResourceBrush("ModernActivityUpcomingBgBrush", "#1A7C4BFF");
             }
         }
 
@@ -605,6 +652,7 @@ namespace XIVLauncher.Avalonia.Views
             }
 
             ModernLoginCardCarousel.SelectedIndex = targetIndex;
+            SyncContinuousAnimations();
         }
 
         /// <summary>
@@ -612,6 +660,9 @@ namespace XIVLauncher.Avalonia.Views
         /// </summary>
         private void SyncLoginStage(bool isLoggedIn, bool animate)
         {
+            if (!isLoggedIn)
+                CloseActivitiesPopup();
+
             if (!animate || !ModernMotion.IsVisualHostVisible(this))
             {
                 ModernMotion.ResetVisualState(LoginStageRoot, opacity: isLoggedIn ? 0.0 : 1.0);
@@ -627,6 +678,7 @@ namespace XIVLauncher.Avalonia.Views
                 LobbyStageRoot.IsHitTestVisible = isLoggedIn;
                 LobbyTitleLeftGroup.IsVisible = isLoggedIn;
                 TitleBarLabel.IsVisible = isLoggedIn;
+                SyncContinuousAnimations();
                 return;
             }
 
@@ -711,6 +763,8 @@ namespace XIVLauncher.Avalonia.Views
                     fromScale: 1.0,
                     duration: ModernMotion.StageDuration);
             }
+
+            SyncContinuousAnimations();
         }
 
         /// <summary>
@@ -719,6 +773,7 @@ namespace XIVLauncher.Avalonia.Views
         private void SyncLaunchingVisualState(bool isLaunching, bool animate)
         {
             var canAnimate = CanRunContinuousAnimations();
+            LaunchProgressSpinner.IsActive = isLaunching && canAnimate && Model?.IsModernLoggedIn == true;
             ModernMotion.SetPulseOpacity(
                 PlayAuroraGlow,
                 active: isLaunching && canAnimate,
@@ -946,6 +1001,8 @@ namespace XIVLauncher.Avalonia.Views
         /// </summary>
         private void ApplyActivePage(ModernSubPage page, bool animate = true)
         {
+            CloseActivitiesPopup();
+
             // 离开登录后大厅的注入器页面时，停止后台游戏进程轮询
             if (_currentPage == ModernSubPage.Inject && page != ModernSubPage.Inject && Model?.IsInjectMode == true)
             {
@@ -1147,6 +1204,148 @@ namespace XIVLauncher.Avalonia.Views
         private void NewsNavButton_OnClick(object? sender, RoutedEventArgs e)
         {
             ApplyActivePage(ModernSubPage.News);
+        }
+
+        private void ActivitiesTrigger_OnPointerEntered(object? sender, PointerEventArgs e)
+        {
+            _activitiesCloseTimer.Stop();
+            if (!ActivitiesPopup.IsOpen)
+            {
+                _activitiesPinnedByClick = false;
+                _activitiesOpenedByHoverTicks = Environment.TickCount64;
+                ActivitiesPopup.IsOpen = true;
+            }
+        }
+
+        private void ActivitiesTrigger_OnPointerExited(object? sender, PointerEventArgs e)
+        {
+            if (!_activitiesPinnedByClick && ActivitiesPopup.IsOpen)
+            {
+                _activitiesCloseTimer.Stop();
+                _activitiesCloseTimer.Start();
+            }
+        }
+
+        private void ActivitiesDropdown_OnPointerEntered(object? sender, PointerEventArgs e)
+        {
+            _activitiesCloseTimer.Stop();
+        }
+
+        private void ActivitiesDropdown_OnPointerExited(object? sender, PointerEventArgs e)
+        {
+            if (!_activitiesPinnedByClick && ActivitiesPopup.IsOpen)
+            {
+                _activitiesCloseTimer.Stop();
+                _activitiesCloseTimer.Start();
+            }
+        }
+
+        private void ActivitiesNavButton_OnClick(object? sender, RoutedEventArgs e)
+        {
+            _activitiesCloseTimer.Stop();
+
+            if (!ActivitiesPopup.IsOpen)
+            {
+                _activitiesPinnedByClick = true;
+                ActivitiesPopup.IsOpen = true;
+                return;
+            }
+
+            // 刚因悬停展开瞬间随即点击按钮时，升级为固定展开态，避免误判为“立即收起”
+            if (!_activitiesPinnedByClick && (Environment.TickCount64 - _activitiesOpenedByHoverTicks) < 350)
+            {
+                _activitiesPinnedByClick = true;
+                return;
+            }
+
+            CloseActivitiesPopup();
+        }
+
+        private void ActivitiesPopup_OnOpened(object? sender, EventArgs e)
+        {
+            if (!ReferenceEquals(ActivitiesDropdownCard.DataContext, DataContext))
+                ActivitiesDropdownCard.DataContext = DataContext;
+
+            Model?.Activities.RecalculateGroupsIfCached();
+            ActivitiesNavButton.Classes.Set("active", true);
+
+            ModernMotion.AnimateTo(
+                ActivitiesNavChevron,
+                targetAngle: 180.0,
+                duration: ModernMotion.MicroDuration,
+                easing: ModernEasingKind.AppleStandard);
+        }
+
+        private void ActivitiesPopup_OnClosed(object? sender, EventArgs e)
+        {
+            _activitiesPinnedByClick = false;
+            _activitiesCloseTimer.Stop();
+            ActivitiesNavButton.Classes.Set("active", false);
+
+            ModernMotion.AnimateTo(
+                ActivitiesNavChevron,
+                targetAngle: 0.0,
+                duration: ModernMotion.MicroDuration,
+                easing: ModernEasingKind.AppleStandard);
+        }
+
+        private void ActivitiesCloseTimer_OnTick(object? sender, EventArgs e)
+        {
+            _activitiesCloseTimer.Stop();
+            if (!_activitiesPinnedByClick && !ActivitiesNavHost.IsPointerOver && !ActivitiesDropdownCard.IsPointerOver)
+            {
+                ActivitiesPopup.IsOpen = false;
+            }
+        }
+
+        private void ActivityItem_OnClick(object? sender, RoutedEventArgs e)
+        {
+            // 延后到 Button.Command 派发完成后收起面板，防止 Popup 卸载提前清空 DataContext
+            Dispatcher.UIThread.Post(CloseActivitiesPopup, DispatcherPriority.Normal);
+        }
+
+        private void OnRootPointerPressedTunnel(object? sender, PointerPressedEventArgs e)
+        {
+            if (!ActivitiesPopup.IsOpen)
+                return;
+
+            if (e.Source is Visual sourceVisual
+                && (IsDescendantOf(sourceVisual, ActivitiesNavHost) || IsDescendantOf(sourceVisual, ActivitiesDropdownCard)))
+            {
+                return;
+            }
+
+            CloseActivitiesPopup();
+        }
+
+        private void OnRootKeyDownTunnel(object? sender, KeyEventArgs e)
+        {
+            if (e.Key == Key.Escape && ActivitiesPopup.IsOpen)
+            {
+                CloseActivitiesPopup();
+                e.Handled = true;
+            }
+        }
+
+        private void CloseActivitiesPopup()
+        {
+            _activitiesCloseTimer.Stop();
+            _activitiesPinnedByClick = false;
+            if (ActivitiesPopup.IsOpen)
+                ActivitiesPopup.IsOpen = false;
+        }
+
+        private static bool IsDescendantOf(Visual visual, Visual ancestor)
+        {
+            Visual? current = visual;
+            while (current != null)
+            {
+                if (ReferenceEquals(current, ancestor))
+                    return true;
+                current = current.GetVisualParent();
+            }
+
+            return false;
         }
 
         private void TitleInjectButton_OnClick(object? sender, RoutedEventArgs e)

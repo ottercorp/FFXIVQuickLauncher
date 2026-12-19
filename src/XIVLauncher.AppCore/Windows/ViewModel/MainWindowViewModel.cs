@@ -28,6 +28,8 @@ namespace XIVLauncher.Windows.ViewModel
     public partial class MainWindowViewModel : ViewModelBase
     {
         public const string PresudoPassword = "********假的密码********";
+        public const string RechargeCenterUrl = "https://pay.sdo.com/item/GWPAY-100001900";
+        public const string ItemShopUrl = "https://qu.sdo.com/tools-shop?merchantId=1";
 
         private readonly ILauncherSettingsV3 _settingsOverride;
         private readonly IDialogService _dialogServiceOverride;
@@ -65,6 +67,8 @@ namespace XIVLauncher.Windows.ViewModel
         public AccountManager AccountManager { get; private set; } = LauncherAppState.AccountManager;
 
         public NewsViewModel News { get; }
+
+        public ModernActivitiesViewModel Activities { get; }
 
         public event Action ActivateRequested;
         public event Action HideRequested;
@@ -151,6 +155,8 @@ namespace XIVLauncher.Windows.ViewModel
             ModernLaunchNoThirdCommand = new AsyncRelayCommand(() => ExecuteModernLaunchCommandAsync(AfterLoginAction.StartWithoutThird), () => !IsLoggingIn && !IsLaunchingGame && IsModernLoggedIn);
             ModernLaunchRepairCommand = new AsyncRelayCommand(() => ExecuteModernLaunchCommandAsync(AfterLoginAction.Repair), () => !IsLoggingIn && !IsLaunchingGame && IsModernLoggedIn);
             ModernSwitchAccountCommand = new RelayCommand(SwitchModernAccount, () => !IsLoggingIn && !IsLaunchingGame);
+            OpenRechargeCenterCommand = new AsyncRelayCommand(() => OpenSdoWebLinkAsync(RechargeCenterUrl, SdoWebUrlHelper.PaymentAppId));
+            OpenItemShopCommand = new AsyncRelayCommand(() => OpenSdoWebLinkAsync(ItemShopUrl, SdoWebUrlHelper.ShoppingAppId));
 
             var frontierUrl = Updates.UpdateLease?.FrontierUrl;
 #if DEBUG || RELEASENOUPDATE
@@ -167,6 +173,9 @@ namespace XIVLauncher.Windows.ViewModel
                 () => _settings,
                 GetDispatcherOrNull,
                 () => _shellService);
+            Activities = new ModernActivitiesViewModel(
+                GetDispatcherOrNull,
+                OpenSdoWebLinkAsync);
             ReloadHeadlinesRequested += () => _ = News.LoadHeadlinesAsync();
 
             var loginTypes = GuiLoginType.Get();
@@ -289,7 +298,7 @@ namespace XIVLauncher.Windows.ViewModel
                     // 在窗口显示前切入登录中状态，避免启动瞬间闪现账号输入表单
                     await RunOnUiThreadAsync(() =>
                     {
-                        LoginMessage = "正在自动登录...";
+                        LoginMessage = string.Empty;
                         IsLoadingDialogCancelVisible = false;
                         IsEnabled = false;
                         LoginCardTransitionerIndex = (int)LoginCard.Logining;
@@ -350,6 +359,11 @@ namespace XIVLauncher.Windows.ViewModel
                     }
 
                     headlinesTask = News.LoadHeadlinesAsync();
+                }
+
+                if (IsModernUi)
+                {
+                    _ = Activities.LoadEventsAsync();
                 }
 
                 await headlinesTask.ConfigureAwait(false);
@@ -529,6 +543,7 @@ namespace XIVLauncher.Windows.ViewModel
 
             if (switchedToModern && !IsLoggingIn && !IsLaunchingGame && !IsInjectMode)
             {
+                _ = Activities.LoadEventsAsync();
                 var currentAccount = AccountManager?.CurrentAccount;
                 if (ShouldModernAutoSignIn(currentAccount) && Area != null && Area.Areaid != "-1")
                 {
@@ -585,6 +600,7 @@ namespace XIVLauncher.Windows.ViewModel
             {
                 await Task.WhenAll(
                     News.LoadHeadlinesAsync(),
+                    Activities.LoadEventsAsync(),
                     LoadServersAsync()).ConfigureAwait(false);
             }
             catch (Exception ex)
@@ -775,6 +791,7 @@ namespace XIVLauncher.Windows.ViewModel
         public void OnWindowClosed()
         {
             News.Dispose();
+            Activities.Dispose();
             StopProcessPolling();
             CancelLogin();
             DisposeLoginCts();
@@ -851,6 +868,10 @@ namespace XIVLauncher.Windows.ViewModel
         public IAsyncRelayCommand ModernLaunchRepairCommand { get; }
 
         public IRelayCommand ModernSwitchAccountCommand { get; }
+
+        public IAsyncRelayCommand OpenRechargeCenterCommand { get; }
+
+        public IAsyncRelayCommand OpenItemShopCommand { get; }
 
         private void NotifyLoginCommandsCanExecuteChanged()
         {
