@@ -80,14 +80,19 @@
             <!-- 1. 全屏高清背景壁纸层（双图层交叉淡变，切换壁纸或深浅色时柔和过渡无闪烁） -->
             <Panel x:Name="BackgroundLayer"
                    IsHitTestVisible="False">
-                <Image x:Name="WallpaperImage"
-                       Stretch="UniformToFill"
-                       RenderOptions.BitmapInterpolationMode="HighQuality" />
-                <Image x:Name="WallpaperOutgoingImage"
-                       IsVisible="False"
-                       Opacity="0"
-                       Stretch="UniformToFill"
-                       RenderOptions.BitmapInterpolationMode="HighQuality" />
+                <!-- 壁纸淡入与缩放层：启动器进入时 1 秒淡入，同时缓慢回落到原始比例，双层交叉淡变图像共享同一动画载体 -->
+                <Panel x:Name="WallpaperFadeLayer" Opacity="0">
+                    <Panel x:Name="WallpaperZoomLayer">
+                        <Image x:Name="WallpaperImage"
+                               Stretch="UniformToFill"
+                               RenderOptions.BitmapInterpolationMode="HighQuality" />
+                        <Image x:Name="WallpaperOutgoingImage"
+                               IsVisible="False"
+                               Opacity="0"
+                               Stretch="UniformToFill"
+                               RenderOptions.BitmapInterpolationMode="HighQuality" />
+                    </Panel>
+                </Panel>
 
                 <!-- 暗色模式氛围渐变遮罩（通过 Opacity 交叉淡入淡出） -->
                 <Border x:Name="DarkAtmosphereOverlay"

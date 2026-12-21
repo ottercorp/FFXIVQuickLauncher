@@ -32,6 +32,11 @@ namespace XIVLauncher.Avalonia.Views
             Settings = 3,
         }
 
+        private const double WallpaperIntroStartScale = 1.1;
+        private const double WallpaperIntroTargetScale = 1.0;
+        private static readonly TimeSpan WallpaperIntroFadeDuration = TimeSpan.FromSeconds(1);
+        private static readonly TimeSpan WallpaperIntroDuration = TimeSpan.FromSeconds(10);
+
         private readonly FrostedGlassPanel[] _glassPanels;
         private ModernSubPage _currentPage = ModernSubPage.Home;
         private MainWindowViewModel? _boundViewModel;
@@ -40,6 +45,8 @@ namespace XIVLauncher.Avalonia.Views
 
         private bool _hasAppliedInitialStage;
         private bool _hasAppliedInitialWallpaper;
+        private bool _isWallpaperIntroPending = true;
+        private bool _isWallpaperIntroRunning;
         private bool? _lastMaximizedState;
         private string _lastNoticeTitle = string.Empty;
         private bool _isNoticeListExpanded;
@@ -134,6 +141,8 @@ namespace XIVLauncher.Avalonia.Views
             }
 
             SyncContinuousAnimations();
+            if (_isWallpaperIntroPending)
+                Dispatcher.UIThread.Post(TryStartWallpaperIntro, DispatcherPriority.Render);
         }
 
         private void OnDetachedFromVisualTree(object? sender, VisualTreeAttachmentEventArgs e)
@@ -173,11 +182,19 @@ namespace XIVLauncher.Avalonia.Views
             if (e.Property == Window.IsVisibleProperty || e.Property == Window.WindowStateProperty)
             {
                 SyncContinuousAnimations(immediateStop: !CanRunContinuousAnimations());
+                TryStartWallpaperIntro();
             }
         }
 
         private void OnReducedMotionChanged(object? sender, bool isReduced)
         {
+            if (isReduced && _isWallpaperIntroRunning)
+            {
+                _isWallpaperIntroRunning = false;
+                ModernMotion.ResetVisualState(WallpaperFadeLayer, opacity: 1.0);
+                ModernMotion.ResetVisualState(WallpaperZoomLayer, opacity: 1.0);
+            }
+
             SyncReducedMotionClass(isReduced);
         }
 
@@ -259,6 +276,10 @@ namespace XIVLauncher.Avalonia.Views
             ModernMotion.CancelVisualAnimations(WallpaperOutgoingImage);
             WallpaperImage.Source = null;
             WallpaperOutgoingImage.Source = null;
+            ModernMotion.ResetVisualState(WallpaperFadeLayer, opacity: 1.0);
+            ModernMotion.ResetVisualState(WallpaperZoomLayer, opacity: 1.0);
+            _isWallpaperIntroPending = true;
+            _isWallpaperIntroRunning = false;
             WallpaperOutgoingImage.IsVisible = false;
             SubPageBlurredWallpaper.Source = null;
             _hasAppliedInitialWallpaper = false;
@@ -288,7 +309,12 @@ namespace XIVLauncher.Avalonia.Views
             var fullWallpaper = ModernWallpaperItem.LoadFullWallpaper(wallpaperIndex, isDark, customWallpaperPath);
             var blurredWallpaper = ModernWallpaperItem.LoadBlurredWallpaper(wallpaperIndex, isDark, customWallpaperPath);
 
+            var previousWallpaper = WallpaperImage.Source as Bitmap;
             var animateTheme = _hasAppliedInitialWallpaper && ModernMotion.IsVisualHostVisible(this);
+            var replayWallpaperIntro = animateTheme
+                && previousWallpaper != null
+                && fullWallpaper != null
+                && !ReferenceEquals(previousWallpaper, fullWallpaper);
             ApplyWallpaperWithCrossfade(fullWallpaper, animateTheme);
             ApplyAtmosphereOverlay(isDark, animateTheme);
             SubPageBlurredWallpaper.Source = blurredWallpaper;
@@ -348,6 +374,45 @@ namespace XIVLauncher.Avalonia.Views
 
             SubPageBackdropOverlay.Background = new SolidColorBrush(isDark ? Color.Parse("#A808080C") : Color.Parse("#B8F4F5F8"));
             UpdateSubPageBackdrop(animate: false);
+            if (replayWallpaperIntro)
+            {
+                _isWallpaperIntroRunning = false;
+                _isWallpaperIntroPending = true;
+            }
+
+            TryStartWallpaperIntro();
+        }
+
+        private void TryStartWallpaperIntro()
+        {
+            if (!_isWallpaperIntroPending || Model?.IsModernUi != true || WallpaperImage.Source == null)
+                return;
+            // 等待壁纸子图层真正挂入可视树，否则宿主将不可见并导致动画瞬间落位
+            if (!ModernMotion.IsVisualHostVisible(WallpaperZoomLayer))
+                return;
+
+            _isWallpaperIntroPending = false;
+            ModernMotion.ResetVisualState(WallpaperFadeLayer, opacity: 1.0);
+            ModernMotion.ResetVisualState(WallpaperZoomLayer, opacity: 1.0);
+            if (ModernMotion.IsReducedMotion)
+                return;
+
+            WallpaperFadeLayer.Opacity = 0.0;
+            var slot = ModernMotion.EnsureTransformSlot(WallpaperZoomLayer);
+            slot.Scale.ScaleX = WallpaperIntroStartScale;
+            slot.Scale.ScaleY = WallpaperIntroStartScale;
+            _isWallpaperIntroRunning = true;
+            ModernMotion.AnimateTo(
+                WallpaperFadeLayer,
+                targetOpacity: 1.0,
+                duration: WallpaperIntroFadeDuration,
+                easing: ModernEasingKind.MicroEase);
+            ModernMotion.AnimateTo(
+                WallpaperZoomLayer,
+                targetScale: WallpaperIntroTargetScale,
+                duration: WallpaperIntroDuration,
+                easing: ModernEasingKind.MicroEase,
+                onCompleted: () => _isWallpaperIntroRunning = false);
         }
 
         private void ApplyWallpaperWithCrossfade(Bitmap? nextBitmap, bool animate)
