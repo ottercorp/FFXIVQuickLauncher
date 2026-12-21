@@ -42,6 +42,7 @@ namespace XIVLauncher.Avalonia.Views
         private bool _hasAppliedInitialWallpaper;
         private bool? _lastMaximizedState;
         private string _lastNoticeTitle = string.Empty;
+        private bool _isNoticeListExpanded;
         private string _lastBannerTitle = string.Empty;
         private Bitmap? _currentBannerBitmap;
 
@@ -63,6 +64,8 @@ namespace XIVLauncher.Avalonia.Views
             [
                 LoginSidebarGlass,
                 NoticeBarGlass,
+                NoticeListGlass,
+                NoticeExpandGlass,
                 NewsPageGlass,
                 InjectPageGlass,
                 SettingsModalGlass,
@@ -332,8 +335,13 @@ namespace XIVLauncher.Avalonia.Views
             }
 
             LoginSidebarGlass.TintBrush = new SolidColorBrush(isDark ? Color.Parse("#B80A0A10") : Color.Parse("#CCF2F3F7"));
+            var noticeGlassTint = new SolidColorBrush(isDark ? Color.Parse("#780C0C12") : Color.Parse("#9CEEEFF4"));
             NoticeBarGlass.BorderBrush = Brushes.Transparent;
-            NoticeBarGlass.TintBrush = new SolidColorBrush(isDark ? Color.Parse("#780C0C12") : Color.Parse("#9CEEEFF4"));
+            NoticeBarGlass.TintBrush = noticeGlassTint;
+            NoticeListGlass.BorderBrush = Brushes.Transparent;
+            NoticeListGlass.TintBrush = noticeGlassTint;
+            NoticeExpandGlass.BorderBrush = Brushes.Transparent;
+            NoticeExpandGlass.TintBrush = noticeGlassTint;
             NewsPageGlass.TintBrush = new SolidColorBrush(isDark ? Color.Parse("#D616161C") : Color.Parse("#E0F4F5F8"));
             InjectPageGlass.TintBrush = new SolidColorBrush(isDark ? Color.Parse("#D616161C") : Color.Parse("#E0F4F5F8"));
             SettingsModalGlass.TintBrush = new SolidColorBrush(isDark ? Color.Parse("#DE18181F") : Color.Parse("#E6F4F5F8"));
@@ -428,6 +436,9 @@ namespace XIVLauncher.Avalonia.Views
                 SetResourceBrush("ModernScrollThumbBrush", "#4DFFFFFF");
                 SetResourceBrush("ModernToggleOffBrush", "#FF2D2D36");
                 SetResourceBrush("ModernToggleKnobOffBrush", "#FF9E9EA8");
+                SetResourceBrush("ModernNoticeFollowUpBrush", "#FFFFC857");
+                SetResourceBrush("ModernNoticeImportantBrush", "#FFFF6B70");
+                SetResourceBrush("ModernNoticeDateBrush", "#FF9090A0");
             }
             else
             {
@@ -450,6 +461,9 @@ namespace XIVLauncher.Avalonia.Views
                 SetResourceBrush("ModernScrollThumbBrush", "#40000000");
                 SetResourceBrush("ModernToggleOffBrush", "#FFD0D0DA");
                 SetResourceBrush("ModernToggleKnobOffBrush", "#FFFFFFFF");
+                SetResourceBrush("ModernNoticeFollowUpBrush", "#FFB26A00");
+                SetResourceBrush("ModernNoticeImportantBrush", "#FFD92D35");
+                SetResourceBrush("ModernNoticeDateBrush", "#FF4A4A58");
             }
         }
 
@@ -513,6 +527,8 @@ namespace XIVLauncher.Avalonia.Views
             }
 
             UpdateNavIndicators();
+            var restoreNoticeListExpanded = _boundViewModel?.GetModernNoticeListExpanded() == true;
+            SetNoticeListExpanded(restoreNoticeListExpanded, animate: false, persist: false);
         }
 
         private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -838,6 +854,83 @@ namespace XIVLauncher.Avalonia.Views
                 easing: ModernEasingKind.AppleStandard);
         }
 
+        private void NoticeExpandButton_OnClick(object? sender, RoutedEventArgs e)
+        {
+            SetNoticeListExpanded(!_isNoticeListExpanded, animate: true, persist: true);
+        }
+
+        private void NoticeListItem_OnClick(object? sender, RoutedEventArgs e)
+        {
+            // 先让按钮命令打开文章，再收起新闻列表，避免隐藏面板打断命令派发
+            Dispatcher.UIThread.Post(() => SetNoticeListExpanded(false, animate: true, persist: true), DispatcherPriority.Normal);
+        }
+
+        private void SetNoticeListExpanded(bool expanded, bool animate, bool persist = false)
+        {
+            if (_isNoticeListExpanded == expanded)
+                return;
+
+            _isNoticeListExpanded = expanded;
+            if (persist)
+                _boundViewModel?.SaveModernNoticeListExpanded(expanded);
+
+            ToolTip.SetTip(NoticeExpandButton, expanded ? "收起新闻列表" : "展开新闻列表");
+
+            var iconSlot = ModernMotion.EnsureTransformSlot(NoticeExpandIcon);
+            if (!animate || ModernMotion.IsReducedMotion)
+            {
+                ModernMotion.CancelVisualAnimations(NoticeExpandIcon);
+                iconSlot.Rotate.Angle = expanded ? 180.0 : 0.0;
+            }
+            else
+            {
+                ModernMotion.AnimateTo(
+                    NoticeExpandIcon,
+                    targetAngle: expanded ? 180.0 : 0.0,
+                    duration: ModernMotion.MicroDuration,
+                    easing: ModernEasingKind.AppleStandard);
+            }
+
+            if (!animate || !ModernMotion.IsVisualHostVisible(this))
+            {
+                SnapPanelVisibility(NoticeBarCard, !expanded);
+                SnapPanelVisibility(NoticeListCard, expanded);
+            }
+            else if (expanded)
+            {
+                ModernMotion.HideSurface(
+                    NoticeBarCard,
+                    toTranslateX: 0,
+                    toTranslateY: 0,
+                    toScale: 1.0,
+                    duration: ModernMotion.SurfaceExitDuration);
+                ModernMotion.ShowSurface(
+                    NoticeListCard,
+                    fromTranslateX: 0,
+                    fromTranslateY: -4,
+                    fromScale: 1.0,
+                    duration: ModernMotion.SurfaceEnterDuration);
+            }
+            else
+            {
+                ModernMotion.HideSurface(
+                    NoticeListCard,
+                    toTranslateX: 0,
+                    toTranslateY: -4,
+                    toScale: 1.0,
+                    duration: ModernMotion.SurfaceExitDuration);
+                ModernMotion.ShowSurface(
+                    NoticeBarCard,
+                    fromTranslateX: 0,
+                    fromTranslateY: 0,
+                    fromScale: 1.0,
+                    duration: ModernMotion.SurfaceEnterDuration);
+            }
+
+            if (expanded)
+                NoticeListScrollViewer.Offset = default;
+        }
+
         /// <summary>
         /// 右下角活动横幅整页左右滑动切换（封面图、渐变遮罩与标题作为同一整体同步平移，命中缓存零重复解码）。
         /// </summary>
@@ -951,6 +1044,12 @@ namespace XIVLauncher.Avalonia.Views
             {
                 Model.SwitchCard(MainWindowViewModel.LoginCard.MainPage);
             }
+
+            var wasHome = _currentPage == ModernSubPage.Home;
+            if (page != ModernSubPage.Home)
+                SetNoticeListExpanded(false, animate: false, persist: false);
+            else if (!wasHome)
+                SetNoticeListExpanded(_boundViewModel?.GetModernNoticeListExpanded() == true, animate: false, persist: false);
 
             var shouldAnimate = animate && _currentPage != page && ModernMotion.IsVisualHostVisible(this);
             _currentPage = page;

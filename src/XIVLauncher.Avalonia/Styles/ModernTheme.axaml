@@ -1423,6 +1423,75 @@
         <Setter Property="RenderTransform" Value="scale(0.992)" />
     </Style>
 
+    <!-- 5.11.1 左上角公告条 hover 显现的分离式方形切换按钮与新闻列表项 -->
+    <Style Selector="Border.modern-root StackPanel.modern-notice-host Border.modern-notice-expand-host">
+        <Setter Property="Opacity" Value="0" />
+        <Setter Property="IsHitTestVisible" Value="False" />
+        <Setter Property="Transitions">
+            <Transitions>
+                <DoubleTransition Property="Opacity" Duration="0:0:0.12" Easing="0.25,0.1,0.25,1" />
+            </Transitions>
+        </Setter>
+    </Style>
+    <Style Selector="Border.modern-root StackPanel.modern-notice-host:pointerover Border.modern-notice-expand-host">
+        <Setter Property="Opacity" Value="1" />
+        <Setter Property="IsHitTestVisible" Value="True" />
+    </Style>
+    <Style Selector="Border.modern-root Button.modern-notice-list-item">
+        <Setter Property="Height" Value="32" />
+        <Setter Property="MinHeight" Value="32" />
+        <Setter Property="Padding" Value="4,0" />
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="CornerRadius" Value="3" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Foreground" Value="{DynamicResource ModernTextPrimaryBrush}" />
+        <Setter Property="FontSize" Value="12.5" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="RenderTransformOrigin" Value="50%,50%" />
+        <Setter Property="RenderTransform" Value="scale(1)" />
+        <Setter Property="Transitions">
+            <Transitions>
+                <BrushTransition Property="Background" Duration="0:0:0.11" Easing="0.25,0.1,0.25,1" />
+                <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.11" Easing="0.32,0.72,0,1" />
+            </Transitions>
+        </Setter>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Background="{TemplateBinding Background}"
+                        CornerRadius="{TemplateBinding CornerRadius}"
+                        Padding="{TemplateBinding Padding}">
+                    <ContentPresenter Content="{TemplateBinding Content}"
+                                      HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                      VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+                </Border>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="Border.modern-root Button.modern-notice-list-item:pointerover">
+        <Setter Property="Background" Value="{DynamicResource ModernHoverBgBrush}" />
+    </Style>
+    <Style Selector="Border.modern-root TextBlock.modern-notice-date">
+        <Setter Property="FontSize" Value="11" />
+        <Setter Property="FontWeight" Value="Medium" />
+        <Setter Property="Foreground" Value="{DynamicResource ModernNoticeDateBrush}" />
+    </Style>
+    <Style Selector="Border.modern-root TextBlock.modern-notice-date.followup">
+        <Setter Property="FontWeight" Value="Bold" />
+        <Setter Property="Foreground" Value="{DynamicResource ModernNoticeFollowUpBrush}" />
+    </Style>
+    <Style Selector="Border.modern-root TextBlock.modern-notice-date.important">
+        <Setter Property="FontWeight" Value="Bold" />
+        <Setter Property="Foreground" Value="{DynamicResource ModernNoticeImportantBrush}" />
+    </Style>
+    <Style Selector="Border.modern-root Button.modern-notice-list-item:pressed">
+        <Setter Property="Background" Value="{DynamicResource ModernSelectedBgBrush}" />
+        <Setter Property="RenderTransform" Value="scale(0.988)" />
+    </Style>
+
     <!-- 5.12 设置页内置壁纸选择卡片按钮（悬停图片微放大 + 选中对勾轻柔弹现） -->
     <Style Selector="Border.modern-root Button.modern-wallpaper-tile">
         <Setter Property="Padding" Value="0" />
@@ -1804,6 +1873,7 @@
                      Border.modern-root.modern-reduced-motion ListBoxItem,
                      Border.modern-root.modern-reduced-motion MenuItem,
                      Border.modern-root.modern-reduced-motion Border.modern-play-shell,
+                     Border.modern-root.modern-reduced-motion Border.modern-notice-expand-host,
                      Border.modern-root.modern-reduced-motion StackPanel.modern-disableable-group,
                      Border.modern-root.modern-reduced-motion Path.modern-news-arrow,
                      Border.modern-root.modern-reduced-motion Image.modern-wallpaper-thumb,

@@ -374,6 +374,12 @@ namespace XIVLauncher.Settings
             set => SetInt32(nameof(ModernWindowHeight), value);
         }
 
+        public bool? ModernNoticeListExpanded
+        {
+            get => GetBool(nameof(ModernNoticeListExpanded));
+            set => SetBool(nameof(ModernNoticeListExpanded), value);
+        }
+
         public string ModernCustomWallpaperPath
         {
             get => GetString(nameof(ModernCustomWallpaperPath))!;

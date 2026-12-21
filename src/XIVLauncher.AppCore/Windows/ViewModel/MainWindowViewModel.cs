@@ -497,6 +497,19 @@ namespace XIVLauncher.Windows.ViewModel
             _settings.ModernWindowHeight = height;
         }
 
+        public bool GetModernNoticeListExpanded()
+        {
+            return _settings.ModernNoticeListExpanded == true;
+        }
+
+        public void SaveModernNoticeListExpanded(bool expanded)
+        {
+            if ((_settings.ModernNoticeListExpanded ?? false) == expanded)
+                return;
+
+            _settings.ModernNoticeListExpanded = expanded;
+        }
+
         /// <summary>
         /// 从持久化设置中重新同步界面风格、明暗主题和壁纸选择。
         /// </summary>

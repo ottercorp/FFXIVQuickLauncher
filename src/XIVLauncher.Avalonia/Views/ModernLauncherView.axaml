@@ -1025,21 +1025,29 @@
                         <Panel Grid.Row="1">
                             <!-- 页面 A：极简开阔主页 -->
                             <Grid x:Name="HomePagePanel" IsVisible="True">
-                                <!-- 左上角：物理毛玻璃公告轮播条（整页左右滑动，hover 含左侧喇叭图标并与右侧 24px 切换按钮等高对齐） -->
-                                <Border HorizontalAlignment="Left"
-                                        VerticalAlignment="Top"
-                                        Width="420"
-                                        Margin="32,12,0,0"
-                                        CornerRadius="4"
-                                        behaviors:HoverCommandBehavior.PointerEnteredCommand="{Binding News.PauseNoticeRotationCommand}"
-                                        behaviors:HoverCommandBehavior.PointerExitedCommand="{Binding News.ResumeNoticeRotationCommand}">
-                                    <controls:FrostedGlassPanel x:Name="NoticeBarGlass"
-                                                                Width="420"
-                                                                Height="38"
-                                                                CornerRadius="4"
-                                                                BorderWidth="0"
-                                                                TopHighlightOpacity="0">
-                                        <Grid ColumnDefinitions="*,Auto" Margin="8,0,8,0">
+                                <!-- 左上角：物理毛玻璃公告轮播条（整页左右滑动；hover 时右侧显现分离的毛玻璃方形按钮，点击在公告条与 5 条可滚动新闻列表间切换） -->
+                                <StackPanel x:Name="NoticeBarHost"
+                                            Classes="modern-notice-host"
+                                            Background="Transparent"
+                                            HorizontalAlignment="Left"
+                                            VerticalAlignment="Top"
+                                            Margin="32,12,0,0"
+                                            Orientation="Horizontal"
+                                            Spacing="6"
+                                            behaviors:HoverCommandBehavior.PointerEnteredCommand="{Binding News.PauseNoticeRotationCommand}"
+                                            behaviors:HoverCommandBehavior.PointerExitedCommand="{Binding News.ResumeNoticeRotationCommand}">
+                                    <Panel Width="420"
+                                           VerticalAlignment="Top">
+                                    <Border x:Name="NoticeBarCard"
+                                            VerticalAlignment="Top"
+                                            CornerRadius="4">
+                                        <controls:FrostedGlassPanel x:Name="NoticeBarGlass"
+                                                                    Width="420"
+                                                                    Height="38"
+                                                                    CornerRadius="4"
+                                                                    BorderWidth="0"
+                                                                    TopHighlightOpacity="0">
+                                            <Grid ColumnDefinitions="*,Auto" Margin="8,0,8,0">
                                             <Button Grid.Column="0"
                                                     Classes="modern-mini-icon-btn modern-notice-trigger"
                                                     Height="24"
@@ -1125,9 +1133,88 @@
                                                           Data="M6.02031 6.92882L0.08033 12.8688L1.07056 13.859L8 6.92951L1.07056 0L0.08102 0.989535L6.02031 6.92882Z" />
                                                 </Button>
                                             </StackPanel>
-                                        </Grid>
-                                    </controls:FrostedGlassPanel>
-                                </Border>
+                                            </Grid>
+                                        </controls:FrostedGlassPanel>
+                                    </Border>
+
+                                    <!-- 同位置/同宽度/同毛玻璃材质的新闻列表视图：视口容纳 5 条（5×32px），超出可滚动 -->
+                                    <Border x:Name="NoticeListCard"
+                                            IsVisible="False"
+                                            IsHitTestVisible="False"
+                                            VerticalAlignment="Top"
+                                            CornerRadius="4">
+                                        <controls:FrostedGlassPanel x:Name="NoticeListGlass"
+                                                                    Width="420"
+                                                                    CornerRadius="4"
+                                                                    BorderWidth="0"
+                                                                    TopHighlightOpacity="0">
+                                            <ScrollViewer x:Name="NoticeListScrollViewer"
+                                                          MaxHeight="160"
+                                                          Margin="4,3"
+                                                          HorizontalScrollBarVisibility="Disabled"
+                                                          VerticalScrollBarVisibility="Auto">
+                                                <ItemsControl ItemsSource="{Binding News.NewsItems}">
+                                                    <ItemsControl.ItemTemplate>
+                                                        <DataTemplate DataType="game:News"
+                                                                      x:DataType="game:News">
+                                                            <Button Classes="modern-notice-list-item"
+                                                                    Command="{Binding #ModernRootControl.((viewModel:MainWindowViewModel)DataContext).News.OpenNewsCommand}"
+                                                                    CommandParameter="{Binding}"
+                                                                    ToolTip.Tip="{Binding Title}"
+                                                                    Click="NoticeListItem_OnClick">
+                                                                <Grid ColumnDefinitions="Auto,*" VerticalAlignment="Center">
+                                                                    <TextBlock Grid.Column="0"
+                                                                               Classes="modern-notice-date"
+                                                                               Classes.followup="{Binding IsFollowUpNotice}"
+                                                                               Classes.important="{Binding IsImportantNotice}"
+                                                                               Text="{Binding ShortDateText}"
+                                                                               Margin="2,0,8,0"
+                                                                               VerticalAlignment="Center" />
+                                                                    <TextBlock Grid.Column="1"
+                                                                               Text="{Binding Title}"
+                                                                               FontSize="12.5"
+                                                                               TextWrapping="NoWrap"
+                                                                               TextTrimming="CharacterEllipsis"
+                                                                               VerticalAlignment="Center" />
+                                                                </Grid>
+                                                            </Button>
+                                                        </DataTemplate>
+                                                    </ItemsControl.ItemTemplate>
+                                                </ItemsControl>
+                                            </ScrollViewer>
+                                        </controls:FrostedGlassPanel>
+                                    </Border>
+                                    </Panel>
+
+                                    <!-- 与公告条分离的毛玻璃正方形展开/收起按钮（与公告条等高，hover 时显现） -->
+                                    <Border x:Name="NoticeExpandButtonHost"
+                                            Classes="modern-notice-expand-host"
+                                            Width="38"
+                                            Height="38"
+                                            VerticalAlignment="Top"
+                                            CornerRadius="4">
+                                        <controls:FrostedGlassPanel x:Name="NoticeExpandGlass"
+                                                                    Width="38"
+                                                                    Height="38"
+                                                                    CornerRadius="4"
+                                                                    BorderWidth="0"
+                                                                    TopHighlightOpacity="0">
+                                            <Button x:Name="NoticeExpandButton"
+                                                    Classes="modern-mini-icon-btn modern-notice-expand-btn"
+                                                    Width="38"
+                                                    Height="38"
+                                                    ToolTip.Tip="展开新闻列表"
+                                                    Click="NoticeExpandButton_OnClick">
+                                                <Path x:Name="NoticeExpandIcon"
+                                                      Width="8"
+                                                      Height="5"
+                                                      Stretch="Uniform"
+                                                      Fill="{DynamicResource ModernTextSecondaryBrush}"
+                                                      Data="M1.41 0L6 4.59L10.59 0L12 1.41L6 7.41L0 1.41L1.41 0Z" />
+                                            </Button>
+                                        </controls:FrostedGlassPanel>
+                                    </Border>
+                                </StackPanel>
 
                                 <!-- 左下角官方 Logo -->
                                 <Border HorizontalAlignment="Left"
