@@ -540,7 +540,7 @@ namespace XIVLauncher.Avalonia.Views
                 SetResourceBrush("ModernToggleKnobOffBrush", "#FF9E9EA8");
                 SetResourceBrush("ModernNoticeFollowUpBrush", "#FFFFC857");
                 SetResourceBrush("ModernNoticeImportantBrush", "#FFFF6B70");
-                SetResourceBrush("ModernNoticeDateBrush", "#FF9090A0");
+                SetResourceBrush("ModernNoticeDateBrush", "#FFA8A8B8");
             }
             else
             {
