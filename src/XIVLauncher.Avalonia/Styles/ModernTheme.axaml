@@ -1503,7 +1503,7 @@
         <Setter Property="VerticalContentAlignment" Value="Stretch" />
         <Setter Property="CornerRadius" Value="6" />
         <Setter Property="Background" Value="{DynamicResource ModernInputBgBrush}" />
-        <Setter Property="BorderThickness" Value="2" />
+        <Setter Property="BorderThickness" Value="1" />
         <Setter Property="BorderBrush" Value="{DynamicResource ModernInputBorderBrush}" />
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="Focusable" Value="False" />
@@ -1522,7 +1522,7 @@
                         BorderThickness="{TemplateBinding BorderThickness}"
                         CornerRadius="{TemplateBinding CornerRadius}"
                         ClipToBounds="True">
-                    <controls:RoundedClipPanel CornerRadius="4">
+                    <controls:RoundedClipPanel CornerRadius="5">
                         <ContentPresenter Content="{TemplateBinding Content}"
                                           HorizontalAlignment="Stretch"
                                           VerticalAlignment="Stretch" />
@@ -1569,10 +1569,6 @@
     </Style>
 
     <!-- 5.13 禁用联动分组平滑淡出（如关闭 Dalamud 开关时下方关联参数柔和降明） -->
-    <Style Selector="Border.modern-root Border.modern-banner-card:pointerover">
-        <Setter Property="BorderBrush" Value="{DynamicResource ModernInputHoverBorderBrush}" />
-    </Style>
-
     <Style Selector="Border.modern-root StackPanel.modern-disableable-group">
         <Setter Property="Opacity" Value="1" />
         <Setter Property="Transitions">

@@ -1245,23 +1245,15 @@
                                         Height="140"
                                         Margin="0,0,32,22"
                                         CornerRadius="6"
-                                        BorderThickness="1"
-                                        BorderBrush="{DynamicResource ModernInputBorderBrush}"
                                         Background="#FF181820"
-                                        BoxShadow="0 14 36 0 #73000000"
-                                        ClipToBounds="True"
+                                        BoxShadow="0 10 28 0 #55000000"
                                         behaviors:HoverCommandBehavior.PointerEnteredCommand="{Binding News.PauseRotationCommand}"
                                         behaviors:HoverCommandBehavior.PointerExitedCommand="{Binding News.ResumeRotationCommand}">
-                                    <Border.Transitions>
-                                        <Transitions>
-                                            <BrushTransition Property="BorderBrush" Duration="0:0:0.15" Easing="0.25,0.1,0.25,1" />
-                                        </Transitions>
-                                    </Border.Transitions>
                                     <Panel>
                                         <!-- 整页左右滑动视口：图片与文字绑定为同一整页同步平移；
-                                             外框圆角 6 减去 1px 描边后，内部圆角为 5，显式几何裁剪防止图片直角溢出 -->
+                                             外框与内部裁剪统一使用 6px 圆角，防止图片直角溢出 -->
                                         <controls:RoundedClipPanel x:Name="BannerSlideViewport"
-                                                                   CornerRadius="5"
+                                                                   CornerRadius="6"
                                                                    Cursor="Hand"
                                                                    ClipToBounds="True"
                                                                    ToolTip.Tip="{Binding News.CurrentBannerTitle}"
