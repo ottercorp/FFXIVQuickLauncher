@@ -10,6 +10,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
+using Avalonia.Platform.Storage;
 using Serilog;
 using XIVLauncher.Avalonia.Motion;
 using XIVLauncher.Common.Addon;
@@ -26,6 +27,10 @@ namespace XIVLauncher.Avalonia.Views
     public partial class ModernSettingsView : UserControl
     {
         private readonly List<ModernWallpaperItem> _wallpaperItems = ModernWallpaperItem.CreateDefaultItems();
+        private static readonly HashSet<string> SupportedWallpaperExtensions = new(StringComparer.OrdinalIgnoreCase)
+        {
+            ".png", ".jpg", ".jpeg", ".webp", ".bmp",
+        };
         private readonly List<ModernAccentColorItem> _accentColorItems = ModernAccentColorItem.CreatePresetItems();
         private Color _customAccentDraftColor = ModernAccentPalette.ResolveBaseColor(ModernAccentColors.Default);
         private readonly SolidColorBrush _customAccentPreviewBrush = new();
@@ -48,6 +53,10 @@ namespace XIVLauncher.Avalonia.Views
         {
             InitializeComponent();
             AccentColorItemsControl.ItemsSource = _accentColorItems;
+            WallpaperSettingsPanel.AddHandler(DragDrop.DragEnterEvent, WallpaperSettingsPanel_OnDragOver);
+            WallpaperSettingsPanel.AddHandler(DragDrop.DragOverEvent, WallpaperSettingsPanel_OnDragOver);
+            WallpaperSettingsPanel.AddHandler(DragDrop.DragLeaveEvent, WallpaperSettingsPanel_OnDragLeave);
+            WallpaperSettingsPanel.AddHandler(DragDrop.DropEvent, WallpaperSettingsPanel_OnDrop);
 
             _sectionPanels =
             [
@@ -106,6 +115,7 @@ namespace XIVLauncher.Avalonia.Views
         /// </summary>
         public void ReleaseWallpaperVisuals()
         {
+            SetWallpaperDropFeedback(false);
             ModernMotion.CancelVisualAnimations(CurrentWallpaperPreviewOutgoing);
             CurrentWallpaperPreviewImage.Source = null;
             CurrentWallpaperPreviewOutgoing.Source = null;
@@ -450,18 +460,7 @@ namespace XIVLauncher.Avalonia.Views
                 if (string.IsNullOrWhiteSpace(selectedPath))
                     return;
 
-                // 预先校验图片能否正常解码，避免保存损坏或不受支持的文件
-                if (ModernWallpaperItem.TryLoadCustomPreview(selectedPath, decodeWidth: 360) == null)
-                {
-                    AppServices.Dialog.Show(
-                        "无法读取所选图片文件，请确认文件未损坏且为常见图片格式（PNG / JPG / WEBP / BMP）。",
-                        "XIVLauncherCN",
-                        DialogButtons.OK,
-                        DialogIcon.Error);
-                    return;
-                }
-
-                ViewModel.ModernCustomWallpaperPath = selectedPath;
+                ApplyCustomWallpaperPath(selectedPath);
             }
             catch (Exception ex)
             {
@@ -472,6 +471,98 @@ namespace XIVLauncher.Avalonia.Views
                     DialogButtons.OK,
                     DialogIcon.Error);
             }
+        }
+
+        private void WallpaperSettingsPanel_OnDragOver(object? sender, DragEventArgs e)
+        {
+            var isSupported = TryGetDroppedWallpaperPath(e, out _);
+            e.DragEffects = isSupported ? DragDropEffects.Copy : DragDropEffects.None;
+            SetWallpaperDropFeedback(isSupported);
+            e.Handled = true;
+        }
+
+        private void WallpaperSettingsPanel_OnDragLeave(object? sender, DragEventArgs e)
+        {
+            SetWallpaperDropFeedback(false);
+            e.Handled = true;
+        }
+
+        private void WallpaperSettingsPanel_OnDrop(object? sender, DragEventArgs e)
+        {
+            SetWallpaperDropFeedback(false);
+            if (!TryGetDroppedWallpaperPath(e, out var droppedPath))
+                return;
+
+            e.Handled = true;
+            if (ViewModel == null)
+                return;
+
+            try
+            {
+                ApplyCustomWallpaperPath(droppedPath);
+            }
+            catch (Exception ex)
+            {
+                Log.Error(ex, "应用拖入的自定义背景图片失败");
+                AppServices.Dialog.Show(
+                    $"应用图片失败：{ex.Message}",
+                    "XIVLauncherCN",
+                    DialogButtons.OK,
+                    DialogIcon.Error);
+            }
+        }
+
+        private bool ApplyCustomWallpaperPath(string selectedPath)
+        {
+            if (ViewModel == null)
+                return false;
+
+            // 预先校验图片能否正常解码，避免保存损坏或不受支持的文件
+            if (ModernWallpaperItem.TryLoadCustomPreview(selectedPath, decodeWidth: 360) == null)
+            {
+                AppServices.Dialog.Show(
+                    "无法读取图片文件，请确认文件未损坏且为常见图片格式（PNG / JPG / WEBP / BMP）。",
+                    "XIVLauncherCN",
+                    DialogButtons.OK,
+                    DialogIcon.Error);
+                return false;
+            }
+
+            ViewModel.ModernCustomWallpaperPath = selectedPath;
+            return true;
+        }
+
+        private static bool TryGetDroppedWallpaperPath(DragEventArgs e, out string path)
+        {
+            path = string.Empty;
+            var files = e.DataTransfer.TryGetFiles();
+            if (files == null)
+                return false;
+
+            foreach (var item in files)
+            {
+                if (item is not IStorageFile)
+                    continue;
+
+                var localPath = item.TryGetLocalPath();
+                if (string.IsNullOrWhiteSpace(localPath) || !IsSupportedWallpaperPath(localPath))
+                    continue;
+
+                path = localPath;
+                return true;
+            }
+
+            return false;
+        }
+
+        private static bool IsSupportedWallpaperPath(string path) =>
+            Path.GetExtension(path) is { Length: > 0 } extension &&
+            SupportedWallpaperExtensions.Contains(extension);
+
+        private void SetWallpaperDropFeedback(bool isActive)
+        {
+            WallpaperPreviewCard.Classes.Set("modern-drop-active", isActive);
+            WallpaperDropHint.IsVisible = isActive;
         }
 
         private void ClearCustomWallpaperButton_OnClick(object? sender, RoutedEventArgs e)

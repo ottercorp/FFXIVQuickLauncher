@@ -455,15 +455,18 @@
                                     </StackPanel>
                                 </StackPanel>
 
-                                <!-- 背景壁纸设置（内置资料片壁纸 + 自定义图片上传） -->
-                                <StackPanel Spacing="12">
+                                <!-- 背景壁纸设置（内置资料片壁纸 + 自定义图片上传/拖拽） -->
+                                <StackPanel x:Name="WallpaperSettingsPanel"
+                                            Spacing="12"
+                                            Background="Transparent"
+                                            DragDrop.AllowDrop="True">
                                     <Grid ColumnDefinitions="*,Auto">
                                         <StackPanel Grid.Column="0" Spacing="3" VerticalAlignment="Center" Margin="0,0,16,0">
                                             <TextBlock Text="背景壁纸"
                                                        FontSize="13.5"
                                                        FontWeight="SemiBold"
                                                        Foreground="{DynamicResource ModernTextPrimaryBrush}" />
-                                            <TextBlock Text="选择内置资料片壁纸，或上传本地图片作为启动器背景"
+                                            <TextBlock Text="选择内置资料片壁纸，上传或拖入本地图片作为启动器背景"
                                                        FontSize="12"
                                                        Foreground="{DynamicResource ModernTextMutedBrush}"
                                                        TextWrapping="Wrap" />
@@ -490,10 +493,11 @@
                                         </Button>
                                     </Grid>
 
-                                    <!-- 当前壁纸预览条（双层交叉淡变切换缩略图） -->
-                                    <Border CornerRadius="6"
+                                    <!-- 当前壁纸预览条（双层交叉淡变切换缩略图，支持拖入图片时高亮） -->
+                                    <Border x:Name="WallpaperPreviewCard"
+                                            Classes="modern-wallpaper-preview"
+                                            CornerRadius="6"
                                             BorderThickness="1"
-                                            BorderBrush="{DynamicResource ModernInputBorderBrush}"
                                             Background="{DynamicResource ModernInputBgBrush}"
                                             Padding="10">
                                         <Grid ColumnDefinitions="112,*,Auto" VerticalAlignment="Center">
@@ -544,6 +548,32 @@
                                                     Content="恢复内置"
                                                     ToolTip.Tip="取消自定义图片，恢复为选中的内置壁纸"
                                                     Click="ClearCustomWallpaperButton_OnClick" />
+
+                                            <Border x:Name="WallpaperDropHint"
+                                                    Grid.ColumnSpan="3"
+                                                    IsVisible="False"
+                                                    IsHitTestVisible="False"
+                                                    CornerRadius="4"
+                                                    Background="{DynamicResource ModernPopupBgBrush}"
+                                                    BorderBrush="{DynamicResource ModernAccentBrush}"
+                                                    BorderThickness="1"
+                                                    Opacity="0.97">
+                                                <StackPanel Orientation="Horizontal"
+                                                            Spacing="7"
+                                                            HorizontalAlignment="Center"
+                                                            VerticalAlignment="Center">
+                                                    <materialIcons:MaterialIcon Kind="ImagePlusOutline"
+                                                                                Width="16"
+                                                                                Height="16"
+                                                                                Foreground="{DynamicResource ModernAccentBrush}"
+                                                                                VerticalAlignment="Center" />
+                                                    <TextBlock Text="松开以应用为背景壁纸"
+                                                               FontSize="12.5"
+                                                               FontWeight="SemiBold"
+                                                               Foreground="{DynamicResource ModernTextPrimaryBrush}"
+                                                               VerticalAlignment="Center" />
+                                                </StackPanel>
+                                            </Border>
                                         </Grid>
                                     </Border>
 

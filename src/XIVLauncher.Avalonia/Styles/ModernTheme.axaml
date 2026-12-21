@@ -1497,6 +1497,19 @@
         <Setter Property="RenderTransform" Value="scale(0.988)" />
     </Style>
 
+    <!-- 5.11 设置页当前壁纸预览条（拖入图片时高亮目标区域） -->
+    <Style Selector="Border.modern-root Border.modern-wallpaper-preview">
+        <Setter Property="BorderBrush" Value="{DynamicResource ModernInputBorderBrush}" />
+        <Setter Property="Transitions">
+            <Transitions>
+                <BrushTransition Property="BorderBrush" Duration="0:0:0.15" Easing="0.25,0.1,0.25,1" />
+            </Transitions>
+        </Setter>
+    </Style>
+    <Style Selector="Border.modern-root Border.modern-wallpaper-preview.modern-drop-active">
+        <Setter Property="BorderBrush" Value="{DynamicResource ModernAccentBrush}" />
+    </Style>
+
     <!-- 5.12 设置页内置壁纸选择卡片按钮（悬停图片微放大 + 选中对勾轻柔弹现） -->
     <Style Selector="Border.modern-root Button.modern-wallpaper-tile">
         <Setter Property="Padding" Value="0" />
