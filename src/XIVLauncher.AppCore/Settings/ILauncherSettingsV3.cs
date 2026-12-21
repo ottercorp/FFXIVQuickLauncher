@@ -78,6 +78,11 @@ namespace XIVLauncher.Settings
         ModernThemeMode? ModernThemeMode { get; set; }
 
         /// <summary>
+        /// 现代界面风格的品牌强调色（#RRGGBB）。
+        /// </summary>
+        string? ModernAccentColor { get; set; }
+
+        /// <summary>
         /// 现代界面风格选中的壁纸编号（1~12）。
         /// </summary>
         int? ModernWallpaperIndex { get; set; }

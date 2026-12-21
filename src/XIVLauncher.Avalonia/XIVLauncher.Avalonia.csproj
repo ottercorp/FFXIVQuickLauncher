@@ -83,6 +83,7 @@
 
     <ItemGroup>
         <PackageReference Include="Avalonia" Version="12.2.1" />
+        <PackageReference Include="Avalonia.Controls.ColorPicker" Version="12.2.1" />
         <PackageReference Include="Avalonia.Desktop" Version="12.2.1" />
         <PackageReference Include="Avalonia.Fonts.Inter" Version="12.2.1" />
         <PackageReference Include="DialogHost.Avalonia" Version="0.12.4" />

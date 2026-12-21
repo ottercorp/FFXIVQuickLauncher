@@ -33,6 +33,30 @@
         <SolidColorBrush x:Key="ModernSidebarBgBrush" Color="#BA121218" />
         <SolidColorBrush x:Key="ModernHoverBgBrush" Color="#1CFFFFFF" />
         <SolidColorBrush x:Key="ModernSelectedBgBrush" Color="#337C4BFF" />
+        <SolidColorBrush x:Key="ModernAccentBrush" Color="#FF7C4BFF" />
+        <SolidColorBrush x:Key="ModernAccentOnColorBrush" Color="#FFFFFFFF" />
+        <SolidColorBrush x:Key="ModernLoginSubmitOnColorBrush" Color="#FFFFFFFF" />
+        <SolidColorBrush x:Key="ModernAccentLinkBrush" Color="#FF9E7BFF" />
+        <SolidColorBrush x:Key="ModernAccentFocusBrush" Color="#667C4BFF" />
+        <SolidColorBrush x:Key="ModernAccentActiveBgBrush" Color="#527C4BFF" />
+        <SolidColorBrush x:Key="ModernAccentActiveHoverBgBrush" Color="#6B7C4BFF" />
+        <SolidColorBrush x:Key="ModernAccentPlayBorderBrush" Color="#66D0B4FF" />
+        <SolidColorBrush x:Key="ModernAccentPlayHoverBorderBrush" Color="#99E2CCFF" />
+        <LinearGradientBrush x:Key="ModernAccentGradientBrush" StartPoint="0%,50%" EndPoint="100%,50%">
+            <GradientStop Color="#FF8A5EFF" Offset="0.0" />
+            <GradientStop Color="#FF6931FF" Offset="0.45" />
+            <GradientStop Color="#FF581AFF" Offset="1.0" />
+        </LinearGradientBrush>
+        <RadialGradientBrush x:Key="ModernAccentAuroraPrimaryBrush" Center="28%,36%" GradientOrigin="28%,36%" RadiusX="58%" RadiusY="85%">
+            <GradientStop Color="#FFC882FF" Offset="0.0" />
+            <GradientStop Color="#00C882FF" Offset="1.0" />
+        </RadialGradientBrush>
+        <RadialGradientBrush x:Key="ModernAccentAuroraSecondaryBrush" Center="72%,22%" GradientOrigin="72%,22%" RadiusX="52%" RadiusY="80%">
+            <GradientStop Color="#FFE65AD2" Offset="0.0" />
+            <GradientStop Color="#00E65AD2" Offset="1.0" />
+        </RadialGradientBrush>
+        <BoxShadows x:Key="ModernAccentButtonShadow">0 4 14 0 #55581AFF</BoxShadows>
+        <BoxShadows x:Key="ModernAccentPlayShadow">0 6 22 0 #78581AFF</BoxShadows>
         <SolidColorBrush x:Key="ModernSecondaryBtnBgBrush" Color="#1FFFFFFF" />
         <SolidColorBrush x:Key="ModernSecondaryBtnHoverBgBrush" Color="#30FFFFFF" />
         <SolidColorBrush x:Key="ModernSeparatorBrush" Color="#20FFFFFF" />
@@ -359,7 +383,7 @@
                                                                  IsIndeterminate="True"
                                                                  Width="44"
                                                                  Height="44"
-                                                                 Foreground="#FF7C4BFF"
+                                                                 Foreground="{DynamicResource ModernAccentBrush}"
                                                                  HorizontalAlignment="Center" />
                                                     <TextBlock Text="{Binding IsLoggingInLoc}"
                                                                HorizontalAlignment="Center"
@@ -722,38 +746,19 @@
                                     Margin="18,0,0,0"
                                     CornerRadius="8"
                                     BorderThickness="1"
-                                    BorderBrush="#66D0B4FF"
-                                    BoxShadow="0 6 22 0 #78581AFF"
+                                    BorderBrush="{DynamicResource ModernAccentPlayBorderBrush}"
+                                    BoxShadow="{DynamicResource ModernAccentPlayShadow}"
                                     ClipToBounds="True"
                                     VerticalAlignment="Center">
                                 <controls:RoundedClipPanel CornerRadius="7">
-                                    <Border>
-                                        <Border.Background>
-                                            <LinearGradientBrush StartPoint="0%,50%" EndPoint="100%,50%">
-                                                <GradientStop Color="#FF8A5EFF" Offset="0.0" />
-                                                <GradientStop Color="#FF6931FF" Offset="0.45" />
-                                                <GradientStop Color="#FF581AFF" Offset="1.0" />
-                                            </LinearGradientBrush>
-                                        </Border.Background>
-                                    </Border>
+                                    <Border Background="{DynamicResource ModernAccentGradientBrush}" />
                                     <Border x:Name="PlayAuroraGlow"
                                             IsHitTestVisible="False"
-                                            Opacity="0.55">
-                                        <Border.Background>
-                                            <RadialGradientBrush Center="28%,36%" GradientOrigin="28%,36%" RadiusX="58%" RadiusY="85%">
-                                                <GradientStop Color="#FFC882FF" Offset="0.0" />
-                                                <GradientStop Color="#00C882FF" Offset="1.0" />
-                                            </RadialGradientBrush>
-                                        </Border.Background>
-                                    </Border>
-                                    <Border IsHitTestVisible="False" Opacity="0.42">
-                                        <Border.Background>
-                                            <RadialGradientBrush Center="72%,22%" GradientOrigin="72%,22%" RadiusX="52%" RadiusY="80%">
-                                                <GradientStop Color="#FFE65AD2" Offset="0.0" />
-                                                <GradientStop Color="#00E65AD2" Offset="1.0" />
-                                            </RadialGradientBrush>
-                                        </Border.Background>
-                                    </Border>
+                                            Opacity="0.55"
+                                            Background="{DynamicResource ModernAccentAuroraPrimaryBrush}" />
+                                    <Border IsHitTestVisible="False"
+                                            Opacity="0.42"
+                                            Background="{DynamicResource ModernAccentAuroraSecondaryBrush}" />
 
                                     <Grid ColumnDefinitions="*,1,36">
                                         <Button x:Name="PlayMainButton"
@@ -775,12 +780,12 @@
                                                     <Path Width="15"
                                                           Height="15"
                                                           Stretch="Uniform"
-                                                          Fill="#FFFFFFFF"
+                                                          Fill="{DynamicResource ModernAccentOnColorBrush}"
                                                           Data="M14.5 8.13397C15.1667 8.51888 15.1667 9.48113 14.5 9.86603L5.5 15.0622C4.83333 15.4471 4 14.966 4 14.1962L4 3.80385C4 3.03405 4.83333 2.55292 5.5 2.93782L14.5 8.13397Z" />
                                                     <TextBlock Text="开始游戏"
                                                                FontSize="17"
                                                                FontWeight="Bold"
-                                                               Foreground="#FFFFFFFF"
+                                                               Foreground="{DynamicResource ModernAccentOnColorBrush}"
                                                                VerticalAlignment="Center" />
                                                 </StackPanel>
 
@@ -796,11 +801,11 @@
                                                                  IsIndeterminate="True"
                                                                  Width="18"
                                                                  Height="18"
-                                                                 Foreground="White" />
+                                                                 Foreground="{DynamicResource ModernAccentOnColorBrush}" />
                                                     <TextBlock Text="正在启动..."
                                                                FontSize="15"
                                                                FontWeight="Bold"
-                                                               Foreground="#FFFFFFFF"
+                                                               Foreground="{DynamicResource ModernAccentOnColorBrush}"
                                                                VerticalAlignment="Center" />
                                                 </StackPanel>
                                             </Panel>
@@ -808,7 +813,8 @@
 
                                         <Border Grid.Column="1"
                                                 Margin="0,12"
-                                                Background="#44FFFFFF" />
+                                                Background="{DynamicResource ModernAccentOnColorBrush}"
+                                                Opacity="0.30" />
 
                                         <Button x:Name="LaunchOptionsButton"
                                                 Grid.Column="2"
@@ -818,7 +824,7 @@
                                                                         Kind="ChevronDown"
                                                                         Width="18"
                                                                         Height="18"
-                                                                        Foreground="#FFFFFFFF" />
+                                                                        Foreground="{DynamicResource ModernAccentOnColorBrush}" />
                                             <Button.Flyout>
                                                 <Flyout Placement="BottomEdgeAlignedRight"
                                                         HorizontalOffset="1"
@@ -1068,7 +1074,7 @@
                                                               Width="13"
                                                               Height="13"
                                                               Stretch="Uniform"
-                                                              Fill="#FF7C4BFF"
+                                                              Fill="{DynamicResource ModernAccentBrush}"
                                                               Margin="0,0,7,0"
                                                               VerticalAlignment="Center"
                                                               Data="M13.2133 1.66663L7.14665 4.65329H2.78665C2.50665 4.65329 2.27332 4.87996 2.27332 5.16663V10.8466C2.27332 11.1266 2.49998 11.36 2.78665 11.36H7.14665L13.2133 14.3466C13.4933 14.3466 13.7266 14.12 13.7266 13.8333V2.17996C13.7266 1.89996 13.5 1.66663 13.2133 1.66663Z" />
@@ -1089,7 +1095,7 @@
                                                               Width="13"
                                                               Height="13"
                                                               Stretch="Uniform"
-                                                              Fill="#FF7C4BFF"
+                                                              Fill="{DynamicResource ModernAccentBrush}"
                                                               Margin="0,0,7,0"
                                                               VerticalAlignment="Center"
                                                               Data="M13.2133 1.66663L7.14665 4.65329H2.78665C2.50665 4.65329 2.27332 4.87996 2.27332 5.16663V10.8466C2.27332 11.1266 2.49998 11.36 2.78665 11.36H7.14665L13.2133 14.3466C13.4933 14.3466 13.7266 14.12 13.7266 13.8333V2.17996C13.7266 1.89996 13.5 1.66663 13.2133 1.66663Z" />

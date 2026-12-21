@@ -10,6 +10,7 @@
 
     <Application.Styles>
         <themes:MaterialTheme BaseTheme="Dark" PrimaryColor="Blue" SecondaryColor="Blue" />
+        <StyleInclude Source="avares://Avalonia.Controls.ColorPicker/Themes/Simple/Simple.xaml" />
         <materialIcons:MaterialIconStyles />
         <dialogHostAvalonia:DialogHostStyles />
 
@@ -83,6 +84,10 @@
 
     <Application.Resources>
         <ResourceDictionary>
+            <!-- 仅使用 ColorSpectrum / ColorSlider 基元，补齐 Simple 主题所需的最小基础资源 -->
+            <SolidColorBrush x:Key="ThemeForegroundBrush" Color="#FFECECF4" />
+            <SolidColorBrush x:Key="ThemeBorderLowBrush" Color="#FF2D2D36" />
+
             <!-- Match WPF MaterialDesignThemes Dark surface palette -->
             <SolidColorBrush x:Key="MaterialDesignPaper" Color="#FF303030" />
             <SolidColorBrush x:Key="MaterialDesignCardBackground" Color="#FF424242" />

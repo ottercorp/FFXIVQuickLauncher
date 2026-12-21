@@ -56,6 +56,7 @@ namespace XIVLauncher.Windows.ViewModel
         private int _selectedPatchAcquisitionMethodIndex = (int)AcquisitionMethod.Aria;
         private int _selectedUiStyleIndex = (int)LauncherUiStyle.Classic;
         private int _selectedModernThemeModeIndex = (int)ModernThemeMode.Dark;
+        private string _selectedModernAccentColor = ModernAccentColors.Default;
         private int _selectedModernWallpaperIndex = 11;
         private string _modernCustomWallpaperPath;
 
@@ -249,6 +250,12 @@ namespace XIVLauncher.Windows.ViewModel
         {
             get => _selectedModernThemeModeIndex;
             set => SetProperty(ref _selectedModernThemeModeIndex, value);
+        }
+
+        public string SelectedModernAccentColor
+        {
+            get => _selectedModernAccentColor;
+            set => SetProperty(ref _selectedModernAccentColor, NormalizeModernAccentColor(value));
         }
 
         public int SelectedModernWallpaperIndex
@@ -486,6 +493,7 @@ namespace XIVLauncher.Windows.ViewModel
                 SelectedCredTypeIndex = (int)AppServices.Platform.GetCredentialType(settings.CredType);
                 SelectedUiStyleIndex = (int)settings.UiStyle.GetValueOrDefault(LauncherUiStyle.Classic);
                 SelectedModernThemeModeIndex = (int)settings.ModernThemeMode.GetValueOrDefault(ModernThemeMode.Dark);
+                SelectedModernAccentColor = NormalizeModernAccentColor(settings.ModernAccentColor);
                 SelectedModernWallpaperIndex = NormalizeWallpaperIndex(settings.ModernWallpaperIndex);
                 ModernCustomWallpaperPath = settings.ModernCustomWallpaperPath;
 
@@ -590,6 +598,7 @@ namespace XIVLauncher.Windows.ViewModel
                 settings.ModernThemeMode = SelectedModernThemeModeIndex == (int)ModernThemeMode.Light
                     ? ModernThemeMode.Light
                     : ModernThemeMode.Dark;
+                settings.ModernAccentColor = NormalizeModernAccentColor(SelectedModernAccentColor);
                 settings.ModernWallpaperIndex = NormalizeWallpaperIndex(SelectedModernWallpaperIndex);
 
                 if (persistedCustomWallpaperPath == null)
@@ -634,6 +643,9 @@ namespace XIVLauncher.Windows.ViewModel
         {
             return string.IsNullOrWhiteSpace(stagingKey) ? null : stagingKey.Trim();
         }
+
+        private static string NormalizeModernAccentColor(string? accentColor) =>
+            ModernAccentColors.Normalize(accentColor);
 
         private static int NormalizeWallpaperIndex(int? index)
         {

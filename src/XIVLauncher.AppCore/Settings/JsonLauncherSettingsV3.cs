@@ -356,6 +356,16 @@ namespace XIVLauncher.Settings
             set => SetEnum(nameof(ModernThemeMode), value, FormatModernThemeMode);
         }
 
+        public string? ModernAccentColor
+        {
+            get
+            {
+                var value = GetString(nameof(ModernAccentColor));
+                return string.IsNullOrWhiteSpace(value) ? null : ModernAccentColors.Normalize(value);
+            }
+            set => SetString(nameof(ModernAccentColor), string.IsNullOrWhiteSpace(value) ? null : ModernAccentColors.Normalize(value));
+        }
+
         public int? ModernWallpaperIndex
         {
             get => GetInt32(nameof(ModernWallpaperIndex));

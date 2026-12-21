@@ -294,7 +294,7 @@ namespace XIVLauncher.Avalonia.Views
             SubPageBlurredWallpaper.Source = blurredWallpaper;
             _hasAppliedInitialWallpaper = true;
 
-            ApplyModernPaletteResources(isDark);
+            ApplyModernPaletteResources(isDark, Model.ModernAccentColor);
 
             ModernRootBorder.Background = new SolidColorBrush(isDark ? Color.Parse("#FF0E0E0E") : Color.Parse("#FFFFFFFF"));
             // 顶部标题栏采用自上而下柔和渐变，与底层壁纸自然衔接，避免纯色生硬分界
@@ -413,7 +413,7 @@ namespace XIVLauncher.Avalonia.Views
             }
         }
 
-        private void ApplyModernPaletteResources(bool isDark)
+        private void ApplyModernPaletteResources(bool isDark, string accentColor)
         {
             if (isDark)
             {
@@ -429,7 +429,6 @@ namespace XIVLauncher.Avalonia.Views
                 SetResourceBrush("ModernPopupBorderBrush", "#FF383846");
                 SetResourceBrush("ModernSidebarBgBrush", "#BA121218");
                 SetResourceBrush("ModernHoverBgBrush", "#1CFFFFFF");
-                SetResourceBrush("ModernSelectedBgBrush", "#337C4BFF");
                 SetResourceBrush("ModernSecondaryBtnBgBrush", "#1FFFFFFF");
                 SetResourceBrush("ModernSecondaryBtnHoverBgBrush", "#30FFFFFF");
                 SetResourceBrush("ModernSeparatorBrush", "#20FFFFFF");
@@ -454,7 +453,6 @@ namespace XIVLauncher.Avalonia.Views
                 SetResourceBrush("ModernPopupBorderBrush", "#FFD2D2DC");
                 SetResourceBrush("ModernSidebarBgBrush", "#CCFFFFFF");
                 SetResourceBrush("ModernHoverBgBrush", "#1A000000");
-                SetResourceBrush("ModernSelectedBgBrush", "#217C4BFF");
                 SetResourceBrush("ModernSecondaryBtnBgBrush", "#14000000");
                 SetResourceBrush("ModernSecondaryBtnHoverBgBrush", "#22000000");
                 SetResourceBrush("ModernSeparatorBrush", "#1C000000");
@@ -465,11 +463,44 @@ namespace XIVLauncher.Avalonia.Views
                 SetResourceBrush("ModernNoticeImportantBrush", "#FFD92D35");
                 SetResourceBrush("ModernNoticeDateBrush", "#FF4A4A58");
             }
+
+            ApplyModernAccentResources(isDark, ModernAccentPalette.CreateScheme(accentColor));
         }
+
+        private void ApplyModernAccentResources(bool isDark, ModernAccentScheme accent)
+        {
+            SetResourceBrush("ModernSelectedBgBrush", accent.SelectedBackground(isDark));
+            SetResourceBrush("ModernAccentBrush", accent.Base);
+            SetResourceBrush("ModernAccentOnColorBrush", accent.OnColor);
+            SetResourceBrush("ModernLoginSubmitOnColorBrush", ModernAccentPalette.GetContrastColor(Color.Parse("#FF03C75A")));
+            SetResourceBrush("ModernAccentLinkBrush", isDark ? accent.Bright : accent.Link);
+            SetResourceBrush("ModernAccentFocusBrush", accent.Focus);
+            SetResourceBrush("ModernAccentActiveBgBrush", accent.ActiveBackground);
+            SetResourceBrush("ModernAccentActiveHoverBgBrush", accent.ActiveBackgroundHover);
+            SetResourceBrush("ModernAccentPlayBorderBrush", accent.PlayBorder);
+            SetResourceBrush("ModernAccentPlayHoverBorderBrush", accent.PlayBorderHover);
+
+            SetResourceGradientBrush("ModernAccentGradientBrush", accent.GradientStart, accent.GradientMid, accent.GradientEnd);
+            SetResourceRadialBrush("ModernAccentAuroraPrimaryBrush", accent.AuroraPrimary, WithAlpha(accent.AuroraPrimary, 0));
+            SetResourceRadialBrush("ModernAccentAuroraSecondaryBrush", accent.AuroraSecondary, WithAlpha(accent.AuroraSecondary, 0));
+
+            Resources["ModernAccentButtonShadow"] = BoxShadows.Parse($"0 4 14 0 {ToHex(accent.ButtonShadowColor)}");
+            Resources["ModernAccentPlayShadow"] = BoxShadows.Parse($"0 6 22 0 {ToHex(accent.PlayShadowColor)}");
+        }
+
+        private static Color WithAlpha(Color color, byte alpha) =>
+            Color.FromArgb(alpha, color.R, color.G, color.B);
+
+        private static string ToHex(Color color) =>
+            $"#{color.A:X2}{color.R:X2}{color.G:X2}{color.B:X2}";
 
         private void SetResourceBrush(string key, string hexColor)
         {
-            var color = Color.Parse(hexColor);
+            SetResourceBrush(key, Color.Parse(hexColor));
+        }
+
+        private void SetResourceBrush(string key, Color color)
+        {
             if (Resources.TryGetValue(key, out var existing) && existing is SolidColorBrush mutableBrush)
             {
                 mutableBrush.Color = color;
@@ -477,6 +508,40 @@ namespace XIVLauncher.Avalonia.Views
             else
             {
                 Resources[key] = new SolidColorBrush(color);
+            }
+        }
+
+        private void SetResourceGradientBrush(string key, Color start, Color middle, Color end)
+        {
+            if (Resources.TryGetValue(key, out var existing)
+                && existing is LinearGradientBrush gradient
+                && gradient.GradientStops.Count >= 3)
+            {
+                gradient.GradientStops[0].Color = start;
+                gradient.GradientStops[1].Color = middle;
+                gradient.GradientStops[2].Color = end;
+                return;
+            }
+
+            var fallback = new LinearGradientBrush
+            {
+                StartPoint = new RelativePoint(0, 0.5, RelativeUnit.Relative),
+                EndPoint = new RelativePoint(1, 0.5, RelativeUnit.Relative),
+            };
+            fallback.GradientStops.Add(new GradientStop(start, 0.0));
+            fallback.GradientStops.Add(new GradientStop(middle, 0.45));
+            fallback.GradientStops.Add(new GradientStop(end, 1.0));
+            Resources[key] = fallback;
+        }
+
+        private void SetResourceRadialBrush(string key, Color centerColor, Color edgeColor)
+        {
+            if (Resources.TryGetValue(key, out var existing)
+                && existing is RadialGradientBrush gradient
+                && gradient.GradientStops.Count >= 2)
+            {
+                gradient.GradientStops[0].Color = centerColor;
+                gradient.GradientStops[1].Color = edgeColor;
             }
         }
 
@@ -544,6 +609,7 @@ namespace XIVLauncher.Avalonia.Views
                     ReleaseWallpaperVisuals();
             }
             else if (e.PropertyName is nameof(MainWindowViewModel.ModernThemeMode)
+                or nameof(MainWindowViewModel.ModernAccentColor)
                 or nameof(MainWindowViewModel.ModernWallpaperIndex)
                 or nameof(MainWindowViewModel.ModernCustomWallpaperPath)
                 or nameof(MainWindowViewModel.IsModernDarkTheme))
