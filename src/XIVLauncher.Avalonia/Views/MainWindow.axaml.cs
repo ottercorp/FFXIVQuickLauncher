@@ -41,6 +41,16 @@ namespace XIVLauncher.Avalonia.Views
         {
             InitializeComponent();
 
+            if (OperatingSystem.IsWindows())
+            {
+                global::Avalonia.Media.TextOptions.SetTextOptions(this, new global::Avalonia.Media.TextOptions
+                {
+                    TextRenderingMode = TextRenderingMode.Antialias,
+                    TextHintingMode = TextHintingMode.Light,
+                    BaselinePixelAlignment = BaselinePixelAlignment.Aligned,
+                });
+            }
+
             var viewModel = new MainWindowViewModel();
             DataContext = viewModel;
 
