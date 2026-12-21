@@ -390,6 +390,12 @@ namespace XIVLauncher.Settings
             set => SetBool(nameof(ModernNoticeListExpanded), value);
         }
 
+        public ModernNoticePosition? ModernNoticePosition
+        {
+            get => GetEnum(nameof(ModernNoticePosition), ParseModernNoticePosition);
+            set => SetEnum(nameof(ModernNoticePosition), value, FormatModernNoticePosition);
+        }
+
         public string ModernCustomWallpaperPath
         {
             get => GetString(nameof(ModernCustomWallpaperPath))!;
@@ -848,6 +854,24 @@ namespace XIVLauncher.Settings
         {
             Settings.ModernThemeMode.Dark => nameof(Settings.ModernThemeMode.Dark),
             Settings.ModernThemeMode.Light => nameof(Settings.ModernThemeMode.Light),
+            _ => value.ToString(),
+        };
+
+        private static ModernNoticePosition? ParseModernNoticePosition(string value) => value.ToLowerInvariant() switch
+        {
+            "topleft" or "0" => Settings.ModernNoticePosition.TopLeft,
+            "topright" or "1" => Settings.ModernNoticePosition.TopRight,
+            "bottomleft" or "2" => Settings.ModernNoticePosition.BottomLeft,
+            "bottomright" or "3" => Settings.ModernNoticePosition.BottomRight,
+            _ => null,
+        };
+
+        private static string FormatModernNoticePosition(ModernNoticePosition value) => value switch
+        {
+            Settings.ModernNoticePosition.TopLeft => nameof(Settings.ModernNoticePosition.TopLeft),
+            Settings.ModernNoticePosition.TopRight => nameof(Settings.ModernNoticePosition.TopRight),
+            Settings.ModernNoticePosition.BottomLeft => nameof(Settings.ModernNoticePosition.BottomLeft),
+            Settings.ModernNoticePosition.BottomRight => nameof(Settings.ModernNoticePosition.BottomRight),
             _ => value.ToString(),
         };
     }

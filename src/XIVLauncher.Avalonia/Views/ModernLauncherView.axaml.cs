@@ -5,6 +5,7 @@ using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Chrome;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
@@ -14,6 +15,7 @@ using Avalonia.Threading;
 using XIVLauncher.Avalonia.Controls;
 using XIVLauncher.Avalonia.Converters;
 using XIVLauncher.Avalonia.Motion;
+using XIVLauncher.Settings;
 using XIVLauncher.Windows.ViewModel;
 
 namespace XIVLauncher.Avalonia.Views
@@ -54,6 +56,8 @@ namespace XIVLauncher.Avalonia.Views
         private bool? _lastMaximizedState;
         private string _lastNoticeTitle = string.Empty;
         private bool _isNoticeListExpanded;
+        private bool _isUpdatingNoticeMenuState;
+        private ModernNoticePosition _noticePosition = ModernNoticePosition.BottomLeft;
         private string _lastBannerTitle = string.Empty;
         private Bitmap? _currentBannerBitmap;
 
@@ -712,6 +716,7 @@ namespace XIVLauncher.Avalonia.Views
             UpdateNavIndicators();
             var restoreNoticeListExpanded = _boundViewModel?.GetModernNoticeListExpanded() == true;
             SetNoticeListExpanded(restoreNoticeListExpanded, animate: false, persist: false);
+            ApplyNoticePosition(_boundViewModel?.GetModernNoticePosition() ?? ModernNoticePosition.BottomLeft);
         }
 
         private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -1038,9 +1043,103 @@ namespace XIVLauncher.Avalonia.Views
                 easing: ModernEasingKind.AppleStandard);
         }
 
-        private void NoticeExpandButton_OnClick(object? sender, RoutedEventArgs e)
+        private void NoticeMenuFlyout_OnOpened(object? sender, EventArgs e)
         {
-            SetNoticeListExpanded(!_isNoticeListExpanded, animate: true, persist: true);
+            if (!ReferenceEquals(NoticeMenuCard.DataContext, DataContext))
+                NoticeMenuCard.DataContext = DataContext;
+
+            UpdateNoticeMenuFlyoutPlacement();
+            UpdateNoticeMenuState();
+            NoticeExpandButtonHost.Classes.Set("modern-notice-menu-open", true);
+        }
+
+        private void NoticeMenuFlyout_OnClosed(object? sender, EventArgs e)
+        {
+            NoticeExpandButtonHost.Classes.Set("modern-notice-menu-open", false);
+        }
+
+        private void NoticeMultiLineToggle_OnClick(object? sender, RoutedEventArgs e)
+        {
+            if (_isUpdatingNoticeMenuState)
+                return;
+
+            SetNoticeListExpanded(NoticeMultiLineToggle.IsChecked == true, animate: true, persist: true);
+        }
+
+        private void NoticePositionComboBox_OnSelectionChanged(object? sender, SelectionChangedEventArgs e)
+        {
+            if (_isUpdatingNoticeMenuState || NoticePositionComboBox.SelectedIndex < 0)
+                return;
+
+            var position = (ModernNoticePosition)NoticePositionComboBox.SelectedIndex;
+            ApplyNoticePosition(position);
+            _boundViewModel?.SaveModernNoticePosition(position);
+        }
+
+        private void UpdateNoticeMenuState()
+        {
+            _isUpdatingNoticeMenuState = true;
+            try
+            {
+                NoticeMultiLineToggle.IsChecked = _isNoticeListExpanded;
+                NoticePositionComboBox.SelectedIndex = (int)_noticePosition;
+            }
+            finally
+            {
+                _isUpdatingNoticeMenuState = false;
+            }
+        }
+
+        private void UpdateNoticeMenuFlyoutPlacement()
+        {
+            if (NoticeExpandButton.Flyout is not Flyout flyout)
+                return;
+
+            var rightSide = _noticePosition is ModernNoticePosition.TopRight or ModernNoticePosition.BottomRight;
+            var bottomSide = _noticePosition is ModernNoticePosition.BottomLeft or ModernNoticePosition.BottomRight;
+            flyout.Placement = (rightSide, bottomSide) switch
+            {
+                (false, false) => PlacementMode.BottomEdgeAlignedRight,
+                (true, false) => PlacementMode.BottomEdgeAlignedLeft,
+                (false, true) => PlacementMode.TopEdgeAlignedRight,
+                (true, true) => PlacementMode.TopEdgeAlignedLeft,
+            };
+        }
+
+        private void ApplyNoticePosition(ModernNoticePosition position)
+        {
+            if (!Enum.IsDefined(position))
+                position = ModernNoticePosition.BottomLeft;
+
+            _noticePosition = position;
+            var rightSide = position is ModernNoticePosition.TopRight or ModernNoticePosition.BottomRight;
+            var bottomSide = position is ModernNoticePosition.BottomLeft or ModernNoticePosition.BottomRight;
+
+            // 左侧停靠时菜单按钮在右侧；右侧停靠时菜单按钮必须换到左侧。
+            var currentIndex = NoticeBarHost.Children.IndexOf(NoticeExpandButtonHost);
+            var targetIndex = rightSide ? 0 : NoticeBarHost.Children.Count - 1;
+            if (currentIndex != targetIndex)
+            {
+                NoticeBarHost.Children.Remove(NoticeExpandButtonHost);
+                if (rightSide)
+                    NoticeBarHost.Children.Insert(0, NoticeExpandButtonHost);
+                else
+                    NoticeBarHost.Children.Add(NoticeExpandButtonHost);
+            }
+
+            NoticeBarHost.HorizontalAlignment = rightSide ? global::Avalonia.Layout.HorizontalAlignment.Right : global::Avalonia.Layout.HorizontalAlignment.Left;
+            NoticeBarHost.VerticalAlignment = bottomSide ? global::Avalonia.Layout.VerticalAlignment.Bottom : global::Avalonia.Layout.VerticalAlignment.Top;
+            NoticeBarHost.Margin = position switch
+            {
+                ModernNoticePosition.TopLeft => new Thickness(32, 12, 0, 0),
+                ModernNoticePosition.TopRight => new Thickness(0, 12, 32, 0),
+                ModernNoticePosition.BottomLeft => new Thickness(32, 0, 0, 124),
+                ModernNoticePosition.BottomRight => new Thickness(0, 0, 32, 174),
+                _ => new Thickness(32, 0, 0, 124),
+            };
+
+            UpdateNoticeMenuFlyoutPlacement();
+            UpdateNoticeMenuState();
         }
 
         private void NoticeListItem_OnClick(object? sender, RoutedEventArgs e)
@@ -1058,22 +1157,7 @@ namespace XIVLauncher.Avalonia.Views
             if (persist)
                 _boundViewModel?.SaveModernNoticeListExpanded(expanded);
 
-            ToolTip.SetTip(NoticeExpandButton, expanded ? "收起新闻列表" : "展开新闻列表");
-
-            var iconSlot = ModernMotion.EnsureTransformSlot(NoticeExpandIcon);
-            if (!animate || ModernMotion.IsReducedMotion)
-            {
-                ModernMotion.CancelVisualAnimations(NoticeExpandIcon);
-                iconSlot.Rotate.Angle = expanded ? 180.0 : 0.0;
-            }
-            else
-            {
-                ModernMotion.AnimateTo(
-                    NoticeExpandIcon,
-                    targetAngle: expanded ? 180.0 : 0.0,
-                    duration: ModernMotion.MicroDuration,
-                    easing: ModernEasingKind.AppleStandard);
-            }
+            UpdateNoticeMenuState();
 
             if (!animate || !ModernMotion.IsVisualHostVisible(this))
             {

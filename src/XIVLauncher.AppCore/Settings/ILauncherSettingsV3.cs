@@ -94,9 +94,14 @@ namespace XIVLauncher.Settings
         int? ModernWindowHeight { get; set; }
 
         /// <summary>
-        /// 现代界面左上角公告条是否展开为新闻列表（重启后保持上次状态）。
+        /// 现代界面通知条与新闻列表是否展开为新闻列表（重启后保持上次状态）。
         /// </summary>
         bool? ModernNoticeListExpanded { get; set; }
+
+        /// <summary>
+        /// 现代界面通知条与新闻列表停靠的主页角落（重启后保持上次选择）。
+        /// </summary>
+        ModernNoticePosition? ModernNoticePosition { get; set; }
 
         /// <summary>
         /// 现代界面风格自定义壁纸图片路径（为空时使用内置官方壁纸）。

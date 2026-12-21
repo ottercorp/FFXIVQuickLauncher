@@ -1090,8 +1090,8 @@
                                             Classes="modern-notice-host"
                                             Background="Transparent"
                                             HorizontalAlignment="Left"
-                                            VerticalAlignment="Top"
-                                            Margin="32,12,0,0"
+                                            VerticalAlignment="Bottom"
+                                            Margin="32,0,0,124"
                                             Orientation="Horizontal"
                                             Spacing="6"
                                             behaviors:HoverCommandBehavior.PointerEnteredCommand="{Binding News.PauseNoticeRotationCommand}"
@@ -1137,6 +1137,7 @@
                                                                    FontSize="12.5"
                                                                    FontWeight="Medium"
                                                                    Foreground="{DynamicResource ModernTextPrimaryBrush}"
+                                                                   Opacity="0.9"
                                                                    HorizontalAlignment="Stretch"
                                                                    VerticalAlignment="Center"
                                                                    TextAlignment="Left"
@@ -1158,6 +1159,7 @@
                                                                    FontSize="12.5"
                                                                    FontWeight="Medium"
                                                                    Foreground="{DynamicResource ModernTextPrimaryBrush}"
+                                                                   Opacity="0.9"
                                                                    HorizontalAlignment="Stretch"
                                                                    VerticalAlignment="Center"
                                                                    TextAlignment="Left"
@@ -1222,7 +1224,7 @@
                                                                     CommandParameter="{Binding}"
                                                                     ToolTip.Tip="{Binding Title}"
                                                                     Click="NoticeListItem_OnClick">
-                                                                <Grid ColumnDefinitions="Auto,*" VerticalAlignment="Center">
+                                                                <Grid ColumnDefinitions="Auto,*" VerticalAlignment="Center" Opacity="0.9">
                                                                     <TextBlock Grid.Column="0"
                                                                                Classes="modern-notice-date"
                                                                                Classes.followup="{Binding IsFollowUpNotice}"
@@ -1246,7 +1248,7 @@
                                     </Border>
                                     </Panel>
 
-                                    <!-- 与公告条分离的毛玻璃正方形展开/收起按钮（与公告条等高，hover 时显现） -->
+                                    <!-- 与公告条分离的毛玻璃选项按钮（hover 时显现，点击打开多行显示与停靠位置菜单） -->
                                     <Border x:Name="NoticeExpandButtonHost"
                                             Classes="modern-notice-expand-host"
                                             Width="38"
@@ -1263,14 +1265,100 @@
                                                     Classes="modern-mini-icon-btn modern-notice-expand-btn"
                                                     Width="38"
                                                     Height="38"
-                                                    ToolTip.Tip="展开新闻列表"
-                                                    Click="NoticeExpandButton_OnClick">
-                                                <Path x:Name="NoticeExpandIcon"
-                                                      Width="8"
-                                                      Height="5"
-                                                      Stretch="Uniform"
-                                                      Fill="{DynamicResource ModernTextSecondaryBrush}"
-                                                      Data="M1.41 0L6 4.59L10.59 0L12 1.41L6 7.41L0 1.41L1.41 0Z" />
+                                                    ToolTip.Tip="通知列表选项">
+                                                <StackPanel Orientation="Horizontal"
+                                                            Spacing="3"
+                                                            HorizontalAlignment="Center"
+                                                            VerticalAlignment="Center"
+                                                            IsHitTestVisible="False">
+                                                    <Ellipse Width="3" Height="3" Fill="{DynamicResource ModernTextSecondaryBrush}" />
+                                                    <Ellipse Width="3" Height="3" Fill="{DynamicResource ModernTextSecondaryBrush}" />
+                                                    <Ellipse Width="3" Height="3" Fill="{DynamicResource ModernTextSecondaryBrush}" />
+                                                </StackPanel>
+                                                <Button.Flyout>
+                                                    <Flyout Placement="BottomEdgeAlignedRight"
+                                                            HorizontalOffset="0"
+                                                            VerticalOffset="6"
+                                                            ShowMode="Transient"
+                                                            Opened="NoticeMenuFlyout_OnOpened"
+                                                            Closed="NoticeMenuFlyout_OnClosed">
+                                                        <Border x:Name="NoticeMenuCard"
+                                                                Width="264"
+                                                                behaviors:ModernMotionBehaviors.AnimatePopup="True"
+                                                                Background="{DynamicResource ModernPopupBgBrush}"
+                                                                BorderBrush="{DynamicResource ModernPopupBorderBrush}"
+                                                                BorderThickness="1"
+                                                                CornerRadius="8"
+                                                                Padding="10,8"
+                                                                ClipToBounds="True"
+                                                                TextElement.Foreground="{DynamicResource ModernTextPrimaryBrush}">
+                                                            <StackPanel Spacing="12">
+                                                                <Grid ColumnDefinitions="*,Auto">
+                                                                    <Grid Grid.Column="0"
+                                                                          ColumnDefinitions="Auto,*"
+                                                                          VerticalAlignment="Center"
+                                                                          Margin="0,0,16,0">
+                                                                        <materialIcons:MaterialIcon Grid.Column="0"
+                                                                                                    Kind="FormatListBulleted"
+                                                                                                    Width="15"
+                                                                                                    Height="15"
+                                                                                                    Margin="0,0,10,0"
+                                                                                                    Foreground="{DynamicResource ModernTextSecondaryBrush}"
+                                                                                                    VerticalAlignment="Center" />
+                                                                        <TextBlock Grid.Column="1"
+                                                                                   Text="多行显示"
+                                                                                   FontSize="13"
+                                                                                   FontWeight="Normal"
+                                                                                   Foreground="{DynamicResource ModernTextPrimaryBrush}"
+                                                                                   VerticalAlignment="Center" />
+                                                                    </Grid>
+                                                                    <CheckBox x:Name="NoticeMultiLineToggle"
+                                                                              Grid.Column="1"
+                                                                              Classes="modern-toggle"
+                                                                              IsChecked="False"
+                                                                              VerticalAlignment="Center"
+                                                                              Click="NoticeMultiLineToggle_OnClick" />
+                                                                </Grid>
+
+                                                                <Grid ColumnDefinitions="*,Auto">
+                                                                    <Grid Grid.Column="0"
+                                                                          ColumnDefinitions="Auto,*"
+                                                                          VerticalAlignment="Center"
+                                                                          Margin="0,0,16,0">
+                                                                        <materialIcons:MaterialIcon Grid.Column="0"
+                                                                                                    Kind="CropFree"
+                                                                                                    Width="15"
+                                                                                                    Height="15"
+                                                                                                    Margin="0,0,10,0"
+                                                                                                    Foreground="{DynamicResource ModernTextSecondaryBrush}"
+                                                                                                    VerticalAlignment="Center" />
+                                                                        <TextBlock Grid.Column="1"
+                                                                                   Text="显示位置"
+                                                                                   FontSize="13"
+                                                                                   FontWeight="Normal"
+                                                                                   Foreground="{DynamicResource ModernTextPrimaryBrush}"
+                                                                                   VerticalAlignment="Center" />
+                                                                    </Grid>
+                                                                    <ComboBox x:Name="NoticePositionComboBox"
+                                                                              Grid.Column="1"
+                                                                              Width="104"
+                                                                              MinHeight="28"
+                                                                              Height="28"
+                                                                              Padding="8,0,8,0"
+                                                                              FontSize="12.5"
+                                                                              HorizontalAlignment="Right"
+                                                                              VerticalAlignment="Center"
+                                                                              SelectionChanged="NoticePositionComboBox_OnSelectionChanged">
+                                                                        <ComboBoxItem Content="左上角" />
+                                                                        <ComboBoxItem Content="右上角" />
+                                                                        <ComboBoxItem Content="左下角" />
+                                                                        <ComboBoxItem Content="右下角" />
+                                                                    </ComboBox>
+                                                                </Grid>
+                                                            </StackPanel>
+                                                        </Border>
+                                                    </Flyout>
+                                                </Button.Flyout>
                                             </Button>
                                         </controls:FrostedGlassPanel>
                                     </Border>

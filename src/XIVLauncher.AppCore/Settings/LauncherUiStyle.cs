@@ -31,4 +31,15 @@ namespace XIVLauncher.Settings
         /// </summary>
         Light = 1,
     }
+
+    /// <summary>
+    /// 现代界面通知条与新闻列表在主页中的停靠角落。
+    /// </summary>
+    public enum ModernNoticePosition
+    {
+        TopLeft = 0,
+        TopRight = 1,
+        BottomLeft = 2,
+        BottomRight = 3,
+    }
 }

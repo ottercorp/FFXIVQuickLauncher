@@ -511,6 +511,20 @@ namespace XIVLauncher.Windows.ViewModel
             _settings.ModernNoticeListExpanded = expanded;
         }
 
+        public ModernNoticePosition GetModernNoticePosition()
+        {
+            var position = _settings.ModernNoticePosition.GetValueOrDefault(ModernNoticePosition.BottomLeft);
+            return Enum.IsDefined(position) ? position : ModernNoticePosition.BottomLeft;
+        }
+
+        public void SaveModernNoticePosition(ModernNoticePosition position)
+        {
+            if (_settings.ModernNoticePosition == position)
+                return;
+
+            _settings.ModernNoticePosition = position;
+        }
+
         /// <summary>
         /// 从持久化设置中重新同步界面风格、明暗主题、强调色和壁纸选择。
         /// </summary>

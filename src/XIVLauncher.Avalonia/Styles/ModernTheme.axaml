@@ -1437,7 +1437,7 @@
         <Setter Property="RenderTransform" Value="scale(0.992)" />
     </Style>
 
-    <!-- 5.11.1 左上角公告条 hover 显现的分离式方形切换按钮与新闻列表项 -->
+    <!-- 5.11.1 公告条 hover 显现的分离式方形选项按钮与新闻列表项 -->
     <Style Selector="Border.modern-root StackPanel.modern-notice-host Border.modern-notice-expand-host">
         <Setter Property="Opacity" Value="0" />
         <Setter Property="IsHitTestVisible" Value="False" />
@@ -1447,7 +1447,8 @@
             </Transitions>
         </Setter>
     </Style>
-    <Style Selector="Border.modern-root StackPanel.modern-notice-host:pointerover Border.modern-notice-expand-host">
+    <Style Selector="Border.modern-root StackPanel.modern-notice-host:pointerover Border.modern-notice-expand-host,
+                     Border.modern-root StackPanel.modern-notice-host Border.modern-notice-expand-host.modern-notice-menu-open">
         <Setter Property="Opacity" Value="1" />
         <Setter Property="IsHitTestVisible" Value="True" />
     </Style>
