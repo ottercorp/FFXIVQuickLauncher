@@ -362,6 +362,18 @@ namespace XIVLauncher.Settings
             set => SetInt32(nameof(ModernWallpaperIndex), value);
         }
 
+        public int? ModernWindowWidth
+        {
+            get => GetInt32(nameof(ModernWindowWidth));
+            set => SetInt32(nameof(ModernWindowWidth), value);
+        }
+
+        public int? ModernWindowHeight
+        {
+            get => GetInt32(nameof(ModernWindowHeight));
+            set => SetInt32(nameof(ModernWindowHeight), value);
+        }
+
         public string ModernCustomWallpaperPath
         {
             get => GetString(nameof(ModernCustomWallpaperPath))!;

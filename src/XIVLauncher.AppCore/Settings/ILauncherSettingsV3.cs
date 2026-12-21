@@ -83,6 +83,12 @@ namespace XIVLauncher.Settings
         int? ModernWallpaperIndex { get; set; }
 
         /// <summary>
+        /// 现代界面上次正常状态下的窗口宽度和高度（Avalonia 逻辑像素）。
+        /// </summary>
+        int? ModernWindowWidth { get; set; }
+        int? ModernWindowHeight { get; set; }
+
+        /// <summary>
         /// 现代界面风格自定义壁纸图片路径（为空时使用内置官方壁纸）。
         /// </summary>
         string ModernCustomWallpaperPath { get; set; }

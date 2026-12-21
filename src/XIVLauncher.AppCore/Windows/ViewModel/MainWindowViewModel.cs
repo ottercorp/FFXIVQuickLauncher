@@ -478,6 +478,25 @@ namespace XIVLauncher.Windows.ViewModel
             _settings.MainWindowPlacement = placement;
         }
 
+        public (int Width, int Height)? GetSavedModernWindowSize()
+        {
+            var width = _settings.ModernWindowWidth;
+            var height = _settings.ModernWindowHeight;
+            return width is > 0 && height is > 0 ? (width.Value, height.Value) : null;
+        }
+
+        public void SaveModernWindowSize(int width, int height)
+        {
+            if (width <= 0 || height <= 0
+                || (_settings.ModernWindowWidth == width && _settings.ModernWindowHeight == height))
+            {
+                return;
+            }
+
+            _settings.ModernWindowWidth = width;
+            _settings.ModernWindowHeight = height;
+        }
+
         /// <summary>
         /// 从持久化设置中重新同步界面风格、明暗主题和壁纸选择。
         /// </summary>

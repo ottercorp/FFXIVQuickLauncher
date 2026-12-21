@@ -28,6 +28,8 @@ namespace XIVLauncher.Avalonia.Views
         private const double ModernMinWidth = 960;
         private const double ModernMinHeight = 580;
 
+        private readonly DispatcherTimer _modernWindowSizeSaveTimer = new() { Interval = TimeSpan.FromMilliseconds(750) };
+        private (double Width, double Height)? _pendingModernWindowSize;
         private bool _everShown;
         private bool _positionRestored;
         private bool? _appliedModernStyle;
@@ -46,11 +48,13 @@ namespace XIVLauncher.Avalonia.Views
             Closing += OnWindowClosing;
             Closed += (_, _) =>
             {
+                _modernWindowSizeSaveTimer.Stop();
                 ModernView.ReleaseWallpaperVisuals();
                 viewModel.OnWindowClosed();
             };
             PropertyChanged += OnWindowPropertyChanged;
             SizeChanged += OnWindowSizeChanged;
+            _modernWindowSizeSaveTimer.Tick += OnModernWindowSizeSaveTimerTick;
 
             viewModel.ActivateRequested += () => Dispatcher.UIThread.Invoke(() =>
             {
@@ -97,12 +101,50 @@ namespace XIVLauncher.Avalonia.Views
             {
                 ModernView.UpdateMaximizeIcon(WindowState == WindowState.Maximized);
                 ScheduleMacTrafficLightsLayout();
+
+                if (WindowState == WindowState.Normal)
+                {
+                    if (_positionRestored && Model?.IsModernUi == true)
+                        ScheduleModernWindowSizeSave();
+                }
+                else
+                {
+                    _modernWindowSizeSaveTimer.Stop();
+                    PersistPendingModernWindowSize();
+                }
             }
         }
 
         private void OnWindowSizeChanged(object? sender, SizeChangedEventArgs e)
         {
             ScheduleMacTrafficLightsLayout();
+
+            if (!_positionRestored || Model?.IsModernUi != true || WindowState != WindowState.Normal)
+                return;
+
+            _pendingModernWindowSize = (Width, Height);
+            ScheduleModernWindowSizeSave();
+        }
+
+        private void ScheduleModernWindowSizeSave()
+        {
+            _modernWindowSizeSaveTimer.Stop();
+            _modernWindowSizeSaveTimer.Start();
+        }
+
+        private void OnModernWindowSizeSaveTimerTick(object? sender, EventArgs e)
+        {
+            _modernWindowSizeSaveTimer.Stop();
+            PersistPendingModernWindowSize();
+        }
+
+        private void PersistPendingModernWindowSize()
+        {
+            if (_pendingModernWindowSize is not { } size || Model == null)
+                return;
+
+            Model.SaveModernWindowSize((int)Math.Round(size.Width), (int)Math.Round(size.Height));
+            _pendingModernWindowSize = null;
         }
 
         private void OnWindowOpened(object? sender, EventArgs e)
@@ -156,9 +198,20 @@ namespace XIVLauncher.Avalonia.Views
             if (!_everShown || Model == null)
                 return;
 
-            // 仅在传统模式下保存原有窗口位置，避免现代模式大窗口覆盖传统模式的固定尺寸记录
             if (Model.IsModernUi)
+            {
+                _modernWindowSizeSaveTimer.Stop();
+                if (WindowState == WindowState.Normal)
+                {
+                    _pendingModernWindowSize = (Width, Height);
+                    PersistPendingModernWindowSize();
+                }
+                else
+                {
+                    _pendingModernWindowSize = null;
+                }
                 return;
+            }
 
             try
             {
@@ -185,6 +238,14 @@ namespace XIVLauncher.Avalonia.Views
             }
 
             var styleChanged = _appliedModernStyle != isModern;
+            if (styleChanged && !isModern && _appliedModernStyle == true)
+            {
+                _modernWindowSizeSaveTimer.Stop();
+                if (WindowState == WindowState.Normal)
+                    _pendingModernWindowSize = (Width, Height);
+                PersistPendingModernWindowSize();
+            }
+
             _appliedModernStyle = isModern;
 
             // 仅切换壁纸或明暗配色时，只更新背景底色，不改动用户当前窗口位置与大小
@@ -213,9 +274,13 @@ namespace XIVLauncher.Avalonia.Views
                 CanResize = true;
                 Background = Brush.Parse(Model?.IsModernDarkTheme == false ? "#FFFFFFFF" : "#FF0E0E0E");
 
-                var (width, height, minWidth, minHeight) = CalculateModernWindowBounds();
+                var (defaultWidth, defaultHeight, minWidth, minHeight, maxWidth, maxHeight) = CalculateModernWindowBounds();
                 if (WindowState == WindowState.Maximized)
                     WindowState = WindowState.Normal;
+
+                var savedSize = Model?.GetSavedModernWindowSize();
+                var width = Math.Clamp(savedSize?.Width ?? defaultWidth, minWidth, maxWidth);
+                var height = Math.Clamp(savedSize?.Height ?? defaultHeight, minHeight, maxHeight);
 
                 MinWidth = minWidth;
                 MinHeight = minHeight;
@@ -293,11 +358,11 @@ namespace XIVLauncher.Avalonia.Views
             }
         }
 
-        private (double Width, double Height, double MinWidth, double MinHeight) CalculateModernWindowBounds()
+        private (double Width, double Height, double MinWidth, double MinHeight, double MaxWidth, double MaxHeight) CalculateModernWindowBounds()
         {
             var screen = Screens.ScreenFromWindow(this) ?? Screens.Primary;
             if (screen == null)
-                return (ModernTargetWidth, ModernTargetHeight, ModernMinWidth, ModernMinHeight);
+                return (ModernTargetWidth, ModernTargetHeight, ModernMinWidth, ModernMinHeight, double.MaxValue, double.MaxValue);
 
             var scaling = screen.Scaling > 0 ? screen.Scaling : 1.0;
             var logicalWorkWidth = Math.Max(320, Math.Floor(screen.WorkingArea.Width / scaling));
@@ -317,7 +382,7 @@ namespace XIVLauncher.Avalonia.Views
 
             var minWidth = Math.Min(ModernMinWidth, Math.Min(width, Math.Floor(maxWorkWidth)));
             var minHeight = Math.Min(ModernMinHeight, Math.Min(height, Math.Floor(maxWorkHeight)));
-            return (width, height, minWidth, minHeight);
+            return (width, height, minWidth, minHeight, logicalWorkWidth, logicalWorkHeight);
         }
 
         private void CenterWindowOnCurrentScreen(double logicalWidth, double logicalHeight)
