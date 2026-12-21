@@ -47,6 +47,16 @@
             <GradientStop Color="#FF6931FF" Offset="0.45" />
             <GradientStop Color="#FF581AFF" Offset="1.0" />
         </LinearGradientBrush>
+        <RadialGradientBrush x:Key="ModernAccentPlayFlowUpperBrush" Center="50%,50%" GradientOrigin="50%,50%" RadiusX="50%" RadiusY="50%">
+            <GradientStop Color="#D9CF86F3" Offset="0.0" />
+            <GradientStop Color="#52CF86F3" Offset="0.55" />
+            <GradientStop Color="#00CF86F3" Offset="1.0" />
+        </RadialGradientBrush>
+        <RadialGradientBrush x:Key="ModernAccentPlayFlowLowerBrush" Center="50%,50%" GradientOrigin="50%,50%" RadiusX="50%" RadiusY="50%">
+            <GradientStop Color="#CCAB13EA" Offset="0.0" />
+            <GradientStop Color="#4DAB13EA" Offset="0.55" />
+            <GradientStop Color="#00AB13EA" Offset="1.0" />
+        </RadialGradientBrush>
         <RadialGradientBrush x:Key="ModernAccentAuroraPrimaryBrush" Center="28%,36%" GradientOrigin="28%,36%" RadiusX="58%" RadiusY="85%">
             <GradientStop Color="#FFC882FF" Offset="0.0" />
             <GradientStop Color="#00C882FF" Offset="1.0" />
@@ -751,7 +761,6 @@
                                     Margin="18,0,0,0"
                                     CornerRadius="8"
                                     BorderThickness="1"
-                                    BorderBrush="{DynamicResource ModernAccentPlayBorderBrush}"
                                     BoxShadow="{DynamicResource ModernAccentPlayShadow}"
                                     ClipToBounds="True"
                                     VerticalAlignment="Center">
@@ -764,6 +773,46 @@
                                     <Border IsHitTestVisible="False"
                                             Opacity="0.42"
                                             Background="{DynamicResource ModernAccentAuroraSecondaryBrush}" />
+                                    <!-- 上下两个柔和渐变椭圆，分别以不同周期循环向右流动（双份图元保证无缝回绕） -->
+                                    <Canvas x:Name="PlayFlowUpperLayer"
+                                            Width="600"
+                                            Height="84"
+                                            HorizontalAlignment="Left"
+                                            VerticalAlignment="Center"
+                                            IsHitTestVisible="False"
+                                            Opacity="0">
+                                        <Border Width="240"
+                                                Height="60"
+                                                Canvas.Left="0"
+                                                Canvas.Top="0"
+                                                Background="{DynamicResource ModernAccentPlayFlowUpperBrush}" />
+                                        <Border Width="240"
+                                                Height="60"
+                                                Canvas.Left="300"
+                                                Canvas.Top="0"
+                                                Background="{DynamicResource ModernAccentPlayFlowUpperBrush}" />
+                                    </Canvas>
+                                    <Canvas x:Name="PlayFlowLowerLayer"
+                                            Width="600"
+                                            Height="84"
+                                            HorizontalAlignment="Left"
+                                            VerticalAlignment="Center"
+                                            IsHitTestVisible="False"
+                                            Opacity="0">
+                                        <Border Width="240"
+                                                Height="60"
+                                                Canvas.Left="0"
+                                                Canvas.Top="28"
+                                                Background="{DynamicResource ModernAccentPlayFlowLowerBrush}" />
+                                        <Border Width="240"
+                                                Height="60"
+                                                Canvas.Left="300"
+                                                Canvas.Top="28"
+                                                Background="{DynamicResource ModernAccentPlayFlowLowerBrush}" />
+                                    </Canvas>
+                                    <Border Classes="modern-play-hover-sheen"
+                                            Background="#FFFFFFFF"
+                                            IsHitTestVisible="False" />
 
                                     <Grid ColumnDefinitions="*,1,36">
                                         <Button x:Name="PlayMainButton"

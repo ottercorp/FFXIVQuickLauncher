@@ -34,6 +34,10 @@ namespace XIVLauncher.Avalonia.Views
 
         private const double WallpaperIntroStartScale = 1.1;
         private const double WallpaperIntroTargetScale = 1.0;
+        private const double PlayFlowCycleWidth = 300.0;
+        private const double PlayFlowUpperPeriodSeconds = 6.0;
+        private const double PlayFlowLowerPeriodSeconds = 9.5;
+        private const double PlayFlowLowerPhaseOffsetSeconds = 2.8;
         private static readonly TimeSpan WallpaperIntroFadeDuration = TimeSpan.FromSeconds(1);
         private static readonly TimeSpan WallpaperIntroDuration = TimeSpan.FromSeconds(10);
 
@@ -141,8 +145,12 @@ namespace XIVLauncher.Avalonia.Views
             }
 
             SyncContinuousAnimations();
-            if (_isWallpaperIntroPending)
-                Dispatcher.UIThread.Post(TryStartWallpaperIntro, DispatcherPriority.Render);
+            // 子控件在 AttachedToVisualTree 当下可能尚未挂入可视树，延后到渲染调度再校验并启动
+            Dispatcher.UIThread.Post(() =>
+            {
+                SyncContinuousAnimations();
+                TryStartWallpaperIntro();
+            }, DispatcherPriority.Render);
         }
 
         private void OnDetachedFromVisualTree(object? sender, VisualTreeAttachmentEventArgs e)
@@ -157,6 +165,15 @@ namespace XIVLauncher.Avalonia.Views
 
             ModernMotion.SetSpinning(RefreshIconPath, isSpinning: false, immediate: true);
             ModernMotion.SetPulseOpacity(PlayAuroraGlow, active: false, minOpacity: 0.45, maxOpacity: 0.85, restoreOpacity: 0.55, immediate: true);
+            ModernMotion.SetLoopingFlow(PlayFlowUpperLayer, active: false, PlayFlowCycleWidth, PlayFlowUpperPeriodSeconds);
+            ModernMotion.SetLoopingFlow(
+                PlayFlowLowerLayer,
+                active: false,
+                PlayFlowCycleWidth,
+                PlayFlowLowerPeriodSeconds,
+                PlayFlowLowerPhaseOffsetSeconds);
+            PlayFlowUpperLayer.Opacity = 0.0;
+            PlayFlowLowerLayer.Opacity = 0.0;
         }
 
         protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
@@ -232,6 +249,23 @@ namespace XIVLauncher.Avalonia.Views
                 isSpinning: shouldSpin,
                 degreesPerSecond: 380.0,
                 immediate: immediateStop || !canAnimate);
+
+            var shouldFlow = canAnimate
+                && ModernMotion.IsVisualHostVisible(PlayFlowUpperLayer)
+                && ModernMotion.IsVisualHostVisible(PlayFlowLowerLayer);
+            ModernMotion.SetLoopingFlow(
+                PlayFlowUpperLayer,
+                active: shouldFlow,
+                cycleDistance: PlayFlowCycleWidth,
+                periodSeconds: PlayFlowUpperPeriodSeconds);
+            ModernMotion.SetLoopingFlow(
+                PlayFlowLowerLayer,
+                active: shouldFlow,
+                cycleDistance: PlayFlowCycleWidth,
+                periodSeconds: PlayFlowLowerPeriodSeconds,
+                phaseOffsetSeconds: PlayFlowLowerPhaseOffsetSeconds);
+            PlayFlowUpperLayer.Opacity = shouldFlow ? 1.0 : 0.0;
+            PlayFlowLowerLayer.Opacity = shouldFlow ? 1.0 : 0.0;
         }
 
         /// <summary>
@@ -546,6 +580,7 @@ namespace XIVLauncher.Avalonia.Views
             SetResourceBrush("ModernAccentPlayHoverBorderBrush", accent.PlayBorderHover);
 
             SetResourceGradientBrush("ModernAccentGradientBrush", accent.GradientStart, accent.GradientMid, accent.GradientEnd);
+            SetResourceFlowBrushes(accent);
             SetResourceRadialBrush("ModernAccentAuroraPrimaryBrush", accent.AuroraPrimary, WithAlpha(accent.AuroraPrimary, 0));
             SetResourceRadialBrush("ModernAccentAuroraSecondaryBrush", accent.AuroraSecondary, WithAlpha(accent.AuroraSecondary, 0));
 
@@ -597,6 +632,24 @@ namespace XIVLauncher.Avalonia.Views
             fallback.GradientStops.Add(new GradientStop(middle, 0.45));
             fallback.GradientStops.Add(new GradientStop(end, 1.0));
             Resources[key] = fallback;
+        }
+
+        private void SetResourceFlowBrushes(ModernAccentScheme accent)
+        {
+            SetResourceFlowRadialBrush("ModernAccentPlayFlowUpperBrush", accent.PlayFlowLight, 0xD9, 0x52);
+            SetResourceFlowRadialBrush("ModernAccentPlayFlowLowerBrush", accent.PlayFlowDark, 0xCC, 0x4D);
+        }
+
+        private void SetResourceFlowRadialBrush(string key, Color color, byte centerAlpha, byte midAlpha)
+        {
+            if (Resources.TryGetValue(key, out var existing)
+                && existing is RadialGradientBrush gradient
+                && gradient.GradientStops.Count >= 3)
+            {
+                gradient.GradientStops[0].Color = WithAlpha(color, centerAlpha);
+                gradient.GradientStops[1].Color = WithAlpha(color, midAlpha);
+                gradient.GradientStops[2].Color = WithAlpha(color, 0);
+            }
         }
 
         private void SetResourceRadialBrush(string key, Color centerColor, Color edgeColor)

@@ -458,10 +458,29 @@ namespace XIVLauncher.Avalonia.Motion
         }
 
         /// <summary>
+        /// 控制图层按周期循环向右流动（重复图元实现无跳变回绕；基于 RenderTransform 零布局抖动）。
+        /// </summary>
+        public static void SetLoopingFlow(
+            Visual visual,
+            bool active,
+            double cycleDistance,
+            double periodSeconds,
+            double phaseOffsetSeconds = 0.0)
+        {
+            if (IsReducedMotion || !active || !IsVisualHostVisible(visual))
+            {
+                FlowScheduler.Stop(visual);
+                return;
+            }
+
+            FlowScheduler.Start(visual, cycleDistance, periodSeconds, phaseOffsetSeconds);
+        }
+
+        /// <summary>
         /// 暴露当前活跃动效数，供性能自测核对静止时是否为零。
         /// </summary>
         internal static int ActiveAnimationCount =>
-            TweenScheduler.ActiveCount + SpinScheduler.ActiveCount + PulseScheduler.ActiveCount;
+            TweenScheduler.ActiveCount + SpinScheduler.ActiveCount + PulseScheduler.ActiveCount + FlowScheduler.ActiveCount;
 
         private static bool QuerySystemReducedMotion()
         {
@@ -889,6 +908,130 @@ namespace XIVLauncher.Avalonia.Motion
                     var elapsed = Stopwatch.GetElapsedTime(state.StartTimestamp, now).TotalSeconds;
                     var wave = 0.5 - 0.5 * Math.Cos(elapsed / state.PeriodSeconds * Math.PI * 2.0);
                     state.Visual.Opacity = state.MinOpacity + (state.MaxOpacity - state.MinOpacity) * wave;
+                    nextHint ??= state.Visual;
+                }
+
+                for (var i = 0; i < Detached.Count; i++)
+                    Active.Remove(Detached[i]);
+
+                if (Active.Count > 0 && nextHint != null)
+                    EnsureFrameRequested(nextHint);
+            }
+        }
+
+        private static class FlowScheduler
+        {
+            private sealed class FlowState
+            {
+                public Visual Visual;
+                public ModernTransformSlot Slot;
+                public double CycleDistance;
+                public double PeriodSeconds;
+                public double PhaseOffsetSeconds;
+                public long StartTimestamp;
+
+                public FlowState(
+                    Visual visual,
+                    ModernTransformSlot slot,
+                    double cycleDistance,
+                    double periodSeconds,
+                    double phaseOffsetSeconds)
+                {
+                    Visual = visual;
+                    Slot = slot;
+                    CycleDistance = Math.Max(0.0, cycleDistance);
+                    PeriodSeconds = Math.Max(0.2, periodSeconds);
+                    PhaseOffsetSeconds = phaseOffsetSeconds;
+                    StartTimestamp = Stopwatch.GetTimestamp();
+                }
+            }
+
+            private static readonly Dictionary<Visual, FlowState> Active = new();
+            private static readonly List<Visual> Detached = new(4);
+            private static TopLevel? _hookedTopLevel;
+            private static bool _frameRequested;
+
+            public static int ActiveCount => Active.Count;
+
+            public static void Start(
+                Visual visual,
+                double cycleDistance,
+                double periodSeconds,
+                double phaseOffsetSeconds)
+            {
+                var distance = Math.Max(0.0, cycleDistance);
+                var period = Math.Max(0.2, periodSeconds);
+                if (Active.TryGetValue(visual, out var existing))
+                {
+                    if (Math.Abs(existing.CycleDistance - distance) < 0.01
+                        && Math.Abs(existing.PeriodSeconds - period) < 0.001
+                        && Math.Abs(existing.PhaseOffsetSeconds - phaseOffsetSeconds) < 0.001)
+                    {
+                        EnsureFrameRequested(visual);
+                        return;
+                    }
+
+                    Active.Remove(visual);
+                }
+
+                TweenScheduler.Cancel(visual);
+                var slot = EnsureTransformSlot(visual);
+                slot.Translate.Y = 0.0;
+                slot.Translate.X = -distance;
+                Active[visual] = new FlowState(visual, slot, distance, period, phaseOffsetSeconds);
+                EnsureFrameRequested(visual);
+            }
+
+            public static void Stop(Visual visual)
+            {
+                Active.Remove(visual);
+                if (visual.RenderTransform is TransformGroup group
+                    && group.Children.Count == 3
+                    && group.Children[2] is TranslateTransform translate)
+                {
+                    translate.X = 0.0;
+                    translate.Y = 0.0;
+                }
+            }
+
+            private static void EnsureFrameRequested(Visual hint)
+            {
+                if (_frameRequested)
+                    return;
+
+                var topLevel = TopLevel.GetTopLevel(hint) ?? _hookedTopLevel;
+                if (topLevel == null)
+                    return;
+
+                _hookedTopLevel = topLevel;
+                _frameRequested = true;
+                topLevel.RequestAnimationFrame(OnFrame);
+            }
+
+            private static void OnFrame(TimeSpan _)
+            {
+                _frameRequested = false;
+                if (Active.Count == 0)
+                    return;
+
+                var now = Stopwatch.GetTimestamp();
+                Detached.Clear();
+                Visual? nextHint = null;
+
+                foreach (var pair in Active)
+                {
+                    var state = pair.Value;
+                    if (!IsVisualHostVisible(state.Visual))
+                    {
+                        Detached.Add(pair.Key);
+                        continue;
+                    }
+
+                    var elapsed = Stopwatch.GetElapsedTime(state.StartTimestamp, now).TotalSeconds + state.PhaseOffsetSeconds;
+                    var progress = elapsed / state.PeriodSeconds % 1.0;
+                    if (progress < 0.0)
+                        progress += 1.0;
+                    state.Slot.Translate.X = -state.CycleDistance * (1.0 - progress);
                     nextHint ??= state.Visual;
                 }
 

@@ -24,7 +24,9 @@ namespace XIVLauncher.Avalonia.Views
         Color PlayBorder,
         Color PlayBorderHover,
         Color AuroraPrimary,
-        Color AuroraSecondary)
+        Color AuroraSecondary,
+        Color PlayFlowLight,
+        Color PlayFlowDark)
     {
         public Color OnColor => ModernAccentPalette.GetContrastColor(Base);
 
@@ -104,6 +106,8 @@ namespace XIVLauncher.Avalonia.Views
             var playBorderHover = WithAlpha(FromHsl(h + 9.6, s, 0.90), 0x99);
             var auroraPrimary = FromHsl(h + 17.3, s, l + 0.108);
             var auroraSecondary = FromHsl(h + 52.3, s * 0.74, l * 0.97);
+            var playFlowLight = FromHsl(h + 24.0, s * 0.82, Math.Min(l + 0.15, 0.74));
+            var playFlowDark = FromHsl(h + 26.0, s * 0.85, Math.Max(l - 0.15, 0.16));
 
             return new ModernAccentScheme(
                 baseColor,
@@ -118,7 +122,9 @@ namespace XIVLauncher.Avalonia.Views
                 playBorder,
                 playBorderHover,
                 auroraPrimary,
-                auroraSecondary);
+                auroraSecondary,
+                playFlowLight,
+                playFlowDark);
         }
 
         internal static Color WithAlpha(Color color, byte alpha) =>

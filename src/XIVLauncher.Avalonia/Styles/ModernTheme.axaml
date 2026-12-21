@@ -1366,25 +1366,34 @@
             </ControlTemplate>
         </Setter>
     </Style>
-    <Style Selector="Button.modern-play-btn:pointerover">
-        <Setter Property="Background" Value="#1EFFFFFF" />
-    </Style>
     <Style Selector="Button.modern-play-btn:pressed">
         <Setter Property="Background" Value="#24000000" />
     </Style>
-    <!-- 启动大按钮整壳按压手感 -->
+    <!-- 启动大按钮整壳悬停高光与按压手感 -->
     <Style Selector="Border.modern-play-shell">
+        <Setter Property="BorderBrush" Value="{DynamicResource ModernAccentPlayBorderBrush}" />
         <Setter Property="RenderTransformOrigin" Value="50%,50%" />
         <Setter Property="RenderTransform" Value="scale(1)" />
         <Setter Property="Transitions">
             <Transitions>
                 <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.14" Easing="0.32,0.72,0,1" />
-                <BrushTransition Property="BorderBrush" Duration="0:0:0.15" Easing="0.25,0.1,0.25,1" />
+                <BrushTransition Property="BorderBrush" Duration="0:0:0.5" Easing="0.16,1,0.3,1" />
             </Transitions>
         </Setter>
     </Style>
     <Style Selector="Border.modern-play-shell:pointerover">
         <Setter Property="BorderBrush" Value="{DynamicResource ModernAccentPlayHoverBorderBrush}" />
+    </Style>
+    <Style Selector="Border.modern-play-hover-sheen">
+        <Setter Property="Opacity" Value="0" />
+        <Setter Property="Transitions">
+            <Transitions>
+                <DoubleTransition Property="Opacity" Duration="0:0:0.5" Easing="0.16,1,0.3,1" />
+            </Transitions>
+        </Setter>
+    </Style>
+    <Style Selector="Border.modern-play-shell:pointerover Border.modern-play-hover-sheen">
+        <Setter Property="Opacity" Value="0.12" />
     </Style>
 
     <!-- 5.11 轻量小图标按钮 -->
@@ -1967,6 +1976,7 @@
                      Border.modern-root.modern-reduced-motion ListBoxItem,
                      Border.modern-root.modern-reduced-motion MenuItem,
                      Border.modern-root.modern-reduced-motion Border.modern-play-shell,
+                     Border.modern-root.modern-reduced-motion Border.modern-play-hover-sheen,
                      Border.modern-root.modern-reduced-motion Border.modern-notice-expand-host,
                      Border.modern-root.modern-reduced-motion StackPanel.modern-disableable-group,
                      Border.modern-root.modern-reduced-motion Path.modern-news-arrow,
