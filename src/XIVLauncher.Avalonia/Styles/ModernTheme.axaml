@@ -1622,11 +1622,15 @@
     <Style Selector="Border.modern-root ScrollBar:vertical">
         <Setter Property="Width" Value="8" />
         <Setter Property="MinWidth" Value="8" />
+        <Setter Property="Margin" Value="0,0,2,0" />
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="Template">
             <ControlTemplate>
                 <Border Background="Transparent" Padding="2,4">
-                    <Track Name="PART_Track"
+                    <Track Name="ModernScrollTrack"
+                           Width="4"
+                           HorizontalAlignment="Center"
+                           RenderTransform="translateX(0px)"
                            Minimum="{TemplateBinding Minimum}"
                            Maximum="{TemplateBinding Maximum}"
                            Value="{TemplateBinding Value, Mode=TwoWay}"
@@ -1634,20 +1638,28 @@
                            Orientation="Vertical"
                            IsDirectionReversed="True">
                         <Track.Thumb>
-                            <Thumb>
+                            <Thumb Name="ModernScrollThumb"
+                                   Width="4"
+                                   MinWidth="0"
+                                   MinHeight="0"
+                                   Margin="0"
+                                   Padding="0"
+                                   Background="Transparent"
+                                   HorizontalAlignment="Center"
+                                   VerticalAlignment="Stretch"
+                                   Focusable="False"
+                                   RenderTransformOrigin="0%,50%"
+                                   RenderTransform="scaleX(1)">
                                 <Thumb.Template>
                                     <ControlTemplate>
                                         <Border x:Name="PART_ThumbVisual"
                                                 Background="{DynamicResource ModernScrollThumbBrush}"
                                                 CornerRadius="3"
                                                 MinHeight="28"
-                                                Opacity="0.62"
-                                                RenderTransformOrigin="50%,50%"
-                                                RenderTransform="scaleX(1)">
+                                                Opacity="0.62">
                                             <Border.Transitions>
                                                 <Transitions>
                                                     <DoubleTransition Property="Opacity" Duration="0:0:0.14" Easing="0.25,0.1,0.25,1" />
-                                                    <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.14" Easing="0.32,0.72,0,1" />
                                                 </Transitions>
                                             </Border.Transitions>
                                         </Border>
@@ -1662,11 +1674,20 @@
     </Style>
     <Style Selector="Border.modern-root ScrollBar:vertical Thumb:pointerover /template/ Border#PART_ThumbVisual">
         <Setter Property="Opacity" Value="0.92" />
-        <Setter Property="RenderTransform" Value="scaleX(1.3)" />
     </Style>
     <Style Selector="Border.modern-root ScrollBar:vertical Thumb:pressed /template/ Border#PART_ThumbVisual">
         <Setter Property="Opacity" Value="1" />
-        <Setter Property="RenderTransform" Value="scaleX(1.35)" />
+    </Style>
+    <Style Selector="Border.modern-root StackPanel.modern-notice-host ScrollBar:vertical">
+        <Setter Property="Opacity" Value="0" />
+        <Setter Property="Transitions">
+            <Transitions>
+                <DoubleTransition Property="Opacity" Duration="0:0:0.16" Easing="0.25,0.1,0.25,1" />
+            </Transitions>
+        </Setter>
+    </Style>
+    <Style Selector="Border.modern-root StackPanel.modern-notice-host:pointerover ScrollBar:vertical">
+        <Setter Property="Opacity" Value="1" />
     </Style>
 
     <!-- ==================== 8. 下拉浮层容器与菜单 PopupRoot / MenuFlyout / ContextMenu / MenuItem ==================== -->
