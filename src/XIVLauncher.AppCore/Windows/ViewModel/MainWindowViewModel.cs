@@ -30,6 +30,7 @@ namespace XIVLauncher.Windows.ViewModel
         public const string PresudoPassword = "********假的密码********";
         public const string RechargeCenterUrl = "https://pay.sdo.com/item/GWPAY-100001900";
         public const string ItemShopUrl = "https://qu.sdo.com/tools-shop?merchantId=1";
+        public const string RisingStonesUrl = "https://ff14risingstones.web.sdo.com/pc/";
 
         private readonly ILauncherSettingsV3 _settingsOverride;
         private readonly IDialogService _dialogServiceOverride;
@@ -161,6 +162,7 @@ namespace XIVLauncher.Windows.ViewModel
             ModernSwitchAccountCommand = new RelayCommand(SwitchModernAccount, () => !IsLoggingIn && !IsLaunchingGame);
             OpenRechargeCenterCommand = new AsyncRelayCommand(() => OpenSdoWebLinkAsync(RechargeCenterUrl, SdoWebUrlHelper.PaymentAppId));
             OpenItemShopCommand = new AsyncRelayCommand(() => OpenSdoWebLinkAsync(ItemShopUrl, SdoWebUrlHelper.ShoppingAppId));
+            OpenRisingStonesCommand = new AsyncRelayCommand(() => OpenSdoWebLinkAsync(RisingStonesUrl, SdoWebUrlHelper.RisingStonesAppId));
 
             var frontierUrl = Updates.UpdateLease?.FrontierUrl;
 #if DEBUG || RELEASENOUPDATE
@@ -982,6 +984,8 @@ namespace XIVLauncher.Windows.ViewModel
         public IAsyncRelayCommand OpenRechargeCenterCommand { get; }
 
         public IAsyncRelayCommand OpenItemShopCommand { get; }
+
+        public IAsyncRelayCommand OpenRisingStonesCommand { get; }
 
         private void NotifyLoginCommandsCanExecuteChanged()
         {

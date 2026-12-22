@@ -143,6 +143,7 @@ namespace XIVLauncher.Common.Tests
             Assert.IsTrue(SdoWebUrlHelper.ShouldAttachSdoTicket("https://pay.sdo.com/item/GWPAY-100001900"));
             Assert.IsTrue(SdoWebUrlHelper.ShouldAttachSdoTicket("https://qu.sdo.com/tools-shop?merchantId=1"));
             Assert.IsTrue(SdoWebUrlHelper.ShouldAttachSdoTicket("https://actff1.web.sdo.com/2026/"));
+            Assert.IsTrue(SdoWebUrlHelper.ShouldAttachSdoTicket("https://ff14risingstones.web.sdo.com/pc/"));
             Assert.IsTrue(SdoWebUrlHelper.ShouldAttachSdoTicket("https://sdo.com/login"));
 
             Assert.IsFalse(SdoWebUrlHelper.ShouldAttachSdoTicket("http://actff1.web.sdo.com/event/"));
@@ -167,6 +168,10 @@ namespace XIVLauncher.Common.Tests
             Assert.AreEqual(
                 "https://qu.sdo.com/tools-shop?merchantId=1&ticket=newTicket#top",
                 SdoWebUrlHelper.AppendTicketQueryParam("https://qu.sdo.com/tools-shop?merchantId=1&ticket=old#top", "newTicket"));
+
+            Assert.AreEqual(
+                "https://apiff14risingstones.web.sdo.com/api/home/GHome/login?redirectUrl=https%3A%2F%2Fff14risingstones.web.sdo.com%2Fpc%2F%23%2Fpost&ticket=abc",
+                SdoWebUrlHelper.AppendTicketQueryParam("https://ff14risingstones.web.sdo.com/pc/#/post", "abc"));
         }
 
         [TestMethod]

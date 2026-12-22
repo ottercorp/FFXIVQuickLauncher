@@ -1131,6 +1131,24 @@
                                                                     VerticalAlignment="Center" />
                                     </StackPanel>
                                 </Button>
+
+                                <!-- 石之家：右侧带外部浏览器打开标识图标 -->
+                                <Button x:Name="RisingStonesNavButton"
+                                        Classes="modern-gnb-btn modern-gnb-ext-btn"
+                                        ToolTip.Tip="在外部浏览器中打开石之家"
+                                        Command="{Binding OpenRisingStonesCommand}">
+                                    <StackPanel Orientation="Horizontal"
+                                                Spacing="5"
+                                                VerticalAlignment="Center">
+                                        <TextBlock Text="石之家"
+                                                   VerticalAlignment="Center" />
+                                        <materialIcons:MaterialIcon Classes="modern-ext-icon"
+                                                                    Kind="OpenInNew"
+                                                                    Width="13"
+                                                                    Height="13"
+                                                                    VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </Button>
                             </StackPanel>
 
                             <Border x:Name="LobbyHeaderDragArea"

@@ -142,6 +142,7 @@ namespace XIVLauncher.Avalonia.Views
             WindowDecorationProperties.SetElementRole(ActivitiesNavButton, WindowDecorationsElementRole.User);
             WindowDecorationProperties.SetElementRole(RechargeNavButton, WindowDecorationsElementRole.User);
             WindowDecorationProperties.SetElementRole(ItemShopNavButton, WindowDecorationsElementRole.User);
+            WindowDecorationProperties.SetElementRole(RisingStonesNavButton, WindowDecorationsElementRole.User);
             WindowDecorationProperties.SetElementRole(TitleMinimizeButton, WindowDecorationsElementRole.MinimizeButton);
             WindowDecorationProperties.SetElementRole(TitleMaximizeButton, WindowDecorationsElementRole.MaximizeButton);
             WindowDecorationProperties.SetElementRole(TitleCloseButton, WindowDecorationsElementRole.CloseButton);

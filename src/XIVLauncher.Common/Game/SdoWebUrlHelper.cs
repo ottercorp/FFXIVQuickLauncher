@@ -86,6 +86,7 @@ namespace XIVLauncher.Common.Game
         /// <summary>
         /// 将 ticket 参数安全写入目标 URL 的查询参数中（如已存在 ticket 参数则替换为最新值），
         /// 同时完整保留原有查询参数顺序与 #fragment 锚点。
+        /// 石之家入口不读取落地页 URL 中的 ticket，需通过 GHome/login 消费 ticket 并写入登录 Cookie。
         /// </summary>
         public static string AppendTicketQueryParam(string url, string ticket)
         {
@@ -94,6 +95,13 @@ namespace XIVLauncher.Common.Game
 
             if (!Uri.TryCreate(url.Trim(), UriKind.Absolute, out var uri))
                 return url;
+
+            if (uri.Host.Equals("ff14risingstones.web.sdo.com", StringComparison.OrdinalIgnoreCase))
+            {
+                var redirectUrl = Uri.EscapeDataString(uri.AbsoluteUri);
+                var encodedTicket = Uri.EscapeDataString(ticket.Trim());
+                return $"https://apiff14risingstones.web.sdo.com/api/home/GHome/login?redirectUrl={redirectUrl}&ticket={encodedTicket}";
+            }
 
             var builder = new UriBuilder(uri);
             var rawQuery = builder.Query;
