@@ -1168,7 +1168,7 @@
                                         IsEnabled="{Binding CanSwitchAccount}"
                                         ToolTip.Tip="{Binding ModernLoggedInAccountSummary}"
                                         Click="AccountSwitcherButton_OnClick">
-                                    <Image Source="avares://XIVLauncherCN/Resources/defaultprofile.png"
+                                    <Image Source="{Binding ModernAccountAvatarBytes, Converter={StaticResource ByteArrayToBitmapConverter}}"
                                            Stretch="UniformToFill" />
                                 </Button>
                             </StackPanel>

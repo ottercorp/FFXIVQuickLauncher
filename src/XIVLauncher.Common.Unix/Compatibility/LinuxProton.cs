@@ -37,8 +37,12 @@ public sealed class LinuxProton : UnixGameRuntime
         dataPath = Directory.CreateDirectory(Path.Combine(root, "compatdata")).FullName;
 
         var prefix = Path.Combine(dataPath, "pfx");
-        if (!WineFontFallback.HasUsableFallback(prefix) && !HasBundledCjkFonts(proton))
-            await WineFontFallback.EnsureAsync(prefix, CreateRegExeStartInfo, progress, cancellationToken).ConfigureAwait(false);
+        await WineFontFallback.EnsureAsync(
+            prefix,
+            CreateRegExeStartInfo,
+            progress,
+            cancellationToken,
+            ensureCjkFallback: !HasBundledCjkFonts(proton)).ConfigureAwait(false);
     }
 
     private static bool HasBundledCjkFonts(string protonPath)

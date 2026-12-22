@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Threading;
@@ -22,6 +23,8 @@ internal static class WineFontFallback
     private const string FallbackFileStem = "XIVLauncherCJKFallback";
     private const string FontLinkKey = @"HKLM\Software\Microsoft\Windows NT\CurrentVersion\FontLink\SystemLink";
     private const string SystemRegSection = @"[Software\\Microsoft\\Windows NT\\CurrentVersion\\FontLink\\SystemLink]";
+    private const string DesktopKey = @"HKCU\Control Panel\Desktop";
+    private const string UserRegDesktopSection = @"[Control Panel\\Desktop]";
 
     private static readonly string[] DefaultTahomaEntries =
     {
@@ -55,51 +58,28 @@ internal static class WineFontFallback
     internal static async Task EnsureAsync(string prefixPath,
         Func<IReadOnlyList<string>, ProcessStartInfo> createRegStartInfo,
         Action<string>? progress = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        bool ensureCjkFallback = true)
     {
         try
         {
-            if (HasUsableFallback(prefixPath))
+            var needsFallback = ensureCjkFallback && !HasUsableFallback(prefixPath);
+            var needsFontSmoothing = NeedsFontSmoothingFix(prefixPath);
+            if (!needsFallback && !needsFontSmoothing)
                 return;
 
             cancellationToken.ThrowIfCancellationRequested();
-            progress?.Invoke("正在配置 Wine 中文字体回退…");
+            progress?.Invoke("正在配置 Wine 字体，首次需要 20 秒左右");
 
-            var query = await RunProcessAsync(
-                createRegStartInfo(new[] { "query", FontLinkKey, "/v", "Tahoma" }),
-                TimeSpan.FromMinutes(2), cancellationToken).ConfigureAwait(false);
-
-            // Proton creates its prefix (and links its bundled CJK fonts) on the first invocation.
-            if (HasUsableFallback(prefixPath))
-                return;
-
-            var entries = ParseTahomaEntries(query.StandardOutput);
-            if (entries.Count == 0)
-                entries = ReadTahomaEntries(Path.Combine(prefixPath, "system.reg")) ?? new List<string>(DefaultTahomaEntries);
-
-            var hostFont = FindHostFont();
-            if (hostFont == null)
+            if (needsFallback)
             {
-                Log.Warning("Wine CJK font fallback: no usable host CJK font was found; leaving prefix {Prefix} unchanged", prefixPath);
-                return;
+                await EnsureCjkFallbackAsync(prefixPath, createRegStartInfo, cancellationToken).ConfigureAwait(false);
+                // Proton may create the prefix and apply its defaults during the reg.exe query.
+                needsFontSmoothing = NeedsFontSmoothingFix(prefixPath);
             }
 
-            var fallbackFileName = FallbackFileStem + NormalizeExtension(hostFont.SourcePath);
-            EnsureFallbackFontFile(prefixPath, hostFont.SourcePath, fallbackFileName);
-
-            var mergedEntries = MergeTahomaEntries(entries, new WineFontFallbackEntry(fallbackFileName, hostFont.FamilyName));
-            var add = await RunProcessAsync(
-                createRegStartInfo(new[]
-                {
-                    "add", FontLinkKey, "/v", "Tahoma", "/t", "REG_MULTI_SZ",
-                    "/d", string.Join("\\0", mergedEntries), "/f"
-                }),
-                TimeSpan.FromMinutes(2), cancellationToken).ConfigureAwait(false);
-
-            if (add.ExitCode != 0)
-                Log.Warning("Wine CJK font fallback: reg.exe add failed with exit code {ExitCode}: {Error}", add.ExitCode, add.StandardError.Trim());
-            else
-                Log.Information("Wine CJK font fallback: added {Font} ({Family}) to Tahoma SystemLink in {Prefix}", fallbackFileName, hostFont.FamilyName, prefixPath);
+            if (needsFontSmoothing)
+                await EnableClearTypeAsync(createRegStartInfo, cancellationToken).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {
@@ -107,8 +87,106 @@ internal static class WineFontFallback
         }
         catch (Exception ex)
         {
-            Log.Warning(ex, "Wine CJK font fallback: failed to configure prefix {Prefix}", prefixPath);
+            Log.Warning(ex, "Wine font configuration: failed to configure prefix {Prefix}", prefixPath);
         }
+    }
+
+    private static async Task EnsureCjkFallbackAsync(string prefixPath,
+        Func<IReadOnlyList<string>, ProcessStartInfo> createRegStartInfo,
+        CancellationToken cancellationToken)
+    {
+        var query = await RunProcessAsync(
+            createRegStartInfo(new[] { "query", FontLinkKey, "/v", "Tahoma" }),
+            TimeSpan.FromMinutes(2), cancellationToken).ConfigureAwait(false);
+
+        // Proton creates its prefix (and links its bundled CJK fonts) on the first invocation.
+        if (HasUsableFallback(prefixPath))
+            return;
+
+        var entries = ParseTahomaEntries(query.StandardOutput);
+        if (entries.Count == 0)
+            entries = ReadTahomaEntries(Path.Combine(prefixPath, "system.reg")) ?? new List<string>(DefaultTahomaEntries);
+
+        var hostFont = FindHostFont();
+        if (hostFont == null)
+        {
+            Log.Warning("Wine CJK font fallback: no usable host CJK font was found; leaving prefix {Prefix} unchanged", prefixPath);
+            return;
+        }
+
+        var fallbackFileName = FallbackFileStem + NormalizeExtension(hostFont.SourcePath);
+        EnsureFallbackFontFile(prefixPath, hostFont.SourcePath, fallbackFileName);
+
+        var mergedEntries = MergeTahomaEntries(entries, new WineFontFallbackEntry(fallbackFileName, hostFont.FamilyName));
+        var add = await RunProcessAsync(
+            createRegStartInfo(new[]
+            {
+                "add", FontLinkKey, "/v", "Tahoma", "/t", "REG_MULTI_SZ",
+                "/d", string.Join("\\0", mergedEntries), "/f"
+            }),
+            TimeSpan.FromMinutes(2), cancellationToken).ConfigureAwait(false);
+
+        if (add.ExitCode != 0)
+            Log.Warning("Wine CJK font fallback: reg.exe add failed with exit code {ExitCode}: {Error}", add.ExitCode, add.StandardError.Trim());
+        else
+            Log.Information("Wine CJK font fallback: added {Font} ({Family}) to Tahoma SystemLink in {Prefix}", fallbackFileName, hostFont.FamilyName, prefixPath);
+    }
+
+    private static async Task EnableClearTypeAsync(Func<IReadOnlyList<string>, ProcessStartInfo> createRegStartInfo,
+        CancellationToken cancellationToken)
+    {
+        var add = await RunProcessAsync(
+            createRegStartInfo(new[]
+            {
+                "add", DesktopKey, "/v", "FontSmoothingType", "/t", "REG_DWORD", "/d", "2", "/f"
+            }),
+            TimeSpan.FromMinutes(2), cancellationToken).ConfigureAwait(false);
+
+        if (add.ExitCode != 0)
+            Log.Warning("Wine font smoothing: reg.exe add failed with exit code {ExitCode}: {Error}", add.ExitCode, add.StandardError.Trim());
+        else
+            Log.Information("Wine font smoothing: enabled ClearType (FontSmoothingType=2)");
+    }
+
+    internal static bool NeedsFontSmoothingFix(string prefixPath)
+    {
+        var userRegPath = Path.Combine(prefixPath, "user.reg");
+        if (!File.Exists(userRegPath))
+            return true;
+
+        try
+        {
+            var inSection = false;
+            foreach (var rawLine in File.ReadLines(userRegPath))
+            {
+                var line = rawLine.TrimEnd('\r');
+                if (line.StartsWith('['))
+                {
+                    var headerEnd = line.IndexOf(']');
+                    var header = headerEnd > 0 ? line[..(headerEnd + 1)] : line;
+                    inSection = header.Equals(UserRegDesktopSection, StringComparison.OrdinalIgnoreCase);
+                    continue;
+                }
+
+                if (!inSection)
+                    continue;
+
+                const string valuePrefix = "\"FontSmoothingType\"=dword:";
+                if (!line.StartsWith(valuePrefix, StringComparison.OrdinalIgnoreCase))
+                    continue;
+
+                var rawValue = line[valuePrefix.Length..].Trim();
+                return !uint.TryParse(rawValue, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var value) || value != 2;
+            }
+        }
+        catch (IOException)
+        {
+        }
+        catch (UnauthorizedAccessException)
+        {
+        }
+
+        return true;
     }
 
     internal static bool HasUsableFallback(string prefixPath)

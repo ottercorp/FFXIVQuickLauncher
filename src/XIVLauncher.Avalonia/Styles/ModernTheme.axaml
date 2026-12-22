@@ -1361,27 +1361,29 @@
         <Setter Property="MinHeight" Value="0" />
         <Setter Property="CornerRadius" Value="19" />
         <Setter Property="Background" Value="#FF383842" />
-        <Setter Property="BorderBrush" Value="#99BBBBBB" />
-        <Setter Property="BorderThickness" Value="1.5" />
+        <Setter Property="BorderBrush" Value="{DynamicResource ModernAccentPlayBorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="Focusable" Value="False" />
         <Setter Property="RenderTransformOrigin" Value="50%,50%" />
         <Setter Property="RenderTransform" Value="scale(1)" />
         <Setter Property="Transitions">
             <Transitions>
-                <BrushTransition Property="BorderBrush" Duration="0:0:0.14" Easing="0.25,0.1,0.25,1" />
+                <BrushTransition Property="BorderBrush" Duration="0:0:0.5" Easing="0.16,1,0.3,1" />
                 <DoubleTransition Property="Opacity" Duration="0:0:0.16" Easing="0.25,0.1,0.25,1" />
                 <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.14" Easing="0.32,0.72,0,1" />
             </Transitions>
         </Setter>
         <Setter Property="Template">
             <ControlTemplate>
-                <Border Background="{TemplateBinding Background}"
+                <Border x:Name="PART_Border"
+                        Background="{TemplateBinding Background}"
                         BorderBrush="{TemplateBinding BorderBrush}"
                         BorderThickness="{TemplateBinding BorderThickness}"
                         CornerRadius="{TemplateBinding CornerRadius}"
+                        BoxShadow="{DynamicResource ModernAccentPlayShadow}"
                         ClipToBounds="True">
-                    <controls:RoundedClipPanel CornerRadius="17.5">
+                    <controls:RoundedClipPanel CornerRadius="18">
                         <ContentPresenter Content="{TemplateBinding Content}"
                                           HorizontalAlignment="Center"
                                           VerticalAlignment="Center" />
@@ -1391,7 +1393,7 @@
         </Setter>
     </Style>
     <Style Selector="Button.modern-avatar-btn:pointerover">
-        <Setter Property="BorderBrush" Value="{DynamicResource ModernAccentBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource ModernAccentPlayHoverBorderBrush}" />
         <Setter Property="RenderTransform" Value="scale(1.05)" />
     </Style>
     <Style Selector="Button.modern-avatar-btn:pressed">

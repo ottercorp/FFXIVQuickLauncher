@@ -381,8 +381,11 @@ namespace XIVLauncher.Windows.ViewModel
             var sndaId = !string.IsNullOrWhiteSpace(loginResult?.OauthLogin?.SndaId)
                 ? loginResult.OauthLogin.SndaId
                 : authenticatedAccount?.SndaId;
+            var avatarAccountKey = RisingStonesAvatarClient.GetAccountKey(accountId, sndaId);
+            var cachedAvatar = _risingStonesAvatar.LoadCachedAvatar(avatarAccountKey);
 
             var applied = false;
+            ModernWebSessionSnapshot avatarSnapshot = default;
             await RunOnUiThreadAsync(() =>
             {
                 if (cancellationToken.IsCancellationRequested || _isWindowClosed)
@@ -398,11 +401,66 @@ namespace XIVLauncher.Windows.ViewModel
                 else
                     ClearModernUpdateCheckedState();
                 ModernLoggedInAccountSummary = summary;
+                ModernAccountAvatarBytes = cachedAvatar;
                 IsModernLoggedIn = true;
+                avatarSnapshot = CaptureModernWebSessionSnapshot();
                 applied = true;
             }).ConfigureAwait(false);
 
+            if (applied)
+                StartModernAvatarRefresh(loginResult?.OauthLogin, avatarAccountKey, avatarSnapshot);
+
             return applied;
+        }
+
+        private void StartModernAvatarRefresh(
+            Launcher.OauthLoginResult oauth,
+            string accountKey,
+            ModernWebSessionSnapshot sessionSnapshot)
+        {
+            if (oauth == null
+                || string.IsNullOrWhiteSpace(oauth.Tgt)
+                || string.IsNullOrWhiteSpace(oauth.Guid)
+                || string.IsNullOrWhiteSpace(accountKey))
+            {
+                return;
+            }
+
+            _ = Task.Run(async () =>
+            {
+                try
+                {
+                    using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(sessionSnapshot.CancellationToken);
+                    timeoutCts.CancelAfter(TimeSpan.FromSeconds(20));
+
+                    var avatarBytes = await _risingStonesAvatar
+                        .RefreshAvatarAsync(Launcher.SdoAuth, oauth.Tgt, oauth.Guid, accountKey, timeoutCts.Token)
+                        .ConfigureAwait(false);
+                    if (avatarBytes == null || avatarBytes.Length == 0 || !IsModernSessionCurrent(sessionSnapshot))
+                        return;
+
+                    await RunOnUiThreadAsync(() =>
+                    {
+                        if (!IsModernSessionCurrent(sessionSnapshot))
+                            return;
+
+                        var matchesAccount = string.IsNullOrEmpty(sessionSnapshot.PinnedAccountId)
+                            ? string.IsNullOrEmpty(sessionSnapshot.PinnedSndaId)
+                              || string.Equals(_modernAccountSndaId, sessionSnapshot.PinnedSndaId, StringComparison.Ordinal)
+                            : string.Equals(_modernAccountId, sessionSnapshot.PinnedAccountId, StringComparison.Ordinal);
+
+                        if (matchesAccount)
+                            ModernAccountAvatarBytes = avatarBytes;
+                    }).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException)
+                {
+                }
+                catch (Exception ex)
+                {
+                    Log.Warning("刷新石之家头像失败: {Error}", ex.Message);
+                }
+            });
         }
 
         /// <summary>
