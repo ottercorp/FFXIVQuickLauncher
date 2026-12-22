@@ -513,8 +513,8 @@ namespace XIVLauncher.Windows.ViewModel
 
         public ModernNoticePosition GetModernNoticePosition()
         {
-            var position = _settings.ModernNoticePosition.GetValueOrDefault(ModernNoticePosition.BottomLeft);
-            return Enum.IsDefined(position) ? position : ModernNoticePosition.BottomLeft;
+            var position = _settings.ModernNoticePosition.GetValueOrDefault(ModernNoticePosition.TopLeft);
+            return Enum.IsDefined(position) ? position : ModernNoticePosition.TopLeft;
         }
 
         public void SaveModernNoticePosition(ModernNoticePosition position)

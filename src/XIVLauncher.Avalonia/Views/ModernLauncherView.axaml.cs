@@ -57,7 +57,7 @@ namespace XIVLauncher.Avalonia.Views
         private string _lastNoticeTitle = string.Empty;
         private bool _isNoticeListExpanded;
         private bool _isUpdatingNoticeMenuState;
-        private ModernNoticePosition _noticePosition = ModernNoticePosition.BottomLeft;
+        private ModernNoticePosition _noticePosition = ModernNoticePosition.TopLeft;
         private string _lastBannerTitle = string.Empty;
         private Bitmap? _currentBannerBitmap;
 
@@ -716,7 +716,7 @@ namespace XIVLauncher.Avalonia.Views
             UpdateNavIndicators();
             var restoreNoticeListExpanded = _boundViewModel?.GetModernNoticeListExpanded() == true;
             SetNoticeListExpanded(restoreNoticeListExpanded, animate: false, persist: false);
-            ApplyNoticePosition(_boundViewModel?.GetModernNoticePosition() ?? ModernNoticePosition.BottomLeft);
+            ApplyNoticePosition(_boundViewModel?.GetModernNoticePosition() ?? ModernNoticePosition.TopLeft);
         }
 
         private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -1109,7 +1109,7 @@ namespace XIVLauncher.Avalonia.Views
         private void ApplyNoticePosition(ModernNoticePosition position)
         {
             if (!Enum.IsDefined(position))
-                position = ModernNoticePosition.BottomLeft;
+                position = ModernNoticePosition.TopLeft;
 
             _noticePosition = position;
             var rightSide = position is ModernNoticePosition.TopRight or ModernNoticePosition.BottomRight;
