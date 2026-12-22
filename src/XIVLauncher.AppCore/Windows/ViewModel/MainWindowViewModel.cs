@@ -54,6 +54,10 @@ namespace XIVLauncher.Windows.ViewModel
         private CancellationTokenSource _injectPollCts;
 
         // 现代模式分步登录：缓存登录成功后的会话结果、归属账号标识、获取时间与已校验的游戏安装目标
+        private readonly object _modernSessionLock = new();
+        private long _modernSessionVersion;
+        private CancellationTokenSource _modernSessionCts;
+        private bool _isWindowClosed;
         private Launcher.LoginResult _modernLoginResult;
         private DateTime _modernLoginObtainedAtUtc;
         private string _modernAccountId;
@@ -808,11 +812,58 @@ namespace XIVLauncher.Windows.ViewModel
         }
 
         /// <summary>
+        /// 开启新的现代模式登录会话代次，并取消旧会话的在途网页免登请求。
+        /// </summary>
+        private void BeginNewModernSession()
+        {
+            CancellationTokenSource previousCts;
+            lock (_modernSessionLock)
+            {
+                previousCts = _modernSessionCts;
+                _modernSessionCts = new CancellationTokenSource();
+                _modernSessionVersion++;
+            }
+
+            CancelModernSessionCts(previousCts);
+        }
+
+        /// <summary>
+        /// 使当前现代模式登录会话失效，并取消所有绑定该会话的在途异步操作。
+        /// </summary>
+        private void InvalidateModernSession()
+        {
+            CancellationTokenSource previousCts;
+            lock (_modernSessionLock)
+            {
+                previousCts = _modernSessionCts;
+                _modernSessionCts = null;
+                _modernSessionVersion++;
+            }
+
+            CancelModernSessionCts(previousCts);
+        }
+
+        private static void CancelModernSessionCts(CancellationTokenSource cts)
+        {
+            if (cts == null)
+                return;
+
+            try
+            {
+                cts.Cancel();
+            }
+            catch (ObjectDisposedException)
+            {
+            }
+        }
+
+        /// <summary>
         /// 清理现代模式缓存的登录凭据与界面状态。
         /// 始终清除内存中的明文密码；若当前账号已保存密码且勾选“保存密码”，则回填占位掩码以保持界面与实际登录行为一致。
         /// </summary>
         private void ResetModernSession(bool preserveSavedPasswordPlaceholder = true)
         {
+            InvalidateModernSession();
             _modernLoginResult = null;
             _modernLoginObtainedAtUtc = default;
             _modernAccountId = null;
@@ -847,6 +898,8 @@ namespace XIVLauncher.Windows.ViewModel
 
         public void OnWindowClosed()
         {
+            _isWindowClosed = true;
+            InvalidateModernSession();
             News.Dispose();
             Activities.Dispose();
             StopProcessPolling();

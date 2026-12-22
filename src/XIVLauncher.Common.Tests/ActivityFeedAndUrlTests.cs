@@ -138,13 +138,16 @@ namespace XIVLauncher.Common.Tests
         }
 
         [TestMethod]
-        public void SdoWebUrlHelper_ShouldAttachSdoTicket_MatchesOnlySdoHosts()
+        public void SdoWebUrlHelper_ShouldAttachSdoTicket_MatchesOnlyHttpsSdoHosts()
         {
             Assert.IsTrue(SdoWebUrlHelper.ShouldAttachSdoTicket("https://pay.sdo.com/item/GWPAY-100001900"));
             Assert.IsTrue(SdoWebUrlHelper.ShouldAttachSdoTicket("https://qu.sdo.com/tools-shop?merchantId=1"));
             Assert.IsTrue(SdoWebUrlHelper.ShouldAttachSdoTicket("https://actff1.web.sdo.com/2026/"));
             Assert.IsTrue(SdoWebUrlHelper.ShouldAttachSdoTicket("https://sdo.com/login"));
 
+            Assert.IsFalse(SdoWebUrlHelper.ShouldAttachSdoTicket("http://actff1.web.sdo.com/event/"));
+            Assert.IsFalse(SdoWebUrlHelper.ShouldAttachSdoTicket("http://pay.sdo.com/item/GWPAY-100001900"));
+            Assert.IsFalse(SdoWebUrlHelper.ShouldAttachSdoTicket("http://sdo.com/login"));
             Assert.IsFalse(SdoWebUrlHelper.ShouldAttachSdoTicket("https://evil-sdo.com/phish"));
             Assert.IsFalse(SdoWebUrlHelper.ShouldAttachSdoTicket("https://example.com/item"));
             Assert.IsFalse(SdoWebUrlHelper.ShouldAttachSdoTicket("not-a-url"));

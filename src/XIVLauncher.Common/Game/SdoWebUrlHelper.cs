@@ -64,7 +64,8 @@ namespace XIVLauncher.Common.Game
         }
 
         /// <summary>
-        /// 判断目标网址是否属于盛趣域名（sdo.com 或 *.sdo.com），避免将登录票据泄露给第三方站点。
+        /// 判断目标网址是否属于 HTTPS 盛趣域名（https://sdo.com 或 https://*.sdo.com），
+        /// 既避免将登录票据泄露给第三方站点，也避免通过明文 HTTP 传输票据。
         /// </summary>
         public static bool ShouldAttachSdoTicket(string? url)
         {
@@ -74,7 +75,7 @@ namespace XIVLauncher.Common.Game
             if (!Uri.TryCreate(url.Trim(), UriKind.Absolute, out var uri))
                 return false;
 
-            if (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps)
+            if (!uri.Scheme.Equals(Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase))
                 return false;
 
             var host = uri.Host;

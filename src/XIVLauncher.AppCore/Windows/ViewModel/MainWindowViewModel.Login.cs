@@ -385,9 +385,10 @@ namespace XIVLauncher.Windows.ViewModel
             var applied = false;
             await RunOnUiThreadAsync(() =>
             {
-                if (cancellationToken.IsCancellationRequested)
+                if (cancellationToken.IsCancellationRequested || _isWindowClosed)
                     return;
 
+                BeginNewModernSession();
                 _modernLoginResult = loginResult;
                 _modernLoginObtainedAtUtc = DateTime.UtcNow;
                 _modernAccountId = accountId;
@@ -752,10 +753,59 @@ namespace XIVLauncher.Windows.ViewModel
             return true;
         }
 
+        private readonly record struct ModernWebSessionSnapshot(
+            bool IsWindowClosed,
+            bool IsLoggedIn,
+            long SessionVersion,
+            Launcher.OauthLoginResult CachedOauth,
+            string PinnedAccountId,
+            string PinnedSndaId,
+            CancellationToken CancellationToken);
+
+        private ModernWebSessionSnapshot CaptureModernWebSessionSnapshot()
+        {
+            long sessionVersion;
+            CancellationToken sessionToken;
+            lock (_modernSessionLock)
+            {
+                sessionVersion = _modernSessionVersion;
+                sessionToken = _modernSessionCts?.Token ?? CancellationToken.None;
+            }
+
+            return new ModernWebSessionSnapshot(
+                _isWindowClosed,
+                IsModernLoggedIn,
+                sessionVersion,
+                _modernLoginResult?.OauthLogin,
+                _modernAccountId,
+                _modernAccountSndaId,
+                sessionToken);
+        }
+
+        private bool IsModernSessionCurrent(ModernWebSessionSnapshot snapshot)
+        {
+            if (_isWindowClosed || !IsModernLoggedIn || snapshot.CancellationToken.IsCancellationRequested)
+                return false;
+
+            lock (_modernSessionLock)
+            {
+                return _modernSessionVersion == snapshot.SessionVersion;
+            }
+        }
+
+        private bool CanOpenCapturedWebLink(ModernWebSessionSnapshot snapshot)
+        {
+            if (_isWindowClosed)
+                return false;
+
+            return !snapshot.IsLoggedIn || IsModernSessionCurrent(snapshot);
+        }
+
         /// <summary>
         /// 在外部浏览器中打开现代模式顶栏或当前活动链接。
-        /// 对盛趣域名（*.sdo.com）按目标站点对应的 appId（充值中心=211、道具商城=6666、活动页=100001900 等）
-        /// 签发一次性 ticket 并附加至 URL 查询参数中；若当前登录方式不支持或票据获取失败，则记录警告并回退打开原始链接。
+        /// 仅对 HTTPS 盛趣域名（https://*.sdo.com）按目标站点对应的 appId（充值中心=211、道具商城=6666、活动页=100001900 等）
+        /// 签发一次性 ticket 并附加至 URL 查询参数中；HTTP 链接或非盛趣链接直接打开原地址。
+        /// 若在取票期间用户退出登录、切换账号或关闭窗口，则取消本次跳转，避免使用旧账号票据打开网页。
         /// </summary>
         private async Task OpenSdoWebLinkAsync(string url, int? explicitAppId = null)
         {
@@ -764,16 +814,30 @@ namespace XIVLauncher.Windows.ViewModel
 
             var finalUrl = url.Trim();
 
-            if (SdoWebUrlHelper.ShouldAttachSdoTicket(finalUrl))
+            ModernWebSessionSnapshot sessionSnapshot = default;
+            await RunOnUiThreadAsync(() =>
+            {
+                sessionSnapshot = CaptureModernWebSessionSnapshot();
+            }).ConfigureAwait(false);
+
+            if (sessionSnapshot.IsWindowClosed)
+                return;
+
+            if (sessionSnapshot.IsLoggedIn && SdoWebUrlHelper.ShouldAttachSdoTicket(finalUrl))
             {
                 try
                 {
                     var appId = SdoWebUrlHelper.ResolveWebAppId(finalUrl, explicitAppId);
-                    var ticket = await AcquireSdoWebTicketAsync(finalUrl, appId).ConfigureAwait(false);
+                    var ticket = await AcquireSdoWebTicketAsync(finalUrl, appId, sessionSnapshot).ConfigureAwait(false);
                     if (!string.IsNullOrEmpty(ticket))
                     {
                         finalUrl = SdoWebUrlHelper.AppendTicketQueryParam(finalUrl, ticket);
                     }
+                }
+                catch (OperationCanceledException) when (sessionSnapshot.CancellationToken.IsCancellationRequested)
+                {
+                    Log.Information("登录会话已失效，取消打开盛趣免登链接: {Url}", url);
+                    return;
                 }
                 catch (Exception ex)
                 {
@@ -781,17 +845,35 @@ namespace XIVLauncher.Windows.ViewModel
                 }
             }
 
-            _shellService.OpenUrl(finalUrl);
+            // 在 UI 线程再次核对点击时的登录会话，防止退出或切换账号后仍用旧会话打开外部浏览器
+            await RunOnUiThreadAsync(() =>
+            {
+                if (!CanOpenCapturedWebLink(sessionSnapshot))
+                {
+                    Log.Information("登录会话已失效，取消打开外部链接: {Url}", url);
+                    return;
+                }
+
+                _shellService.OpenUrl(finalUrl);
+            }).ConfigureAwait(false);
         }
 
-        private async Task<string> AcquireSdoWebTicketAsync(string serviceUrl, int appId)
+        private async Task<string> AcquireSdoWebTicketAsync(
+            string serviceUrl,
+            int appId,
+            ModernWebSessionSnapshot sessionSnapshot)
         {
-            var cachedOauth = _modernLoginResult?.OauthLogin;
+            if (sessionSnapshot.CancellationToken.IsCancellationRequested)
+                return null;
+
+            var cachedOauth = sessionSnapshot.CachedOauth;
             if (cachedOauth != null && !string.IsNullOrEmpty(cachedOauth.Tgt) && !string.IsNullOrEmpty(cachedOauth.Guid))
             {
                 try
                 {
-                    return await Launcher.SdoAuth.GetWebServiceTicketAsync(cachedOauth.Tgt, cachedOauth.Guid, serviceUrl, appId).ConfigureAwait(false);
+                    return await Launcher.SdoAuth
+                        .GetWebServiceTicketAsync(cachedOauth.Tgt, cachedOauth.Guid, serviceUrl, appId, sessionSnapshot.CancellationToken)
+                        .ConfigureAwait(false);
                 }
                 catch (SdoLoginException ex) when (ex.ErrorCode == -10515004)
                 {
@@ -800,14 +882,22 @@ namespace XIVLauncher.Windows.ViewModel
                 }
             }
 
-            var pinnedAccountId = _modernAccountId;
-            var pinnedSndaId = _modernAccountSndaId;
+            if (sessionSnapshot.CancellationToken.IsCancellationRequested)
+                return null;
+
+            var pinnedAccountId = sessionSnapshot.PinnedAccountId;
+            var pinnedSndaId = sessionSnapshot.PinnedSndaId;
             var pinnedAccount = ResolvePinnedModernAccount(pinnedAccountId, pinnedSndaId);
             if (pinnedAccount == null || !CanModernSilentAutoSignIn(pinnedAccount))
                 return null;
 
-            using var refreshCts = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+            using var refreshCts = CancellationTokenSource.CreateLinkedTokenSource(sessionSnapshot.CancellationToken);
+            refreshCts.CancelAfter(TimeSpan.FromSeconds(10));
+
             var refreshed = await AuthenticateModernSilentAsync(pinnedAccount, refreshCts, allowCaptcha: false).ConfigureAwait(false);
+            if (sessionSnapshot.CancellationToken.IsCancellationRequested)
+                return null;
+
             var refreshedOauth = refreshed?.OauthLogin;
             if (refreshed == null || refreshed.State != Launcher.LoginState.Ok || refreshedOauth == null)
                 return null;
@@ -819,19 +909,24 @@ namespace XIVLauncher.Windows.ViewModel
                 return null;
             }
 
+            var sessionStillValid = false;
             await RunOnUiThreadAsync(() =>
             {
-                if (IsModernLoggedIn && string.Equals(_modernAccountId, pinnedAccountId, StringComparison.Ordinal))
+                if (IsModernSessionCurrent(sessionSnapshot)
+                    && string.Equals(_modernAccountId, pinnedAccountId, StringComparison.Ordinal))
                 {
                     _modernLoginResult = refreshed;
                     _modernLoginObtainedAtUtc = DateTime.UtcNow;
+                    sessionStillValid = true;
                 }
             }).ConfigureAwait(false);
 
-            if (string.IsNullOrEmpty(refreshedOauth.Tgt) || string.IsNullOrEmpty(refreshedOauth.Guid))
+            if (!sessionStillValid || string.IsNullOrEmpty(refreshedOauth.Tgt) || string.IsNullOrEmpty(refreshedOauth.Guid))
                 return null;
 
-            return await Launcher.SdoAuth.GetWebServiceTicketAsync(refreshedOauth.Tgt, refreshedOauth.Guid, serviceUrl, appId).ConfigureAwait(false);
+            return await Launcher.SdoAuth
+                .GetWebServiceTicketAsync(refreshedOauth.Tgt, refreshedOauth.Guid, serviceUrl, appId, sessionSnapshot.CancellationToken)
+                .ConfigureAwait(false);
         }
 
         /// <summary>

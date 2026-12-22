@@ -398,7 +398,7 @@ namespace XIVLauncher.Common.Game
         /// 为盛趣网页服务（充值中心 appId=211、道具商城 appId=6666、活动页 appId=100001900 等）签发一次性免登 ticket。
         /// 需使用目标站点对应的 appId 调用 getPromotionInfo.json 与 ssoLogin.json，并附带 CASTGC 与 CAS_LOGIN_STATE Cookie。
         /// </summary>
-        public async Task<string> GetWebServiceTicketAsync(string tgt, string guid, string serviceUrl, int appId = GameAppId)
+        public async Task<string> GetWebServiceTicketAsync(string tgt, string guid, string serviceUrl, int appId = GameAppId, CancellationToken cancellationToken = default)
         {
             if (string.IsNullOrEmpty(tgt) || string.IsNullOrEmpty(guid))
                 throw new ArgumentException("缺少有效的通行证 tgt 或 guid，无法签发网页免登票据。");
@@ -406,8 +406,8 @@ namespace XIVLauncher.Common.Game
             if (appId <= 0)
                 appId = GameAppId;
 
-            await GetPromotionInfo(tgt, serviceUrl, appId: appId, includeWebSessionCookie: true).ConfigureAwait(false);
-            return await SsoLoginForWeb(tgt, guid, appId).ConfigureAwait(false);
+            await GetPromotionInfo(tgt, serviceUrl, appId: appId, includeWebSessionCookie: true, cancellationToken: cancellationToken).ConfigureAwait(false);
+            return await SsoLoginForWeb(tgt, guid, appId, cancellationToken).ConfigureAwait(false);
         }
 
         private async Task<(string guid, string dynamicKey)> GetGuid()
@@ -614,7 +614,7 @@ namespace XIVLauncher.Common.Game
             return result.Data.Ticket;
         }
 
-        private async Task<string> SsoLoginForWeb(string tgt, string guid, int appId)
+        private async Task<string> SsoLoginForWeb(string tgt, string guid, int appId, CancellationToken cancellationToken = default)
         {
             // 盛趣网页免登出票不附带游戏客户端的 scene=V3Launcher，且 appId/appIdSite 须与目标站点一致
             var result = await this.GetJsonAsSdoClient(
@@ -622,14 +622,15 @@ namespace XIVLauncher.Common.Game
                 new List<(string, object)>() { ("tgt", tgt), ("guid", guid) },
                 tgt,
                 appId: appId,
-                includeWebSessionCookie: true).ConfigureAwait(false);
+                includeWebSessionCookie: true,
+                cancellationToken: cancellationToken).ConfigureAwait(false);
 
             if (result.ReturnCode != 0)
                 throw new SdoLoginException(result.ReturnCode, result.Data.FailReason);
             return result.Data.Ticket;
         }
 
-        private async Task<SdoLoginResult> GetPromotionInfo(string tgt, string serviceUrl = null, int appId = BoxAppId, bool includeWebSessionCookie = false)
+        private async Task<SdoLoginResult> GetPromotionInfo(string tgt, string serviceUrl = null, int appId = BoxAppId, bool includeWebSessionCookie = false, CancellationToken cancellationToken = default)
         {
             // /authen/getPromotionInfo.json 激活 ticket 的登录权限
             var paras = new List<(string, object)>() { ("tgt", tgt) };
@@ -637,7 +638,7 @@ namespace XIVLauncher.Common.Game
             {
                 paras.Add(("serviceUrl", serviceUrl));
             }
-            var result = await this.GetJsonAsSdoClient("getPromotionInfo.json", paras, tgt, appId: appId, includeWebSessionCookie: includeWebSessionCookie).ConfigureAwait(false);
+            var result = await this.GetJsonAsSdoClient("getPromotionInfo.json", paras, tgt, appId: appId, includeWebSessionCookie: includeWebSessionCookie, cancellationToken: cancellationToken).ConfigureAwait(false);
             if (result.ReturnCode != 0)
                 throw new SdoLoginException(result.ReturnCode, result.Data.FailReason);
             return result;
@@ -853,18 +854,19 @@ namespace XIVLauncher.Common.Game
         // try each candidate host, skipping on connection error, non-200, or (when readBody) a non-JSON body
         // (a 403 edge page returns HTML/XML). The first host that passes becomes sticky for later requests.
         private async Task<(HttpResponseMessage response, string body)> SendWithHostFailoverAsync(
-            HttpMethod method, string endPoint, List<(string, object)> para, string tgt, bool v2, int appId, bool readBody, bool includeWebSessionCookie = false)
+            HttpMethod method, string endPoint, List<(string, object)> para, string tgt, bool v2, int appId, bool readBody, bool includeWebSessionCookie = false, CancellationToken cancellationToken = default)
         {
             var attempts = new List<string>();
             foreach (var host in this.CandidateHosts(v2))
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 HttpResponseMessage response;
                 string body = null;
                 try
                 {
-                    response = await this.loginClient.SendAsync(this.GetSdoHttpRequestMessage(method, endPoint, para, host, tgt, v2, appId, includeWebSessionCookie));
+                    response = await this.loginClient.SendAsync(this.GetSdoHttpRequestMessage(method, endPoint, para, host, tgt, v2, appId, includeWebSessionCookie), cancellationToken).ConfigureAwait(false);
                     if (readBody)
-                        body = await response.Content.ReadAsStringAsync();
+                        body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
                 }
                 catch (HttpRequestException ex)
                 {
@@ -970,9 +972,9 @@ namespace XIVLauncher.Common.Game
         }
 
 
-        private async Task<SdoLoginResult> GetJsonAsSdoClient(string endPoint, List<(string, object)> para, string tgt = null, bool v2 = false, int appId = BoxAppId, bool includeWebSessionCookie = false)
+        private async Task<SdoLoginResult> GetJsonAsSdoClient(string endPoint, List<(string, object)> para, string tgt = null, bool v2 = false, int appId = BoxAppId, bool includeWebSessionCookie = false, CancellationToken cancellationToken = default)
         {
-            var (_, reply) = await this.SendWithHostFailoverAsync(HttpMethod.Get, endPoint, para, tgt, v2, appId, readBody: true, includeWebSessionCookie: includeWebSessionCookie);
+            var (_, reply) = await this.SendWithHostFailoverAsync(HttpMethod.Get, endPoint, para, tgt, v2, appId, readBody: true, includeWebSessionCookie: includeWebSessionCookie, cancellationToken: cancellationToken).ConfigureAwait(false);
 
             SdoLoginResult result;
             try
