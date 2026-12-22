@@ -41,6 +41,7 @@ public sealed class MacWine : UnixGameRuntime
         }
 
         prefix = Directory.CreateDirectory(Path.Combine(Paths.RoamingPath, "wineprefix")).FullName;
+        await WineFontFallback.EnsureAsync(prefix, CreateRegExeStartInfo, progress, cancellationToken).ConfigureAwait(false);
     }
 
     private static string? FindWine(string path)
@@ -93,4 +94,11 @@ public sealed class MacWine : UnixGameRuntime
 
     protected override string FormatExecutableArguments(string executable)
         => $"\"{executable}\"";
+
+    protected internal override ProcessStartInfo CreateRegExeStartInfo(IReadOnlyList<string> arguments)
+    {
+        var regArgs = new List<string>(arguments.Count + 1) { "reg.exe" };
+        regArgs.AddRange(arguments);
+        return CreateToolStartInfo(regArgs);
+    }
 }

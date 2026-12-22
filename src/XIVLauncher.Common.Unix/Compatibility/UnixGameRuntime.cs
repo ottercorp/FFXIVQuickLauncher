@@ -33,6 +33,19 @@ public abstract class UnixGameRuntime : IGameRuntime
 
     protected abstract string FormatExecutableArguments(string executable);
 
+    protected internal abstract ProcessStartInfo CreateRegExeStartInfo(IReadOnlyList<string> arguments);
+
+    protected ProcessStartInfo CreateToolStartInfo(IReadOnlyList<string> arguments)
+    {
+        var info = CreateBaseStartInfo();
+        info.UseShellExecute = false;
+        foreach (var key in HostDotnetEnvironmentVariables)
+            info.Environment.Remove(key);
+        foreach (var argument in arguments)
+            info.ArgumentList.Add(argument);
+        return info;
+    }
+
     protected static string RequireExecutable(string path)
     {
         if (!Path.IsPathFullyQualified(path) || !File.Exists(path))
