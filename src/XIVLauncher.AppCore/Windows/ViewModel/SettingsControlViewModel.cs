@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
@@ -56,6 +57,7 @@ namespace XIVLauncher.Windows.ViewModel
         private int _selectedPatchAcquisitionMethodIndex = (int)AcquisitionMethod.Aria;
         private int _selectedUiStyleIndex = (int)LauncherUiStyle.Classic;
         private int _selectedModernThemeModeIndex = (int)ModernThemeMode.Dark;
+        private string _selectedModernAccentColor = ModernAccentColors.Default;
         private int _selectedModernWallpaperIndex = 11;
         private string _modernCustomWallpaperPath;
 
@@ -82,6 +84,8 @@ namespace XIVLauncher.Windows.ViewModel
         private string _gamePathSafeguardText;
         private bool _isGamePathSafeguardVisible;
         private string _versionText;
+        private bool _hasUnsavedChanges;
+        private SettingsSnapshot _savedSettingsSnapshot;
 
         public event EventHandler SettingsDismissedRequested;
         public event EventHandler CloseMainWindowRequested;
@@ -251,6 +255,12 @@ namespace XIVLauncher.Windows.ViewModel
             set => SetProperty(ref _selectedModernThemeModeIndex, value);
         }
 
+        public string SelectedModernAccentColor
+        {
+            get => _selectedModernAccentColor;
+            set => SetProperty(ref _selectedModernAccentColor, NormalizeModernAccentColor(value));
+        }
+
         public int SelectedModernWallpaperIndex
         {
             get => _selectedModernWallpaperIndex;
@@ -411,11 +421,31 @@ namespace XIVLauncher.Windows.ViewModel
             private set => SetProperty(ref _versionText, value);
         }
 
+        public bool HasUnsavedChanges
+        {
+            get => _hasUnsavedChanges;
+            private set => SetProperty(ref _hasUnsavedChanges, value);
+        }
+
+        protected override void OnPropertyChanged(PropertyChangedEventArgs e)
+        {
+            base.OnPropertyChanged(e);
+
+            if (_isLoading || e.PropertyName == nameof(HasUnsavedChanges))
+                return;
+
+            RefreshHasUnsavedChanges();
+        }
+
         public void Load()
         {
             var settings = Settings;
             if (settings == null)
+            {
+                _savedSettingsSnapshot = null;
+                HasUnsavedChanges = false;
                 return;
+            }
 
             _isLoading = true;
             try
@@ -486,6 +516,7 @@ namespace XIVLauncher.Windows.ViewModel
                 SelectedCredTypeIndex = (int)AppServices.Platform.GetCredentialType(settings.CredType);
                 SelectedUiStyleIndex = (int)settings.UiStyle.GetValueOrDefault(LauncherUiStyle.Classic);
                 SelectedModernThemeModeIndex = (int)settings.ModernThemeMode.GetValueOrDefault(ModernThemeMode.Dark);
+                SelectedModernAccentColor = NormalizeModernAccentColor(settings.ModernAccentColor);
                 SelectedModernWallpaperIndex = NormalizeWallpaperIndex(settings.ModernWallpaperIndex);
                 ModernCustomWallpaperPath = settings.ModernCustomWallpaperPath;
 
@@ -494,7 +525,79 @@ namespace XIVLauncher.Windows.ViewModel
             finally
             {
                 _isLoading = false;
+                CaptureSettingsSnapshot();
             }
+        }
+
+        private sealed record SettingsSnapshot
+        {
+            public string CompatibilityToolPath { get; init; }
+            public string GamePath { get; init; }
+            public string PatchPath { get; init; }
+            public int SelectedClientLanguageIndex { get; init; }
+            public int SelectedLauncherLanguageIndex { get; init; }
+            public bool AskBeforePatching { get; init; }
+            public bool KeepPatches { get; init; }
+            public int SelectedPatchAcquisitionMethodIndex { get; init; }
+            public bool AutoStartSteam { get; init; }
+            public bool EnableDalamud { get; init; }
+            public decimal? DalamudInjectionDelay { get; init; }
+            public bool IsDalamudLoadMethodEntryPoint { get; init; }
+            public bool IsDalamudLoadMethodDllInject { get; init; }
+            public string DalamudUpdateChannel { get; init; }
+            public string DalamudStagingKey { get; init; }
+            public bool OtpServerEnabled { get; init; }
+            public string AdditionalLaunchArgs { get; init; }
+            public int SelectedDpiAwarenessIndex { get; init; }
+            public long SpeedLimitBytes { get; init; }
+            public bool IsFreeTrial { get; init; }
+            public int SelectedCredTypeIndex { get; init; }
+            public LauncherUiStyle UiStyle { get; init; }
+            public ModernThemeMode ModernThemeMode { get; init; }
+            public string ModernAccentColor { get; init; }
+            public int ModernWallpaperIndex { get; init; }
+            public string ModernCustomWallpaperPath { get; init; }
+        }
+
+        private SettingsSnapshot CreateSettingsSnapshot() => new()
+        {
+            CompatibilityToolPath = HasGameRuntime ? CompatibilityToolPath?.Trim() ?? string.Empty : string.Empty,
+            GamePath = GamePath ?? string.Empty,
+            PatchPath = PatchPath ?? string.Empty,
+            SelectedClientLanguageIndex = SelectedClientLanguageIndex,
+            SelectedLauncherLanguageIndex = SelectedLauncherLanguageIndex,
+            AskBeforePatching = AskBeforePatching,
+            KeepPatches = KeepPatches,
+            SelectedPatchAcquisitionMethodIndex = SelectedPatchAcquisitionMethodIndex,
+            AutoStartSteam = AutoStartSteam,
+            EnableDalamud = EnableDalamud,
+            DalamudInjectionDelay = DalamudInjectionDelay,
+            IsDalamudLoadMethodEntryPoint = IsDalamudLoadMethodEntryPoint,
+            IsDalamudLoadMethodDllInject = IsDalamudLoadMethodDllInject,
+            DalamudUpdateChannel = GetSelectedDalamudUpdateChannel(),
+            DalamudStagingKey = GetStagingKeyOrNull(DalamudBetaKey) ?? string.Empty,
+            OtpServerEnabled = OtpServerEnabled,
+            AdditionalLaunchArgs = AdditionalLaunchArgs ?? string.Empty,
+            SelectedDpiAwarenessIndex = SelectedDpiAwarenessIndex,
+            SpeedLimitBytes = (long)((SpeedLimit ?? 0m) * BytesToMb),
+            IsFreeTrial = IsFreeTrial,
+            SelectedCredTypeIndex = IsWindows ? SelectedCredTypeIndex : 0,
+            UiStyle = SelectedUiStyleIndex == (int)LauncherUiStyle.Modern ? LauncherUiStyle.Modern : LauncherUiStyle.Classic,
+            ModernThemeMode = SelectedModernThemeModeIndex == (int)ModernThemeMode.Light ? ModernThemeMode.Light : ModernThemeMode.Dark,
+            ModernAccentColor = NormalizeModernAccentColor(SelectedModernAccentColor),
+            ModernWallpaperIndex = NormalizeWallpaperIndex(SelectedModernWallpaperIndex),
+            ModernCustomWallpaperPath = string.IsNullOrWhiteSpace(ModernCustomWallpaperPath) ? string.Empty : ModernCustomWallpaperPath.Trim(),
+        };
+
+        private void CaptureSettingsSnapshot()
+        {
+            _savedSettingsSnapshot = CreateSettingsSnapshot();
+            RefreshHasUnsavedChanges();
+        }
+
+        private void RefreshHasUnsavedChanges()
+        {
+            HasUnsavedChanges = _savedSettingsSnapshot != null && !_savedSettingsSnapshot.Equals(CreateSettingsSnapshot());
         }
 
         public async Task SaveAsync()
@@ -590,6 +693,7 @@ namespace XIVLauncher.Windows.ViewModel
                 settings.ModernThemeMode = SelectedModernThemeModeIndex == (int)ModernThemeMode.Light
                     ? ModernThemeMode.Light
                     : ModernThemeMode.Dark;
+                settings.ModernAccentColor = NormalizeModernAccentColor(SelectedModernAccentColor);
                 settings.ModernWallpaperIndex = NormalizeWallpaperIndex(SelectedModernWallpaperIndex);
 
                 if (persistedCustomWallpaperPath == null)
@@ -616,6 +720,7 @@ namespace XIVLauncher.Windows.ViewModel
                 }
             }
 
+            CaptureSettingsSnapshot();
             SettingsDismissedRequested?.Invoke(this, EventArgs.Empty);
         }
 
@@ -634,6 +739,9 @@ namespace XIVLauncher.Windows.ViewModel
         {
             return string.IsNullOrWhiteSpace(stagingKey) ? null : stagingKey.Trim();
         }
+
+        private static string NormalizeModernAccentColor(string? accentColor) =>
+            ModernAccentColors.Normalize(accentColor);
 
         private static int NormalizeWallpaperIndex(int? index)
         {

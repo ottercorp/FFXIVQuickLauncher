@@ -203,6 +203,19 @@ namespace XIVLauncher
             return UpdateLease != null && UpdateLease.Flags.HasFlag(flag);
         }
 
+        internal static string NormalizeChannel(string? channel) => channel?.Trim().ToLowerInvariant() ?? string.Empty;
+
+        internal static bool IsValidChannel(string channel)
+        {
+            return !string.IsNullOrWhiteSpace(channel)
+                && System.Text.RegularExpressions.Regex.IsMatch(channel, @"\A[A-Za-z0-9._-]+\z");
+        }
+
+        private static UpdateManager CreateManager(string channel)
+        {
+            return new UpdateManager(UPDATE_URL, new UpdateOptions { ExplicitChannel = channel, AllowVersionDowngrade = true });
+        }
+
         public async Task Run(
             bool downloadPrerelease,
             IChangelogPresenter? changelogPresenter = null,
@@ -222,13 +235,23 @@ namespace XIVLauncher
 
             try
             {
-                var updateOptions = LauncherAppState.Settings?.EnableBeta is true
-                                        ? new UpdateOptions { ExplicitChannel = "beta", AllowVersionDowngrade = true }
-                                        : new UpdateOptions { ExplicitChannel = "win", AllowVersionDowngrade = true };
-                var mgr = new UpdateManager(UPDATE_URL, updateOptions);
+                var channel = NormalizeChannel(LauncherAppState.Settings?.UpdateChannel);
+                if (!IsValidChannel(channel))
+                    channel = "win";
 
-                // check for new version
-                var newRelease = await mgr.CheckForUpdatesAsync();
+                var mgr = CreateManager(channel);
+                UpdateInfo? newRelease;
+                try
+                {
+                    newRelease = await mgr.CheckForUpdatesAsync();
+                }
+                catch (HttpRequestException ex) when (ex.StatusCode == System.Net.HttpStatusCode.NotFound
+                                                      && channel != "win" && channel != "beta")
+                {
+                    Log.Warning("Update channel {Channel} not found, checking win instead", channel);
+                    mgr = CreateManager("win");
+                    newRelease = await mgr.CheckForUpdatesAsync();
+                }
 
                 if (newRelease != null)
                 {

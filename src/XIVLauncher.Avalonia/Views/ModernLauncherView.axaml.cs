@@ -5,6 +5,7 @@ using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Chrome;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
@@ -15,6 +16,7 @@ using Avalonia.VisualTree;
 using XIVLauncher.Avalonia.Controls;
 using XIVLauncher.Avalonia.Converters;
 using XIVLauncher.Avalonia.Motion;
+using XIVLauncher.Settings;
 using XIVLauncher.Windows.ViewModel;
 
 namespace XIVLauncher.Avalonia.Views
@@ -33,6 +35,15 @@ namespace XIVLauncher.Avalonia.Views
             Settings = 3,
         }
 
+        private const double WallpaperIntroStartScale = 1.1;
+        private const double WallpaperIntroTargetScale = 1.0;
+        private const double PlayFlowCycleWidth = 300.0;
+        private const double PlayFlowUpperPeriodSeconds = 6.0;
+        private const double PlayFlowLowerPeriodSeconds = 9.5;
+        private const double PlayFlowLowerPhaseOffsetSeconds = 2.8;
+        private static readonly TimeSpan WallpaperIntroFadeDuration = TimeSpan.FromSeconds(1);
+        private static readonly TimeSpan WallpaperIntroDuration = TimeSpan.FromSeconds(10);
+
         private readonly FrostedGlassPanel[] _glassPanels;
         private ModernSubPage _currentPage = ModernSubPage.Home;
         private MainWindowViewModel? _boundViewModel;
@@ -41,8 +52,13 @@ namespace XIVLauncher.Avalonia.Views
 
         private bool _hasAppliedInitialStage;
         private bool _hasAppliedInitialWallpaper;
+        private bool _isWallpaperIntroPending = true;
+        private bool _isWallpaperIntroRunning;
         private bool? _lastMaximizedState;
         private string _lastNoticeTitle = string.Empty;
+        private bool _isNoticeListExpanded;
+        private bool _isUpdatingNoticeMenuState;
+        private ModernNoticePosition _noticePosition = ModernNoticePosition.TopLeft;
         private string _lastBannerTitle = string.Empty;
         private Bitmap? _currentBannerBitmap;
         private readonly DispatcherTimer _activitiesCloseTimer;
@@ -67,6 +83,8 @@ namespace XIVLauncher.Avalonia.Views
             [
                 LoginSidebarGlass,
                 NoticeBarGlass,
+                NoticeListGlass,
+                NoticeExpandGlass,
                 NewsPageGlass,
                 InjectPageGlass,
                 SettingsModalGlass,
@@ -149,6 +167,12 @@ namespace XIVLauncher.Avalonia.Views
             }
 
             SyncContinuousAnimations();
+            // 子控件在 AttachedToVisualTree 当下可能尚未挂入可视树，延后到渲染调度再校验并启动
+            Dispatcher.UIThread.Post(() =>
+            {
+                SyncContinuousAnimations();
+                TryStartWallpaperIntro();
+            }, DispatcherPriority.Render);
         }
 
         private void OnDetachedFromVisualTree(object? sender, VisualTreeAttachmentEventArgs e)
@@ -167,6 +191,15 @@ namespace XIVLauncher.Avalonia.Views
             ModernMotion.SetPulseOpacity(PlayAuroraGlow, active: false, minOpacity: 0.45, maxOpacity: 0.85, restoreOpacity: 0.55, immediate: true);
             LoginProgressSpinner.IsActive = false;
             LaunchProgressSpinner.IsActive = false;
+            ModernMotion.SetLoopingFlow(PlayFlowUpperLayer, active: false, PlayFlowCycleWidth, PlayFlowUpperPeriodSeconds);
+            ModernMotion.SetLoopingFlow(
+                PlayFlowLowerLayer,
+                active: false,
+                PlayFlowCycleWidth,
+                PlayFlowLowerPeriodSeconds,
+                PlayFlowLowerPhaseOffsetSeconds);
+            PlayFlowUpperLayer.Opacity = 0.0;
+            PlayFlowLowerLayer.Opacity = 0.0;
         }
 
         protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
@@ -200,11 +233,19 @@ namespace XIVLauncher.Avalonia.Views
             if (e.Property == Window.IsVisibleProperty || e.Property == Window.WindowStateProperty)
             {
                 SyncContinuousAnimations(immediateStop: !CanRunContinuousAnimations());
+                TryStartWallpaperIntro();
             }
         }
 
         private void OnReducedMotionChanged(object? sender, bool isReduced)
         {
+            if (isReduced && _isWallpaperIntroRunning)
+            {
+                _isWallpaperIntroRunning = false;
+                ModernMotion.ResetVisualState(WallpaperFadeLayer, opacity: 1.0);
+                ModernMotion.ResetVisualState(WallpaperZoomLayer, opacity: 1.0);
+            }
+
             SyncReducedMotionClass(isReduced);
         }
 
@@ -251,6 +292,23 @@ namespace XIVLauncher.Avalonia.Views
 
             LoginProgressSpinner.IsActive = shouldSpinLogin;
             LaunchProgressSpinner.IsActive = shouldSpinLaunch;
+
+            var shouldFlow = canAnimate
+                && ModernMotion.IsVisualHostVisible(PlayFlowUpperLayer)
+                && ModernMotion.IsVisualHostVisible(PlayFlowLowerLayer);
+            ModernMotion.SetLoopingFlow(
+                PlayFlowUpperLayer,
+                active: shouldFlow,
+                cycleDistance: PlayFlowCycleWidth,
+                periodSeconds: PlayFlowUpperPeriodSeconds);
+            ModernMotion.SetLoopingFlow(
+                PlayFlowLowerLayer,
+                active: shouldFlow,
+                cycleDistance: PlayFlowCycleWidth,
+                periodSeconds: PlayFlowLowerPeriodSeconds,
+                phaseOffsetSeconds: PlayFlowLowerPhaseOffsetSeconds);
+            PlayFlowUpperLayer.Opacity = shouldFlow ? 1.0 : 0.0;
+            PlayFlowLowerLayer.Opacity = shouldFlow ? 1.0 : 0.0;
         }
 
         /// <summary>
@@ -295,6 +353,10 @@ namespace XIVLauncher.Avalonia.Views
             ModernMotion.CancelVisualAnimations(WallpaperOutgoingImage);
             WallpaperImage.Source = null;
             WallpaperOutgoingImage.Source = null;
+            ModernMotion.ResetVisualState(WallpaperFadeLayer, opacity: 1.0);
+            ModernMotion.ResetVisualState(WallpaperZoomLayer, opacity: 1.0);
+            _isWallpaperIntroPending = true;
+            _isWallpaperIntroRunning = false;
             WallpaperOutgoingImage.IsVisible = false;
             SubPageBlurredWallpaper.Source = null;
             _hasAppliedInitialWallpaper = false;
@@ -324,13 +386,18 @@ namespace XIVLauncher.Avalonia.Views
             var fullWallpaper = ModernWallpaperItem.LoadFullWallpaper(wallpaperIndex, isDark, customWallpaperPath);
             var blurredWallpaper = ModernWallpaperItem.LoadBlurredWallpaper(wallpaperIndex, isDark, customWallpaperPath);
 
+            var previousWallpaper = WallpaperImage.Source as Bitmap;
             var animateTheme = _hasAppliedInitialWallpaper && ModernMotion.IsVisualHostVisible(this);
+            var replayWallpaperIntro = animateTheme
+                && previousWallpaper != null
+                && fullWallpaper != null
+                && !ReferenceEquals(previousWallpaper, fullWallpaper);
             ApplyWallpaperWithCrossfade(fullWallpaper, animateTheme);
             ApplyAtmosphereOverlay(isDark, animateTheme);
             SubPageBlurredWallpaper.Source = blurredWallpaper;
             _hasAppliedInitialWallpaper = true;
 
-            ApplyModernPaletteResources(isDark);
+            ApplyModernPaletteResources(isDark, Model.ModernAccentColor);
 
             ModernRootBorder.Background = new SolidColorBrush(isDark ? Color.Parse("#FF0E0E0E") : Color.Parse("#FFFFFFFF"));
             // 顶部标题栏采用自上而下柔和渐变，与底层壁纸自然衔接，避免纯色生硬分界
@@ -371,14 +438,58 @@ namespace XIVLauncher.Avalonia.Views
             }
 
             LoginSidebarGlass.TintBrush = new SolidColorBrush(isDark ? Color.Parse("#B80A0A10") : Color.Parse("#CCF2F3F7"));
+            var noticeGlassTint = new SolidColorBrush(isDark ? Color.Parse("#780C0C12") : Color.Parse("#9CEEEFF4"));
             NoticeBarGlass.BorderBrush = Brushes.Transparent;
-            NoticeBarGlass.TintBrush = new SolidColorBrush(isDark ? Color.Parse("#780C0C12") : Color.Parse("#9CEEEFF4"));
+            NoticeBarGlass.TintBrush = noticeGlassTint;
+            NoticeListGlass.BorderBrush = Brushes.Transparent;
+            NoticeListGlass.TintBrush = noticeGlassTint;
+            NoticeExpandGlass.BorderBrush = Brushes.Transparent;
+            NoticeExpandGlass.TintBrush = noticeGlassTint;
             NewsPageGlass.TintBrush = new SolidColorBrush(isDark ? Color.Parse("#D616161C") : Color.Parse("#E0F4F5F8"));
             InjectPageGlass.TintBrush = new SolidColorBrush(isDark ? Color.Parse("#D616161C") : Color.Parse("#E0F4F5F8"));
             SettingsModalGlass.TintBrush = new SolidColorBrush(isDark ? Color.Parse("#DE18181F") : Color.Parse("#E6F4F5F8"));
 
             SubPageBackdropOverlay.Background = new SolidColorBrush(isDark ? Color.Parse("#A808080C") : Color.Parse("#B8F4F5F8"));
             UpdateSubPageBackdrop(animate: false);
+            if (replayWallpaperIntro)
+            {
+                _isWallpaperIntroRunning = false;
+                _isWallpaperIntroPending = true;
+            }
+
+            TryStartWallpaperIntro();
+        }
+
+        private void TryStartWallpaperIntro()
+        {
+            if (!_isWallpaperIntroPending || Model?.IsModernUi != true || WallpaperImage.Source == null)
+                return;
+            // 等待壁纸子图层真正挂入可视树，否则宿主将不可见并导致动画瞬间落位
+            if (!ModernMotion.IsVisualHostVisible(WallpaperZoomLayer))
+                return;
+
+            _isWallpaperIntroPending = false;
+            ModernMotion.ResetVisualState(WallpaperFadeLayer, opacity: 1.0);
+            ModernMotion.ResetVisualState(WallpaperZoomLayer, opacity: 1.0);
+            if (ModernMotion.IsReducedMotion)
+                return;
+
+            WallpaperFadeLayer.Opacity = 0.0;
+            var slot = ModernMotion.EnsureTransformSlot(WallpaperZoomLayer);
+            slot.Scale.ScaleX = WallpaperIntroStartScale;
+            slot.Scale.ScaleY = WallpaperIntroStartScale;
+            _isWallpaperIntroRunning = true;
+            ModernMotion.AnimateTo(
+                WallpaperFadeLayer,
+                targetOpacity: 1.0,
+                duration: WallpaperIntroFadeDuration,
+                easing: ModernEasingKind.MicroEase);
+            ModernMotion.AnimateTo(
+                WallpaperZoomLayer,
+                targetScale: WallpaperIntroTargetScale,
+                duration: WallpaperIntroDuration,
+                easing: ModernEasingKind.MicroEase,
+                onCompleted: () => _isWallpaperIntroRunning = false);
         }
 
         private void ApplyWallpaperWithCrossfade(Bitmap? nextBitmap, bool animate)
@@ -444,7 +555,7 @@ namespace XIVLauncher.Avalonia.Views
             }
         }
 
-        private void ApplyModernPaletteResources(bool isDark)
+        private void ApplyModernPaletteResources(bool isDark, string accentColor)
         {
             if (isDark)
             {
@@ -460,7 +571,6 @@ namespace XIVLauncher.Avalonia.Views
                 SetResourceBrush("ModernPopupBorderBrush", "#FF383846");
                 SetResourceBrush("ModernSidebarBgBrush", "#BA121218");
                 SetResourceBrush("ModernHoverBgBrush", "#1CFFFFFF");
-                SetResourceBrush("ModernSelectedBgBrush", "#337C4BFF");
                 SetResourceBrush("ModernSecondaryBtnBgBrush", "#1FFFFFFF");
                 SetResourceBrush("ModernSecondaryBtnHoverBgBrush", "#30FFFFFF");
                 SetResourceBrush("ModernSeparatorBrush", "#20FFFFFF");
@@ -471,6 +581,9 @@ namespace XIVLauncher.Avalonia.Views
                 SetResourceBrush("ModernActivityUrgentBgBrush", "#26FF8A4C");
                 SetResourceBrush("ModernActivityUpcomingBrush", "#FFB197FF");
                 SetResourceBrush("ModernActivityUpcomingBgBrush", "#247C4BFF");
+                SetResourceBrush("ModernNoticeFollowUpBrush", "#FFFFC857");
+                SetResourceBrush("ModernNoticeImportantBrush", "#FFFF6B70");
+                SetResourceBrush("ModernNoticeDateBrush", "#FFA8A8B8");
             }
             else
             {
@@ -486,7 +599,6 @@ namespace XIVLauncher.Avalonia.Views
                 SetResourceBrush("ModernPopupBorderBrush", "#FFD2D2DC");
                 SetResourceBrush("ModernSidebarBgBrush", "#CCFFFFFF");
                 SetResourceBrush("ModernHoverBgBrush", "#1A000000");
-                SetResourceBrush("ModernSelectedBgBrush", "#217C4BFF");
                 SetResourceBrush("ModernSecondaryBtnBgBrush", "#14000000");
                 SetResourceBrush("ModernSecondaryBtnHoverBgBrush", "#22000000");
                 SetResourceBrush("ModernSeparatorBrush", "#1C000000");
@@ -497,12 +609,49 @@ namespace XIVLauncher.Avalonia.Views
                 SetResourceBrush("ModernActivityUrgentBgBrush", "#1EE06E28");
                 SetResourceBrush("ModernActivityUpcomingBrush", "#FF6232E6");
                 SetResourceBrush("ModernActivityUpcomingBgBrush", "#1A7C4BFF");
+                SetResourceBrush("ModernNoticeFollowUpBrush", "#FFB26A00");
+                SetResourceBrush("ModernNoticeImportantBrush", "#FFD92D35");
+                SetResourceBrush("ModernNoticeDateBrush", "#FF4A4A58");
             }
+
+            ApplyModernAccentResources(isDark, ModernAccentPalette.CreateScheme(accentColor));
         }
+
+        private void ApplyModernAccentResources(bool isDark, ModernAccentScheme accent)
+        {
+            SetResourceBrush("ModernSelectedBgBrush", accent.SelectedBackground(isDark));
+            SetResourceBrush("ModernAccentBrush", accent.Base);
+            SetResourceBrush("ModernAccentOnColorBrush", accent.OnColor);
+            SetResourceBrush("ModernLoginSubmitOnColorBrush", ModernAccentPalette.GetContrastColor(Color.Parse("#FF03C75A")));
+            SetResourceBrush("ModernAccentLinkBrush", isDark ? accent.Bright : accent.Link);
+            SetResourceBrush("ModernAccentFocusBrush", accent.Focus);
+            SetResourceBrush("ModernAccentActiveBgBrush", accent.ActiveBackground);
+            SetResourceBrush("ModernAccentActiveHoverBgBrush", accent.ActiveBackgroundHover);
+            SetResourceBrush("ModernAccentPlayBorderBrush", accent.PlayBorder);
+            SetResourceBrush("ModernAccentPlayHoverBorderBrush", accent.PlayBorderHover);
+
+            SetResourceGradientBrush("ModernAccentGradientBrush", accent.GradientStart, accent.GradientMid, accent.GradientEnd);
+            SetResourceFlowBrushes(accent);
+            SetResourceRadialBrush("ModernAccentAuroraPrimaryBrush", accent.AuroraPrimary, WithAlpha(accent.AuroraPrimary, 0));
+            SetResourceRadialBrush("ModernAccentAuroraSecondaryBrush", accent.AuroraSecondary, WithAlpha(accent.AuroraSecondary, 0));
+
+            Resources["ModernAccentButtonShadow"] = BoxShadows.Parse($"0 4 14 0 {ToHex(accent.ButtonShadowColor)}");
+            Resources["ModernAccentPlayShadow"] = BoxShadows.Parse($"0 6 22 0 {ToHex(accent.PlayShadowColor)}");
+        }
+
+        private static Color WithAlpha(Color color, byte alpha) =>
+            Color.FromArgb(alpha, color.R, color.G, color.B);
+
+        private static string ToHex(Color color) =>
+            $"#{color.A:X2}{color.R:X2}{color.G:X2}{color.B:X2}";
 
         private void SetResourceBrush(string key, string hexColor)
         {
-            var color = Color.Parse(hexColor);
+            SetResourceBrush(key, Color.Parse(hexColor));
+        }
+
+        private void SetResourceBrush(string key, Color color)
+        {
             if (Resources.TryGetValue(key, out var existing) && existing is SolidColorBrush mutableBrush)
             {
                 mutableBrush.Color = color;
@@ -510,6 +659,58 @@ namespace XIVLauncher.Avalonia.Views
             else
             {
                 Resources[key] = new SolidColorBrush(color);
+            }
+        }
+
+        private void SetResourceGradientBrush(string key, Color start, Color middle, Color end)
+        {
+            if (Resources.TryGetValue(key, out var existing)
+                && existing is LinearGradientBrush gradient
+                && gradient.GradientStops.Count >= 3)
+            {
+                gradient.GradientStops[0].Color = start;
+                gradient.GradientStops[1].Color = middle;
+                gradient.GradientStops[2].Color = end;
+                return;
+            }
+
+            var fallback = new LinearGradientBrush
+            {
+                StartPoint = new RelativePoint(0, 0.5, RelativeUnit.Relative),
+                EndPoint = new RelativePoint(1, 0.5, RelativeUnit.Relative),
+            };
+            fallback.GradientStops.Add(new GradientStop(start, 0.0));
+            fallback.GradientStops.Add(new GradientStop(middle, 0.45));
+            fallback.GradientStops.Add(new GradientStop(end, 1.0));
+            Resources[key] = fallback;
+        }
+
+        private void SetResourceFlowBrushes(ModernAccentScheme accent)
+        {
+            SetResourceFlowRadialBrush("ModernAccentPlayFlowUpperBrush", accent.PlayFlowLight, 0xD9, 0x52);
+            SetResourceFlowRadialBrush("ModernAccentPlayFlowLowerBrush", accent.PlayFlowDark, 0xCC, 0x4D);
+        }
+
+        private void SetResourceFlowRadialBrush(string key, Color color, byte centerAlpha, byte midAlpha)
+        {
+            if (Resources.TryGetValue(key, out var existing)
+                && existing is RadialGradientBrush gradient
+                && gradient.GradientStops.Count >= 3)
+            {
+                gradient.GradientStops[0].Color = WithAlpha(color, centerAlpha);
+                gradient.GradientStops[1].Color = WithAlpha(color, midAlpha);
+                gradient.GradientStops[2].Color = WithAlpha(color, 0);
+            }
+        }
+
+        private void SetResourceRadialBrush(string key, Color centerColor, Color edgeColor)
+        {
+            if (Resources.TryGetValue(key, out var existing)
+                && existing is RadialGradientBrush gradient
+                && gradient.GradientStops.Count >= 2)
+            {
+                gradient.GradientStops[0].Color = centerColor;
+                gradient.GradientStops[1].Color = edgeColor;
             }
         }
 
@@ -560,6 +761,9 @@ namespace XIVLauncher.Avalonia.Views
             }
 
             UpdateNavIndicators();
+            var restoreNoticeListExpanded = _boundViewModel?.GetModernNoticeListExpanded() == true;
+            SetNoticeListExpanded(restoreNoticeListExpanded, animate: false, persist: false);
+            ApplyNoticePosition(_boundViewModel?.GetModernNoticePosition() ?? ModernNoticePosition.TopLeft);
         }
 
         private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -575,6 +779,7 @@ namespace XIVLauncher.Avalonia.Views
                     ReleaseWallpaperVisuals();
             }
             else if (e.PropertyName is nameof(MainWindowViewModel.ModernThemeMode)
+                or nameof(MainWindowViewModel.ModernAccentColor)
                 or nameof(MainWindowViewModel.ModernWallpaperIndex)
                 or nameof(MainWindowViewModel.ModernCustomWallpaperPath)
                 or nameof(MainWindowViewModel.IsModernDarkTheme))
@@ -893,6 +1098,162 @@ namespace XIVLauncher.Avalonia.Views
                 easing: ModernEasingKind.AppleStandard);
         }
 
+        private void NoticeMenuFlyout_OnOpened(object? sender, EventArgs e)
+        {
+            if (!ReferenceEquals(NoticeMenuCard.DataContext, DataContext))
+                NoticeMenuCard.DataContext = DataContext;
+
+            UpdateNoticeMenuFlyoutPlacement();
+            UpdateNoticeMenuState();
+            NoticeExpandButtonHost.Classes.Set("modern-notice-menu-open", true);
+        }
+
+        private void NoticeMenuFlyout_OnClosed(object? sender, EventArgs e)
+        {
+            NoticeExpandButtonHost.Classes.Set("modern-notice-menu-open", false);
+        }
+
+        private void NoticeMultiLineToggle_OnClick(object? sender, RoutedEventArgs e)
+        {
+            if (_isUpdatingNoticeMenuState)
+                return;
+
+            SetNoticeListExpanded(NoticeMultiLineToggle.IsChecked == true, animate: true, persist: true);
+        }
+
+        private void NoticePositionComboBox_OnSelectionChanged(object? sender, SelectionChangedEventArgs e)
+        {
+            if (_isUpdatingNoticeMenuState || NoticePositionComboBox.SelectedIndex < 0)
+                return;
+
+            var position = (ModernNoticePosition)NoticePositionComboBox.SelectedIndex;
+            ApplyNoticePosition(position);
+            _boundViewModel?.SaveModernNoticePosition(position);
+        }
+
+        private void UpdateNoticeMenuState()
+        {
+            _isUpdatingNoticeMenuState = true;
+            try
+            {
+                NoticeMultiLineToggle.IsChecked = _isNoticeListExpanded;
+                NoticePositionComboBox.SelectedIndex = (int)_noticePosition;
+            }
+            finally
+            {
+                _isUpdatingNoticeMenuState = false;
+            }
+        }
+
+        private void UpdateNoticeMenuFlyoutPlacement()
+        {
+            if (NoticeExpandButton.Flyout is not Flyout flyout)
+                return;
+
+            var rightSide = _noticePosition is ModernNoticePosition.TopRight or ModernNoticePosition.BottomRight;
+            var bottomSide = _noticePosition is ModernNoticePosition.BottomLeft or ModernNoticePosition.BottomRight;
+            flyout.Placement = (rightSide, bottomSide) switch
+            {
+                (false, false) => PlacementMode.BottomEdgeAlignedRight,
+                (true, false) => PlacementMode.BottomEdgeAlignedLeft,
+                (false, true) => PlacementMode.TopEdgeAlignedRight,
+                (true, true) => PlacementMode.TopEdgeAlignedLeft,
+            };
+        }
+
+        private void ApplyNoticePosition(ModernNoticePosition position)
+        {
+            if (!Enum.IsDefined(position))
+                position = ModernNoticePosition.TopLeft;
+
+            _noticePosition = position;
+            var rightSide = position is ModernNoticePosition.TopRight or ModernNoticePosition.BottomRight;
+            var bottomSide = position is ModernNoticePosition.BottomLeft or ModernNoticePosition.BottomRight;
+
+            // 左侧停靠时菜单按钮在右侧；右侧停靠时菜单按钮必须换到左侧。
+            var currentIndex = NoticeBarHost.Children.IndexOf(NoticeExpandButtonHost);
+            var targetIndex = rightSide ? 0 : NoticeBarHost.Children.Count - 1;
+            if (currentIndex != targetIndex)
+            {
+                NoticeBarHost.Children.Remove(NoticeExpandButtonHost);
+                if (rightSide)
+                    NoticeBarHost.Children.Insert(0, NoticeExpandButtonHost);
+                else
+                    NoticeBarHost.Children.Add(NoticeExpandButtonHost);
+            }
+
+            NoticeBarHost.HorizontalAlignment = rightSide ? global::Avalonia.Layout.HorizontalAlignment.Right : global::Avalonia.Layout.HorizontalAlignment.Left;
+            NoticeBarHost.VerticalAlignment = bottomSide ? global::Avalonia.Layout.VerticalAlignment.Bottom : global::Avalonia.Layout.VerticalAlignment.Top;
+            NoticeBarHost.Margin = position switch
+            {
+                ModernNoticePosition.TopLeft => new Thickness(32, 12, 0, 0),
+                ModernNoticePosition.TopRight => new Thickness(0, 12, 32, 0),
+                ModernNoticePosition.BottomLeft => new Thickness(32, 0, 0, 124),
+                ModernNoticePosition.BottomRight => new Thickness(0, 0, 32, 174),
+                _ => new Thickness(32, 0, 0, 124),
+            };
+
+            UpdateNoticeMenuFlyoutPlacement();
+            UpdateNoticeMenuState();
+        }
+
+        private void NoticeListItem_OnClick(object? sender, RoutedEventArgs e)
+        {
+            // 先让按钮命令打开文章，再收起新闻列表，避免隐藏面板打断命令派发
+            Dispatcher.UIThread.Post(() => SetNoticeListExpanded(false, animate: true, persist: true), DispatcherPriority.Normal);
+        }
+
+        private void SetNoticeListExpanded(bool expanded, bool animate, bool persist = false)
+        {
+            if (_isNoticeListExpanded == expanded)
+                return;
+
+            _isNoticeListExpanded = expanded;
+            if (persist)
+                _boundViewModel?.SaveModernNoticeListExpanded(expanded);
+
+            UpdateNoticeMenuState();
+
+            if (!animate || !ModernMotion.IsVisualHostVisible(this))
+            {
+                SnapPanelVisibility(NoticeBarCard, !expanded);
+                SnapPanelVisibility(NoticeListCard, expanded);
+            }
+            else if (expanded)
+            {
+                ModernMotion.HideSurface(
+                    NoticeBarCard,
+                    toTranslateX: 0,
+                    toTranslateY: 0,
+                    toScale: 1.0,
+                    duration: ModernMotion.SurfaceExitDuration);
+                ModernMotion.ShowSurface(
+                    NoticeListCard,
+                    fromTranslateX: 0,
+                    fromTranslateY: -4,
+                    fromScale: 1.0,
+                    duration: ModernMotion.SurfaceEnterDuration);
+            }
+            else
+            {
+                ModernMotion.HideSurface(
+                    NoticeListCard,
+                    toTranslateX: 0,
+                    toTranslateY: -4,
+                    toScale: 1.0,
+                    duration: ModernMotion.SurfaceExitDuration);
+                ModernMotion.ShowSurface(
+                    NoticeBarCard,
+                    fromTranslateX: 0,
+                    fromTranslateY: 0,
+                    fromScale: 1.0,
+                    duration: ModernMotion.SurfaceEnterDuration);
+            }
+
+            if (expanded)
+                NoticeListScrollViewer.Offset = default;
+        }
+
         /// <summary>
         /// 右下角活动横幅整页左右滑动切换（封面图、渐变遮罩与标题作为同一整体同步平移，命中缓存零重复解码）。
         /// </summary>
@@ -1008,6 +1369,12 @@ namespace XIVLauncher.Avalonia.Views
             {
                 Model.SwitchCard(MainWindowViewModel.LoginCard.MainPage);
             }
+
+            var wasHome = _currentPage == ModernSubPage.Home;
+            if (page != ModernSubPage.Home)
+                SetNoticeListExpanded(false, animate: false, persist: false);
+            else if (!wasHome)
+                SetNoticeListExpanded(_boundViewModel?.GetModernNoticeListExpanded() == true, animate: false, persist: false);
 
             var shouldAnimate = animate && _currentPage != page && ModernMotion.IsVisualHostVisible(this);
             _currentPage = page;

@@ -32,7 +32,41 @@
         <SolidColorBrush x:Key="ModernPopupBorderBrush" Color="#FF383846" />
         <SolidColorBrush x:Key="ModernSidebarBgBrush" Color="#BA121218" />
         <SolidColorBrush x:Key="ModernHoverBgBrush" Color="#1CFFFFFF" />
-        <SolidColorBrush x:Key="ModernSelectedBgBrush" Color="#337C4BFF" />
+        <SolidColorBrush x:Key="ModernSelectedBgBrush" Color="#337748F5" />
+        <SolidColorBrush x:Key="ModernAccentBrush" Color="#FF7748F5" />
+        <SolidColorBrush x:Key="ModernAccentOnColorBrush" Color="#FFFFFFFF" />
+        <SolidColorBrush x:Key="ModernLoginSubmitOnColorBrush" Color="#FFFFFFFF" />
+        <SolidColorBrush x:Key="ModernAccentLinkBrush" Color="#FF9975F7" />
+        <SolidColorBrush x:Key="ModernAccentFocusBrush" Color="#667748F5" />
+        <SolidColorBrush x:Key="ModernAccentActiveBgBrush" Color="#527748F5" />
+        <SolidColorBrush x:Key="ModernAccentActiveHoverBgBrush" Color="#6B7748F5" />
+        <SolidColorBrush x:Key="ModernAccentPlayBorderBrush" Color="#66D1B8FB" />
+        <SolidColorBrush x:Key="ModernAccentPlayHoverBorderBrush" Color="#99E2CFFC" />
+        <LinearGradientBrush x:Key="ModernAccentGradientBrush" StartPoint="0%,50%" EndPoint="100%,50%">
+            <GradientStop Color="#FF845AF6" Offset="0.0" />
+            <GradientStop Color="#FF652FF4" Offset="0.45" />
+            <GradientStop Color="#FF541AF2" Offset="1.0" />
+        </LinearGradientBrush>
+        <RadialGradientBrush x:Key="ModernAccentPlayFlowUpperBrush" Center="50%,50%" GradientOrigin="50%,50%" RadiusX="50%" RadiusY="50%">
+            <GradientStop Color="#D9B692E7" Offset="0.0" />
+            <GradientStop Color="#52B692E7" Offset="0.55" />
+            <GradientStop Color="#00B692E7" Offset="1.0" />
+        </RadialGradientBrush>
+        <RadialGradientBrush x:Key="ModernAccentPlayFlowLowerBrush" Center="50%,50%" GradientOrigin="50%,50%" RadiusX="50%" RadiusY="50%">
+            <GradientStop Color="#CC720FFB" Offset="0.0" />
+            <GradientStop Color="#4D720FFB" Offset="0.55" />
+            <GradientStop Color="#00720FFB" Offset="1.0" />
+        </RadialGradientBrush>
+        <RadialGradientBrush x:Key="ModernAccentAuroraPrimaryBrush" Center="28%,36%" GradientOrigin="28%,36%" RadiusX="58%" RadiusY="85%">
+            <GradientStop Color="#FFC17CF8" Offset="0.0" />
+            <GradientStop Color="#00C17CF8" Offset="1.0" />
+        </RadialGradientBrush>
+        <RadialGradientBrush x:Key="ModernAccentAuroraSecondaryBrush" Center="72%,22%" GradientOrigin="72%,22%" RadiusX="52%" RadiusY="80%">
+            <GradientStop Color="#FFDD57CA" Offset="0.0" />
+            <GradientStop Color="#00DD57CA" Offset="1.0" />
+        </RadialGradientBrush>
+        <BoxShadows x:Key="ModernAccentButtonShadow">0 4 14 0 #55541AF2</BoxShadows>
+        <BoxShadows x:Key="ModernAccentPlayShadow">0 6 22 0 #78541AF2</BoxShadows>
         <SolidColorBrush x:Key="ModernSecondaryBtnBgBrush" Color="#1FFFFFFF" />
         <SolidColorBrush x:Key="ModernSecondaryBtnHoverBgBrush" Color="#30FFFFFF" />
         <SolidColorBrush x:Key="ModernSeparatorBrush" Color="#20FFFFFF" />
@@ -60,14 +94,19 @@
             <!-- 1. 全屏高清背景壁纸层（双图层交叉淡变，切换壁纸或深浅色时柔和过渡无闪烁） -->
             <Panel x:Name="BackgroundLayer"
                    IsHitTestVisible="False">
-                <Image x:Name="WallpaperImage"
-                       Stretch="UniformToFill"
-                       RenderOptions.BitmapInterpolationMode="HighQuality" />
-                <Image x:Name="WallpaperOutgoingImage"
-                       IsVisible="False"
-                       Opacity="0"
-                       Stretch="UniformToFill"
-                       RenderOptions.BitmapInterpolationMode="HighQuality" />
+                <!-- 壁纸淡入与缩放层：启动器进入时 1 秒淡入，同时缓慢回落到原始比例，双层交叉淡变图像共享同一动画载体 -->
+                <Panel x:Name="WallpaperFadeLayer" Opacity="0">
+                    <Panel x:Name="WallpaperZoomLayer">
+                        <Image x:Name="WallpaperImage"
+                               Stretch="UniformToFill"
+                               RenderOptions.BitmapInterpolationMode="HighQuality" />
+                        <Image x:Name="WallpaperOutgoingImage"
+                               IsVisible="False"
+                               Opacity="0"
+                               Stretch="UniformToFill"
+                               RenderOptions.BitmapInterpolationMode="HighQuality" />
+                    </Panel>
+                </Panel>
 
                 <!-- 暗色模式氛围渐变遮罩（通过 Opacity 交叉淡入淡出） -->
                 <Border x:Name="DarkAtmosphereOverlay"
@@ -363,7 +402,7 @@
                                                                             Width="44"
                                                                             Height="44"
                                                                             StrokeThickness="3.5"
-                                                                            Foreground="#FF7C4BFF"
+                                                                            Foreground="{DynamicResource ModernAccentBrush}"
                                                                             HorizontalAlignment="Center" />
                                                     <TextBlock Text="{Binding IsLoggingInLoc}"
                                                                HorizontalAlignment="Center"
@@ -1115,38 +1154,58 @@
                                     Margin="18,0,0,0"
                                     CornerRadius="8"
                                     BorderThickness="1"
-                                    BorderBrush="#66D0B4FF"
-                                    BoxShadow="0 6 22 0 #78581AFF"
+                                    BoxShadow="{DynamicResource ModernAccentPlayShadow}"
                                     ClipToBounds="True"
                                     VerticalAlignment="Center">
                                 <controls:RoundedClipPanel CornerRadius="7">
-                                    <Border>
-                                        <Border.Background>
-                                            <LinearGradientBrush StartPoint="0%,50%" EndPoint="100%,50%">
-                                                <GradientStop Color="#FF8A5EFF" Offset="0.0" />
-                                                <GradientStop Color="#FF6931FF" Offset="0.45" />
-                                                <GradientStop Color="#FF581AFF" Offset="1.0" />
-                                            </LinearGradientBrush>
-                                        </Border.Background>
-                                    </Border>
+                                    <Border Background="{DynamicResource ModernAccentGradientBrush}" />
                                     <Border x:Name="PlayAuroraGlow"
                                             IsHitTestVisible="False"
-                                            Opacity="0.55">
-                                        <Border.Background>
-                                            <RadialGradientBrush Center="28%,36%" GradientOrigin="28%,36%" RadiusX="58%" RadiusY="85%">
-                                                <GradientStop Color="#FFC882FF" Offset="0.0" />
-                                                <GradientStop Color="#00C882FF" Offset="1.0" />
-                                            </RadialGradientBrush>
-                                        </Border.Background>
-                                    </Border>
-                                    <Border IsHitTestVisible="False" Opacity="0.42">
-                                        <Border.Background>
-                                            <RadialGradientBrush Center="72%,22%" GradientOrigin="72%,22%" RadiusX="52%" RadiusY="80%">
-                                                <GradientStop Color="#FFE65AD2" Offset="0.0" />
-                                                <GradientStop Color="#00E65AD2" Offset="1.0" />
-                                            </RadialGradientBrush>
-                                        </Border.Background>
-                                    </Border>
+                                            Opacity="0.55"
+                                            Background="{DynamicResource ModernAccentAuroraPrimaryBrush}" />
+                                    <Border IsHitTestVisible="False"
+                                            Opacity="0.42"
+                                            Background="{DynamicResource ModernAccentAuroraSecondaryBrush}" />
+                                    <!-- 上下两个柔和渐变椭圆，分别以不同周期循环向右流动（双份图元保证无缝回绕） -->
+                                    <Canvas x:Name="PlayFlowUpperLayer"
+                                            Width="600"
+                                            Height="84"
+                                            HorizontalAlignment="Left"
+                                            VerticalAlignment="Center"
+                                            IsHitTestVisible="False"
+                                            Opacity="0">
+                                        <Border Width="240"
+                                                Height="60"
+                                                Canvas.Left="0"
+                                                Canvas.Top="0"
+                                                Background="{DynamicResource ModernAccentPlayFlowUpperBrush}" />
+                                        <Border Width="240"
+                                                Height="60"
+                                                Canvas.Left="300"
+                                                Canvas.Top="0"
+                                                Background="{DynamicResource ModernAccentPlayFlowUpperBrush}" />
+                                    </Canvas>
+                                    <Canvas x:Name="PlayFlowLowerLayer"
+                                            Width="600"
+                                            Height="84"
+                                            HorizontalAlignment="Left"
+                                            VerticalAlignment="Center"
+                                            IsHitTestVisible="False"
+                                            Opacity="0">
+                                        <Border Width="240"
+                                                Height="60"
+                                                Canvas.Left="0"
+                                                Canvas.Top="28"
+                                                Background="{DynamicResource ModernAccentPlayFlowLowerBrush}" />
+                                        <Border Width="240"
+                                                Height="60"
+                                                Canvas.Left="300"
+                                                Canvas.Top="28"
+                                                Background="{DynamicResource ModernAccentPlayFlowLowerBrush}" />
+                                    </Canvas>
+                                    <Border Classes="modern-play-hover-sheen"
+                                            Background="#FFFFFFFF"
+                                            IsHitTestVisible="False" />
 
                                     <Grid ColumnDefinitions="*,1,36">
                                         <Button x:Name="PlayMainButton"
@@ -1168,12 +1227,12 @@
                                                     <Path Width="15"
                                                           Height="15"
                                                           Stretch="Uniform"
-                                                          Fill="#FFFFFFFF"
+                                                          Fill="{DynamicResource ModernAccentOnColorBrush}"
                                                           Data="M14.5 8.13397C15.1667 8.51888 15.1667 9.48113 14.5 9.86603L5.5 15.0622C4.83333 15.4471 4 14.966 4 14.1962L4 3.80385C4 3.03405 4.83333 2.55292 5.5 2.93782L14.5 8.13397Z" />
                                                     <TextBlock Text="开始游戏"
                                                                FontSize="17"
                                                                FontWeight="Bold"
-                                                               Foreground="#FFFFFFFF"
+                                                               Foreground="{DynamicResource ModernAccentOnColorBrush}"
                                                                VerticalAlignment="Center" />
                                                 </StackPanel>
 
@@ -1190,11 +1249,11 @@
                                                                             Height="18"
                                                                             StrokeThickness="2.2"
                                                                             TrackOpacity="0.28"
-                                                                            Foreground="#FFFFFFFF" />
+                                                                            Foreground="{DynamicResource ModernAccentOnColorBrush}" />
                                                     <TextBlock Text="正在启动..."
                                                                FontSize="15"
                                                                FontWeight="Bold"
-                                                               Foreground="#FFFFFFFF"
+                                                               Foreground="{DynamicResource ModernAccentOnColorBrush}"
                                                                VerticalAlignment="Center" />
                                                 </StackPanel>
                                             </Panel>
@@ -1202,7 +1261,8 @@
 
                                         <Border Grid.Column="1"
                                                 Margin="0,12"
-                                                Background="#44FFFFFF" />
+                                                Background="{DynamicResource ModernAccentOnColorBrush}"
+                                                Opacity="0.30" />
 
                                         <Button x:Name="LaunchOptionsButton"
                                                 Grid.Column="2"
@@ -1212,7 +1272,7 @@
                                                                         Kind="ChevronDown"
                                                                         Width="18"
                                                                         Height="18"
-                                                                        Foreground="#FFFFFFFF" />
+                                                                        Foreground="{DynamicResource ModernAccentOnColorBrush}" />
                                             <Button.Flyout>
                                                 <Flyout Placement="BottomEdgeAlignedRight"
                                                         HorizontalOffset="1"
@@ -1419,21 +1479,29 @@
                         <Panel Grid.Row="1">
                             <!-- 页面 A：极简开阔主页 -->
                             <Grid x:Name="HomePagePanel" IsVisible="True">
-                                <!-- 左上角：物理毛玻璃公告轮播条（整页左右滑动，hover 含左侧喇叭图标并与右侧 24px 切换按钮等高对齐） -->
-                                <Border HorizontalAlignment="Left"
-                                        VerticalAlignment="Top"
-                                        Width="420"
-                                        Margin="32,12,0,0"
-                                        CornerRadius="4"
-                                        behaviors:HoverCommandBehavior.PointerEnteredCommand="{Binding News.PauseNoticeRotationCommand}"
-                                        behaviors:HoverCommandBehavior.PointerExitedCommand="{Binding News.ResumeNoticeRotationCommand}">
-                                    <controls:FrostedGlassPanel x:Name="NoticeBarGlass"
-                                                                Width="420"
-                                                                Height="38"
-                                                                CornerRadius="4"
-                                                                BorderWidth="0"
-                                                                TopHighlightOpacity="0">
-                                        <Grid ColumnDefinitions="*,Auto" Margin="8,0,8,0">
+                                <!-- 左上角：物理毛玻璃公告轮播条（整页左右滑动；hover 时右侧显现分离的毛玻璃方形按钮，点击在公告条与 5 条可滚动新闻列表间切换） -->
+                                <StackPanel x:Name="NoticeBarHost"
+                                            Classes="modern-notice-host"
+                                            Background="Transparent"
+                                            HorizontalAlignment="Left"
+                                            VerticalAlignment="Top"
+                                            Margin="32,12,0,0"
+                                            Orientation="Horizontal"
+                                            Spacing="6"
+                                            behaviors:HoverCommandBehavior.PointerEnteredCommand="{Binding News.PauseNoticeRotationCommand}"
+                                            behaviors:HoverCommandBehavior.PointerExitedCommand="{Binding News.ResumeNoticeRotationCommand}">
+                                    <Panel Width="420"
+                                           VerticalAlignment="Top">
+                                    <Border x:Name="NoticeBarCard"
+                                            VerticalAlignment="Top"
+                                            CornerRadius="4">
+                                        <controls:FrostedGlassPanel x:Name="NoticeBarGlass"
+                                                                    Width="420"
+                                                                    Height="38"
+                                                                    CornerRadius="4"
+                                                                    BorderWidth="0"
+                                                                    TopHighlightOpacity="0">
+                                            <Grid ColumnDefinitions="*,Auto" Margin="8,0,8,0">
                                             <Button Grid.Column="0"
                                                     Classes="modern-mini-icon-btn modern-notice-trigger"
                                                     Height="24"
@@ -1454,7 +1522,7 @@
                                                               Width="13"
                                                               Height="13"
                                                               Stretch="Uniform"
-                                                              Fill="#FF7C4BFF"
+                                                              Fill="{DynamicResource ModernAccentBrush}"
                                                               Margin="0,0,7,0"
                                                               VerticalAlignment="Center"
                                                               Data="M13.2133 1.66663L7.14665 4.65329H2.78665C2.50665 4.65329 2.27332 4.87996 2.27332 5.16663V10.8466C2.27332 11.1266 2.49998 11.36 2.78665 11.36H7.14665L13.2133 14.3466C13.4933 14.3466 13.7266 14.12 13.7266 13.8333V2.17996C13.7266 1.89996 13.5 1.66663 13.2133 1.66663Z" />
@@ -1463,6 +1531,7 @@
                                                                    FontSize="12.5"
                                                                    FontWeight="Medium"
                                                                    Foreground="{DynamicResource ModernTextPrimaryBrush}"
+                                                                   Opacity="0.9"
                                                                    HorizontalAlignment="Stretch"
                                                                    VerticalAlignment="Center"
                                                                    TextAlignment="Left"
@@ -1475,7 +1544,7 @@
                                                               Width="13"
                                                               Height="13"
                                                               Stretch="Uniform"
-                                                              Fill="#FF7C4BFF"
+                                                              Fill="{DynamicResource ModernAccentBrush}"
                                                               Margin="0,0,7,0"
                                                               VerticalAlignment="Center"
                                                               Data="M13.2133 1.66663L7.14665 4.65329H2.78665C2.50665 4.65329 2.27332 4.87996 2.27332 5.16663V10.8466C2.27332 11.1266 2.49998 11.36 2.78665 11.36H7.14665L13.2133 14.3466C13.4933 14.3466 13.7266 14.12 13.7266 13.8333V2.17996C13.7266 1.89996 13.5 1.66663 13.2133 1.66663Z" />
@@ -1484,6 +1553,7 @@
                                                                    FontSize="12.5"
                                                                    FontWeight="Medium"
                                                                    Foreground="{DynamicResource ModernTextPrimaryBrush}"
+                                                                   Opacity="0.9"
                                                                    HorizontalAlignment="Stretch"
                                                                    VerticalAlignment="Center"
                                                                    TextAlignment="Left"
@@ -1519,9 +1589,174 @@
                                                           Data="M6.02031 6.92882L0.08033 12.8688L1.07056 13.859L8 6.92951L1.07056 0L0.08102 0.989535L6.02031 6.92882Z" />
                                                 </Button>
                                             </StackPanel>
-                                        </Grid>
-                                    </controls:FrostedGlassPanel>
-                                </Border>
+                                            </Grid>
+                                        </controls:FrostedGlassPanel>
+                                    </Border>
+
+                                    <!-- 同位置/同宽度/同毛玻璃材质的新闻列表视图：视口容纳 5 条（5×32px），超出可滚动 -->
+                                    <Border x:Name="NoticeListCard"
+                                            IsVisible="False"
+                                            IsHitTestVisible="False"
+                                            VerticalAlignment="Top"
+                                            CornerRadius="4">
+                                        <controls:FrostedGlassPanel x:Name="NoticeListGlass"
+                                                                    Width="420"
+                                                                    CornerRadius="4"
+                                                                    BorderWidth="0"
+                                                                    TopHighlightOpacity="0">
+                                            <ScrollViewer x:Name="NoticeListScrollViewer"
+                                                          MaxHeight="160"
+                                                          Margin="4,3"
+                                                          HorizontalScrollBarVisibility="Disabled"
+                                                          VerticalScrollBarVisibility="Auto">
+                                                <ItemsControl ItemsSource="{Binding News.NewsItems}">
+                                                    <ItemsControl.ItemTemplate>
+                                                        <DataTemplate DataType="game:News"
+                                                                      x:DataType="game:News">
+                                                            <Button Classes="modern-notice-list-item"
+                                                                    Command="{Binding #ModernRootControl.((viewModel:MainWindowViewModel)DataContext).News.OpenNewsCommand}"
+                                                                    CommandParameter="{Binding}"
+                                                                    ToolTip.Tip="{Binding Title}"
+                                                                    Click="NoticeListItem_OnClick">
+                                                                <Grid ColumnDefinitions="Auto,*" VerticalAlignment="Center" Opacity="0.9">
+                                                                    <TextBlock Grid.Column="0"
+                                                                               Classes="modern-notice-date"
+                                                                               Classes.followup="{Binding IsFollowUpNotice}"
+                                                                               Classes.important="{Binding IsImportantNotice}"
+                                                                               Text="{Binding ShortDateText}"
+                                                                               Margin="2,0,8,0"
+                                                                               VerticalAlignment="Center" />
+                                                                    <TextBlock Grid.Column="1"
+                                                                               Text="{Binding Title}"
+                                                                               FontSize="12.5"
+                                                                               TextWrapping="NoWrap"
+                                                                               TextTrimming="CharacterEllipsis"
+                                                                               VerticalAlignment="Center" />
+                                                                </Grid>
+                                                            </Button>
+                                                        </DataTemplate>
+                                                    </ItemsControl.ItemTemplate>
+                                                </ItemsControl>
+                                            </ScrollViewer>
+                                        </controls:FrostedGlassPanel>
+                                    </Border>
+                                    </Panel>
+
+                                    <!-- 与公告条分离的毛玻璃选项按钮（hover 时显现，点击打开多行显示与停靠位置菜单） -->
+                                    <Border x:Name="NoticeExpandButtonHost"
+                                            Classes="modern-notice-expand-host"
+                                            Width="38"
+                                            Height="38"
+                                            VerticalAlignment="Top"
+                                            CornerRadius="4">
+                                        <controls:FrostedGlassPanel x:Name="NoticeExpandGlass"
+                                                                    Width="38"
+                                                                    Height="38"
+                                                                    CornerRadius="4"
+                                                                    BorderWidth="0"
+                                                                    TopHighlightOpacity="0">
+                                            <Button x:Name="NoticeExpandButton"
+                                                    Classes="modern-mini-icon-btn modern-notice-expand-btn"
+                                                    Width="38"
+                                                    Height="38"
+                                                    ToolTip.Tip="通知列表选项">
+                                                <StackPanel Orientation="Horizontal"
+                                                            Spacing="3"
+                                                            HorizontalAlignment="Center"
+                                                            VerticalAlignment="Center"
+                                                            IsHitTestVisible="False">
+                                                    <Ellipse Width="3" Height="3" Fill="{DynamicResource ModernTextSecondaryBrush}" />
+                                                    <Ellipse Width="3" Height="3" Fill="{DynamicResource ModernTextSecondaryBrush}" />
+                                                    <Ellipse Width="3" Height="3" Fill="{DynamicResource ModernTextSecondaryBrush}" />
+                                                </StackPanel>
+                                                <Button.Flyout>
+                                                    <Flyout Placement="BottomEdgeAlignedRight"
+                                                            HorizontalOffset="0"
+                                                            VerticalOffset="6"
+                                                            ShowMode="Transient"
+                                                            Opened="NoticeMenuFlyout_OnOpened"
+                                                            Closed="NoticeMenuFlyout_OnClosed">
+                                                        <Border x:Name="NoticeMenuCard"
+                                                                Width="264"
+                                                                behaviors:ModernMotionBehaviors.AnimatePopup="True"
+                                                                Background="{DynamicResource ModernPopupBgBrush}"
+                                                                BorderBrush="{DynamicResource ModernPopupBorderBrush}"
+                                                                BorderThickness="1"
+                                                                CornerRadius="8"
+                                                                Padding="10,8"
+                                                                ClipToBounds="True"
+                                                                TextElement.Foreground="{DynamicResource ModernTextPrimaryBrush}">
+                                                            <StackPanel Spacing="12">
+                                                                <Grid ColumnDefinitions="*,Auto">
+                                                                    <Grid Grid.Column="0"
+                                                                          ColumnDefinitions="Auto,*"
+                                                                          VerticalAlignment="Center"
+                                                                          Margin="0,0,16,0">
+                                                                        <materialIcons:MaterialIcon Grid.Column="0"
+                                                                                                    Kind="FormatListBulleted"
+                                                                                                    Width="15"
+                                                                                                    Height="15"
+                                                                                                    Margin="0,0,10,0"
+                                                                                                    Foreground="{DynamicResource ModernTextSecondaryBrush}"
+                                                                                                    VerticalAlignment="Center" />
+                                                                        <TextBlock Grid.Column="1"
+                                                                                   Text="多行显示"
+                                                                                   FontSize="13"
+                                                                                   FontWeight="Normal"
+                                                                                   Foreground="{DynamicResource ModernTextPrimaryBrush}"
+                                                                                   VerticalAlignment="Center" />
+                                                                    </Grid>
+                                                                    <CheckBox x:Name="NoticeMultiLineToggle"
+                                                                              Grid.Column="1"
+                                                                              Classes="modern-toggle"
+                                                                              IsChecked="False"
+                                                                              VerticalAlignment="Center"
+                                                                              Click="NoticeMultiLineToggle_OnClick" />
+                                                                </Grid>
+
+                                                                <Grid ColumnDefinitions="*,Auto">
+                                                                    <Grid Grid.Column="0"
+                                                                          ColumnDefinitions="Auto,*"
+                                                                          VerticalAlignment="Center"
+                                                                          Margin="0,0,16,0">
+                                                                        <materialIcons:MaterialIcon Grid.Column="0"
+                                                                                                    Kind="CropFree"
+                                                                                                    Width="15"
+                                                                                                    Height="15"
+                                                                                                    Margin="0,0,10,0"
+                                                                                                    Foreground="{DynamicResource ModernTextSecondaryBrush}"
+                                                                                                    VerticalAlignment="Center" />
+                                                                        <TextBlock Grid.Column="1"
+                                                                                   Text="显示位置"
+                                                                                   FontSize="13"
+                                                                                   FontWeight="Normal"
+                                                                                   Foreground="{DynamicResource ModernTextPrimaryBrush}"
+                                                                                   VerticalAlignment="Center" />
+                                                                    </Grid>
+                                                                    <ComboBox x:Name="NoticePositionComboBox"
+                                                                              Grid.Column="1"
+                                                                              Width="104"
+                                                                              MinHeight="28"
+                                                                              Height="28"
+                                                                              Padding="8,0,8,0"
+                                                                              FontSize="12.5"
+                                                                              HorizontalAlignment="Right"
+                                                                              VerticalAlignment="Center"
+                                                                              SelectionChanged="NoticePositionComboBox_OnSelectionChanged">
+                                                                        <ComboBoxItem Content="左上角" />
+                                                                        <ComboBoxItem Content="右上角" />
+                                                                        <ComboBoxItem Content="左下角" />
+                                                                        <ComboBoxItem Content="右下角" />
+                                                                    </ComboBox>
+                                                                </Grid>
+                                                            </StackPanel>
+                                                        </Border>
+                                                    </Flyout>
+                                                </Button.Flyout>
+                                            </Button>
+                                        </controls:FrostedGlassPanel>
+                                    </Border>
+                                </StackPanel>
 
                                 <!-- 左下角官方 Logo -->
                                 <Border HorizontalAlignment="Left"
@@ -1552,23 +1787,15 @@
                                         Height="140"
                                         Margin="0,0,32,22"
                                         CornerRadius="6"
-                                        BorderThickness="1"
-                                        BorderBrush="{DynamicResource ModernInputBorderBrush}"
                                         Background="#FF181820"
-                                        BoxShadow="0 14 36 0 #73000000"
-                                        ClipToBounds="True"
+                                        BoxShadow="0 10 28 0 #55000000"
                                         behaviors:HoverCommandBehavior.PointerEnteredCommand="{Binding News.PauseRotationCommand}"
                                         behaviors:HoverCommandBehavior.PointerExitedCommand="{Binding News.ResumeRotationCommand}">
-                                    <Border.Transitions>
-                                        <Transitions>
-                                            <BrushTransition Property="BorderBrush" Duration="0:0:0.15" Easing="0.25,0.1,0.25,1" />
-                                        </Transitions>
-                                    </Border.Transitions>
                                     <Panel>
                                         <!-- 整页左右滑动视口：图片与文字绑定为同一整页同步平移；
-                                             外框圆角 6 减去 1px 描边后，内部圆角为 5，显式几何裁剪防止图片直角溢出 -->
+                                             外框与内部裁剪统一使用 6px 圆角，防止图片直角溢出 -->
                                         <controls:RoundedClipPanel x:Name="BannerSlideViewport"
-                                                                   CornerRadius="5"
+                                                                   CornerRadius="6"
                                                                    Cursor="Hand"
                                                                    ClipToBounds="True"
                                                                    ToolTip.Tip="{Binding News.CurrentBannerTitle}"

@@ -54,6 +54,7 @@ namespace XIVLauncher.Settings
         int? SelectedServer { get; set; }
         bool FastLogin { get; set; }
         bool EnableInjector { get; set; }
+        string UpdateChannel { get; set; }
         bool? EnableBeta { get; set; }
         bool? HasAgreeWeGameUsage { get; set; }
         bool? ShowWeGameTokenLogin { get; set; }
@@ -77,9 +78,30 @@ namespace XIVLauncher.Settings
         ModernThemeMode? ModernThemeMode { get; set; }
 
         /// <summary>
+        /// 现代界面风格的品牌强调色（#RRGGBB）。
+        /// </summary>
+        string? ModernAccentColor { get; set; }
+
+        /// <summary>
         /// 现代界面风格选中的壁纸编号（1~12）。
         /// </summary>
         int? ModernWallpaperIndex { get; set; }
+
+        /// <summary>
+        /// 现代界面上次正常状态下的窗口宽度和高度（Avalonia 逻辑像素）。
+        /// </summary>
+        int? ModernWindowWidth { get; set; }
+        int? ModernWindowHeight { get; set; }
+
+        /// <summary>
+        /// 现代界面通知条与新闻列表是否展开为新闻列表（重启后保持上次状态）。
+        /// </summary>
+        bool? ModernNoticeListExpanded { get; set; }
+
+        /// <summary>
+        /// 现代界面通知条与新闻列表停靠的主页角落（重启后保持上次选择）。
+        /// </summary>
+        ModernNoticePosition? ModernNoticePosition { get; set; }
 
         /// <summary>
         /// 现代界面风格自定义壁纸图片路径（为空时使用内置官方壁纸）。

@@ -1,5 +1,5 @@
 name: Build XIVLauncher
-on: [push, pull_request]
+on: [push, pull_request, workflow_dispatch]
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -10,7 +10,10 @@ jobs:
     name: Build Release on Windows
     runs-on: windows-2022
     env:
-      IS_PUBLISH_REF: ${{ github.repository_owner == 'ottercorp' && github.event_name == 'push' && (github.ref == 'refs/heads/CN' || startsWith(github.ref, 'refs/tags/')) }}
+      IS_PUBLISH_REF: >-
+        ${{ github.repository_owner == 'ottercorp' &&
+            ((github.event_name == 'workflow_dispatch' && github.ref_type == 'branch') ||
+             (github.event_name == 'push' && (github.ref == 'refs/heads/CN' || startsWith(github.ref, 'refs/tags/')))) }}
     permissions:
       id-token: write
       contents: write # Must be 'write' to create a release
@@ -59,12 +62,27 @@ jobs:
           $channel = "win"
           $refver = $env:GITHUB_REF -replace '.*/'
           $desc = $(git describe --tags) -replace '-(\d+)-.{9}$','.beta.$1'
-          if ($refver -ne $desc) {
-            $channel = "beta"
-            $timestamp = git log -1 --format=%at
-            # 获取 Git 提交时间（Unix 时间戳）
+          $manual = $env:GITHUB_EVENT_NAME -eq "workflow_dispatch"
+          if ($manual -or $refver -ne $desc) {
             $timestamp = git log -1 --format=%at
             $datePart = Get-Date -Date ([datetime]::UnixEpoch).AddSeconds($timestamp) -Format "yyyyMMddHHmm"
+          }
+          if ($manual) {
+            if ($env:GITHUB_REF_NAME -notmatch '^[A-Za-z0-9._-]+$') {
+              throw "Select a branch whose name contains only letters, digits, dots, underscores or hyphens."
+            }
+            $channel = $env:GITHUB_REF_NAME.ToLowerInvariant()
+            if ($channel -in @("win", "beta")) {
+              throw "Reserved update channel: $channel"
+            }
+            $versionChannel = $channel -replace '[^A-Za-z0-9-]', '-'
+            if ($versionChannel -match '^0[0-9]+$') {
+              $versionChannel = "branch-$versionChannel"
+            }
+            $baseVersion = $(git describe --tags) -replace '^(\d+\.\d+\.\d+-\d+).*','$1'
+            $refver = "$baseVersion.$versionChannel.$datePart"
+          } elseif ($refver -ne $desc) {
+            $channel = "beta"
             $refver = $(git describe --tags) -replace '^(\d+\.\d+\.\d+-\d+).*','$1.beta.'
             $refver = $refver + $datePart
           }

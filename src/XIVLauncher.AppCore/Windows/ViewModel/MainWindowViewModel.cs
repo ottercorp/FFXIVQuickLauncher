@@ -196,6 +196,7 @@ namespace XIVLauncher.Windows.ViewModel
             // 初始化界面风格、现代模式主题色、壁纸编号与自定义壁纸路径
             _uiStyle = _settings.UiStyle.GetValueOrDefault(LauncherUiStyle.Classic);
             _modernThemeMode = _settings.ModernThemeMode.GetValueOrDefault(ModernThemeMode.Dark);
+            _modernAccentColor = NormalizeModernAccentColor(_settings.ModernAccentColor);
             _modernWallpaperIndex = NormalizeWallpaperIndex(_settings.ModernWallpaperIndex);
             _modernCustomWallpaperPath = NormalizeCustomWallpaperPath(_settings.ModernCustomWallpaperPath);
         }
@@ -492,13 +493,60 @@ namespace XIVLauncher.Windows.ViewModel
             _settings.MainWindowPlacement = placement;
         }
 
+        public (int Width, int Height)? GetSavedModernWindowSize()
+        {
+            var width = _settings.ModernWindowWidth;
+            var height = _settings.ModernWindowHeight;
+            return width is > 0 && height is > 0 ? (width.Value, height.Value) : null;
+        }
+
+        public void SaveModernWindowSize(int width, int height)
+        {
+            if (width <= 0 || height <= 0
+                || (_settings.ModernWindowWidth == width && _settings.ModernWindowHeight == height))
+            {
+                return;
+            }
+
+            _settings.ModernWindowWidth = width;
+            _settings.ModernWindowHeight = height;
+        }
+
+        public bool GetModernNoticeListExpanded()
+        {
+            return _settings.ModernNoticeListExpanded == true;
+        }
+
+        public void SaveModernNoticeListExpanded(bool expanded)
+        {
+            if ((_settings.ModernNoticeListExpanded ?? false) == expanded)
+                return;
+
+            _settings.ModernNoticeListExpanded = expanded;
+        }
+
+        public ModernNoticePosition GetModernNoticePosition()
+        {
+            var position = _settings.ModernNoticePosition.GetValueOrDefault(ModernNoticePosition.TopLeft);
+            return Enum.IsDefined(position) ? position : ModernNoticePosition.TopLeft;
+        }
+
+        public void SaveModernNoticePosition(ModernNoticePosition position)
+        {
+            if (_settings.ModernNoticePosition == position)
+                return;
+
+            _settings.ModernNoticePosition = position;
+        }
+
         /// <summary>
-        /// 从持久化设置中重新同步界面风格、明暗主题和壁纸选择。
+        /// 从持久化设置中重新同步界面风格、明暗主题、强调色和壁纸选择。
         /// </summary>
         public void RefreshUiAppearanceFromSettings()
         {
             var newStyle = _settings.UiStyle.GetValueOrDefault(LauncherUiStyle.Classic);
             var newTheme = _settings.ModernThemeMode.GetValueOrDefault(ModernThemeMode.Dark);
+            var newAccent = NormalizeModernAccentColor(_settings.ModernAccentColor);
             var newWallpaper = NormalizeWallpaperIndex(_settings.ModernWallpaperIndex);
             var newCustomWallpaper = NormalizeCustomWallpaperPath(_settings.ModernCustomWallpaperPath);
 
@@ -521,6 +569,12 @@ namespace XIVLauncher.Windows.ViewModel
             if (ModernThemeMode != newTheme)
             {
                 ModernThemeMode = newTheme;
+                changed = true;
+            }
+
+            if (!string.Equals(ModernAccentColor, newAccent, StringComparison.Ordinal))
+            {
+                ModernAccentColor = newAccent;
                 changed = true;
             }
 
@@ -612,6 +666,9 @@ namespace XIVLauncher.Windows.ViewModel
                 await RunOnUiThreadAsync(() => IsRefreshingContent = false).ConfigureAwait(false);
             }
         }
+
+        private static string NormalizeModernAccentColor(string? accentColor) =>
+            ModernAccentColors.Normalize(accentColor);
 
         private static int NormalizeWallpaperIndex(int? index)
         {
@@ -1270,6 +1327,13 @@ namespace XIVLauncher.Windows.ViewModel
         public bool IsModernDarkTheme => ModernThemeMode == ModernThemeMode.Dark;
 
         public bool IsModernLightTheme => ModernThemeMode == ModernThemeMode.Light;
+
+        private string _modernAccentColor = ModernAccentColors.Default;
+        public string ModernAccentColor
+        {
+            get => _modernAccentColor;
+            private set => SetProperty(ref _modernAccentColor, value);
+        }
 
         private int _modernWallpaperIndex = 11;
         public int ModernWallpaperIndex

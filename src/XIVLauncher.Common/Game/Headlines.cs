@@ -93,6 +93,12 @@ namespace XIVLauncher.Common.Game
 
         public string Url => $"https://ff.web.sdo.com/web8/index.html#/newstab/newscont/{Id}";
 
+        public string ShortDateText => Date != default ? Date.ToString("MM-dd", CultureInfo.InvariantCulture) : "--";
+
+        public bool IsFollowUpNotice => string.Equals(this.Tag, "Follow-up", StringComparison.Ordinal);
+
+        public bool IsImportantNotice => string.Equals(this.Tag, "Important", StringComparison.Ordinal);
+
         private string tag;
 
         public string Tag { get => this.tag ?? (this.IsAnnouncement ? "Follow-up" : ""); set => this.tag = value; }

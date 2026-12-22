@@ -6,7 +6,7 @@
         Title="{Binding AdvancedSettingsTitleLoc}"
         Icon="avares://XIVLauncherCN/Resources/dalamud_icon.ico"
         Width="450"
-        Height="250"
+        SizeToContent="Height"
         CanResize="False"
         Background="#FF303030"
         Foreground="#DDFFFFFF"
@@ -49,9 +49,19 @@
                       IsChecked="{Binding ForceNorthAmerica, Mode=TwoWay}"
                       Content="{Binding ForceNorthAmericaLoc}" />
 
-            <CheckBox x:Name="EnableBetaCheckBox"
-                      IsChecked="{Binding EnableBeta, Mode=TwoWay}"
-                      Content="接收Beta版更新" />
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                <TextBlock Text="更新通道" VerticalAlignment="Center" />
+                <ComboBox Grid.Column="1" HorizontalAlignment="Stretch"
+                          SelectedIndex="{Binding ChannelIndex, Mode=TwoWay}">
+                    <ComboBoxItem Content="正式版" />
+                    <ComboBoxItem Content="测试版" />
+                    <ComboBoxItem Content="其他分支" />
+                </ComboBox>
+            </Grid>
+            <StackPanel IsVisible="{Binding IsCustomChannel}" Spacing="4">
+                <TextBox PlaceholderText="分支名" Text="{Binding BranchName, Mode=TwoWay}" />
+                <TextBlock Text="{Binding BranchHint}" TextWrapping="Wrap" Foreground="DarkGray" />
+            </StackPanel>
 
             <CheckBox x:Name="EnableVerboseLogCheckBox"
                       IsChecked="{Binding EnableVerboseLog, Mode=TwoWay}"

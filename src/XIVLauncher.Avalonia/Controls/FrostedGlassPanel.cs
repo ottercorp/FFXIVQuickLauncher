@@ -392,29 +392,23 @@ namespace XIVLauncher.Avalonia.Controls
                 }
             }
 
-            // 顶部 1px 玻璃边缘折射高光线
+            // 顶部 1px 玻璃边缘折射高光线（与最外层描边重合，不再向内偏移）
             if (TopHighlightOpacity > 0 && rect.Width > 8)
             {
                 var innerTopPen = IsDarkTheme ? DarkInnerEdgePen : LightInnerEdgePen;
-                var insetRect = rect.Deflate(1.5);
-                if (insetRect.Width > 0 && insetRect.Height > 0)
+                var highlightRect = rect.Deflate(bw > 0 ? bw * 0.5 : 0.5);
+                if (highlightRect.Width > 0 && highlightRect.Height > 0)
                 {
                     using (context.PushOpacity(TopHighlightOpacity))
                     {
                         context.DrawRectangle(
                             null,
                             innerTopPen,
-                            new RoundedRect(insetRect, ShrinkCornerRadius(CornerRadius, 1)));
+                            new RoundedRect(highlightRect, CornerRadius));
                     }
                 }
             }
         }
-
-        private static CornerRadius ShrinkCornerRadius(CornerRadius r, double amount) => new(
-            Math.Max(0, r.TopLeft - amount),
-            Math.Max(0, r.TopRight - amount),
-            Math.Max(0, r.BottomRight - amount),
-            Math.Max(0, r.BottomLeft - amount));
 
         private static readonly IBrush DefaultDarkTintBrush = new SolidColorBrush(Color.FromArgb(168, 10, 10, 14));
         private static readonly IBrush DefaultLightTintBrush = new SolidColorBrush(Color.FromArgb(192, 245, 246, 250));
@@ -452,9 +446,9 @@ namespace XIVLauncher.Avalonia.Controls
             EndPoint = new RelativePoint(0, 1, RelativeUnit.Relative),
             GradientStops =
             {
-                new GradientStop(Color.FromArgb(52, 255, 255, 255), 0.0),
-                new GradientStop(Color.FromArgb(14, 255, 255, 255), 0.35),
-                new GradientStop(Color.FromArgb(6, 255, 255, 255), 1.0),
+                new GradientStop(Color.FromArgb(30, 255, 255, 255), 0.0),
+                new GradientStop(Color.FromArgb(8, 255, 255, 255), 0.35),
+                new GradientStop(Color.FromArgb(3, 255, 255, 255), 1.0),
             }
         };
 
@@ -464,9 +458,9 @@ namespace XIVLauncher.Avalonia.Controls
             EndPoint = new RelativePoint(0, 1, RelativeUnit.Relative),
             GradientStops =
             {
-                new GradientStop(Color.FromArgb(190, 255, 255, 255), 0.0),
-                new GradientStop(Color.FromArgb(60, 255, 255, 255), 0.4),
-                new GradientStop(Color.FromArgb(18, 255, 255, 255), 1.0),
+                new GradientStop(Color.FromArgb(112, 255, 255, 255), 0.0),
+                new GradientStop(Color.FromArgb(32, 255, 255, 255), 0.4),
+                new GradientStop(Color.FromArgb(10, 255, 255, 255), 1.0),
             }
         };
 

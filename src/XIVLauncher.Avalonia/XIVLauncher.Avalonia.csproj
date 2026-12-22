@@ -82,9 +82,10 @@
     </Target>
 
     <ItemGroup>
-        <PackageReference Include="Avalonia" Version="12.2.1" />
-        <PackageReference Include="Avalonia.Desktop" Version="12.2.1" />
-        <PackageReference Include="Avalonia.Fonts.Inter" Version="12.2.1" />
+        <PackageReference Include="Avalonia" Version="12.2.2" />
+        <PackageReference Include="Avalonia.Controls.ColorPicker" Version="12.2.2" />
+        <PackageReference Include="Avalonia.Desktop" Version="12.2.2" />
+        <PackageReference Include="Avalonia.Fonts.Inter" Version="12.2.2" />
         <PackageReference Include="DialogHost.Avalonia" Version="0.12.4" />
         <PackageReference Include="Material.Avalonia" Version="3.22.1" />
         <PackageReference Include="Material.Icons.Avalonia" Version="3.0.2" />

@@ -24,6 +24,9 @@ namespace XIVLauncher.Avalonia.Views
         private static readonly BoundedBitmapCache PreviewCache = new(maxEntries: 4, disposeOnEvict: true);
         private static readonly BoundedBitmapCache ThumbnailCache = new(maxEntries: 24, disposeOnEvict: false);
 
+        private const float LightThemeBackdropBrightnessGain = 1.5f;
+        private const float DarkThemeBackdropBrightnessGain = 1.0f;
+
         private bool _isSelected;
         private bool _isDarkTheme = true;
 
@@ -106,17 +109,23 @@ namespace XIVLauncher.Avalonia.Views
         /// <summary>
         /// 获取高斯模糊背景图，用于实时物理毛玻璃卡片的像素对齐采样。
         /// 若指定了有效的本地自定义壁纸则基于该图片生成模糊底图，否则回退到内置壁纸。
+        /// 统一按亮暗主题应用亮度增益，缓存键包含主题，自定义壁纸切换主题时会分别缓存。
         /// </summary>
         public static Bitmap? LoadBlurredWallpaper(int index, bool isDarkTheme, string? customWallpaperPath = null)
         {
+            var brightnessGain = isDarkTheme ? DarkThemeBackdropBrightnessGain : LightThemeBackdropBrightnessGain;
+            var gainKey = (int)Math.Round(brightnessGain * 1000f);
+            var themeKey = isDarkTheme ? "dark" : "light";
+
             if (TryBuildCustomCacheKey(customWallpaperPath, out var filePath, out var fileKey))
             {
-                var customBlurred = BlurredCache.GetOrAdd(fileKey, _ =>
+                var customBlurredKey = $"{fileKey}|theme:{themeKey}|gain:{gainKey}";
+                var customBlurred = BlurredCache.GetOrAdd(customBlurredKey, _ =>
                 {
                     try
                     {
                         using var small = LoadBitmapFromLocalFile(filePath, decodeWidth: 420);
-                        return small != null ? CreateFrostedBackdropBitmap(small, blurRadius: 11, saturationBoost: 1.18f) : null;
+                        return small != null ? CreateFrostedBackdropBitmap(small, blurRadius: 11, saturationBoost: 1.18f, brightnessGain: brightnessGain) : null;
                     }
                     catch (Exception ex)
                     {
@@ -130,17 +139,18 @@ namespace XIVLauncher.Avalonia.Views
             }
 
             var uriText = BuildWallpaperUri(index, isDarkTheme);
-            return BlurredCache.GetOrAdd(uriText, static key =>
+            var blurredKey = $"{uriText}|gain:{gainKey}";
+            return BlurredCache.GetOrAdd(blurredKey, _ =>
             {
                 try
                 {
-                    using var stream = AssetLoader.Open(new Uri(key));
+                    using var stream = AssetLoader.Open(new Uri(uriText));
                     using var small = Bitmap.DecodeToWidth(stream, 420, BitmapInterpolationMode.MediumQuality);
-                    return CreateFrostedBackdropBitmap(small, blurRadius: 11, saturationBoost: 1.18f);
+                    return CreateFrostedBackdropBitmap(small, blurRadius: 11, saturationBoost: 1.18f, brightnessGain: brightnessGain);
                 }
                 catch (Exception ex)
                 {
-                    Log.Error(ex, "生成现代主题模糊背景图失败: {WallpaperUri}", key);
+                    Log.Error(ex, "生成现代主题模糊背景图失败: {WallpaperUri}", uriText);
                     return null;
                 }
             });
@@ -288,8 +298,9 @@ namespace XIVLauncher.Avalonia.Views
         /// <summary>
         /// 对降采样后的壁纸执行 3 轮可分离水平+垂直盒式模糊（逼近高斯核）并增强饱和度，
         /// 模拟 Chromium backdrop-filter: blur(15px) saturate(120%) 的磨砂玻璃底层观感。
+        /// 可选亮度增益直接作用于模糊后的 RGB 像素，而非叠加白色层。
         /// </summary>
-        private static WriteableBitmap CreateFrostedBackdropBitmap(Bitmap source, int blurRadius, float saturationBoost)
+        private static WriteableBitmap CreateFrostedBackdropBitmap(Bitmap source, int blurRadius, float saturationBoost, float brightnessGain = 1f)
         {
             var width = Math.Max(1, source.PixelSize.Width);
             var height = Math.Max(1, source.PixelSize.Height);
@@ -319,6 +330,11 @@ namespace XIVLauncher.Avalonia.Views
             if (Math.Abs(saturationBoost - 1.0f) > 0.01f)
             {
                 ApplySaturationBoost(srcBytes, saturationBoost);
+            }
+
+            if (Math.Abs(brightnessGain - 1.0f) > 0.001f)
+            {
+                ApplyBrightnessGain(srcBytes, brightnessGain);
             }
 
             var output = new WriteableBitmap(
@@ -433,6 +449,16 @@ namespace XIVLauncher.Avalonia.Views
                 pixels[i] = (byte)Math.Clamp((int)(luma + (b - luma) * factor), 0, 255);
                 pixels[i + 1] = (byte)Math.Clamp((int)(luma + (g - luma) * factor), 0, 255);
                 pixels[i + 2] = (byte)Math.Clamp((int)(luma + (r - luma) * factor), 0, 255);
+            }
+        }
+
+        private static void ApplyBrightnessGain(byte[] pixels, float gain)
+        {
+            for (var i = 0; i < pixels.Length; i += 4)
+            {
+                pixels[i] = (byte)Math.Clamp((int)MathF.Round(pixels[i] * gain), 0, 255);
+                pixels[i + 1] = (byte)Math.Clamp((int)MathF.Round(pixels[i + 1] * gain), 0, 255);
+                pixels[i + 2] = (byte)Math.Clamp((int)MathF.Round(pixels[i + 2] * gain), 0, 255);
             }
         }
 
