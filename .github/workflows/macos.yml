@@ -35,9 +35,9 @@ jobs:
         env:
           SIGN: >-
             ${{ github.repository == 'ottercorp/FFXIVQuickLauncher' &&
-                (github.ref_type == 'tag' || github.ref == 'refs/heads/CN' || github.ref == 'refs/heads/avalonia-migration') &&
                 ((github.event_name == 'workflow_dispatch' && inputs.sign) ||
-                 (github.event_name == 'push' && vars.MACOS_SIGNING == 'true')) }}
+                 (github.event_name == 'push' && vars.MACOS_SIGNING == 'true' &&
+                  (github.ref_type == 'tag' || github.ref == 'refs/heads/CN'))) }}
         run: echo "sign=$SIGN" >> "$GITHUB_OUTPUT"
       - name: Publish Native AOT and package the app
         run: bash scripts/macos/build.sh

@@ -1,0 +1,150 @@
+name: Pre-release
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (default: <VersionPrefix>-preview.<run_number>)"
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.meta.outputs.tag }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - name: Resolve pre-release tag
+        id: meta
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          version=$(sed -n 's:.*<VersionPrefix>\(.*\)</VersionPrefix>.*:\1:p' src/XIVLauncher.Avalonia/XIVLauncher.Avalonia.csproj | head -n 1)
+          test -n "$version"
+          tag=${INPUT_TAG:-${version}-preview.${GITHUB_RUN_NUMBER}}
+          if ! [[ "$tag" =~ ^[A-Za-z0-9._-]+$ ]]; then
+            echo "::error::Invalid pre-release tag: $tag" >&2
+            exit 1
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "Resolved pre-release tag: $tag"
+
+  build-linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - run: git submodule update --init src/FfxivArgLauncher
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
+        with:
+          dotnet-version: 10.0.x
+      - name: Install Native AOT dependencies
+        run: sudo apt-get update && sudo apt-get install -y clang zlib1g-dev
+      - name: Publish Linux package
+        run: bash scripts/linux/build.sh
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: prerelease-linux
+          path: |
+            dist/XIVLauncherCN-linux-x64.tar.gz
+            dist/XIVLauncherCN-linux-x64.tar.gz.sha256
+          if-no-files-found: error
+
+  build-macos:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - run: git submodule update --init src/FfxivArgLauncher
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
+        with:
+          dotnet-version: 10.0.x
+      - name: Publish ad-hoc macOS app and DMG
+        run: bash scripts/macos/build.sh && bash scripts/macos/package.sh test
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: prerelease-macos
+          path: dist/*
+          if-no-files-found: error
+
+  build-windows:
+    runs-on: windows-2022
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - run: git submodule update --init --recursive
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
+        with:
+          dotnet-version: 10.0.x
+      - name: Restore NuGet packages
+        working-directory: src
+        run: dotnet restore
+      - name: Build Release
+        working-directory: src
+        run: dotnet build XIVLauncher.sln -c Release --no-restore
+      - name: Package portable build
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Compress-Archive -Path src/bin/win-x64/* -DestinationPath dist/XIVLauncherCN-win-x64.zip -Force
+          $hash = (Get-FileHash dist/XIVLauncherCN-win-x64.zip -Algorithm SHA256).Hash.ToLower()
+          "$hash  XIVLauncherCN-win-x64.zip" | Set-Content -Encoding ascii dist/XIVLauncherCN-win-x64.zip.sha256
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: prerelease-windows
+          path: dist/*
+          if-no-files-found: error
+
+  publish:
+    needs: [prepare, build-linux, build-macos, build-windows]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          path: artifacts
+      - name: Publish GitHub pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            if [[ "$(gh release view "$TAG" --json isPrerelease --jq .isPrerelease)" != "true" ]]; then
+              echo "::error::Release $TAG already exists and is not a pre-release; refusing to overwrite." >&2
+              exit 1
+            fi
+          else
+            notes=$(mktemp)
+            cat > "$notes" <<EOF
+          Manual pre-release build from ${GITHUB_REF_NAME} at ${GITHUB_SHA}.
+
+          Assets:
+          - Windows portable: extract \`XIVLauncherCN-win-x64.zip\`
+          - Linux: extract \`XIVLauncherCN-linux-x64.tar.gz\` and run \`linux-x64/XIVLauncherCN\`
+          - macOS (Apple Silicon): open \`XIVLauncherCN-macos-arm64-adhoc.dmg\` and drag to Applications. It is ad-hoc signed, not notarized; on first launch use right-click > Open, or run:
+
+            \`xattr -dr com.apple.quarantine /Applications/XIVLauncherCN.app\`
+
+          SHA-256 checksums are included alongside each archive/disk image.
+          EOF
+            gh release create "$TAG" --target "$GITHUB_SHA" --title "XIVLauncherCN $TAG" --prerelease --notes-file "$notes"
+            rm -f "$notes"
+          fi
+          mapfile -d '' files < <(find artifacts -type f -print0)
+          test "${#files[@]}" -gt 0
+          gh release upload "$TAG" "${files[@]}" --clobber
