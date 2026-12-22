@@ -67,6 +67,7 @@
                             HorizontalAlignment="Stretch"
                             Height="40"
                             Command="{Binding AcceptCommand}"
+                            IsEnabled="{Binding HasUnsavedChanges}"
                             ToolTip.Tip="{Binding SaveSettingsLoc, Mode=OneWay}"
                             Content="保存并应用" />
                 </StackPanel>
