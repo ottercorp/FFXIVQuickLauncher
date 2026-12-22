@@ -8,12 +8,15 @@ concurrency:
 jobs:
   build-release:
     name: Build Release on Windows
+    if: ${{ !(github.event_name == 'push' && github.ref_type == 'tag' && contains(github.ref_name, '-preview.')) }}
     runs-on: windows-2022
     env:
       IS_PUBLISH_REF: >-
         ${{ github.repository_owner == 'ottercorp' &&
             ((github.event_name == 'workflow_dispatch' && github.ref_type == 'branch') ||
-             (github.event_name == 'push' && (github.ref == 'refs/heads/CN' || startsWith(github.ref, 'refs/tags/')))) }}
+             (github.event_name == 'push' &&
+              (github.ref == 'refs/heads/CN' ||
+               (startsWith(github.ref, 'refs/tags/') && !contains(github.ref_name, '-preview.'))))) }}
     permissions:
       id-token: write
       contents: write # Must be 'write' to create a release

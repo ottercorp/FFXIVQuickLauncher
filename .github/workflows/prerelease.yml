@@ -38,8 +38,8 @@ jobs:
           version=$(sed -n 's:.*<VersionPrefix>\(.*\)</VersionPrefix>.*:\1:p' src/XIVLauncher.Avalonia/XIVLauncher.Avalonia.csproj | head -n 1)
           test -n "$version"
           tag=${INPUT_TAG:-${version}-preview.${GITHUB_RUN_NUMBER}}
-          if ! [[ "$tag" =~ ^[A-Za-z0-9._-]+$ ]]; then
-            echo "::error::Invalid pre-release tag: $tag" >&2
+          if ! [[ "$tag" =~ ^[A-Za-z0-9._-]+-preview\.[A-Za-z0-9._-]+$ ]]; then
+            echo "::error::Pre-release tag must contain a -preview.<suffix>: $tag" >&2
             exit 1
           fi
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
@@ -113,7 +113,7 @@ jobs:
           New-Item -ItemType Directory -Force dist | Out-Null
           Compress-Archive -Path src/bin/win-x64/* -DestinationPath dist/XIVLauncherCN-win-x64.zip -Force
           $hash = (Get-FileHash dist/XIVLauncherCN-win-x64.zip -Algorithm SHA256).Hash.ToLower()
-          "$hash  XIVLauncherCN-win-x64.zip" | Set-Content -Encoding ascii dist/XIVLauncherCN-win-x64.zip.sha256
+          [System.IO.File]::WriteAllText((Join-Path $PWD 'dist/XIVLauncherCN-win-x64.zip.sha256'), "$hash  XIVLauncherCN-win-x64.zip`n", [System.Text.Encoding]::ASCII)
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: prerelease-windows

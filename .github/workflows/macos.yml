@@ -18,6 +18,7 @@ permissions:
 
 jobs:
   build:
+    if: ${{ !(github.event_name == 'push' && github.ref_type == 'tag' && contains(github.ref_name, '-preview.')) }}
     runs-on: macos-latest
     timeout-minutes: 45
     outputs:
@@ -37,7 +38,8 @@ jobs:
             ${{ github.repository == 'ottercorp/FFXIVQuickLauncher' &&
                 ((github.event_name == 'workflow_dispatch' && inputs.sign) ||
                  (github.event_name == 'push' && vars.MACOS_SIGNING == 'true' &&
-                  (github.ref_type == 'tag' || github.ref == 'refs/heads/CN'))) }}
+                  ((github.ref_type == 'tag' && !contains(github.ref_name, '-preview.')) ||
+                   github.ref == 'refs/heads/CN'))) }}
         run: echo "sign=$SIGN" >> "$GITHUB_OUTPUT"
       - name: Publish Native AOT and package the app
         run: bash scripts/macos/build.sh
@@ -84,7 +86,7 @@ jobs:
 
   release:
     needs: sign
-    if: github.event_name == 'push' && github.ref_type == 'tag' && vars.MACOS_RELEASE == 'true'
+    if: github.event_name == 'push' && github.ref_type == 'tag' && vars.MACOS_RELEASE == 'true' && !contains(github.ref_name, '-preview.')
     runs-on: ubuntu-latest
     timeout-minutes: 25
     permissions:
