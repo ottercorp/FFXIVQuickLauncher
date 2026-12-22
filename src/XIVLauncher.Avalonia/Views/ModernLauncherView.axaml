@@ -32,41 +32,41 @@
         <SolidColorBrush x:Key="ModernPopupBorderBrush" Color="#FF383846" />
         <SolidColorBrush x:Key="ModernSidebarBgBrush" Color="#BA121218" />
         <SolidColorBrush x:Key="ModernHoverBgBrush" Color="#1CFFFFFF" />
-        <SolidColorBrush x:Key="ModernSelectedBgBrush" Color="#337C4BFF" />
-        <SolidColorBrush x:Key="ModernAccentBrush" Color="#FF7C4BFF" />
+        <SolidColorBrush x:Key="ModernSelectedBgBrush" Color="#337748F5" />
+        <SolidColorBrush x:Key="ModernAccentBrush" Color="#FF7748F5" />
         <SolidColorBrush x:Key="ModernAccentOnColorBrush" Color="#FFFFFFFF" />
         <SolidColorBrush x:Key="ModernLoginSubmitOnColorBrush" Color="#FFFFFFFF" />
-        <SolidColorBrush x:Key="ModernAccentLinkBrush" Color="#FF9E7BFF" />
-        <SolidColorBrush x:Key="ModernAccentFocusBrush" Color="#667C4BFF" />
-        <SolidColorBrush x:Key="ModernAccentActiveBgBrush" Color="#527C4BFF" />
-        <SolidColorBrush x:Key="ModernAccentActiveHoverBgBrush" Color="#6B7C4BFF" />
-        <SolidColorBrush x:Key="ModernAccentPlayBorderBrush" Color="#66D0B4FF" />
-        <SolidColorBrush x:Key="ModernAccentPlayHoverBorderBrush" Color="#99E2CCFF" />
+        <SolidColorBrush x:Key="ModernAccentLinkBrush" Color="#FF9975F7" />
+        <SolidColorBrush x:Key="ModernAccentFocusBrush" Color="#667748F5" />
+        <SolidColorBrush x:Key="ModernAccentActiveBgBrush" Color="#527748F5" />
+        <SolidColorBrush x:Key="ModernAccentActiveHoverBgBrush" Color="#6B7748F5" />
+        <SolidColorBrush x:Key="ModernAccentPlayBorderBrush" Color="#66D1B8FB" />
+        <SolidColorBrush x:Key="ModernAccentPlayHoverBorderBrush" Color="#99E2CFFC" />
         <LinearGradientBrush x:Key="ModernAccentGradientBrush" StartPoint="0%,50%" EndPoint="100%,50%">
-            <GradientStop Color="#FF8A5EFF" Offset="0.0" />
-            <GradientStop Color="#FF6931FF" Offset="0.45" />
-            <GradientStop Color="#FF581AFF" Offset="1.0" />
+            <GradientStop Color="#FF845AF6" Offset="0.0" />
+            <GradientStop Color="#FF652FF4" Offset="0.45" />
+            <GradientStop Color="#FF541AF2" Offset="1.0" />
         </LinearGradientBrush>
         <RadialGradientBrush x:Key="ModernAccentPlayFlowUpperBrush" Center="50%,50%" GradientOrigin="50%,50%" RadiusX="50%" RadiusY="50%">
-            <GradientStop Color="#D9CF86F3" Offset="0.0" />
-            <GradientStop Color="#52CF86F3" Offset="0.55" />
-            <GradientStop Color="#00CF86F3" Offset="1.0" />
+            <GradientStop Color="#D9B692E7" Offset="0.0" />
+            <GradientStop Color="#52B692E7" Offset="0.55" />
+            <GradientStop Color="#00B692E7" Offset="1.0" />
         </RadialGradientBrush>
         <RadialGradientBrush x:Key="ModernAccentPlayFlowLowerBrush" Center="50%,50%" GradientOrigin="50%,50%" RadiusX="50%" RadiusY="50%">
-            <GradientStop Color="#CCAB13EA" Offset="0.0" />
-            <GradientStop Color="#4DAB13EA" Offset="0.55" />
-            <GradientStop Color="#00AB13EA" Offset="1.0" />
+            <GradientStop Color="#CC720FFB" Offset="0.0" />
+            <GradientStop Color="#4D720FFB" Offset="0.55" />
+            <GradientStop Color="#00720FFB" Offset="1.0" />
         </RadialGradientBrush>
         <RadialGradientBrush x:Key="ModernAccentAuroraPrimaryBrush" Center="28%,36%" GradientOrigin="28%,36%" RadiusX="58%" RadiusY="85%">
-            <GradientStop Color="#FFC882FF" Offset="0.0" />
-            <GradientStop Color="#00C882FF" Offset="1.0" />
+            <GradientStop Color="#FFC17CF8" Offset="0.0" />
+            <GradientStop Color="#00C17CF8" Offset="1.0" />
         </RadialGradientBrush>
         <RadialGradientBrush x:Key="ModernAccentAuroraSecondaryBrush" Center="72%,22%" GradientOrigin="72%,22%" RadiusX="52%" RadiusY="80%">
-            <GradientStop Color="#FFE65AD2" Offset="0.0" />
-            <GradientStop Color="#00E65AD2" Offset="1.0" />
+            <GradientStop Color="#FFDD57CA" Offset="0.0" />
+            <GradientStop Color="#00DD57CA" Offset="1.0" />
         </RadialGradientBrush>
-        <BoxShadows x:Key="ModernAccentButtonShadow">0 4 14 0 #55581AFF</BoxShadows>
-        <BoxShadows x:Key="ModernAccentPlayShadow">0 6 22 0 #78581AFF</BoxShadows>
+        <BoxShadows x:Key="ModernAccentButtonShadow">0 4 14 0 #55541AF2</BoxShadows>
+        <BoxShadows x:Key="ModernAccentPlayShadow">0 6 22 0 #78541AF2</BoxShadows>
         <SolidColorBrush x:Key="ModernSecondaryBtnBgBrush" Color="#1FFFFFFF" />
         <SolidColorBrush x:Key="ModernSecondaryBtnHoverBgBrush" Color="#30FFFFFF" />
         <SolidColorBrush x:Key="ModernSeparatorBrush" Color="#20FFFFFF" />

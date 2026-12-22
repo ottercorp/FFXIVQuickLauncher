@@ -367,7 +367,7 @@
                                                     <GradientStop Color="#FFFFC371" Offset="0.24" />
                                                     <GradientStop Color="#FF47E891" Offset="0.48" />
                                                     <GradientStop Color="#FF34C8FF" Offset="0.70" />
-                                                    <GradientStop Color="#FF7C4BFF" Offset="0.88" />
+                                                    <GradientStop Color="#FF7748F5" Offset="0.88" />
                                                     <GradientStop Color="#FFF43F5E" Offset="1.0" />
                                                 </LinearGradientBrush>
                                             </Button.Background>
@@ -427,7 +427,7 @@
                                                                          FontFamily="Consolas"
                                                                          FontSize="12.5"
                                                                          MaxLength="7"
-                                                                         Text="#7C4BFF"
+                                                                         Text="#7748F5"
                                                                          TextChanged="CustomAccentHexTextBox_OnTextChanged"
                                                                          LostFocus="CustomAccentHexTextBox_OnLostFocus"
                                                                          KeyDown="CustomAccentHexTextBox_OnKeyDown" />

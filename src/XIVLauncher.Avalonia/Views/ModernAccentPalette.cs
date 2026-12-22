@@ -45,14 +45,14 @@ namespace XIVLauncher.Avalonia.Views
     {
         public static IReadOnlyList<ModernAccentPreset> Presets { get; } =
         [
-            new("#7C4BFF", Color.Parse("#FF7C4BFF")),
-            new("#3B82F6", Color.Parse("#FF3B82F6")),
-            new("#06B6D4", Color.Parse("#FF06B6D4")),
-            new("#10B981", Color.Parse("#FF10B981")),
-            new("#65A30D", Color.Parse("#FF65A30D")),
-            new("#F59E0B", Color.Parse("#FFF59E0B")),
-            new("#EF4444", Color.Parse("#FFEF4444")),
-            new("#EC4899", Color.Parse("#FFEC4899")),
+            new("#7748F5", Color.Parse("#FF7748F5")),
+            new("#397DEC", Color.Parse("#FF397DEC")),
+            new("#0FA4BE", Color.Parse("#FF0FA4BE")),
+            new("#17A576", Color.Parse("#FF17A576")),
+            new("#5C9013", Color.Parse("#FF5C9013")),
+            new("#DE9315", Color.Parse("#FFDE9315")),
+            new("#E54141", Color.Parse("#FFE54141")),
+            new("#E24593", Color.Parse("#FFE24593")),
             new("#78716C", Color.Parse("#FF78716C")),
             new("#64748B", Color.Parse("#FF64748B")),
         ];
@@ -106,8 +106,8 @@ namespace XIVLauncher.Avalonia.Views
             var playBorderHover = WithAlpha(FromHsl(h + 9.6, s, 0.90), 0x99);
             var auroraPrimary = FromHsl(h + 17.3, s, l + 0.108);
             var auroraSecondary = FromHsl(h + 52.3, s * 0.74, l * 0.97);
-            var playFlowLight = FromHsl(h + 24.0, s * 0.82, Math.Min(l + 0.15, 0.74));
-            var playFlowDark = FromHsl(h + 26.0, s * 0.85, Math.Max(l - 0.15, 0.16));
+            var playFlowLight = FromHsl(h + 9.0, s * 0.72, Math.Min(l + 0.15, 0.74));
+            var playFlowDark = FromHsl(h + 9.0, Math.Min(s * 1.08, 1.0), Math.Max(l - 0.10, 0.20));
 
             return new ModernAccentScheme(
                 baseColor,
