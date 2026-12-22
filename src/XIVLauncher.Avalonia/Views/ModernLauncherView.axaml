@@ -748,6 +748,12 @@
                                         <StackPanel Orientation="Horizontal"
                                                     Spacing="4"
                                                     VerticalAlignment="Center">
+                                            <Ellipse Width="6"
+                                                     Height="6"
+                                                     Margin="0,0,2,0"
+                                                     Fill="{DynamicResource ModernActivityUrgentBrush}"
+                                                     VerticalAlignment="Center"
+                                                     IsVisible="{Binding Activities.HasEndingSoonEvents}" />
                                             <TextBlock Text="当前活动"
                                                        VerticalAlignment="Center" />
                                             <materialIcons:MaterialIcon x:Name="ActivitiesNavChevron"
@@ -798,7 +804,8 @@
                                                             ToolTip.Tip="刷新活动列表"
                                                             IsEnabled="{Binding !Activities.IsLoading}"
                                                             Command="{Binding Activities.RefreshCommand}">
-                                                        <materialIcons:MaterialIcon Kind="Refresh"
+                                                        <materialIcons:MaterialIcon x:Name="ActivitiesRefreshIcon"
+                                                                                    Kind="Refresh"
                                                                                     Width="14"
                                                                                     Height="14"
                                                                                     Foreground="{DynamicResource ModernTextMutedBrush}" />
@@ -811,18 +818,18 @@
                                                         Background="{DynamicResource ModernSeparatorBrush}" />
 
                                                 <Panel>
-                                                    <!-- 状态 1：加载中 -->
-                                                    <StackPanel IsVisible="{Binding Activities.IsLoading}"
+                                                    <!-- 状态 1：首次加载中（已有活动列表时仅旋转右上角刷新图标，不遮挡列表） -->
+                                                    <StackPanel IsVisible="{Binding Activities.ShowLoadingState}"
                                                                 HorizontalAlignment="Center"
                                                                 VerticalAlignment="Center"
                                                                 Spacing="10"
                                                                 Margin="12,24">
                                                         <controls:ModernSpinner x:Name="ActivitiesLoadingSpinner"
-                                                                                IsActive="{Binding Activities.IsLoading}"
+                                                                                IsActive="{Binding Activities.ShowLoadingState}"
                                                                                 Width="22"
                                                                                 Height="22"
                                                                                 StrokeThickness="2.4"
-                                                                                Foreground="#FF7C4BFF"
+                                                                                Foreground="{DynamicResource ModernAccentBrush}"
                                                                                 HorizontalAlignment="Center" />
                                                         <TextBlock Text="正在获取最新活动..."
                                                                    FontSize="12.5"
@@ -856,7 +863,7 @@
                                                     </StackPanel>
 
                                                     <!-- 状态 3：请求失败 -->
-                                                    <StackPanel IsVisible="{Binding Activities.HasError}"
+                                                    <StackPanel IsVisible="{Binding Activities.ShowErrorState}"
                                                                 HorizontalAlignment="Center"
                                                                 VerticalAlignment="Center"
                                                                 Spacing="10"

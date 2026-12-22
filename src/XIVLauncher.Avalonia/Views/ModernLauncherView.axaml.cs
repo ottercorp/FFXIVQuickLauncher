@@ -48,6 +48,7 @@ namespace XIVLauncher.Avalonia.Views
         private ModernSubPage _currentPage = ModernSubPage.Home;
         private MainWindowViewModel? _boundViewModel;
         private NewsViewModel? _boundNewsViewModel;
+        private ModernActivitiesViewModel? _boundActivitiesViewModel;
         private Window? _hookedWindow;
 
         private bool _hasAppliedInitialStage;
@@ -188,6 +189,7 @@ namespace XIVLauncher.Avalonia.Views
 
             CloseActivitiesPopup();
             ModernMotion.SetSpinning(RefreshIconPath, isSpinning: false, immediate: true);
+            ModernMotion.SetSpinning(ActivitiesRefreshIcon, isSpinning: false, immediate: true);
             ModernMotion.SetPulseOpacity(PlayAuroraGlow, active: false, minOpacity: 0.45, maxOpacity: 0.85, restoreOpacity: 0.55, immediate: true);
             LoginProgressSpinner.IsActive = false;
             LaunchProgressSpinner.IsActive = false;
@@ -268,6 +270,9 @@ namespace XIVLauncher.Avalonia.Views
             var canAnimate = CanRunContinuousAnimations();
             var shouldPulse = canAnimate && Model?.IsLaunchingGame == true;
             var shouldSpin = canAnimate && Model?.IsRefreshingContent == true;
+            var shouldSpinActivitiesRefresh = canAnimate && !immediateStop
+                && ActivitiesPopup.IsOpen
+                && Model?.Activities.IsLoading == true;
             var shouldSpinLogin = canAnimate && !immediateStop
                 && Model?.IsModernLoggedIn != true
                 && Model?.LoginCardTransitionerIndex == (int)MainWindowViewModel.LoginCard.Logining;
@@ -289,6 +294,12 @@ namespace XIVLauncher.Avalonia.Views
                 isSpinning: shouldSpin,
                 degreesPerSecond: 380.0,
                 immediate: immediateStop || !canAnimate);
+
+            ModernMotion.SetSpinning(
+                ActivitiesRefreshIcon,
+                isSpinning: shouldSpinActivitiesRefresh,
+                degreesPerSecond: 380.0,
+                immediate: immediateStop || !canAnimate || !ActivitiesPopup.IsOpen);
 
             LoginProgressSpinner.IsActive = shouldSpinLogin;
             LaunchProgressSpinner.IsActive = shouldSpinLaunch;
@@ -726,8 +737,14 @@ namespace XIVLauncher.Avalonia.Views
                 _boundNewsViewModel.PropertyChanged -= OnNewsViewModelPropertyChanged;
             }
 
+            if (_boundActivitiesViewModel != null)
+            {
+                _boundActivitiesViewModel.PropertyChanged -= OnActivitiesViewModelPropertyChanged;
+            }
+
             _boundViewModel = DataContext as MainWindowViewModel;
             _boundNewsViewModel = _boundViewModel?.News;
+            _boundActivitiesViewModel = _boundViewModel?.Activities;
 
             if (_boundViewModel != null)
             {
@@ -737,6 +754,11 @@ namespace XIVLauncher.Avalonia.Views
             if (_boundNewsViewModel != null)
             {
                 _boundNewsViewModel.PropertyChanged += OnNewsViewModelPropertyChanged;
+            }
+
+            if (_boundActivitiesViewModel != null)
+            {
+                _boundActivitiesViewModel.PropertyChanged += OnActivitiesViewModelPropertyChanged;
             }
 
             RefreshThemeVisuals();
@@ -1628,13 +1650,22 @@ namespace XIVLauncher.Avalonia.Views
             CloseActivitiesPopup();
         }
 
+        private void OnActivitiesViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
+        {
+            if (e.PropertyName == nameof(ModernActivitiesViewModel.IsLoading))
+            {
+                SyncContinuousAnimations();
+            }
+        }
+
         private void ActivitiesPopup_OnOpened(object? sender, EventArgs e)
         {
             if (!ReferenceEquals(ActivitiesDropdownCard.DataContext, DataContext))
                 ActivitiesDropdownCard.DataContext = DataContext;
 
-            Model?.Activities.RecalculateGroupsIfCached();
+            Model?.Activities.OnPopupOpened();
             ActivitiesNavButton.Classes.Set("active", true);
+            SyncContinuousAnimations();
 
             ModernMotion.AnimateTo(
                 ActivitiesNavChevron,
@@ -1648,6 +1679,7 @@ namespace XIVLauncher.Avalonia.Views
             _activitiesPinnedByClick = false;
             _activitiesCloseTimer.Stop();
             ActivitiesNavButton.Classes.Set("active", false);
+            ModernMotion.SetSpinning(ActivitiesRefreshIcon, isSpinning: false, immediate: true);
 
             ModernMotion.AnimateTo(
                 ActivitiesNavChevron,

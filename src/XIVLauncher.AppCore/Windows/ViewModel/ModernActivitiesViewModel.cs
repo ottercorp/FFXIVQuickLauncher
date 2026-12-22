@@ -2,12 +2,15 @@
 
 using System;
 using System.Collections.ObjectModel;
+using System.Net;
 using System.Net.Http;
+using System.Net.Http.Headers;
 using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.Input;
 using Serilog;
 using XIVLauncher.Common.Game;
+using XIVLauncher.Common.Util;
 using XIVLauncher.Services;
 
 namespace XIVLauncher.Windows.ViewModel
@@ -19,22 +22,43 @@ namespace XIVLauncher.Windows.ViewModel
     public sealed class ModernActivitiesViewModel : ViewModelBase, IDisposable
     {
         /// <summary>
-        /// 远程活动 JSON 地址占位常量（服务端部署后填入实际 HTTPS 地址即可生效）。
-        /// 调试阶段也可通过环境变量 XL_EVENTS_URL 临时指定测试地址。
+        /// 远程活动 JSON 默认地址（已部署至国服静态资源 CDN）。
+        /// 调试阶段可通过环境变量 XL_EVENTS_URL 临时覆盖测试地址。
         /// </summary>
-        public const string DefaultEventsFeedUrl = "";
+        public const string DefaultEventsFeedUrl = ServerAddress.S3Address + "/xlassets/events.json";
 
-        private static readonly HttpClient SharedHttpClient = new()
-        {
-            Timeout = TimeSpan.FromSeconds(8),
-        };
+        private static readonly TimeSpan AutoRefreshInterval = TimeSpan.FromMinutes(15);
+        private static readonly TimeSpan FailedRetryCooldown = TimeSpan.FromSeconds(30);
+
+        private static readonly HttpClient SharedHttpClient = CreateHttpClient();
 
         private readonly Func<IUiDispatcher?> _dispatcherProvider;
         private readonly Func<string, int?, Task> _openUrlAsync;
 
         private string? _lastRawJson;
+        private string? _lastFeedUrl;
+        private EntityTagHeaderValue? _lastETag;
+        private DateTimeOffset? _lastLoadedAtUtc;
+        private DateTimeOffset? _lastAttemptAtUtc;
         private int _loadGeneration;
         private int _disposed;
+
+        private static HttpClient CreateHttpClient()
+        {
+            var handler = new SocketsHttpHandler
+            {
+                AutomaticDecompression = DecompressionMethods.All,
+                PooledConnectionLifetime = TimeSpan.FromMinutes(5),
+                ConnectTimeout = TimeSpan.FromSeconds(8),
+            };
+
+            var client = new HttpClient(handler)
+            {
+                Timeout = TimeSpan.FromSeconds(12),
+            };
+            client.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", "XIVLauncherCN");
+            return client;
+        }
 
         public ObservableCollection<ClassifiedActivityEvent> EndingSoonEvents { get; } = new();
         public ObservableCollection<ClassifiedActivityEvent> OngoingEvents { get; } = new();
@@ -78,6 +102,8 @@ namespace XIVLauncher.Windows.ViewModel
         public bool HasOngoingEvents => OngoingEvents.Count > 0;
         public bool HasUpcomingEvents => UpcomingEvents.Count > 0;
         public bool HasAnyEvents => HasEndingSoonEvents || HasOngoingEvents || HasUpcomingEvents;
+        public bool ShowLoadingState => IsLoading && !HasAnyEvents;
+        public bool ShowErrorState => !IsLoading && !IsNotConfigured && HasError && !HasAnyEvents;
         public bool IsEmptyState => !IsLoading && !IsNotConfigured && !HasError && !HasAnyEvents;
         public bool ShowEndingSoonSeparator => HasEndingSoonEvents && (HasOngoingEvents || HasUpcomingEvents);
         public bool ShowOngoingSeparator => HasOngoingEvents && HasUpcomingEvents;
@@ -129,6 +155,9 @@ namespace XIVLauncher.Windows.ViewModel
                         return;
 
                     _lastRawJson = null;
+                    _lastFeedUrl = null;
+                    _lastETag = null;
+                    _lastLoadedAtUtc = null;
                     ClearGroups();
                     ErrorMessage = string.Empty;
                     IsLoading = false;
@@ -137,11 +166,19 @@ namespace XIVLauncher.Windows.ViewModel
                 return;
             }
 
+            string? cachedRawJson = null;
+            string? cachedFeedUrl = null;
+            EntityTagHeaderValue? cachedETag = null;
+
             await RunOnUiThreadAsync(() =>
             {
                 if (Volatile.Read(ref _disposed) != 0 || generation != Volatile.Read(ref _loadGeneration))
                     return;
 
+                _lastAttemptAtUtc = DateTimeOffset.UtcNow;
+                cachedRawJson = _lastRawJson;
+                cachedFeedUrl = _lastFeedUrl;
+                cachedETag = _lastETag;
                 IsNotConfigured = false;
                 ErrorMessage = string.Empty;
                 IsLoading = true;
@@ -151,15 +188,37 @@ namespace XIVLauncher.Windows.ViewModel
             {
                 using var request = new HttpRequestMessage(HttpMethod.Get, feedUrl);
                 request.Headers.TryAddWithoutValidation("Accept", "application/json");
+                request.Headers.CacheControl = new CacheControlHeaderValue { NoCache = true };
+
+                var canUseConditionalCache = !string.IsNullOrWhiteSpace(cachedRawJson)
+                    && cachedETag != null
+                    && string.Equals(feedUrl, cachedFeedUrl, StringComparison.Ordinal);
+                if (canUseConditionalCache)
+                {
+                    request.Headers.IfNoneMatch.Add(cachedETag!);
+                }
 
                 using var response = await SharedHttpClient.SendAsync(request).ConfigureAwait(false);
-                response.EnsureSuccessStatusCode();
-                var rawJson = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
+
+                string rawJson;
+                EntityTagHeaderValue? nextETag;
+                if (response.StatusCode == HttpStatusCode.NotModified && canUseConditionalCache)
+                {
+                    rawJson = cachedRawJson!;
+                    nextETag = response.Headers.ETag ?? cachedETag;
+                }
+                else
+                {
+                    response.EnsureSuccessStatusCode();
+                    rawJson = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
+                    nextETag = response.Headers.ETag;
+                }
 
                 if (Volatile.Read(ref _disposed) != 0 || generation != Volatile.Read(ref _loadGeneration))
                     return;
 
-                var snapshot = ActivityFeedClassifier.ParseAndClassify(rawJson, DateTimeOffset.UtcNow);
+                var nowUtc = DateTimeOffset.UtcNow;
+                var snapshot = ActivityFeedClassifier.ParseAndClassify(rawJson, nowUtc);
 
                 await RunOnUiThreadAsync(() =>
                 {
@@ -167,6 +226,9 @@ namespace XIVLauncher.Windows.ViewModel
                         return;
 
                     _lastRawJson = rawJson;
+                    _lastFeedUrl = feedUrl;
+                    _lastETag = nextETag;
+                    _lastLoadedAtUtc = nowUtc;
                     ApplySnapshot(snapshot);
                     ErrorMessage = string.Empty;
                     IsLoading = false;
@@ -191,6 +253,31 @@ namespace XIVLauncher.Windows.ViewModel
                         ErrorMessage = "暂时无法获取活动列表，请稍后重试。";
                     }
                 }).ConfigureAwait(false);
+            }
+        }
+
+        /// <summary>
+        /// 展开“当前活动”下拉面板时调用：先按当前时间重算缓存活动倒计时与分组，
+        /// 若尚未成功拉取过（且已过失败冷却）或缓存已超出自动刷新周期，则在后台补拉最新列表。
+        /// </summary>
+        public void OnPopupOpened()
+        {
+            if (Volatile.Read(ref _disposed) != 0)
+                return;
+
+            RecalculateGroupsIfCached();
+
+            if (IsLoading)
+                return;
+
+            var nowUtc = DateTimeOffset.UtcNow;
+            var shouldFetch = _lastLoadedAtUtc.HasValue
+                ? (nowUtc - _lastLoadedAtUtc.Value) >= AutoRefreshInterval
+                : (!_lastAttemptAtUtc.HasValue || (nowUtc - _lastAttemptAtUtc.Value) >= FailedRetryCooldown);
+
+            if (shouldFetch)
+            {
+                _ = LoadEventsAsync();
             }
         }
 
@@ -253,6 +340,8 @@ namespace XIVLauncher.Windows.ViewModel
             OnPropertyChanged(nameof(HasOngoingEvents));
             OnPropertyChanged(nameof(HasUpcomingEvents));
             OnPropertyChanged(nameof(HasAnyEvents));
+            OnPropertyChanged(nameof(ShowLoadingState));
+            OnPropertyChanged(nameof(ShowErrorState));
             OnPropertyChanged(nameof(IsEmptyState));
             OnPropertyChanged(nameof(ShowEndingSoonSeparator));
             OnPropertyChanged(nameof(ShowOngoingSeparator));

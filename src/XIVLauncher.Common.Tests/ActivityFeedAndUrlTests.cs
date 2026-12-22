@@ -105,6 +105,39 @@ namespace XIVLauncher.Common.Tests
         }
 
         [TestMethod]
+        public void ParseAndClassify_DeployedPayloadWithUtf8BomAndNullEndTime_ParsesCorrectly()
+        {
+            const string json = "\uFEFF" + @"{
+              ""version"": 1,
+              ""endingSoonDays"": 3,
+              ""events"": [
+                {
+                  ""title"": ""金碟游乐场庆典 2026"",
+                  ""url"": ""https://actff1.web.sdo.com/20260501_goldsaucer/"",
+                  ""startTime"": ""2026-05-01T14:00:00+08:00"",
+                  ""endTime"": ""2026-05-18T23:59:59+08:00""
+                },
+                {
+                  ""title"": ""萌新招待常驻活动"",
+                  ""url"": ""https://actff1.web.sdo.com/recruit/"",
+                  ""startTime"": ""2026-01-01T00:00:00+08:00"",
+                  ""endTime"": null
+                }
+              ]
+            }";
+
+            var nowUtc = new DateTimeOffset(2026, 5, 17, 12, 0, 0, TimeSpan.FromHours(8)).ToUniversalTime();
+            var snapshot = ActivityFeedClassifier.ParseAndClassify(json, nowUtc);
+
+            Assert.AreEqual(2, snapshot.TotalCount);
+            Assert.AreEqual(1, snapshot.EndingSoon.Count);
+            Assert.AreEqual("金碟游乐场庆典 2026", snapshot.EndingSoon[0].Title);
+            Assert.AreEqual(1, snapshot.Ongoing.Count);
+            Assert.AreEqual("萌新招待常驻活动", snapshot.Ongoing[0].Title);
+            Assert.AreEqual("长期进行", snapshot.Ongoing[0].TimeHintText);
+        }
+
+        [TestMethod]
         public void SdoWebUrlHelper_ShouldAttachSdoTicket_MatchesOnlySdoHosts()
         {
             Assert.IsTrue(SdoWebUrlHelper.ShouldAttachSdoTicket("https://pay.sdo.com/item/GWPAY-100001900"));

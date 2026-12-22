@@ -166,7 +166,9 @@ namespace XIVLauncher.Common.Game
             if (string.IsNullOrWhiteSpace(json))
                 return ActivityFeedSnapshot.Empty;
 
-            var trimmed = json.TrimStart();
+            var trimmed = json.TrimStart('\uFEFF').TrimStart();
+            if (string.IsNullOrEmpty(trimmed))
+                return ActivityFeedSnapshot.Empty;
             int endingSoonDays = DefaultEndingSoonDays;
             List<ActivityEventItem>? items;
 
