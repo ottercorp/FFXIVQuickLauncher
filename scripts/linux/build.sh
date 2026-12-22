@@ -10,4 +10,4 @@ test -x "$out/XIVLauncherCN"
 test -s "$out/FfxivArgLauncher/FfxivArgLauncher.exe"
 file "$out/XIVLauncherCN" | grep -q 'ELF 64-bit'
 tar -C dist -czf "$package" linux-x64
-sha256sum "$package" > "$package.sha256"
+(cd dist && sha256sum XIVLauncherCN-linux-x64.tar.gz > XIVLauncherCN-linux-x64.tar.gz.sha256)

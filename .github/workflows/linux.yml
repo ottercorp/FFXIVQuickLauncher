@@ -29,5 +29,7 @@ jobs:
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: linux-x64
-          path: dist/*
+          path: |
+            dist/XIVLauncherCN-linux-x64.tar.gz
+            dist/XIVLauncherCN-linux-x64.tar.gz.sha256
           if-no-files-found: error
