@@ -35,6 +35,25 @@ public sealed class LinuxProton : UnixGameRuntime
         proton = RequireExecutable(path);
         installPath = gameDirectory.FullName;
         dataPath = Directory.CreateDirectory(Path.Combine(root, "compatdata")).FullName;
+
+        var prefix = Path.Combine(dataPath, "pfx");
+        if (!WineFontFallback.HasUsableFallback(prefix) && !HasBundledCjkFonts(proton))
+            await WineFontFallback.EnsureAsync(prefix, CreateRegExeStartInfo, progress, cancellationToken).ConfigureAwait(false);
+    }
+
+    private static bool HasBundledCjkFonts(string protonPath)
+    {
+        var root = Path.GetDirectoryName(protonPath);
+        if (string.IsNullOrEmpty(root))
+            return false;
+
+        var fontsDir = Path.Combine(root, "files", "share", "fonts");
+        if (!Directory.Exists(fontsDir))
+            return false;
+
+        return File.Exists(Path.Combine(fontsDir, "simsun.ttc"))
+               || File.Exists(Path.Combine(fontsDir, "msyh.ttf"))
+               || File.Exists(Path.Combine(fontsDir, "msgothic.ttc"));
     }
 
     protected override ProcessStartInfo CreateBaseStartInfo()
@@ -64,4 +83,11 @@ public sealed class LinuxProton : UnixGameRuntime
 
     protected override string FormatExecutableArguments(string executable)
         => $"run \"{WindowsPath(executable)}\"";
+
+    protected internal override ProcessStartInfo CreateRegExeStartInfo(IReadOnlyList<string> arguments)
+    {
+        var regArgs = new List<string>(arguments.Count + 2) { "run", @"C:\windows\system32\reg.exe" };
+        regArgs.AddRange(arguments);
+        return CreateToolStartInfo(regArgs);
+    }
 }

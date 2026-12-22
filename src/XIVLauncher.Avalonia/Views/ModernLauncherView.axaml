@@ -67,12 +67,17 @@
         </RadialGradientBrush>
         <BoxShadows x:Key="ModernAccentButtonShadow">0 4 14 0 #55541AF2</BoxShadows>
         <BoxShadows x:Key="ModernAccentPlayShadow">0 6 22 0 #78541AF2</BoxShadows>
+        <BoxShadows x:Key="ModernPopupShadow">0 8 16 0 #2E000000</BoxShadows>
         <SolidColorBrush x:Key="ModernSecondaryBtnBgBrush" Color="#1FFFFFFF" />
         <SolidColorBrush x:Key="ModernSecondaryBtnHoverBgBrush" Color="#30FFFFFF" />
         <SolidColorBrush x:Key="ModernSeparatorBrush" Color="#20FFFFFF" />
         <SolidColorBrush x:Key="ModernScrollThumbBrush" Color="#4DFFFFFF" />
         <SolidColorBrush x:Key="ModernToggleOffBrush" Color="#FF2D2D36" />
         <SolidColorBrush x:Key="ModernToggleKnobOffBrush" Color="#FF9E9EA8" />
+        <SolidColorBrush x:Key="ModernActivityUrgentBrush" Color="#FFFF9D5C" />
+        <SolidColorBrush x:Key="ModernActivityUrgentBgBrush" Color="#26FF8A4C" />
+        <SolidColorBrush x:Key="ModernActivityUpcomingBrush" Color="#FFB197FF" />
+        <SolidColorBrush x:Key="ModernActivityUpcomingBgBrush" Color="#247C4BFF" />
     </UserControl.Resources>
 
     <UserControl.Styles>
@@ -394,18 +399,19 @@
                                                 <StackPanel VerticalAlignment="Center"
                                                             HorizontalAlignment="Center"
                                                             Spacing="16">
-                                                    <ProgressBar Classes="circular"
-                                                                 IsIndeterminate="True"
-                                                                 Width="44"
-                                                                 Height="44"
-                                                                 Foreground="{DynamicResource ModernAccentBrush}"
-                                                                 HorizontalAlignment="Center" />
+                                                    <controls:ModernSpinner x:Name="LoginProgressSpinner"
+                                                                            Width="44"
+                                                                            Height="44"
+                                                                            StrokeThickness="3.5"
+                                                                            Foreground="{DynamicResource ModernAccentBrush}"
+                                                                            HorizontalAlignment="Center" />
                                                     <TextBlock Text="{Binding IsLoggingInLoc}"
                                                                HorizontalAlignment="Center"
                                                                FontSize="16"
                                                                FontWeight="SemiBold"
                                                                Foreground="{DynamicResource ModernTextPrimaryBrush}" />
                                                     <TextBlock Text="{Binding LoginMessage}"
+                                                               IsVisible="{Binding LoginMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                                                                HorizontalAlignment="Center"
                                                                TextAlignment="Center"
                                                                TextWrapping="Wrap"
@@ -713,7 +719,7 @@
                               ColumnDefinitions="Auto,*,Auto,Auto">
                             <StackPanel Grid.Column="0"
                                         Orientation="Horizontal"
-                                        Spacing="12"
+                                        Spacing="8"
                                         VerticalAlignment="Center">
                                 <Button x:Name="HomeNavButton"
                                         Classes="modern-home-btn active"
@@ -731,6 +737,421 @@
                                         Classes="modern-gnb-btn"
                                         Content="公告动态"
                                         Click="NewsNavButton_OnClick" />
+
+                                <!-- 当前活动：支持悬停或点击向下展开，按【正在进行—即将结束—即将开始】分组展示 -->
+                                <Panel x:Name="ActivitiesNavHost"
+                                       Background="Transparent"
+                                       PointerEntered="ActivitiesTrigger_OnPointerEntered"
+                                       PointerExited="ActivitiesTrigger_OnPointerExited">
+                                    <Button x:Name="ActivitiesNavButton"
+                                            Classes="modern-gnb-btn"
+                                            Click="ActivitiesNavButton_OnClick">
+                                        <StackPanel Orientation="Horizontal"
+                                                    Spacing="4"
+                                                    VerticalAlignment="Center">
+                                            <Ellipse Width="6"
+                                                     Height="6"
+                                                     Margin="0,0,2,0"
+                                                     Fill="{DynamicResource ModernActivityUrgentBrush}"
+                                                     VerticalAlignment="Center"
+                                                     IsVisible="{Binding Activities.HasEndingSoonEvents}" />
+                                            <TextBlock Text="当前活动"
+                                                       VerticalAlignment="Center" />
+                                            <materialIcons:MaterialIcon x:Name="ActivitiesNavChevron"
+                                                                        Kind="ChevronDown"
+                                                                        Width="15"
+                                                                        Height="15"
+                                                                        VerticalAlignment="Center"
+                                                                        Opacity="0.78" />
+                                        </StackPanel>
+                                    </Button>
+
+                                    <Popup x:Name="ActivitiesPopup"
+                                           PlacementTarget="{Binding #ActivitiesNavButton}"
+                                           Placement="BottomEdgeAlignedLeft"
+                                           HorizontalOffset="-16"
+                                           VerticalOffset="-2"
+                                           IsLightDismissEnabled="False"
+                                           WindowManagerAddShadowHint="False"
+                                           Opened="ActivitiesPopup_OnOpened"
+                                           Closed="ActivitiesPopup_OnClosed">
+                                        <Border x:Name="ActivitiesDropdownCard"
+                                                Padding="16,8,16,24"
+                                                Background="Transparent"
+                                                PointerEntered="ActivitiesDropdown_OnPointerEntered"
+                                                PointerExited="ActivitiesDropdown_OnPointerExited">
+                                            <Border Width="360"
+                                                    MaxHeight="448"
+                                                    behaviors:ModernMotionBehaviors.AnimatePopup="True"
+                                                    Background="Transparent"
+                                                    CornerRadius="8"
+                                                    BoxShadow="{DynamicResource ModernPopupShadow}"
+                                                    TextElement.Foreground="{DynamicResource ModernTextPrimaryBrush}">
+                                            <controls:FrostedGlassPanel x:Name="ActivitiesDropdownGlass"
+                                                                        CornerRadius="8"
+                                                                        Padding="8"
+                                                                        BorderWidth="0"
+                                                                        TopHighlightOpacity="0">
+                                            <DockPanel LastChildFill="True">
+                                                <!-- 面板顶部标题与手动刷新入口 -->
+                                                <Grid DockPanel.Dock="Top"
+                                                      ColumnDefinitions="*,Auto"
+                                                      Margin="6,2,4,6">
+                                                    <StackPanel Grid.Column="0"
+                                                                Orientation="Horizontal"
+                                                                Spacing="6"
+                                                                VerticalAlignment="Center">
+                                                        <Ellipse Width="6"
+                                                                 Height="6"
+                                                                 Fill="#FF05D460"
+                                                                 VerticalAlignment="Center" />
+                                                        <TextBlock Text="正在进行"
+                                                                   FontSize="12.5"
+                                                                   FontWeight="SemiBold"
+                                                                   Foreground="{DynamicResource ModernTextSecondaryBrush}"
+                                                                   VerticalAlignment="Center" />
+                                                    </StackPanel>
+                                                    <Button Grid.Column="1"
+                                                            Classes="modern-mini-icon-btn"
+                                                            Width="24"
+                                                            Height="24"
+                                                            ToolTip.Tip="刷新活动列表"
+                                                            IsEnabled="{Binding !Activities.IsLoading}"
+                                                            Command="{Binding Activities.RefreshCommand}">
+                                                        <materialIcons:MaterialIcon x:Name="ActivitiesRefreshIcon"
+                                                                                    Kind="Refresh"
+                                                                                    Width="14"
+                                                                                    Height="14"
+                                                                                    Foreground="{DynamicResource ModernTextMutedBrush}" />
+                                                    </Button>
+                                                </Grid>
+
+                                                <Border DockPanel.Dock="Top"
+                                                        Height="1"
+                                                        Margin="4,0,4,6"
+                                                        Background="{DynamicResource ModernSeparatorBrush}" />
+
+                                                <Panel>
+                                                    <!-- 状态 1：首次加载中（已有活动列表时仅旋转右上角刷新图标，不遮挡列表） -->
+                                                    <StackPanel IsVisible="{Binding Activities.ShowLoadingState}"
+                                                                HorizontalAlignment="Center"
+                                                                VerticalAlignment="Center"
+                                                                Spacing="10"
+                                                                Margin="12,24">
+                                                        <controls:ModernSpinner x:Name="ActivitiesLoadingSpinner"
+                                                                                IsActive="{Binding Activities.ShowLoadingState}"
+                                                                                Width="22"
+                                                                                Height="22"
+                                                                                StrokeThickness="2.4"
+                                                                                Foreground="{DynamicResource ModernAccentBrush}"
+                                                                                HorizontalAlignment="Center" />
+                                                        <TextBlock Text="正在获取最新活动..."
+                                                                   FontSize="12.5"
+                                                                   Foreground="{DynamicResource ModernTextMutedBrush}"
+                                                                   HorizontalAlignment="Center" />
+                                                    </StackPanel>
+
+                                                    <!-- 状态 2：远程数据源尚未配置 -->
+                                                    <StackPanel IsVisible="{Binding Activities.IsNotConfigured}"
+                                                                HorizontalAlignment="Center"
+                                                                VerticalAlignment="Center"
+                                                                Spacing="6"
+                                                                Margin="16,22">
+                                                        <materialIcons:MaterialIcon Kind="CalendarClockOutline"
+                                                                                    Width="24"
+                                                                                    Height="24"
+                                                                                    Foreground="{DynamicResource ModernTextMutedBrush}"
+                                                                                    Opacity="0.72"
+                                                                                    HorizontalAlignment="Center" />
+                                                        <TextBlock Text="活动数据源尚未部署"
+                                                                   FontSize="13"
+                                                                   FontWeight="SemiBold"
+                                                                   Foreground="{DynamicResource ModernTextPrimaryBrush}"
+                                                                   HorizontalAlignment="Center" />
+                                                        <TextBlock Text="待远程活动 JSON 上线后，将按【正在进行—即将结束—即将开始】自动分组展示"
+                                                                   FontSize="11.5"
+                                                                   LineHeight="17"
+                                                                   Foreground="{DynamicResource ModernTextMutedBrush}"
+                                                                   TextAlignment="Center"
+                                                                   TextWrapping="Wrap" />
+                                                    </StackPanel>
+
+                                                    <!-- 状态 3：请求失败 -->
+                                                    <StackPanel IsVisible="{Binding Activities.ShowErrorState}"
+                                                                HorizontalAlignment="Center"
+                                                                VerticalAlignment="Center"
+                                                                Spacing="10"
+                                                                Margin="16,20">
+                                                        <TextBlock Text="{Binding Activities.ErrorMessage}"
+                                                                   FontSize="12.5"
+                                                                   Foreground="{DynamicResource ModernTextSecondaryBrush}"
+                                                                   TextAlignment="Center"
+                                                                   TextWrapping="Wrap" />
+                                                        <Button Classes="modern-secondary"
+                                                                Content="重新加载"
+                                                                Height="30"
+                                                                MinHeight="30"
+                                                                Padding="14,0"
+                                                                FontSize="12"
+                                                                HorizontalAlignment="Center"
+                                                                Command="{Binding Activities.RefreshCommand}" />
+                                                    </StackPanel>
+
+                                                    <!-- 状态 4：暂无活动 -->
+                                                    <StackPanel IsVisible="{Binding Activities.IsEmptyState}"
+                                                                HorizontalAlignment="Center"
+                                                                VerticalAlignment="Center"
+                                                                Spacing="6"
+                                                                Margin="16,22">
+                                                        <materialIcons:MaterialIcon Kind="CalendarBlankOutline"
+                                                                                    Width="22"
+                                                                                    Height="22"
+                                                                                    Foreground="{DynamicResource ModernTextMutedBrush}"
+                                                                                    Opacity="0.72"
+                                                                                    HorizontalAlignment="Center" />
+                                                        <TextBlock Text="当前暂无进行中或即将开始的活动"
+                                                                   FontSize="12.5"
+                                                                   Foreground="{DynamicResource ModernTextMutedBrush}"
+                                                                   HorizontalAlignment="Center" />
+                                                    </StackPanel>
+
+                                                    <!-- 状态 5：分组活动列表（正在进行 -> 即将结束 -> 即将开始；正在进行标题已移至面板顶部） -->
+                                                    <ScrollViewer IsVisible="{Binding Activities.HasAnyEvents}"
+                                                                  VerticalScrollBarVisibility="Auto"
+                                                                  HorizontalScrollBarVisibility="Disabled"
+                                                                  MaxHeight="376">
+                                                        <StackPanel Spacing="2">
+                                                            <!-- 分组 1：正在进行（标题已移至面板顶部，不再重复分组标题） -->
+                                                            <StackPanel IsVisible="{Binding Activities.HasOngoingEvents}"
+                                                                        Spacing="2">
+                                                                <ItemsControl ItemsSource="{Binding Activities.OngoingEvents}">
+                                                                    <ItemsControl.ItemTemplate>
+                                                                        <DataTemplate DataType="game:ClassifiedActivityEvent"
+                                                                                      x:DataType="game:ClassifiedActivityEvent">
+                                                                            <Button Classes="modern-activity-item"
+                                                                                    Command="{Binding #ModernRootControl.((viewModel:MainWindowViewModel)DataContext).Activities.OpenEventCommand}"
+                                                                                    CommandParameter="{Binding}"
+                                                                                    ToolTip.Tip="{Binding DateRangeText}"
+                                                                                    Click="ActivityItem_OnClick">
+                                                                                <Grid ColumnDefinitions="*,Auto,Auto">
+                                                                                    <TextBlock Grid.Column="0"
+                                                                                               Text="{Binding Title}"
+                                                                                               FontSize="13"
+                                                                                               FontWeight="Medium"
+                                                                                               Foreground="{DynamicResource ModernTextPrimaryBrush}"
+                                                                                               VerticalAlignment="Center"
+                                                                                               TextTrimming="CharacterEllipsis"
+                                                                                               Margin="0,0,10,0" />
+                                                                                    <TextBlock Grid.Column="1"
+                                                                                               Text="{Binding TimeHintText}"
+                                                                                               FontSize="11.5"
+                                                                                               Foreground="{DynamicResource ModernTextMutedBrush}"
+                                                                                               VerticalAlignment="Center" />
+                                                                                    <materialIcons:MaterialIcon Grid.Column="2"
+                                                                                                                Classes="modern-ext-icon"
+                                                                                                                Kind="OpenInNew"
+                                                                                                                Width="12"
+                                                                                                                Height="12"
+                                                                                                                Margin="7,0,0,0"
+                                                                                                                Foreground="{DynamicResource ModernTextMutedBrush}"
+                                                                                                                VerticalAlignment="Center" />
+                                                                                </Grid>
+                                                                            </Button>
+                                                                        </DataTemplate>
+                                                                    </ItemsControl.ItemTemplate>
+                                                                </ItemsControl>
+                                                            </StackPanel>
+
+                                                            <Border Height="1"
+                                                                    Margin="8,6"
+                                                                    Background="{DynamicResource ModernSeparatorBrush}"
+                                                                    IsVisible="{Binding Activities.ShowOngoingSeparator}" />
+
+                                                            <!-- 分组 2：即将结束 -->
+                                                            <StackPanel IsVisible="{Binding Activities.HasEndingSoonEvents}"
+                                                                        Spacing="2">
+                                                                <StackPanel Orientation="Horizontal"
+                                                                            Spacing="6"
+                                                                            Margin="10,4,10,4">
+                                                                    <Ellipse Width="6"
+                                                                             Height="6"
+                                                                             Fill="{DynamicResource ModernActivityUrgentBrush}"
+                                                                             VerticalAlignment="Center" />
+                                                                    <TextBlock Text="即将结束"
+                                                                               FontSize="11.5"
+                                                                               FontWeight="SemiBold"
+                                                                               Foreground="{DynamicResource ModernActivityUrgentBrush}"
+                                                                               VerticalAlignment="Center" />
+                                                                </StackPanel>
+                                                                <ItemsControl ItemsSource="{Binding Activities.EndingSoonEvents}">
+                                                                    <ItemsControl.ItemTemplate>
+                                                                        <DataTemplate DataType="game:ClassifiedActivityEvent"
+                                                                                      x:DataType="game:ClassifiedActivityEvent">
+                                                                            <Button Classes="modern-activity-item"
+                                                                                    Command="{Binding #ModernRootControl.((viewModel:MainWindowViewModel)DataContext).Activities.OpenEventCommand}"
+                                                                                    CommandParameter="{Binding}"
+                                                                                    ToolTip.Tip="{Binding DateRangeText}"
+                                                                                    Click="ActivityItem_OnClick">
+                                                                                <Grid ColumnDefinitions="*,Auto,Auto">
+                                                                                    <TextBlock Grid.Column="0"
+                                                                                               Text="{Binding Title}"
+                                                                                               FontSize="13"
+                                                                                               FontWeight="Medium"
+                                                                                               Foreground="{DynamicResource ModernTextPrimaryBrush}"
+                                                                                               VerticalAlignment="Center"
+                                                                                               TextTrimming="CharacterEllipsis"
+                                                                                               Margin="0,0,10,0" />
+                                                                                    <Border Grid.Column="1"
+                                                                                            CornerRadius="4"
+                                                                                            Padding="6,2"
+                                                                                            Background="{DynamicResource ModernActivityUrgentBgBrush}"
+                                                                                            VerticalAlignment="Center">
+                                                                                        <TextBlock Text="{Binding TimeHintText}"
+                                                                                                   FontSize="11"
+                                                                                                   FontWeight="SemiBold"
+                                                                                                   Foreground="{DynamicResource ModernActivityUrgentBrush}" />
+                                                                                    </Border>
+                                                                                    <materialIcons:MaterialIcon Grid.Column="2"
+                                                                                                                Classes="modern-ext-icon"
+                                                                                                                Kind="OpenInNew"
+                                                                                                                Width="12"
+                                                                                                                Height="12"
+                                                                                                                Margin="7,0,0,0"
+                                                                                                                Foreground="{DynamicResource ModernTextMutedBrush}"
+                                                                                                                VerticalAlignment="Center" />
+                                                                                </Grid>
+                                                                            </Button>
+                                                                        </DataTemplate>
+                                                                    </ItemsControl.ItemTemplate>
+                                                                </ItemsControl>
+                                                            </StackPanel>
+
+                                                            <Border Height="1"
+                                                                    Margin="8,6"
+                                                                    Background="{DynamicResource ModernSeparatorBrush}"
+                                                                    IsVisible="{Binding Activities.ShowEndingSoonSeparator}" />
+
+                                                            <!-- 分组 3：即将开始 -->
+                                                            <StackPanel IsVisible="{Binding Activities.HasUpcomingEvents}"
+                                                                        Spacing="2">
+                                                                <StackPanel Orientation="Horizontal"
+                                                                            Spacing="6"
+                                                                            Margin="10,4,10,4">
+                                                                    <Ellipse Width="6"
+                                                                             Height="6"
+                                                                             Fill="{DynamicResource ModernActivityUpcomingBrush}"
+                                                                             VerticalAlignment="Center" />
+                                                                    <TextBlock Text="即将开始"
+                                                                               FontSize="11.5"
+                                                                               FontWeight="SemiBold"
+                                                                               Foreground="{DynamicResource ModernTextMutedBrush}"
+                                                                               VerticalAlignment="Center" />
+                                                                </StackPanel>
+                                                                <ItemsControl ItemsSource="{Binding Activities.UpcomingEvents}">
+                                                                    <ItemsControl.ItemTemplate>
+                                                                        <DataTemplate DataType="game:ClassifiedActivityEvent"
+                                                                                      x:DataType="game:ClassifiedActivityEvent">
+                                                                            <Button Classes="modern-activity-item"
+                                                                                    Command="{Binding #ModernRootControl.((viewModel:MainWindowViewModel)DataContext).Activities.OpenEventCommand}"
+                                                                                    CommandParameter="{Binding}"
+                                                                                    ToolTip.Tip="{Binding DateRangeText}"
+                                                                                    Click="ActivityItem_OnClick">
+                                                                                <Grid ColumnDefinitions="*,Auto,Auto">
+                                                                                    <TextBlock Grid.Column="0"
+                                                                                               Text="{Binding Title}"
+                                                                                               FontSize="13"
+                                                                                               FontWeight="Medium"
+                                                                                               Foreground="{DynamicResource ModernTextPrimaryBrush}"
+                                                                                               VerticalAlignment="Center"
+                                                                                               TextTrimming="CharacterEllipsis"
+                                                                                               Margin="0,0,10,0" />
+                                                                                    <Border Grid.Column="1"
+                                                                                            CornerRadius="4"
+                                                                                            Padding="6,2"
+                                                                                            Background="{DynamicResource ModernActivityUpcomingBgBrush}"
+                                                                                            VerticalAlignment="Center">
+                                                                                        <TextBlock Text="{Binding TimeHintText}"
+                                                                                                   FontSize="11"
+                                                                                                   FontWeight="Medium"
+                                                                                                   Foreground="{DynamicResource ModernActivityUpcomingBrush}" />
+                                                                                    </Border>
+                                                                                    <materialIcons:MaterialIcon Grid.Column="2"
+                                                                                                                Classes="modern-ext-icon"
+                                                                                                                Kind="OpenInNew"
+                                                                                                                Width="12"
+                                                                                                                Height="12"
+                                                                                                                Margin="7,0,0,0"
+                                                                                                                Foreground="{DynamicResource ModernTextMutedBrush}"
+                                                                                                                VerticalAlignment="Center" />
+                                                                                </Grid>
+                                                                            </Button>
+                                                                        </DataTemplate>
+                                                                    </ItemsControl.ItemTemplate>
+                                                                </ItemsControl>
+                                                            </StackPanel>
+                                                        </StackPanel>
+                                                    </ScrollViewer>
+                                                </Panel>
+                                            </DockPanel>
+                                            </controls:FrostedGlassPanel>
+                                            </Border>
+                                        </Border>
+                                    </Popup>
+                                </Panel>
+
+                                <!-- 充值中心：右侧带外部浏览器打开标识图标 -->
+                                <Button x:Name="RechargeNavButton"
+                                        Classes="modern-gnb-btn modern-gnb-ext-btn"
+                                        ToolTip.Tip="在外部浏览器中打开充值中心"
+                                        Command="{Binding OpenRechargeCenterCommand}">
+                                    <StackPanel Orientation="Horizontal"
+                                                Spacing="5"
+                                                VerticalAlignment="Center">
+                                        <TextBlock Text="充值中心"
+                                                   VerticalAlignment="Center" />
+                                        <materialIcons:MaterialIcon Classes="modern-ext-icon"
+                                                                    Kind="OpenInNew"
+                                                                    Width="13"
+                                                                    Height="13"
+                                                                    VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </Button>
+
+                                <!-- 道具商城：右侧带外部浏览器打开标识图标 -->
+                                <Button x:Name="ItemShopNavButton"
+                                        Classes="modern-gnb-btn modern-gnb-ext-btn"
+                                        ToolTip.Tip="在外部浏览器中打开道具商城"
+                                        Command="{Binding OpenItemShopCommand}">
+                                    <StackPanel Orientation="Horizontal"
+                                                Spacing="5"
+                                                VerticalAlignment="Center">
+                                        <TextBlock Text="道具商城"
+                                                   VerticalAlignment="Center" />
+                                        <materialIcons:MaterialIcon Classes="modern-ext-icon"
+                                                                    Kind="OpenInNew"
+                                                                    Width="13"
+                                                                    Height="13"
+                                                                    VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </Button>
+
+                                <!-- 石之家：右侧带外部浏览器打开标识图标 -->
+                                <Button x:Name="RisingStonesNavButton"
+                                        Classes="modern-gnb-btn modern-gnb-ext-btn"
+                                        ToolTip.Tip="在外部浏览器中打开石之家"
+                                        Command="{Binding OpenRisingStonesCommand}">
+                                    <StackPanel Orientation="Horizontal"
+                                                Spacing="5"
+                                                VerticalAlignment="Center">
+                                        <TextBlock Text="石之家"
+                                                   VerticalAlignment="Center" />
+                                        <materialIcons:MaterialIcon Classes="modern-ext-icon"
+                                                                    Kind="OpenInNew"
+                                                                    Width="13"
+                                                                    Height="13"
+                                                                    VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </Button>
                             </StackPanel>
 
                             <Border x:Name="LobbyHeaderDragArea"
@@ -843,7 +1264,7 @@
                                                                VerticalAlignment="Center" />
                                                 </StackPanel>
 
-                                                <!-- 启动中态：转圈 + 正在启动 -->
+                                                <!-- 启动中态：流畅环形加载器 + 正在启动 -->
                                                 <StackPanel x:Name="PlayLaunchingContent"
                                                             Orientation="Horizontal"
                                                             Spacing="10"
@@ -851,11 +1272,12 @@
                                                             VerticalAlignment="Center"
                                                             IsVisible="False"
                                                             Opacity="0">
-                                                    <ProgressBar Classes="circular"
-                                                                 IsIndeterminate="True"
-                                                                 Width="18"
-                                                                 Height="18"
-                                                                 Foreground="{DynamicResource ModernAccentOnColorBrush}" />
+                                                    <controls:ModernSpinner x:Name="LaunchProgressSpinner"
+                                                                            Width="18"
+                                                                            Height="18"
+                                                                            StrokeThickness="2.2"
+                                                                            TrackOpacity="0.28"
+                                                                            Foreground="{DynamicResource ModernAccentOnColorBrush}" />
                                                     <TextBlock Text="正在启动..."
                                                                FontSize="15"
                                                                FontWeight="Bold"
@@ -881,21 +1303,25 @@
                                                                         Foreground="{DynamicResource ModernAccentOnColorBrush}" />
                                             <Button.Flyout>
                                                 <Flyout Placement="BottomEdgeAlignedRight"
-                                                        HorizontalOffset="1"
-                                                        VerticalOffset="6"
+                                                        HorizontalOffset="17"
+                                                        VerticalOffset="-2"
                                                         ShowMode="Transient"
                                                         Opened="LaunchOptionsFlyout_OnOpened"
                                                         Closed="LaunchOptionsFlyout_OnClosed">
                                                     <Border x:Name="LaunchOptionsMenuCard"
-                                                            Width="272"
-                                                            behaviors:ModernMotionBehaviors.AnimatePopup="True"
-                                                            Background="{DynamicResource ModernPopupBgBrush}"
-                                                            BorderBrush="{DynamicResource ModernPopupBorderBrush}"
-                                                            BorderThickness="1"
-                                                            CornerRadius="8"
-                                                            Padding="6"
-                                                            ClipToBounds="True"
-                                                            TextElement.Foreground="{DynamicResource ModernTextPrimaryBrush}">
+                                                            Padding="16,8,16,24"
+                                                            Background="Transparent">
+                                                        <Border Width="272"
+                                                                behaviors:ModernMotionBehaviors.AnimatePopup="True"
+                                                                Background="Transparent"
+                                                                CornerRadius="8"
+                                                                BoxShadow="{DynamicResource ModernPopupShadow}"
+                                                                TextElement.Foreground="{DynamicResource ModernTextPrimaryBrush}">
+                                                        <controls:FrostedGlassPanel x:Name="LaunchOptionsMenuGlass"
+                                                                                    CornerRadius="8"
+                                                                                    Padding="6"
+                                                                                    BorderWidth="0"
+                                                                                    TopHighlightOpacity="0">
                                                         <StackPanel Spacing="2">
                                                             <!-- 当前已登录账号上下文条（与现代模式顶栏信息保持一致） -->
                                                             <Border IsVisible="{Binding ModernLoggedInAccountSummary, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
@@ -1072,6 +1498,8 @@
                                                                 </Grid>
                                                             </Button>
                                                         </StackPanel>
+                                                        </controls:FrostedGlassPanel>
+                                                        </Border>
                                                     </Border>
                                                 </Flyout>
                                             </Button.Flyout>
@@ -1277,21 +1705,25 @@
                                                 </StackPanel>
                                                 <Button.Flyout>
                                                     <Flyout Placement="BottomEdgeAlignedRight"
-                                                            HorizontalOffset="0"
-                                                            VerticalOffset="6"
+                                                            HorizontalOffset="16"
+                                                            VerticalOffset="-2"
                                                             ShowMode="Transient"
                                                             Opened="NoticeMenuFlyout_OnOpened"
                                                             Closed="NoticeMenuFlyout_OnClosed">
                                                         <Border x:Name="NoticeMenuCard"
-                                                                Width="264"
-                                                                behaviors:ModernMotionBehaviors.AnimatePopup="True"
-                                                                Background="{DynamicResource ModernPopupBgBrush}"
-                                                                BorderBrush="{DynamicResource ModernPopupBorderBrush}"
-                                                                BorderThickness="1"
-                                                                CornerRadius="8"
-                                                                Padding="10,8"
-                                                                ClipToBounds="True"
-                                                                TextElement.Foreground="{DynamicResource ModernTextPrimaryBrush}">
+                                                                Padding="16,8,16,24"
+                                                                Background="Transparent">
+                                                            <Border Width="264"
+                                                                    behaviors:ModernMotionBehaviors.AnimatePopup="True"
+                                                                    Background="Transparent"
+                                                                    CornerRadius="8"
+                                                                    BoxShadow="{DynamicResource ModernPopupShadow}"
+                                                                    TextElement.Foreground="{DynamicResource ModernTextPrimaryBrush}">
+                                                            <controls:FrostedGlassPanel x:Name="NoticeMenuGlass"
+                                                                                        CornerRadius="8"
+                                                                                        Padding="10,8"
+                                                                                        BorderWidth="0"
+                                                                                        TopHighlightOpacity="0">
                                                             <StackPanel Spacing="12">
                                                                 <Grid ColumnDefinitions="*,Auto">
                                                                     <Grid Grid.Column="0"
@@ -1356,6 +1788,8 @@
                                                                     </ComboBox>
                                                                 </Grid>
                                                             </StackPanel>
+                                                            </controls:FrostedGlassPanel>
+                                                            </Border>
                                                         </Border>
                                                     </Flyout>
                                                 </Button.Flyout>

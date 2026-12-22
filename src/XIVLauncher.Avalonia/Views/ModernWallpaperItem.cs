@@ -296,6 +296,42 @@ namespace XIVLauncher.Avalonia.Views
         }
 
         /// <summary>
+        /// 暴露给 Avalonia 像素转码使用的固定托管帧缓冲，显式声明目标像素格式而不依赖平台位图的默认格式。
+        /// </summary>
+        private sealed class PinnedFramebuffer : ILockedFramebuffer
+        {
+            private GCHandle _handle;
+
+            public PinnedFramebuffer(byte[] buffer, PixelSize size, int rowBytes, PixelFormat format, AlphaFormat alphaFormat)
+            {
+                _handle = GCHandle.Alloc(buffer, GCHandleType.Pinned);
+                Address = _handle.AddrOfPinnedObject();
+                Size = size;
+                RowBytes = rowBytes;
+                Format = format;
+                AlphaFormat = alphaFormat;
+            }
+
+            public IntPtr Address { get; }
+
+            public PixelSize Size { get; }
+
+            public int RowBytes { get; }
+
+            public Vector Dpi => new(96, 96);
+
+            public PixelFormat Format { get; }
+
+            public AlphaFormat AlphaFormat { get; }
+
+            public void Dispose()
+            {
+                if (_handle.IsAllocated)
+                    _handle.Free();
+            }
+        }
+
+        /// <summary>
         /// 对降采样后的壁纸执行 3 轮可分离水平+垂直盒式模糊（逼近高斯核）并增强饱和度，
         /// 模拟 Chromium backdrop-filter: blur(15px) saturate(120%) 的磨砂玻璃底层观感。
         /// 可选亮度增益直接作用于模糊后的 RGB 像素，而非叠加白色层。
@@ -310,14 +346,17 @@ namespace XIVLauncher.Avalonia.Views
             var srcBytes = new byte[bufferSize];
             var tmpBytes = new byte[bufferSize];
 
-            var handle = GCHandle.Alloc(srcBytes, GCHandleType.Pinned);
-            try
+            // 使用显式声明为 BGRA8888 的帧缓冲读取像素，让 Avalonia 按目标格式转码：
+            // Bitmap.CopyPixels(raw buffer) 保留源图原生像素格式（macOS 解码结果可能为 RGBA8888），直接按 BGRA 解释会导致红蓝通道互换；
+            // 也不依赖 WriteableBitmap.Lock() 的帧缓冲格式恰好与平台一致。
+            using (var sourceFramebuffer = new PinnedFramebuffer(
+                       srcBytes,
+                       new PixelSize(width, height),
+                       stride,
+                       PixelFormat.Bgra8888,
+                       AlphaFormat.Premul))
             {
-                source.CopyPixels(new PixelRect(0, 0, width, height), handle.AddrOfPinnedObject(), bufferSize, stride);
-            }
-            finally
-            {
-                handle.Free();
+                source.CopyPixels(sourceFramebuffer);
             }
 
             // 3 轮盒式模糊近似标准高斯模糊，边缘像素使用 Clamp 避免四边出现黑晕
