@@ -1,6 +1,9 @@
 using System;
+using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Threading.Tasks;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using XIVLauncher.Common.Unix.Compatibility;
 
@@ -72,6 +75,113 @@ namespace XIVLauncher.Common.Tests
                     "[Software\\\\Microsoft\\\\Windows NT\\\\CurrentVersion\\\\FontLink\\\\SystemLink] 1797966973\r\n"
                     + "\"Tahoma\"=str(7):\"XIVLauncherCJKFallback.ttf,Arial Unicode MS\\0\"\r\n");
                 Assert.IsTrue(WineFontFallback.HasUsableFallback(tempRoot));
+            }
+            finally
+            {
+                if (Directory.Exists(tempRoot))
+                    Directory.Delete(tempRoot, true);
+            }
+        }
+
+        [TestMethod]
+        public void NeedsFontSmoothingFix_ReadsClearTypeFromDesktopSection()
+        {
+            var tempRoot = Path.Combine(Path.GetTempPath(), "xl_font_smoothing_test_" + Guid.NewGuid().ToString("N"));
+
+            try
+            {
+                Directory.CreateDirectory(tempRoot);
+                var userReg = Path.Combine(tempRoot, "user.reg");
+
+                Assert.IsTrue(WineFontFallback.NeedsFontSmoothingFix(tempRoot));
+
+                File.WriteAllText(userReg,
+                    "[Control Panel\\\\Desktop] 1797968420\r\n"
+                    + "\"FontSmoothing\"=\"2\"\r\n"
+                    + "\"FontSmoothingType\"=dword:00000001\r\n");
+                Assert.IsTrue(WineFontFallback.NeedsFontSmoothingFix(tempRoot));
+
+                File.WriteAllText(userReg,
+                    "[Control Panel\\\\Desktop] 1797968420\r\n"
+                    + "\"FontSmoothingType\"=DWORD:00000002\r\n");
+                Assert.IsFalse(WineFontFallback.NeedsFontSmoothingFix(tempRoot));
+
+                File.WriteAllText(userReg,
+                    "[Control Panel\\\\Desktop\\\\WindowMetrics] 1797968420\r\n"
+                    + "\"FontSmoothingType\"=dword:00000002\r\n");
+                Assert.IsTrue(WineFontFallback.NeedsFontSmoothingFix(tempRoot));
+            }
+            finally
+            {
+                if (Directory.Exists(tempRoot))
+                    Directory.Delete(tempRoot, true);
+            }
+        }
+
+        [TestMethod]
+        public async Task EnsureAsync_EnablesClearTypeWhenNeededAndSkipsWhenConfigured()
+        {
+            if (OperatingSystem.IsWindows())
+                return;
+
+            var tempRoot = Path.Combine(Path.GetTempPath(), "xl_font_ensure_test_" + Guid.NewGuid().ToString("N"));
+            var fontsDir = Path.Combine(tempRoot, "drive_c", "windows", "Fonts");
+
+            try
+            {
+                Directory.CreateDirectory(fontsDir);
+                File.WriteAllBytes(Path.Combine(fontsDir, "XIVLauncherCJKFallback.ttf"), Array.Empty<byte>());
+                File.WriteAllText(Path.Combine(tempRoot, "system.reg"),
+                    "[Software\\\\Microsoft\\\\Windows NT\\\\CurrentVersion\\\\FontLink\\\\SystemLink] 1797966973\r\n"
+                    + "\"Tahoma\"=str(7):\"XIVLauncherCJKFallback.ttf,Arial Unicode MS\\0\"\r\n");
+                var userReg = Path.Combine(tempRoot, "user.reg");
+                File.WriteAllText(userReg,
+                    "[Control Panel\\\\Desktop] 1797968420\r\n"
+                    + "\"FontSmoothingType\"=dword:00000001\r\n");
+
+                var callsLog = Path.Combine(tempRoot, "calls.log");
+                var script = Path.Combine(tempRoot, "fake-reg.sh");
+                File.WriteAllText(script,
+                    "#!/bin/sh\n"
+                    + "printf '%s\\n' \"$@\" >> '" + callsLog + "'\n");
+                File.SetUnixFileMode(script, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+
+                var messages = new List<string>();
+                ProcessStartInfo CreateFakeReg(IReadOnlyList<string> arguments)
+                {
+                    var info = new ProcessStartInfo(script);
+                    foreach (var argument in arguments)
+                        info.ArgumentList.Add(argument);
+                    return info;
+                }
+
+                await WineFontFallback.EnsureAsync(tempRoot, CreateFakeReg, messages.Add);
+
+                CollectionAssert.AreEqual(
+                    new[] { "正在配置 Wine 字体，首次需要 20 秒左右" },
+                    messages.ToArray());
+                CollectionAssert.AreEqual(
+                    new[]
+                    {
+                        "add", @"HKCU\Control Panel\Desktop", "/v", "FontSmoothingType",
+                        "/t", "REG_DWORD", "/d", "2", "/f"
+                    },
+                    File.ReadAllLines(callsLog));
+
+                File.WriteAllText(userReg,
+                    "[Control Panel\\\\Desktop] 1797968420\r\n"
+                    + "\"FontSmoothingType\"=dword:00000002\r\n");
+                File.Delete(callsLog);
+                messages.Clear();
+
+                await WineFontFallback.EnsureAsync(tempRoot, CreateFakeReg, messages.Add);
+                Assert.AreEqual(0, messages.Count);
+                Assert.IsFalse(File.Exists(callsLog));
+
+                File.Delete(Path.Combine(tempRoot, "system.reg"));
+                await WineFontFallback.EnsureAsync(tempRoot, CreateFakeReg, messages.Add, ensureCjkFallback: false);
+                Assert.AreEqual(0, messages.Count);
+                Assert.IsFalse(File.Exists(callsLog));
             }
             finally
             {
