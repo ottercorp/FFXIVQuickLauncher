@@ -6,12 +6,14 @@ using System.Net.Http;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using XIVLauncher.Common;
+using XIVLauncher.Common.Game;
 
 namespace XIVLauncher.Accounts
 {
     public class AccountSwitcherEntry : ObservableObject
     {
         private static readonly HttpClient HttpClient = new();
+        private static readonly RisingStonesAvatarClient AvatarCache = new();
         private readonly Action<AccountSwitcherEntry>? _onSaveRequested;
 
         public AccountSwitcherEntry()
@@ -52,6 +54,14 @@ namespace XIVLauncher.Accounts
 
         public async Task UpdateProfileImageAsync()
         {
+            var cachedAvatar = AvatarCache.LoadCachedAvatar(
+                RisingStonesAvatarClient.GetAccountKey(Account.Id, Account.SndaId));
+            if (cachedAvatar is { Length: > 0 })
+            {
+                ProfileImageBytes = cachedAvatar;
+                return;
+            }
+
             if (string.IsNullOrEmpty(Account.ThumbnailUrl))
                 return;
 

@@ -63,6 +63,7 @@ namespace XIVLauncher.Windows.ViewModel
         private DateTime _modernLoginObtainedAtUtc;
         private string _modernAccountId;
         private string _modernAccountSndaId;
+        private readonly RisingStonesAvatarClient _risingStonesAvatar = new();
         private string _modernCheckedGamePath;
         private string _modernCheckedAreaId;
         private static readonly TimeSpan ModernSessionRefreshThreshold = TimeSpan.FromMinutes(4);
@@ -876,6 +877,7 @@ namespace XIVLauncher.Windows.ViewModel
                 : string.Empty;
             IsModernLoggedIn = false;
             ModernLoggedInAccountSummary = string.Empty;
+            ModernAccountAvatarBytes = null;
         }
 
         private bool HasSavedPasswordForCurrentForm()
@@ -1102,6 +1104,13 @@ namespace XIVLauncher.Windows.ViewModel
         {
             get => _modernLoggedInAccountSummary;
             private set => SetProperty(ref _modernLoggedInAccountSummary, value);
+        }
+
+        private byte[] _modernAccountAvatarBytes;
+        public byte[] ModernAccountAvatarBytes
+        {
+            get => _modernAccountAvatarBytes;
+            private set => SetProperty(ref _modernAccountAvatarBytes, value);
         }
 
         private bool _isInjecting;
