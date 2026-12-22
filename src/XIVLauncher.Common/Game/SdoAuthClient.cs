@@ -154,6 +154,8 @@ namespace XIVLauncher.Common.Game
                 InputUserId = account,
                 SndaId = sndaId,
                 AutoLoginSessionKey = null,
+                Tgt = tgt,
+                Guid = guid,
                 MaxExpansion = Constants.MaxExpansion,
                 LoginType = LoginType.SdoStatic,
             };
@@ -178,6 +180,8 @@ namespace XIVLauncher.Common.Game
                 InputUserId = account,
                 SndaId = sndaId,
                 AutoLoginSessionKey = autoLogin ? autoLoginSessionKey : null,
+                Tgt = tgt,
+                Guid = guid,
                 MaxExpansion = Constants.MaxExpansion,
                 LoginType = LoginType.WeGameToken,
             };
@@ -222,6 +226,8 @@ namespace XIVLauncher.Common.Game
                 SndaId = sndaId,
                 AutoLoginSessionKey = autoLogin ? autoLoginSessionKey : null,
                 KeepLoginKey = autoLogin ? keepLoginKey : null,
+                Tgt = tgt,
+                Guid = guid,
                 MaxExpansion = Constants.MaxExpansion,
                 LoginType = LoginType.SdoQrCode
             };
@@ -250,6 +256,8 @@ namespace XIVLauncher.Common.Game
                 SndaId = sndaId,
                 AutoLoginSessionKey = autoLogin ? autoLoginSessionKey : null,
                 KeepLoginKey = autoLogin ? keepLoginKey : null,
+                Tgt = tgt,
+                Guid = guid,
                 MaxExpansion = Constants.MaxExpansion,
                 LoginType = LoginType.SdoSlide
             };
@@ -287,6 +295,8 @@ namespace XIVLauncher.Common.Game
                     InputUserId = account,
                     SndaId = sndaId,
                     AutoLoginSessionKey = newAutoLoginSessionKey,
+                    Tgt = tgt,
+                    Guid = guid,
                     MaxExpansion = Constants.MaxExpansion,
                     LoginType = LoginType.AutoLoginSession
                 };
@@ -343,6 +353,8 @@ namespace XIVLauncher.Common.Game
                     SndaId = sndaId,
                     KeepLoginKey = newKeepLoginKey,
                     AutoLoginSessionKey = null,
+                    Tgt = tgt,
+                    Guid = guid,
                     MaxExpansion = Constants.MaxExpansion,
                     LoginType = LoginType.KeepLoginKeySession
                 };
@@ -380,6 +392,22 @@ namespace XIVLauncher.Common.Game
         {
             await GetPromotionInfo(tgt, "https://ff14bjz.sdo.com/RegionKanTelepo");
             return await SsoLogin(tgt, guid);
+        }
+
+        /// <summary>
+        /// 为盛趣网页服务（充值中心 appId=211、道具商城 appId=6666、活动页 appId=100001900 等）签发一次性免登 ticket。
+        /// 需使用目标站点对应的 appId 调用 getPromotionInfo.json 与 ssoLogin.json，并附带 CASTGC 与 CAS_LOGIN_STATE Cookie。
+        /// </summary>
+        public async Task<string> GetWebServiceTicketAsync(string tgt, string guid, string serviceUrl, int appId = GameAppId, CancellationToken cancellationToken = default)
+        {
+            if (string.IsNullOrEmpty(tgt) || string.IsNullOrEmpty(guid))
+                throw new ArgumentException("缺少有效的通行证 tgt 或 guid，无法签发网页免登票据。");
+
+            if (appId <= 0)
+                appId = GameAppId;
+
+            await GetPromotionInfo(tgt, serviceUrl, appId: appId, includeWebSessionCookie: true, cancellationToken: cancellationToken).ConfigureAwait(false);
+            return await SsoLoginForWeb(tgt, guid, appId, cancellationToken).ConfigureAwait(false);
         }
 
         private async Task<(string guid, string dynamicKey)> GetGuid()
@@ -586,15 +614,31 @@ namespace XIVLauncher.Common.Game
             return result.Data.Ticket;
         }
 
-        private async Task<SdoLoginResult> GetPromotionInfo(string tgt, string serviceUrl = null)
+        private async Task<string> SsoLoginForWeb(string tgt, string guid, int appId, CancellationToken cancellationToken = default)
         {
-            // /authen/getPromotion.json 激活ticket的登录权限
+            // 盛趣网页免登出票不附带游戏客户端的 scene=V3Launcher，且 appId/appIdSite 须与目标站点一致
+            var result = await this.GetJsonAsSdoClient(
+                "ssoLogin.json",
+                new List<(string, object)>() { ("tgt", tgt), ("guid", guid) },
+                tgt,
+                appId: appId,
+                includeWebSessionCookie: true,
+                cancellationToken: cancellationToken).ConfigureAwait(false);
+
+            if (result.ReturnCode != 0)
+                throw new SdoLoginException(result.ReturnCode, result.Data.FailReason);
+            return result.Data.Ticket;
+        }
+
+        private async Task<SdoLoginResult> GetPromotionInfo(string tgt, string serviceUrl = null, int appId = BoxAppId, bool includeWebSessionCookie = false, CancellationToken cancellationToken = default)
+        {
+            // /authen/getPromotionInfo.json 激活 ticket 的登录权限
             var paras = new List<(string, object)>() { ("tgt", tgt) };
             if (serviceUrl != null)
             {
                 paras.Add(("serviceUrl", serviceUrl));
             }
-            var result = await this.GetJsonAsSdoClient("getPromotionInfo.json", paras, tgt);
+            var result = await this.GetJsonAsSdoClient("getPromotionInfo.json", paras, tgt, appId: appId, includeWebSessionCookie: includeWebSessionCookie, cancellationToken: cancellationToken).ConfigureAwait(false);
             if (result.ReturnCode != 0)
                 throw new SdoLoginException(result.ReturnCode, result.Data.FailReason);
             return result;
@@ -810,18 +854,19 @@ namespace XIVLauncher.Common.Game
         // try each candidate host, skipping on connection error, non-200, or (when readBody) a non-JSON body
         // (a 403 edge page returns HTML/XML). The first host that passes becomes sticky for later requests.
         private async Task<(HttpResponseMessage response, string body)> SendWithHostFailoverAsync(
-            HttpMethod method, string endPoint, List<(string, object)> para, string tgt, bool v2, int appId, bool readBody)
+            HttpMethod method, string endPoint, List<(string, object)> para, string tgt, bool v2, int appId, bool readBody, bool includeWebSessionCookie = false, CancellationToken cancellationToken = default)
         {
             var attempts = new List<string>();
             foreach (var host in this.CandidateHosts(v2))
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 HttpResponseMessage response;
                 string body = null;
                 try
                 {
-                    response = await this.loginClient.SendAsync(this.GetSdoHttpRequestMessage(method, endPoint, para, host, tgt, v2, appId));
+                    response = await this.loginClient.SendAsync(this.GetSdoHttpRequestMessage(method, endPoint, para, host, tgt, v2, appId, includeWebSessionCookie), cancellationToken).ConfigureAwait(false);
                     if (readBody)
-                        body = await response.Content.ReadAsStringAsync();
+                        body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
                 }
                 catch (HttpRequestException ex)
                 {
@@ -860,7 +905,7 @@ namespace XIVLauncher.Common.Game
             return response;
         }
 
-        private HttpRequestMessage GetSdoHttpRequestMessage(HttpMethod method, string endPoint, List<(string Key, object Value)> para, string host, string tgt = null, bool v2 = false, int appId = BoxAppId)
+        private HttpRequestMessage GetSdoHttpRequestMessage(HttpMethod method, string endPoint, List<(string Key, object Value)> para, string host, string tgt = null, bool v2 = false, int appId = BoxAppId, bool includeWebSessionCookie = false)
         {
             var mac = this.cachedMac.Value;
             // Common params aligned to sdo_login.py + the 1.1.344.45 capture (bin/HTTPDebuggerSession.xml):
@@ -899,7 +944,14 @@ namespace XIVLauncher.Common.Game
             // Don't mutate the caller's list: the failover loop calls this once per candidate host.
             var allParams = new List<(string Key, object Value)>(para);
             allParams.AddRange(commonParas);
-            var query = string.Join("&", allParams.Select(p => $"{p.Key}={EscapeValue(p.Value)}"));
+            var query = string.Join("&", allParams.Select(p =>
+            {
+                // serviceUrl 需保留标准 RFC3986 编码（包含 %3A），其余参数沿用 EscapeValue 保留 deviceId 中的冒号
+                var encodedValue = string.Equals(p.Key, "serviceUrl", StringComparison.Ordinal)
+                    ? Uri.EscapeDataString(Convert.ToString(p.Value, System.Globalization.CultureInfo.InvariantCulture) ?? string.Empty)
+                    : EscapeValue(p.Value);
+                return $"{p.Key}={encodedValue}";
+            }));
             var request = new HttpRequestMessage(method, $"https://{host}/authen/{endPoint}?{query}");
             // The real client (bin/HTTPDebuggerSession.xml) sends only Host + User-Agent + Accept on /authen/*.
             // Cache-Control / CASCID / SECURE_CASCID / CAS_LOGIN_STATE do NOT exist in SdoBaseClient.dll, so we
@@ -907,7 +959,11 @@ namespace XIVLauncher.Common.Game
             request.Headers.AddWithoutValidation("Host", host);
             request.Headers.AddWithoutValidation("User-Agent", UserAgent);
             request.Headers.AddWithoutValidation("Accept", "*/*");
-            if (endPoint is "ssoLogin.json")
+            if (includeWebSessionCookie && (endPoint is "ssoLogin.json" or "getPromotionInfo.json") && !string.IsNullOrEmpty(tgt))
+            {
+                request.Headers.AddWithoutValidation("Cookie", $"CASTGC={tgt}; CAS_LOGIN_STATE=1");
+            }
+            else if (endPoint is "ssoLogin.json")
             {
                 // CASTGC=<tgt> is the only cookie the binary builds, and only for the CAS SSO step (ssoLogin.json).
                 request.Headers.AddWithoutValidation("Cookie", $"CASTGC={tgt}");
@@ -916,9 +972,9 @@ namespace XIVLauncher.Common.Game
         }
 
 
-        private async Task<SdoLoginResult> GetJsonAsSdoClient(string endPoint, List<(string, object)> para, string tgt = null, bool v2 = false, int appId = BoxAppId)
+        private async Task<SdoLoginResult> GetJsonAsSdoClient(string endPoint, List<(string, object)> para, string tgt = null, bool v2 = false, int appId = BoxAppId, bool includeWebSessionCookie = false, CancellationToken cancellationToken = default)
         {
-            var (_, reply) = await this.SendWithHostFailoverAsync(HttpMethod.Get, endPoint, para, tgt, v2, appId, readBody: true);
+            var (_, reply) = await this.SendWithHostFailoverAsync(HttpMethod.Get, endPoint, para, tgt, v2, appId, readBody: true, includeWebSessionCookie: includeWebSessionCookie, cancellationToken: cancellationToken).ConfigureAwait(false);
 
             SdoLoginResult result;
             try

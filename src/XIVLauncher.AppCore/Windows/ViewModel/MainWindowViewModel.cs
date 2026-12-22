@@ -28,6 +28,8 @@ namespace XIVLauncher.Windows.ViewModel
     public partial class MainWindowViewModel : ViewModelBase
     {
         public const string PresudoPassword = "********假的密码********";
+        public const string RechargeCenterUrl = "https://pay.sdo.com/item/GWPAY-100001900";
+        public const string ItemShopUrl = "https://qu.sdo.com/tools-shop?merchantId=1";
 
         private readonly ILauncherSettingsV3 _settingsOverride;
         private readonly IDialogService _dialogServiceOverride;
@@ -52,6 +54,10 @@ namespace XIVLauncher.Windows.ViewModel
         private CancellationTokenSource _injectPollCts;
 
         // 现代模式分步登录：缓存登录成功后的会话结果、归属账号标识、获取时间与已校验的游戏安装目标
+        private readonly object _modernSessionLock = new();
+        private long _modernSessionVersion;
+        private CancellationTokenSource _modernSessionCts;
+        private bool _isWindowClosed;
         private Launcher.LoginResult _modernLoginResult;
         private DateTime _modernLoginObtainedAtUtc;
         private string _modernAccountId;
@@ -65,6 +71,8 @@ namespace XIVLauncher.Windows.ViewModel
         public AccountManager AccountManager { get; private set; } = LauncherAppState.AccountManager;
 
         public NewsViewModel News { get; }
+
+        public ModernActivitiesViewModel Activities { get; }
 
         public event Action ActivateRequested;
         public event Action HideRequested;
@@ -151,6 +159,8 @@ namespace XIVLauncher.Windows.ViewModel
             ModernLaunchNoThirdCommand = new AsyncRelayCommand(() => ExecuteModernLaunchCommandAsync(AfterLoginAction.StartWithoutThird), () => !IsLoggingIn && !IsLaunchingGame && IsModernLoggedIn);
             ModernLaunchRepairCommand = new AsyncRelayCommand(() => ExecuteModernLaunchCommandAsync(AfterLoginAction.Repair), () => !IsLoggingIn && !IsLaunchingGame && IsModernLoggedIn);
             ModernSwitchAccountCommand = new RelayCommand(SwitchModernAccount, () => !IsLoggingIn && !IsLaunchingGame);
+            OpenRechargeCenterCommand = new AsyncRelayCommand(() => OpenSdoWebLinkAsync(RechargeCenterUrl, SdoWebUrlHelper.PaymentAppId));
+            OpenItemShopCommand = new AsyncRelayCommand(() => OpenSdoWebLinkAsync(ItemShopUrl, SdoWebUrlHelper.ShoppingAppId));
 
             var frontierUrl = Updates.UpdateLease?.FrontierUrl;
 #if DEBUG || RELEASENOUPDATE
@@ -167,6 +177,9 @@ namespace XIVLauncher.Windows.ViewModel
                 () => _settings,
                 GetDispatcherOrNull,
                 () => _shellService);
+            Activities = new ModernActivitiesViewModel(
+                GetDispatcherOrNull,
+                OpenSdoWebLinkAsync);
             ReloadHeadlinesRequested += () => _ = News.LoadHeadlinesAsync();
 
             var loginTypes = GuiLoginType.Get();
@@ -290,7 +303,7 @@ namespace XIVLauncher.Windows.ViewModel
                     // 在窗口显示前切入登录中状态，避免启动瞬间闪现账号输入表单
                     await RunOnUiThreadAsync(() =>
                     {
-                        LoginMessage = "正在自动登录...";
+                        LoginMessage = string.Empty;
                         IsLoadingDialogCancelVisible = false;
                         IsEnabled = false;
                         LoginCardTransitionerIndex = (int)LoginCard.Logining;
@@ -351,6 +364,11 @@ namespace XIVLauncher.Windows.ViewModel
                     }
 
                     headlinesTask = News.LoadHeadlinesAsync();
+                }
+
+                if (IsModernUi)
+                {
+                    _ = Activities.LoadEventsAsync();
                 }
 
                 await headlinesTask.ConfigureAwait(false);
@@ -583,6 +601,7 @@ namespace XIVLauncher.Windows.ViewModel
 
             if (switchedToModern && !IsLoggingIn && !IsLaunchingGame && !IsInjectMode)
             {
+                _ = Activities.LoadEventsAsync();
                 var currentAccount = AccountManager?.CurrentAccount;
                 if (ShouldModernAutoSignIn(currentAccount) && Area != null && Area.Areaid != "-1")
                 {
@@ -639,6 +658,7 @@ namespace XIVLauncher.Windows.ViewModel
             {
                 await Task.WhenAll(
                     News.LoadHeadlinesAsync(),
+                    Activities.LoadEventsAsync(),
                     LoadServersAsync()).ConfigureAwait(false);
             }
             catch (Exception ex)
@@ -792,11 +812,58 @@ namespace XIVLauncher.Windows.ViewModel
         }
 
         /// <summary>
+        /// 开启新的现代模式登录会话代次，并取消旧会话的在途网页免登请求。
+        /// </summary>
+        private void BeginNewModernSession()
+        {
+            CancellationTokenSource previousCts;
+            lock (_modernSessionLock)
+            {
+                previousCts = _modernSessionCts;
+                _modernSessionCts = new CancellationTokenSource();
+                _modernSessionVersion++;
+            }
+
+            CancelModernSessionCts(previousCts);
+        }
+
+        /// <summary>
+        /// 使当前现代模式登录会话失效，并取消所有绑定该会话的在途异步操作。
+        /// </summary>
+        private void InvalidateModernSession()
+        {
+            CancellationTokenSource previousCts;
+            lock (_modernSessionLock)
+            {
+                previousCts = _modernSessionCts;
+                _modernSessionCts = null;
+                _modernSessionVersion++;
+            }
+
+            CancelModernSessionCts(previousCts);
+        }
+
+        private static void CancelModernSessionCts(CancellationTokenSource cts)
+        {
+            if (cts == null)
+                return;
+
+            try
+            {
+                cts.Cancel();
+            }
+            catch (ObjectDisposedException)
+            {
+            }
+        }
+
+        /// <summary>
         /// 清理现代模式缓存的登录凭据与界面状态。
         /// 始终清除内存中的明文密码；若当前账号已保存密码且勾选“保存密码”，则回填占位掩码以保持界面与实际登录行为一致。
         /// </summary>
         private void ResetModernSession(bool preserveSavedPasswordPlaceholder = true)
         {
+            InvalidateModernSession();
             _modernLoginResult = null;
             _modernLoginObtainedAtUtc = default;
             _modernAccountId = null;
@@ -831,7 +898,10 @@ namespace XIVLauncher.Windows.ViewModel
 
         public void OnWindowClosed()
         {
+            _isWindowClosed = true;
+            InvalidateModernSession();
             News.Dispose();
+            Activities.Dispose();
             StopProcessPolling();
             CancelLogin();
             DisposeLoginCts();
@@ -908,6 +978,10 @@ namespace XIVLauncher.Windows.ViewModel
         public IAsyncRelayCommand ModernLaunchRepairCommand { get; }
 
         public IRelayCommand ModernSwitchAccountCommand { get; }
+
+        public IAsyncRelayCommand OpenRechargeCenterCommand { get; }
+
+        public IAsyncRelayCommand OpenItemShopCommand { get; }
 
         private void NotifyLoginCommandsCanExecuteChanged()
         {

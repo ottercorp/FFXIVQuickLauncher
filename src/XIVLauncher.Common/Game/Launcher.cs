@@ -536,6 +536,9 @@ public partial class Launcher
         public string AutoLoginSessionKey { get; set; }
         // ULSKLK-...: /authen/v2/fastInLogin 免密登录令牌（keepLoginFlag=1 时下发）。
         public string KeepLoginKey { get; set; }
+        // 通行证 tgt 与 guid，用于按需换取盛趣网页免登 ticket（逻辑同超域传送票据签发）。
+        public string Tgt { get; set; }
+        public string Guid { get; set; }
         public int Region { get; set; }
         public bool TermsAccepted { get; set; }
         public bool Playable { get; set; }
