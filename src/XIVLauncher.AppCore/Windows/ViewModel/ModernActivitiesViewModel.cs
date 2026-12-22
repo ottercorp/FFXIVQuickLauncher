@@ -17,7 +17,7 @@ namespace XIVLauncher.Windows.ViewModel
 {
     /// <summary>
     /// 现代模式“当前活动”下拉面板数据视图模型。
-    /// 负责从远程 JSON 拉取活动列表，并按【即将结束 — 正在进行 — 即将开始】规则分组展示。
+    /// 负责从远程 JSON 拉取活动列表，并按【正在进行 — 即将结束 — 即将开始】规则分组展示。
     /// </summary>
     public sealed class ModernActivitiesViewModel : ViewModelBase, IDisposable
     {
@@ -105,8 +105,8 @@ namespace XIVLauncher.Windows.ViewModel
         public bool ShowLoadingState => IsLoading && !HasAnyEvents;
         public bool ShowErrorState => !IsLoading && !IsNotConfigured && HasError && !HasAnyEvents;
         public bool IsEmptyState => !IsLoading && !IsNotConfigured && !HasError && !HasAnyEvents;
-        public bool ShowEndingSoonSeparator => HasEndingSoonEvents && (HasOngoingEvents || HasUpcomingEvents);
-        public bool ShowOngoingSeparator => HasOngoingEvents && HasUpcomingEvents;
+        public bool ShowEndingSoonSeparator => HasEndingSoonEvents && HasUpcomingEvents;
+        public bool ShowOngoingSeparator => HasOngoingEvents && (HasEndingSoonEvents || HasUpcomingEvents);
 
         public IAsyncRelayCommand RefreshCommand { get; }
         public IAsyncRelayCommand<ClassifiedActivityEvent?> OpenEventCommand { get; }

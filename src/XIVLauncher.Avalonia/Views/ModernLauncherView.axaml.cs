@@ -89,6 +89,9 @@ namespace XIVLauncher.Avalonia.Views
                 NewsPageGlass,
                 InjectPageGlass,
                 SettingsModalGlass,
+                ActivitiesDropdownGlass,
+                LaunchOptionsMenuGlass,
+                NoticeMenuGlass,
             ];
 
             foreach (var glass in _glassPanels)
@@ -159,12 +162,14 @@ namespace XIVLauncher.Avalonia.Views
                 {
                     _hookedWindow.Activated -= OnHostWindowActivated;
                     _hookedWindow.Deactivated -= OnHostWindowDeactivated;
+                    _hookedWindow.PositionChanged -= OnHostWindowPositionChanged;
                     _hookedWindow.PropertyChanged -= OnHostWindowPropertyChanged;
                 }
 
                 _hookedWindow = window;
                 _hookedWindow.Activated += OnHostWindowActivated;
                 _hookedWindow.Deactivated += OnHostWindowDeactivated;
+                _hookedWindow.PositionChanged += OnHostWindowPositionChanged;
                 _hookedWindow.PropertyChanged += OnHostWindowPropertyChanged;
             }
 
@@ -184,6 +189,7 @@ namespace XIVLauncher.Avalonia.Views
             {
                 _hookedWindow.Activated -= OnHostWindowActivated;
                 _hookedWindow.Deactivated -= OnHostWindowDeactivated;
+                _hookedWindow.PositionChanged -= OnHostWindowPositionChanged;
                 _hookedWindow.PropertyChanged -= OnHostWindowPropertyChanged;
                 _hookedWindow = null;
             }
@@ -228,6 +234,12 @@ namespace XIVLauncher.Avalonia.Views
         private void OnHostWindowDeactivated(object? sender, EventArgs e)
         {
             CloseActivitiesPopup();
+        }
+
+        private void OnHostWindowPositionChanged(object? sender, PixelPointEventArgs e)
+        {
+            foreach (var glass in _glassPanels)
+                glass.InvalidateIfGeometryChanged();
         }
 
         private void OnHostWindowPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
@@ -460,6 +472,9 @@ namespace XIVLauncher.Avalonia.Views
             NewsPageGlass.TintBrush = new SolidColorBrush(isDark ? Color.Parse("#D616161C") : Color.Parse("#E0F4F5F8"));
             InjectPageGlass.TintBrush = new SolidColorBrush(isDark ? Color.Parse("#D616161C") : Color.Parse("#E0F4F5F8"));
             SettingsModalGlass.TintBrush = new SolidColorBrush(isDark ? Color.Parse("#DE18181F") : Color.Parse("#E6F4F5F8"));
+            ActivitiesDropdownGlass.TintBrush = noticeGlassTint;
+            LaunchOptionsMenuGlass.TintBrush = noticeGlassTint;
+            NoticeMenuGlass.TintBrush = noticeGlassTint;
 
             SubPageBackdropOverlay.Background = new SolidColorBrush(isDark ? Color.Parse("#A808080C") : Color.Parse("#B8F4F5F8"));
             UpdateSubPageBackdrop(animate: false);
@@ -1129,6 +1144,7 @@ namespace XIVLauncher.Avalonia.Views
             UpdateNoticeMenuFlyoutPlacement();
             UpdateNoticeMenuState();
             NoticeExpandButtonHost.Classes.Set("modern-notice-menu-open", true);
+            Dispatcher.UIThread.Post(() => NoticeMenuGlass.InvalidateIfGeometryChanged(), DispatcherPriority.Render);
         }
 
         private void NoticeMenuFlyout_OnClosed(object? sender, EventArgs e)
@@ -1542,6 +1558,8 @@ namespace XIVLauncher.Avalonia.Views
             if (!ReferenceEquals(LaunchOptionsMenuCard.DataContext, DataContext))
                 LaunchOptionsMenuCard.DataContext = DataContext;
 
+            Dispatcher.UIThread.Post(() => LaunchOptionsMenuGlass.InvalidateIfGeometryChanged(), DispatcherPriority.Render);
+
             ModernMotion.AnimateTo(
                 LaunchOptionsChevron,
                 targetAngle: 180.0,
@@ -1667,6 +1685,7 @@ namespace XIVLauncher.Avalonia.Views
             Model?.Activities.OnPopupOpened();
             ActivitiesNavButton.Classes.Set("active", true);
             SyncContinuousAnimations();
+            Dispatcher.UIThread.Post(() => ActivitiesDropdownGlass.InvalidateIfGeometryChanged(), DispatcherPriority.Render);
 
             ModernMotion.AnimateTo(
                 ActivitiesNavChevron,
