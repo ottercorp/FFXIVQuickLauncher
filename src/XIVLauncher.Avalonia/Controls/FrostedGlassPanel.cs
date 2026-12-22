@@ -46,6 +46,7 @@ namespace XIVLauncher.Avalonia.Controls
             AvaloniaProperty.Register<FrostedGlassPanel, bool>(nameof(ApplyAtmosphereOverlay), defaultValue: true);
 
         private Visual? _subscribedHost;
+        private TopLevel? _subscribedRoot;
 
         // 几何脏检查缓存：仅当宿主尺寸、自身尺寸或相对宿主的布局坐标实际变化时才触发重绘，
         // 避免滚动长列表或按钮悬停引发的 LayoutUpdated 触发无意义全卡重绘。
@@ -189,11 +190,34 @@ namespace XIVLauncher.Avalonia.Controls
             };
         }
 
+        protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+        {
+            base.OnAttachedToVisualTree(e);
+            SubscribeRoot();
+            ResetGeometryCache();
+        }
+
         protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
         {
             base.OnDetachedFromVisualTree(e);
             ResubscribeHost(null);
+            SubscribeRoot(null);
             ResetGeometryCache();
+        }
+
+        private void SubscribeRoot(TopLevel? root = null)
+        {
+            root ??= TopLevel.GetTopLevel(this);
+            if (ReferenceEquals(root, _subscribedRoot))
+                return;
+
+            if (_subscribedRoot != null)
+                _subscribedRoot.LayoutUpdated -= OnPanelLayoutUpdated;
+
+            _subscribedRoot = root;
+
+            if (_subscribedRoot != null)
+                _subscribedRoot.LayoutUpdated += OnPanelLayoutUpdated;
         }
 
         private void ResubscribeHost(Visual? newHost)
@@ -263,6 +287,28 @@ namespace XIVLauncher.Avalonia.Controls
             if (host == null)
                 return default;
 
+            // Popup/Flyout 渲染在独立 TopLevel 中，与主窗口视觉树不相连；用屏幕坐标还原面板相对背景宿主的偏移。
+            // 只累加到 PopupRoot 的静态布局 Bounds，忽略弹层内部展开动画的 RenderTransform，避免模糊底图跟动画抖动。
+            var panelRoot = TopLevel.GetTopLevel(this);
+            var hostRoot = TopLevel.GetTopLevel(host);
+            if (panelRoot != null && hostRoot != null && !ReferenceEquals(panelRoot, hostRoot))
+            {
+                // 屏幕坐标使用“桌面缩放”（macOS 恒为 1、Windows 为 DPI 缩放），不能使用渲染倍率 RenderScaling，
+                // 否则 Retina 屏幕上会把弹层相对主窗口的偏移缩小一半，导致采样到错误的壁纸区域。
+                var scaling = hostRoot is WindowBase hostWindow && hostWindow.DesktopScaling > 0
+                    ? hostWindow.DesktopScaling
+                    : hostRoot.RenderScaling;
+                if (scaling <= 0)
+                    scaling = 1.0;
+
+                var panelOrigin = panelRoot.PointToScreen(default);
+                var hostOrigin = host.PointToScreen(default);
+                var offsetInPanelRoot = ComputeLayoutOffsetToRoot(this, panelRoot);
+                return new Point(
+                    (panelOrigin.X - hostOrigin.X) / scaling + offsetInPanelRoot.X,
+                    (panelOrigin.Y - hostOrigin.Y) / scaling + offsetInPanelRoot.Y);
+            }
+
             // 沿视觉树向上累加静态布局 Bounds.Position，忽略父容器临时 RenderTransform（如缩放/淡入动效），
             // 确保弹窗动画期间完全由 GPU 合成而不引发每帧重绘与纹理抖动，同时在窗口拖拽缩放时像素级精准对齐。
             // 注意 BackdropHost 可能是同级背景层，因此同时兼容“host 为祖先”和“host.Parent 为共同祖先”两种结构。
@@ -287,6 +333,21 @@ namespace XIVLauncher.Avalonia.Controls
                 return matrix.Transform(default);
 
             return default;
+        }
+
+        private static Point ComputeLayoutOffsetToRoot(Visual visual, Visual root)
+        {
+            double x = 0;
+            double y = 0;
+            Visual? current = visual;
+            while (current != null && !ReferenceEquals(current, root))
+            {
+                x += current.Bounds.X;
+                y += current.Bounds.Y;
+                current = current.GetVisualParent();
+            }
+
+            return new Point(x, y);
         }
 
         private static bool NearlyEqual(double a, double b) =>
