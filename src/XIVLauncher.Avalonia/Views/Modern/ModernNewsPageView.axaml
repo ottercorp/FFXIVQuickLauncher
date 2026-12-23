@@ -1,0 +1,226 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:behaviors="clr-namespace:XIVLauncher.Avalonia.Behaviors"
+             xmlns:controls="clr-namespace:XIVLauncher.Avalonia.Controls"
+             xmlns:converters="clr-namespace:XIVLauncher.Avalonia.Converters"
+             xmlns:views="clr-namespace:XIVLauncher.Avalonia.Views"
+             xmlns:modern="clr-namespace:XIVLauncher.Avalonia.Views.Modern"
+             xmlns:viewModel="clr-namespace:XIVLauncher.Windows.ViewModel;assembly=XIVLauncher.AppCore"
+             mc:Ignorable="d"
+             x:Class="XIVLauncher.Avalonia.Views.Modern.ModernNewsPageView"
+             x:Name="NewsPageRoot"
+             x:DataType="viewModel:MainWindowViewModel">
+
+    <UserControl.Resources>
+        <converters:CachedRawByteArrayToBitmapConverter x:Key="ModernCachedBitmapConverter" />
+    </UserControl.Resources>
+
+    <!-- 单一虚拟化 ListBox 承载精选活动网格头 + 全量公告行：整页顺滑一体滚动，同时视口外公告零视觉节点分配 -->
+    <ListBox x:Name="NewsVirtualListBox"
+             Classes="modern-virtual-list"
+             ScrollViewer.VerticalScrollBarVisibility="Auto"
+             ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+             Background="Transparent"
+             BorderThickness="0"
+             Padding="26,24,26,24">
+        <ListBox.DataTemplates>
+            <!-- 头部项：6 格不规则精选活动网格 -->
+            <DataTemplate DataType="modern:ModernNewsBentoHeader">
+                <StackPanel Spacing="0">
+                    <Grid ColumnDefinitions="*,14,*,14,*,14,*"
+                          RowDefinitions="154,14,154">
+                        <!-- 第 1 行左：宽卡 (Banner 0) -->
+                        <Button Grid.Row="0"
+                                Grid.Column="0"
+                                Grid.ColumnSpan="3"
+                                Classes="modern-bento-card"
+                                IsVisible="{Binding News.FeaturedBanner0, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                ToolTip.Tip="{Binding News.FeaturedBanner0.Title}"
+                                Command="{Binding News.OpenBannerItemCommand}"
+                                CommandParameter="{Binding News.FeaturedBanner0}">
+                            <Panel>
+                                <Image Source="{x:Static views:ModernSharedAssets.PlaceholderNews}"
+                                       Stretch="UniformToFill" />
+                                <Image behaviors:ModernMotionBehaviors.FadeInOnImageLoad="True"
+                                       Source="{Binding News.FeaturedBanner0.ImageBytes, Converter={StaticResource ModernCachedBitmapConverter}, ConverterParameter=640}"
+                                       Stretch="UniformToFill"
+                                       RenderOptions.BitmapInterpolationMode="MediumQuality" />
+                            </Panel>
+                        </Button>
+
+                        <!-- 第 1 行中：标准卡 (Banner 1) -->
+                        <Button Grid.Row="0"
+                                Grid.Column="4"
+                                Classes="modern-bento-card"
+                                IsVisible="{Binding News.FeaturedBanner1, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                ToolTip.Tip="{Binding News.FeaturedBanner1.Title}"
+                                Command="{Binding News.OpenBannerItemCommand}"
+                                CommandParameter="{Binding News.FeaturedBanner1}">
+                            <Panel>
+                                <Image Source="{x:Static views:ModernSharedAssets.PlaceholderNews}"
+                                       Stretch="UniformToFill" />
+                                <Image behaviors:ModernMotionBehaviors.FadeInOnImageLoad="True"
+                                       Source="{Binding News.FeaturedBanner1.ImageBytes, Converter={StaticResource ModernCachedBitmapConverter}, ConverterParameter=420}"
+                                       Stretch="UniformToFill"
+                                       RenderOptions.BitmapInterpolationMode="MediumQuality" />
+                            </Panel>
+                        </Button>
+
+                        <!-- 第 1 行右：标准卡 (Banner 2) -->
+                        <Button Grid.Row="0"
+                                Grid.Column="6"
+                                Classes="modern-bento-card"
+                                IsVisible="{Binding News.FeaturedBanner2, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                ToolTip.Tip="{Binding News.FeaturedBanner2.Title}"
+                                Command="{Binding News.OpenBannerItemCommand}"
+                                CommandParameter="{Binding News.FeaturedBanner2}">
+                            <Panel>
+                                <Image Source="{x:Static views:ModernSharedAssets.PlaceholderNews}"
+                                       Stretch="UniformToFill" />
+                                <Image behaviors:ModernMotionBehaviors.FadeInOnImageLoad="True"
+                                       Source="{Binding News.FeaturedBanner2.ImageBytes, Converter={StaticResource ModernCachedBitmapConverter}, ConverterParameter=420}"
+                                       Stretch="UniformToFill"
+                                       RenderOptions.BitmapInterpolationMode="MediumQuality" />
+                            </Panel>
+                        </Button>
+
+                        <!-- 第 2 行左：标准卡 (Banner 3) -->
+                        <Button Grid.Row="2"
+                                Grid.Column="0"
+                                Classes="modern-bento-card"
+                                IsVisible="{Binding News.FeaturedBanner3, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                ToolTip.Tip="{Binding News.FeaturedBanner3.Title}"
+                                Command="{Binding News.OpenBannerItemCommand}"
+                                CommandParameter="{Binding News.FeaturedBanner3}">
+                            <Panel>
+                                <Image Source="{x:Static views:ModernSharedAssets.PlaceholderNews}"
+                                       Stretch="UniformToFill" />
+                                <Image behaviors:ModernMotionBehaviors.FadeInOnImageLoad="True"
+                                       Source="{Binding News.FeaturedBanner3.ImageBytes, Converter={StaticResource ModernCachedBitmapConverter}, ConverterParameter=420}"
+                                       Stretch="UniformToFill"
+                                       RenderOptions.BitmapInterpolationMode="MediumQuality" />
+                            </Panel>
+                        </Button>
+
+                        <!-- 第 2 行中：标准卡 (Banner 4) -->
+                        <Button Grid.Row="2"
+                                Grid.Column="2"
+                                Classes="modern-bento-card"
+                                IsVisible="{Binding News.FeaturedBanner4, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                ToolTip.Tip="{Binding News.FeaturedBanner4.Title}"
+                                Command="{Binding News.OpenBannerItemCommand}"
+                                CommandParameter="{Binding News.FeaturedBanner4}">
+                            <Panel>
+                                <Image Source="{x:Static views:ModernSharedAssets.PlaceholderNews}"
+                                       Stretch="UniformToFill" />
+                                <Image behaviors:ModernMotionBehaviors.FadeInOnImageLoad="True"
+                                       Source="{Binding News.FeaturedBanner4.ImageBytes, Converter={StaticResource ModernCachedBitmapConverter}, ConverterParameter=420}"
+                                       Stretch="UniformToFill"
+                                       RenderOptions.BitmapInterpolationMode="MediumQuality" />
+                            </Panel>
+                        </Button>
+
+                        <!-- 第 2 行右：宽卡 (Banner 5) -->
+                        <Button Grid.Row="2"
+                                Grid.Column="4"
+                                Grid.ColumnSpan="3"
+                                Classes="modern-bento-card"
+                                IsVisible="{Binding News.FeaturedBanner5, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                ToolTip.Tip="{Binding News.FeaturedBanner5.Title}"
+                                Command="{Binding News.OpenBannerItemCommand}"
+                                CommandParameter="{Binding News.FeaturedBanner5}">
+                            <Panel>
+                                <Image Source="{x:Static views:ModernSharedAssets.PlaceholderNews}"
+                                       Stretch="UniformToFill" />
+                                <Image behaviors:ModernMotionBehaviors.FadeInOnImageLoad="True"
+                                       Source="{Binding News.FeaturedBanner5.ImageBytes, Converter={StaticResource ModernCachedBitmapConverter}, ConverterParameter=640}"
+                                       Stretch="UniformToFill"
+                                       RenderOptions.BitmapInterpolationMode="MediumQuality" />
+                            </Panel>
+                        </Button>
+                    </Grid>
+
+                    <!-- 分隔线 -->
+                    <Border Height="1"
+                            Margin="0,22,0,8"
+                            Background="{DynamicResource ModernSeparatorBrush}" />
+                </StackPanel>
+            </DataTemplate>
+
+            <!-- 公告动态虚拟化列表项 -->
+            <DataTemplate DataType="viewModel:ModernNewsItemViewModel"
+                          x:DataType="viewModel:ModernNewsItemViewModel">
+                <StackPanel Spacing="0">
+                    <Button Classes="modern-news-row"
+                            Command="{Binding #NewsPageRoot.((viewModel:MainWindowViewModel)DataContext).News.OpenNewsCommand}"
+                            CommandParameter="{Binding Model}">
+                        <Grid ColumnDefinitions="152,*,Auto">
+                            <Border Grid.Column="0"
+                                    Width="152"
+                                    Height="86"
+                                    CornerRadius="4"
+                                    BorderThickness="1"
+                                    BorderBrush="{DynamicResource ModernInputBorderBrush}"
+                                    Background="#FF16161C"
+                                    ClipToBounds="True">
+                                <controls:RoundedClipPanel CornerRadius="3">
+                                    <Image Source="{x:Static views:ModernSharedAssets.PlaceholderNews}"
+                                           Stretch="UniformToFill"
+                                           Opacity="0.45" />
+                                    <Image behaviors:ModernMotionBehaviors.FadeInOnImageLoad="True"
+                                           Source="{Binding CoverImageBytes, Converter={StaticResource ModernCachedBitmapConverter}, ConverterParameter=320}"
+                                           Stretch="UniformToFill"
+                                           RenderOptions.BitmapInterpolationMode="MediumQuality" />
+                                </controls:RoundedClipPanel>
+                            </Border>
+
+                            <Grid Grid.Column="1"
+                                  Margin="18,2,18,2"
+                                  RowDefinitions="Auto,*,Auto">
+                                <TextBlock Grid.Row="0"
+                                           Text="{Binding Title}"
+                                           FontSize="15"
+                                           FontWeight="Bold"
+                                           Foreground="{DynamicResource ModernTextPrimaryBrush}"
+                                           TextTrimming="CharacterEllipsis"
+                                           TextWrapping="NoWrap" />
+                                <TextBlock Grid.Row="1"
+                                           Text="{Binding Summary}"
+                                           Margin="0,6,0,6"
+                                           FontSize="12.5"
+                                           Foreground="{DynamicResource ModernTextMutedBrush}"
+                                           TextTrimming="CharacterEllipsis"
+                                           TextWrapping="Wrap"
+                                           MaxLines="2"
+                                           VerticalAlignment="Top" />
+                                <TextBlock Grid.Row="2"
+                                           Text="{Binding FormattedDate}"
+                                           FontSize="11.5"
+                                           Foreground="{DynamicResource ModernTextMutedBrush}"
+                                           VerticalAlignment="Bottom" />
+                            </Grid>
+
+                            <Path Classes="modern-news-arrow"
+                                  Grid.Column="2"
+                                  Width="18"
+                                  Height="8"
+                                  Margin="0,0,10,4"
+                                  VerticalAlignment="Bottom"
+                                  Stretch="Uniform"
+                                  Stroke="{DynamicResource ModernTextMutedBrush}"
+                                  StrokeThickness="1.2"
+                                  Data="M0 7H17L12 1" />
+                        </Grid>
+                    </Button>
+
+                    <Border Height="1"
+                            Margin="4,0"
+                            Background="{DynamicResource ModernSeparatorBrush}"
+                            Opacity="0.7" />
+                </StackPanel>
+            </DataTemplate>
+        </ListBox.DataTemplates>
+    </ListBox>
+</UserControl>

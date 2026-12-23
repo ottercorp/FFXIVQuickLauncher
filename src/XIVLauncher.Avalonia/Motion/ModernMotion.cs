@@ -3,11 +3,16 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using Avalonia;
+using Avalonia.Animation;
+using Avalonia.Animation.Easings;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Media;
+using Avalonia.Rendering.Composition;
+using Avalonia.Rendering.Composition.Animations;
 using Avalonia.VisualTree;
 
 namespace XIVLauncher.Avalonia.Motion
@@ -39,10 +44,11 @@ namespace XIVLauncher.Avalonia.Motion
     }
 
     /// <summary>
-    /// 现代模式统一动效引擎：
-    /// 1. 集中定义时长、曲线与系统“减少动态效果”检测；
-    /// 2. 基于 VSync 帧回调驱动可打断、零逐帧分配的合成属性动画（Opacity / Translate / Scale / Rotate）；
-    /// 3. 无活跃动画时零帧回调、零 CPU 占用。
+    /// 现代模式统一动效引擎（Phase 3 合成线程增强版）：
+    /// 1. 持续循环动效（极光流光 Flow、呼吸脉动 Pulse）优先直接下沉到 Avalonia 12 CompositionVisual 合成线程，
+    ///    运行期间 UI 线程 0 帧唤醒、0 托管对象分配；
+    /// 2. 其余可打断交互补间收口到按 TopLevel 弱引用隔离的单一 VSync 帧调度器，彻底根除多 TopLevel 互相覆盖与 PopupRoot 泄漏；
+    /// 3. 补间写入采用脏通道位掩码，仅更新实际变化的属性，避免纯透明度过渡触发多余 TransformGroup 失效。
     /// </summary>
     public static class ModernMotion
     {
@@ -55,6 +61,9 @@ namespace XIVLauncher.Avalonia.Motion
         public static readonly TimeSpan StageDuration = TimeSpan.FromMilliseconds(280);
         public static readonly TimeSpan WallpaperDuration = TimeSpan.FromMilliseconds(300);
         public static readonly TimeSpan ReducedFadeDuration = TimeSpan.FromMilliseconds(90);
+
+        private static readonly LinearEasing SharedLinearEasing = new();
+        private static readonly SineEaseInOut SharedSineEaseInOut = new();
 
         private static bool _isReducedMotion = QuerySystemReducedMotion();
         private static bool? _reducedMotionOverride;
@@ -118,7 +127,6 @@ namespace XIVLauncher.Avalonia.Motion
 
         private static double EvaluateCubicBezier(double x1, double y1, double x2, double y2, double x)
         {
-            // 使用牛顿-拉夫逊法从 x 反解参数 u，再计算 y(u)
             var u = x;
             for (var i = 0; i < 6; i++)
             {
@@ -173,6 +181,22 @@ namespace XIVLauncher.Avalonia.Motion
             return new ModernTransformSlot(newScale, newRotate, newTranslate);
         }
 
+        private static bool TryGetTransformSlot(Visual visual, out ModernTransformSlot slot)
+        {
+            if (visual.RenderTransform is TransformGroup group
+                && group.Children.Count == 3
+                && group.Children[0] is ScaleTransform scale
+                && group.Children[1] is RotateTransform rotate
+                && group.Children[2] is TranslateTransform translate)
+            {
+                slot = new ModernTransformSlot(scale, rotate, translate);
+                return true;
+            }
+
+            slot = default;
+            return false;
+        }
+
         /// <summary>
         /// 重置目标控件的位移/缩放/旋转至静止态并取消其正在进行的过渡动画。
         /// </summary>
@@ -180,24 +204,33 @@ namespace XIVLauncher.Avalonia.Motion
         {
             CancelVisualAnimations(visual);
             visual.Opacity = opacity;
-            var slot = EnsureTransformSlot(visual);
-            slot.Scale.ScaleX = 1.0;
-            slot.Scale.ScaleY = 1.0;
-            slot.Rotate.Angle = 0.0;
-            slot.Translate.X = 0.0;
-            slot.Translate.Y = 0.0;
+            if (TryGetTransformSlot(visual, out var slot))
+            {
+                slot.Scale.ScaleX = 1.0;
+                slot.Scale.ScaleY = 1.0;
+                slot.Rotate.Angle = 0.0;
+                slot.Translate.X = 0.0;
+                slot.Translate.Y = 0.0;
+            }
         }
 
         /// <summary>
         /// 判断目标控件所在的顶层窗口当前是否处于可见且未最小化状态。
-        /// 窗口隐藏（Hide）或最小化时控件仍在视觉树内，必须显式拦截以避免后台空跑帧动画。
         /// </summary>
         internal static bool IsVisualHostVisible(Visual visual)
         {
             return IsTopLevelEffectivelyVisible(TopLevel.GetTopLevel(visual));
         }
 
-        private static bool IsTopLevelEffectivelyVisible(TopLevel? topLevel)
+        /// <summary>
+        /// 判断目标控件本身及其所有祖先与顶层窗口是否全部可见（用于持续性循环动效，避免隐藏子页空跑帧回调）。
+        /// </summary>
+        internal static bool IsVisualEffectivelyActive(Visual visual)
+        {
+            return visual.IsEffectivelyVisible && IsVisualHostVisible(visual);
+        }
+
+        internal static bool IsTopLevelEffectivelyVisible(TopLevel? topLevel)
         {
             if (topLevel == null || !topLevel.IsVisible)
                 return false;
@@ -213,7 +246,7 @@ namespace XIVLauncher.Avalonia.Motion
         /// </summary>
         public static void CancelVisualAnimations(Visual visual)
         {
-            TweenScheduler.Cancel(visual);
+            UnifiedFrameScheduler.CancelTween(visual);
         }
 
         /// <summary>
@@ -231,28 +264,43 @@ namespace XIVLauncher.Avalonia.Motion
             ModernEasingKind easing = ModernEasingKind.AppleStandard,
             Action? onCompleted = null)
         {
-            var slot = EnsureTransformSlot(visual);
             var reduced = IsReducedMotion;
+            var hasExistingSlot = TryGetTransformSlot(visual, out var slot);
+            var needsTransform = !reduced && (targetTranslateX.HasValue || targetTranslateY.HasValue || targetScale.HasValue || targetAngle.HasValue);
 
-            var toOpacity = targetOpacity ?? visual.Opacity;
-            var toX = reduced ? 0.0 : (targetTranslateX ?? slot.Translate.X);
-            var toY = reduced ? 0.0 : (targetTranslateY ?? slot.Translate.Y);
-            var toScale = reduced ? 1.0 : (targetScale ?? slot.Scale.ScaleX);
-            var toAngle = reduced ? 0.0 : (targetAngle ?? slot.Rotate.Angle);
+            if (needsTransform && !hasExistingSlot)
+            {
+                slot = EnsureTransformSlot(visual);
+                hasExistingSlot = true;
+            }
+
+            var fromOpacity = visual.Opacity;
+            var fromX = hasExistingSlot ? slot.Translate.X : 0.0;
+            var fromY = hasExistingSlot ? slot.Translate.Y : 0.0;
+            var fromScale = hasExistingSlot ? slot.Scale.ScaleX : 1.0;
+            var fromAngle = hasExistingSlot ? slot.Rotate.Angle : 0.0;
+
+            var toOpacity = targetOpacity ?? fromOpacity;
+            var toX = reduced ? 0.0 : (targetTranslateX ?? fromX);
+            var toY = reduced ? 0.0 : (targetTranslateY ?? fromY);
+            var toScale = reduced ? 1.0 : (targetScale ?? fromScale);
+            var toAngle = reduced ? 0.0 : (targetAngle ?? fromAngle);
 
             var actualDuration = duration ?? SurfaceEnterDuration;
             if (reduced)
             {
-                // 减少动态效果：立即归零空间变换，仅对透明度保留极短柔化（或直接落位）
-                slot.Translate.X = 0.0;
-                slot.Translate.Y = 0.0;
-                slot.Scale.ScaleX = 1.0;
-                slot.Scale.ScaleY = 1.0;
-                slot.Rotate.Angle = 0.0;
-
-                if (Math.Abs(visual.Opacity - toOpacity) < 0.005 || actualDuration <= TimeSpan.Zero)
+                if (hasExistingSlot)
                 {
-                    TweenScheduler.Cancel(visual);
+                    slot.Translate.X = 0.0;
+                    slot.Translate.Y = 0.0;
+                    slot.Scale.ScaleX = 1.0;
+                    slot.Scale.ScaleY = 1.0;
+                    slot.Rotate.Angle = 0.0;
+                }
+
+                if (Math.Abs(fromOpacity - toOpacity) < 0.005 || actualDuration <= TimeSpan.Zero)
+                {
+                    UnifiedFrameScheduler.CancelTween(visual);
                     visual.Opacity = toOpacity;
                     onCompleted?.Invoke();
                     return;
@@ -262,53 +310,72 @@ namespace XIVLauncher.Avalonia.Motion
                 easing = ModernEasingKind.MicroEase;
             }
 
-            if (actualDuration <= TimeSpan.Zero || !IsVisualHostVisible(visual))
+            var topLevel = TopLevel.GetTopLevel(visual);
+            if (actualDuration <= TimeSpan.Zero || !IsTopLevelEffectivelyVisible(topLevel))
             {
-                TweenScheduler.Cancel(visual);
+                UnifiedFrameScheduler.CancelTween(visual);
                 visual.Opacity = toOpacity;
-                slot.Translate.X = toX;
-                slot.Translate.Y = toY;
-                slot.Scale.ScaleX = toScale;
-                slot.Scale.ScaleY = toScale;
-                slot.Rotate.Angle = toAngle;
+                if (hasExistingSlot)
+                {
+                    slot.Translate.X = toX;
+                    slot.Translate.Y = toY;
+                    slot.Scale.ScaleX = toScale;
+                    slot.Scale.ScaleY = toScale;
+                    slot.Rotate.Angle = toAngle;
+                }
+
                 onCompleted?.Invoke();
                 return;
             }
 
-            var fromOpacity = visual.Opacity;
-            var fromX = slot.Translate.X;
-            var fromY = slot.Translate.Y;
-            var fromScale = slot.Scale.ScaleX;
-            var fromAngle = slot.Rotate.Angle;
+            // 仅标记实际发生变化的通道，避免纯 Opacity 动画每帧触发 5 次无意义的 TransformGroup 失效
+            var channels = AnimChannels.None;
+            if (Math.Abs(fromOpacity - toOpacity) >= 0.001)
+                channels |= AnimChannels.Opacity;
+            if (Math.Abs(fromX - toX) >= 0.05)
+                channels |= AnimChannels.TranslateX;
+            if (Math.Abs(fromY - toY) >= 0.05)
+                channels |= AnimChannels.TranslateY;
+            if (Math.Abs(fromScale - toScale) >= 0.0005)
+                channels |= AnimChannels.Scale;
+            if (Math.Abs(fromAngle - toAngle) >= 0.05)
+                channels |= AnimChannels.Rotate;
 
-            if (Math.Abs(fromOpacity - toOpacity) < 0.001
-                && Math.Abs(fromX - toX) < 0.05
-                && Math.Abs(fromY - toY) < 0.05
-                && Math.Abs(fromScale - toScale) < 0.0005
-                && Math.Abs(fromAngle - toAngle) < 0.05)
+            if (channels == AnimChannels.None)
             {
-                TweenScheduler.Cancel(visual);
+                UnifiedFrameScheduler.CancelTween(visual);
                 visual.Opacity = toOpacity;
-                slot.Translate.X = toX;
-                slot.Translate.Y = toY;
-                slot.Scale.ScaleX = toScale;
-                slot.Scale.ScaleY = toScale;
-                slot.Rotate.Angle = toAngle;
+                if (hasExistingSlot)
+                {
+                    slot.Translate.X = toX;
+                    slot.Translate.Y = toY;
+                    slot.Scale.ScaleX = toScale;
+                    slot.Scale.ScaleY = toScale;
+                    slot.Rotate.Angle = toAngle;
+                }
+
                 onCompleted?.Invoke();
                 return;
             }
 
-            TweenScheduler.Start(visual, new ActiveVisualTween(
+            if ((channels & AnimChannels.TransformMask) != 0 && !hasExistingSlot)
+                slot = EnsureTransformSlot(visual);
+
+            UnifiedFrameScheduler.StartTween(
                 visual,
-                slot,
-                fromOpacity, toOpacity,
-                fromX, toX,
-                fromY, toY,
-                fromScale, toScale,
-                fromAngle, toAngle,
-                actualDuration.TotalSeconds,
-                easing,
-                onCompleted));
+                topLevel!,
+                new ActiveVisualTween(
+                    visual,
+                    slot,
+                    channels,
+                    fromOpacity, toOpacity,
+                    fromX, toX,
+                    fromY, toY,
+                    fromScale, toScale,
+                    fromAngle, toAngle,
+                    actualDuration.TotalSeconds,
+                    easing,
+                    onCompleted));
         }
 
         /// <summary>
@@ -323,7 +390,14 @@ namespace XIVLauncher.Avalonia.Motion
             Action? onCompleted = null)
         {
             var wasVisible = visual.IsVisible;
-            var slot = EnsureTransformSlot(visual);
+            var hasTransform = Math.Abs(fromTranslateX) > 0.05 || Math.Abs(fromTranslateY) > 0.05 || Math.Abs(fromScale - 1.0) > 0.0005;
+            ModernTransformSlot slot = default;
+            var hasSlot = TryGetTransformSlot(visual, out slot);
+            if (!hasSlot && hasTransform && !IsReducedMotion)
+            {
+                slot = EnsureTransformSlot(visual);
+                hasSlot = true;
+            }
 
             visual.IsVisible = true;
             if (visual is InputElement input)
@@ -332,28 +406,31 @@ namespace XIVLauncher.Avalonia.Motion
             if (!wasVisible || visual.Opacity <= 0.01)
             {
                 visual.Opacity = 0.0;
-                if (!IsReducedMotion)
+                if (hasSlot)
                 {
-                    slot.Translate.X = fromTranslateX;
-                    slot.Translate.Y = fromTranslateY;
-                    slot.Scale.ScaleX = fromScale;
-                    slot.Scale.ScaleY = fromScale;
-                }
-                else
-                {
-                    slot.Translate.X = 0.0;
-                    slot.Translate.Y = 0.0;
-                    slot.Scale.ScaleX = 1.0;
-                    slot.Scale.ScaleY = 1.0;
+                    if (!IsReducedMotion)
+                    {
+                        slot.Translate.X = fromTranslateX;
+                        slot.Translate.Y = fromTranslateY;
+                        slot.Scale.ScaleX = fromScale;
+                        slot.Scale.ScaleY = fromScale;
+                    }
+                    else
+                    {
+                        slot.Translate.X = 0.0;
+                        slot.Translate.Y = 0.0;
+                        slot.Scale.ScaleX = 1.0;
+                        slot.Scale.ScaleY = 1.0;
+                    }
                 }
             }
 
             AnimateTo(
                 visual,
                 targetOpacity: 1.0,
-                targetTranslateX: 0.0,
-                targetTranslateY: 0.0,
-                targetScale: 1.0,
+                targetTranslateX: hasSlot ? 0.0 : null,
+                targetTranslateY: hasSlot ? 0.0 : null,
+                targetScale: hasSlot ? 1.0 : null,
                 duration: duration ?? SurfaceEnterDuration,
                 easing: ModernEasingKind.AppleStandard,
                 onCompleted: onCompleted);
@@ -381,12 +458,13 @@ namespace XIVLauncher.Avalonia.Motion
                 return;
             }
 
+            var hasTransform = Math.Abs(toTranslateX) > 0.05 || Math.Abs(toTranslateY) > 0.05 || Math.Abs(toScale - 1.0) > 0.0005;
             AnimateTo(
                 visual,
                 targetOpacity: 0.0,
-                targetTranslateX: toTranslateX,
-                targetTranslateY: toTranslateY,
-                targetScale: toScale,
+                targetTranslateX: hasTransform ? toTranslateX : null,
+                targetTranslateY: hasTransform ? toTranslateY : null,
+                targetScale: hasTransform ? toScale : null,
                 duration: duration ?? SurfaceExitDuration,
                 easing: ModernEasingKind.ExitEase,
                 onCompleted: () =>
@@ -423,20 +501,27 @@ namespace XIVLauncher.Avalonia.Motion
         /// </summary>
         public static void SetSpinning(Visual visual, bool isSpinning, double degreesPerSecond = 380.0, bool immediate = false)
         {
-            if (IsReducedMotion || !IsVisualHostVisible(visual))
+            if (IsReducedMotion || !IsVisualEffectivelyActive(visual))
             {
-                SpinScheduler.Stop(visual, immediate: true);
+                UnifiedFrameScheduler.StopSpin(visual, immediate: true);
                 return;
             }
 
             if (isSpinning)
-                SpinScheduler.Start(visual, degreesPerSecond);
+            {
+                var topLevel = TopLevel.GetTopLevel(visual);
+                if (topLevel != null)
+                    UnifiedFrameScheduler.StartSpin(visual, topLevel, degreesPerSecond);
+            }
             else
-                SpinScheduler.Stop(visual, immediate: immediate);
+            {
+                UnifiedFrameScheduler.StopSpin(visual, immediate: immediate);
+            }
         }
 
         /// <summary>
         /// 控制轻微的呼吸透明度脉动（如启动游戏进行中的极光光泽）。
+        /// 优先通过 Avalonia 12 CompositionVisual 合成线程执行，UI 线程 0 帧唤醒。
         /// </summary>
         public static void SetPulseOpacity(
             Visual visual,
@@ -448,17 +533,27 @@ namespace XIVLauncher.Avalonia.Motion
             bool immediate = false)
         {
             var restOpacity = restoreOpacity ?? minOpacity;
-            if (IsReducedMotion || !active || !IsVisualHostVisible(visual))
+            if (IsReducedMotion || !active || !IsVisualEffectivelyActive(visual))
             {
-                PulseScheduler.Stop(visual, restoreOpacity: restOpacity, immediate: immediate || !IsVisualHostVisible(visual));
+                CompositorLoopRegistry.StopPulse(visual, restOpacity, immediate);
+                UnifiedFrameScheduler.StopPulse(visual, restOpacity, immediate: immediate || !IsVisualEffectivelyActive(visual));
                 return;
             }
 
-            PulseScheduler.Start(visual, minOpacity, maxOpacity, periodSeconds);
+            if (CompositorLoopRegistry.TryStartPulse(visual, minOpacity, maxOpacity, periodSeconds))
+            {
+                UnifiedFrameScheduler.StopPulse(visual, restOpacity, immediate: true);
+                return;
+            }
+
+            var topLevel = TopLevel.GetTopLevel(visual);
+            if (topLevel != null)
+                UnifiedFrameScheduler.StartPulse(visual, topLevel, minOpacity, maxOpacity, periodSeconds);
         }
 
         /// <summary>
-        /// 控制图层按周期循环向右流动（重复图元实现无跳变回绕；基于 RenderTransform 零布局抖动）。
+        /// 控制图层按周期循环向右流动（重复图元实现无跳变回绕）。
+        /// 优先直接运行于 Avalonia 12 CompositionVisual 合成线程，待机期间 UI 线程 0 帧唤醒、0 CPU 消耗。
         /// </summary>
         public static void SetLoopingFlow(
             Visual visual,
@@ -467,20 +562,28 @@ namespace XIVLauncher.Avalonia.Motion
             double periodSeconds,
             double phaseOffsetSeconds = 0.0)
         {
-            if (IsReducedMotion || !active || !IsVisualHostVisible(visual))
+            if (IsReducedMotion || !active || !IsVisualEffectivelyActive(visual))
             {
-                FlowScheduler.Stop(visual);
+                CompositorLoopRegistry.StopFlow(visual);
+                UnifiedFrameScheduler.StopFlow(visual);
                 return;
             }
 
-            FlowScheduler.Start(visual, cycleDistance, periodSeconds, phaseOffsetSeconds);
+            if (CompositorLoopRegistry.TryStartFlow(visual, cycleDistance, periodSeconds, phaseOffsetSeconds))
+            {
+                UnifiedFrameScheduler.StopFlow(visual);
+                return;
+            }
+
+            var topLevel = TopLevel.GetTopLevel(visual);
+            if (topLevel != null)
+                UnifiedFrameScheduler.StartFlow(visual, topLevel, cycleDistance, periodSeconds, phaseOffsetSeconds);
         }
 
         /// <summary>
-        /// 暴露当前活跃动效数，供性能自测核对静止时是否为零。
+        /// 暴露当前 UI 线程托管活跃动效数（合成线程动画不唤醒 UI 线程），供性能自测核对静止时是否为零。
         /// </summary>
-        internal static int ActiveAnimationCount =>
-            TweenScheduler.ActiveCount + SpinScheduler.ActiveCount + PulseScheduler.ActiveCount + FlowScheduler.ActiveCount;
+        internal static int ActiveAnimationCount => UnifiedFrameScheduler.TotalActiveCount;
 
         private static bool QuerySystemReducedMotion()
         {
@@ -506,6 +609,18 @@ namespace XIVLauncher.Avalonia.Motion
         private static extern bool SystemParametersInfoW(uint uiAction, uint uiParam, ref bool pvParam, uint fWinIni);
 #endif
 
+        [Flags]
+        private enum AnimChannels : byte
+        {
+            None = 0,
+            Opacity = 1 << 0,
+            TranslateX = 1 << 1,
+            TranslateY = 1 << 2,
+            Scale = 1 << 3,
+            Rotate = 1 << 4,
+            TransformMask = TranslateX | TranslateY | Scale | Rotate,
+        }
+
         public readonly struct ModernTransformSlot
         {
             public ModernTransformSlot(ScaleTransform scale, RotateTransform rotate, TranslateTransform translate)
@@ -520,10 +635,171 @@ namespace XIVLauncher.Avalonia.Motion
             public TranslateTransform Translate { get; }
         }
 
+        /// <summary>
+        /// Avalonia 12 CompositionVisual 合成线程持续动画注册表：
+        /// 将常驻极光流光（Offset）与呼吸光晕（Opacity）完全下沉至渲染合成线程，UI 线程待机 0 唤醒。
+        /// </summary>
+        private static class CompositorLoopRegistry
+        {
+            private sealed class FlowConfig
+            {
+                public double CycleDistance;
+                public double PeriodSeconds;
+                public double PhaseOffsetSeconds;
+                public double BaseY;
+                public bool Active;
+            }
+
+            private sealed class PulseConfig
+            {
+                public double MinOpacity;
+                public double MaxOpacity;
+                public double PeriodSeconds;
+                public bool Active;
+            }
+
+            private static readonly ConditionalWeakTable<Visual, FlowConfig> FlowConfigs = new();
+            private static readonly ConditionalWeakTable<Visual, PulseConfig> PulseConfigs = new();
+
+            public static bool TryStartFlow(Visual visual, double cycleDistance, double periodSeconds, double phaseOffsetSeconds)
+            {
+                // 等待首次布局完成（Bounds.Width > 0），确保读取到准确的垂直居中偏移 Bounds.Y
+                if (visual.Bounds.Width <= 0)
+                    return false;
+
+                var compVisual = ElementComposition.GetElementVisual(visual);
+                if (compVisual == null)
+                    return false;
+
+                var distance = Math.Max(0.0, cycleDistance);
+                var period = Math.Max(0.2, periodSeconds);
+                var baseY = visual.Bounds.Y;
+                var baseZ = compVisual.Offset.Z;
+                var cfg = FlowConfigs.GetOrCreateValue(visual);
+                if (cfg.Active
+                    && Math.Abs(cfg.CycleDistance - distance) < 0.01
+                    && Math.Abs(cfg.PeriodSeconds - period) < 0.001
+                    && Math.Abs(cfg.PhaseOffsetSeconds - phaseOffsetSeconds) < 0.001
+                    && Math.Abs(cfg.BaseY - baseY) < 0.5)
+                {
+                    return true;
+                }
+
+                // 清理可能残留的托管 TranslateTransform，避免与合成层 Offset 双重位移
+                if (TryGetTransformSlot(visual, out var slot))
+                {
+                    slot.Translate.X = 0.0;
+                    slot.Translate.Y = 0.0;
+                }
+
+                var compositor = compVisual.Compositor;
+                var anim = compositor.CreateVector3DKeyFrameAnimation();
+                anim.Duration = TimeSpan.FromSeconds(period);
+                anim.IterationBehavior = AnimationIterationBehavior.Forever;
+
+                var phaseProgress = ((phaseOffsetSeconds / period) % 1.0 + 1.0) % 1.0;
+
+                if (phaseProgress <= 0.001 || phaseProgress >= 0.999)
+                {
+                    anim.InsertKeyFrame(0.0f, new Vector3D(-distance, baseY, baseZ), SharedLinearEasing);
+                    anim.InsertKeyFrame(1.0f, new Vector3D(0.0, baseY, baseZ), SharedLinearEasing);
+                }
+                else
+                {
+                    // 用分段线性关键帧在合成线程精确还原相位偏移，实现双层不同相位无缝回绕
+                    var startX = -distance * (1.0 - phaseProgress);
+                    var wrapPoint = (float)(1.0 - phaseProgress);
+                    var preWrap = Math.Max(0.0005f, wrapPoint - 0.0005f);
+                    anim.InsertKeyFrame(0.0f, new Vector3D(startX, baseY, baseZ), SharedLinearEasing);
+                    anim.InsertKeyFrame(preWrap, new Vector3D(0.0, baseY, baseZ), SharedLinearEasing);
+                    anim.InsertKeyFrame(wrapPoint, new Vector3D(-distance, baseY, baseZ), SharedLinearEasing);
+                    anim.InsertKeyFrame(1.0f, new Vector3D(startX, baseY, baseZ), SharedLinearEasing);
+                }
+
+                compVisual.StartAnimation("Offset", anim);
+                cfg.CycleDistance = distance;
+                cfg.PeriodSeconds = period;
+                cfg.PhaseOffsetSeconds = phaseOffsetSeconds;
+                cfg.BaseY = baseY;
+                cfg.Active = true;
+                return true;
+            }
+
+            public static void StopFlow(Visual visual)
+            {
+                if (!FlowConfigs.TryGetValue(visual, out var cfg) || !cfg.Active)
+                    return;
+
+                cfg.Active = false;
+                var compVisual = ElementComposition.GetElementVisual(visual);
+                if (compVisual != null)
+                {
+                    compVisual.StopAnimation("Offset");
+                    compVisual.Offset = new Vector3D(0.0, compVisual.Offset.Y, compVisual.Offset.Z);
+                }
+            }
+
+            public static bool TryStartPulse(Visual visual, double minOpacity, double maxOpacity, double periodSeconds)
+            {
+                var compVisual = ElementComposition.GetElementVisual(visual);
+                if (compVisual == null)
+                    return false;
+
+                var period = Math.Max(0.2, periodSeconds);
+                var cfg = PulseConfigs.GetOrCreateValue(visual);
+                if (cfg.Active
+                    && Math.Abs(cfg.MinOpacity - minOpacity) < 0.001
+                    && Math.Abs(cfg.MaxOpacity - maxOpacity) < 0.001
+                    && Math.Abs(cfg.PeriodSeconds - period) < 0.001)
+                {
+                    return true;
+                }
+
+                var compositor = compVisual.Compositor;
+                var anim = compositor.CreateScalarKeyFrameAnimation();
+                anim.Duration = TimeSpan.FromSeconds(period * 0.5);
+                anim.Direction = PlaybackDirection.Alternate;
+                anim.IterationBehavior = AnimationIterationBehavior.Forever;
+                anim.InsertKeyFrame(0.0f, (float)minOpacity, SharedSineEaseInOut);
+                anim.InsertKeyFrame(1.0f, (float)maxOpacity, SharedSineEaseInOut);
+
+                compVisual.StartAnimation("Opacity", anim);
+                cfg.MinOpacity = minOpacity;
+                cfg.MaxOpacity = maxOpacity;
+                cfg.PeriodSeconds = period;
+                cfg.Active = true;
+                return true;
+            }
+
+            public static void StopPulse(Visual visual, double restoreOpacity, bool immediate)
+            {
+                if (!PulseConfigs.TryGetValue(visual, out var cfg) || !cfg.Active)
+                    return;
+
+                cfg.Active = false;
+                var compVisual = ElementComposition.GetElementVisual(visual);
+                if (compVisual != null)
+                {
+                    compVisual.StopAnimation("Opacity");
+                    compVisual.Opacity = (float)restoreOpacity;
+                }
+
+                if (immediate || !IsVisualHostVisible(visual))
+                {
+                    visual.Opacity = restoreOpacity;
+                }
+                else
+                {
+                    AnimateTo(visual, targetOpacity: restoreOpacity, duration: MicroDuration, easing: ModernEasingKind.MicroEase);
+                }
+            }
+        }
+
         private sealed class ActiveVisualTween
         {
             private readonly Visual _visual;
             private readonly ModernTransformSlot _slot;
+            private readonly AnimChannels _channels;
             private readonly double _fromOpacity, _toOpacity;
             private readonly double _fromX, _toX;
             private readonly double _fromY, _toY;
@@ -537,6 +813,7 @@ namespace XIVLauncher.Avalonia.Motion
             public ActiveVisualTween(
                 Visual visual,
                 ModernTransformSlot slot,
+                AnimChannels channels,
                 double fromOpacity, double toOpacity,
                 double fromX, double toX,
                 double fromY, double toY,
@@ -548,6 +825,7 @@ namespace XIVLauncher.Avalonia.Motion
             {
                 _visual = visual;
                 _slot = slot;
+                _channels = channels;
                 _fromOpacity = fromOpacity;
                 _toOpacity = toOpacity;
                 _fromX = fromX;
@@ -564,190 +842,409 @@ namespace XIVLauncher.Avalonia.Motion
                 _startTimestamp = Stopwatch.GetTimestamp();
             }
 
-            public Visual Visual => _visual;
-
             public bool Step(long nowTimestamp)
             {
                 var elapsed = Stopwatch.GetElapsedTime(_startTimestamp, nowTimestamp).TotalSeconds;
                 var rawT = Math.Clamp(elapsed / _durationSeconds, 0.0, 1.0);
                 var eased = EvaluateEasing(_easing, rawT);
 
-                _visual.Opacity = Lerp(_fromOpacity, _toOpacity, eased);
-                _slot.Translate.X = Lerp(_fromX, _toX, eased);
-                _slot.Translate.Y = Lerp(_fromY, _toY, eased);
-                var s = Lerp(_fromScale, _toScale, eased);
-                _slot.Scale.ScaleX = s;
-                _slot.Scale.ScaleY = s;
-                _slot.Rotate.Angle = Lerp(_fromAngle, _toAngle, eased);
+                if ((_channels & AnimChannels.Opacity) != 0)
+                    _visual.Opacity = Lerp(_fromOpacity, _toOpacity, eased);
+                if ((_channels & AnimChannels.TranslateX) != 0)
+                    _slot.Translate.X = Lerp(_fromX, _toX, eased);
+                if ((_channels & AnimChannels.TranslateY) != 0)
+                    _slot.Translate.Y = Lerp(_fromY, _toY, eased);
+                if ((_channels & AnimChannels.Scale) != 0)
+                {
+                    var s = Lerp(_fromScale, _toScale, eased);
+                    _slot.Scale.ScaleX = s;
+                    _slot.Scale.ScaleY = s;
+                }
+                if ((_channels & AnimChannels.Rotate) != 0)
+                    _slot.Rotate.Angle = Lerp(_fromAngle, _toAngle, eased);
 
                 return rawT >= 1.0;
             }
 
             public void SnapToEnd()
             {
-                _visual.Opacity = _toOpacity;
-                _slot.Translate.X = _toX;
-                _slot.Translate.Y = _toY;
-                _slot.Scale.ScaleX = _toScale;
-                _slot.Scale.ScaleY = _toScale;
-                _slot.Rotate.Angle = _toAngle;
+                if ((_channels & AnimChannels.Opacity) != 0)
+                    _visual.Opacity = _toOpacity;
+                if ((_channels & AnimChannels.TranslateX) != 0)
+                    _slot.Translate.X = _toX;
+                if ((_channels & AnimChannels.TranslateY) != 0)
+                    _slot.Translate.Y = _toY;
+                if ((_channels & AnimChannels.Scale) != 0)
+                {
+                    _slot.Scale.ScaleX = _toScale;
+                    _slot.Scale.ScaleY = _toScale;
+                }
+                if ((_channels & AnimChannels.Rotate) != 0)
+                    _slot.Rotate.Angle = _toAngle;
             }
 
-            public void Complete()
-            {
-                _onCompleted?.Invoke();
-            }
+            public void Complete() => _onCompleted?.Invoke();
 
             private static double Lerp(double a, double b, double t) => a + (b - a) * t;
         }
 
-        /// <summary>
-        /// 统一 VSync 帧调度器：按 TopLevel 合并所有活跃过渡动画，单帧单次回调，无动画时零开销。
-        /// </summary>
-        private static class TweenScheduler
+        private sealed class SpinState
         {
-            private static readonly Dictionary<Visual, ActiveVisualTween> Active = new();
-            private static readonly List<Visual> PendingFinish = new(8);
-            private static readonly List<ActiveVisualTween> FinishCallbacks = new(8);
-            private static TopLevel? _hookedTopLevel;
-            private static bool _frameRequested;
+            public Visual Visual;
+            public ModernTransformSlot Slot;
+            public double DegreesPerSecond;
+            public long LastTimestamp;
 
-            public static int ActiveCount => Active.Count;
-
-            public static void Start(Visual visual, ActiveVisualTween tween)
+            public SpinState(Visual visual, ModernTransformSlot slot, double dps)
             {
-                Active[visual] = tween;
-                EnsureFrameRequested(visual);
-            }
-
-            public static void Cancel(Visual visual)
-            {
-                Active.Remove(visual);
-            }
-
-            private static void EnsureFrameRequested(Visual hint)
-            {
-                if (_frameRequested)
-                    return;
-
-                var topLevel = TopLevel.GetTopLevel(hint) ?? _hookedTopLevel;
-                if (topLevel == null)
-                    return;
-
-                _hookedTopLevel = topLevel;
-                _frameRequested = true;
-                topLevel.RequestAnimationFrame(OnFrame);
-            }
-
-            private static void OnFrame(TimeSpan _)
-            {
-                _frameRequested = false;
-                if (Active.Count == 0)
-                    return;
-
-                var now = Stopwatch.GetTimestamp();
-                PendingFinish.Clear();
-                FinishCallbacks.Clear();
-
-                Visual? nextHint = null;
-                foreach (var pair in Active)
-                {
-                    var visual = pair.Key;
-                    var tween = pair.Value;
-
-                    if (TopLevel.GetTopLevel(visual) == null)
-                    {
-                        PendingFinish.Add(visual);
-                        continue;
-                    }
-
-                    if (!IsVisualHostVisible(visual))
-                    {
-                        // 宿主窗口已隐藏或最小化：立即落位并触发收尾回调，避免隐藏期间持续空跑帧循环
-                        tween.SnapToEnd();
-                        PendingFinish.Add(visual);
-                        FinishCallbacks.Add(tween);
-                        continue;
-                    }
-
-                    if (tween.Step(now))
-                    {
-                        PendingFinish.Add(visual);
-                        FinishCallbacks.Add(tween);
-                    }
-                    else
-                    {
-                        nextHint ??= visual;
-                    }
-                }
-
-                for (var i = 0; i < PendingFinish.Count; i++)
-                    Active.Remove(PendingFinish[i]);
-
-                // 先移除再回调，确保回调内再次发起动画不会被误删
-                for (var i = 0; i < FinishCallbacks.Count; i++)
-                    FinishCallbacks[i].Complete();
-
-                if (Active.Count > 0)
-                {
-                    if (nextHint == null)
-                    {
-                        foreach (var k in Active.Keys)
-                        {
-                            nextHint = k;
-                            break;
-                        }
-                    }
-
-                    if (nextHint != null)
-                        EnsureFrameRequested(nextHint);
-                }
+                Visual = visual;
+                Slot = slot;
+                DegreesPerSecond = dps;
+                LastTimestamp = Stopwatch.GetTimestamp();
             }
         }
 
-        private static class SpinScheduler
+        private sealed class PulseState
         {
-            private sealed class SpinState
-            {
-                public Visual Visual;
-                public ModernTransformSlot Slot;
-                public double DegreesPerSecond;
-                public long LastTimestamp;
+            public Visual Visual;
+            public double MinOpacity;
+            public double MaxOpacity;
+            public double PeriodSeconds;
+            public long StartTimestamp;
 
-                public SpinState(Visual visual, ModernTransformSlot slot, double dps)
+            public PulseState(Visual visual, double minOpacity, double maxOpacity, double periodSeconds)
+            {
+                Visual = visual;
+                MinOpacity = minOpacity;
+                MaxOpacity = maxOpacity;
+                PeriodSeconds = Math.Max(0.2, periodSeconds);
+                StartTimestamp = Stopwatch.GetTimestamp();
+            }
+        }
+
+        private sealed class FlowState
+        {
+            public Visual Visual;
+            public ModernTransformSlot Slot;
+            public double CycleDistance;
+            public double PeriodSeconds;
+            public double PhaseOffsetSeconds;
+            public long StartTimestamp;
+
+            public FlowState(Visual visual, ModernTransformSlot slot, double cycleDistance, double periodSeconds, double phaseOffsetSeconds)
+            {
+                Visual = visual;
+                Slot = slot;
+                CycleDistance = Math.Max(0.0, cycleDistance);
+                PeriodSeconds = Math.Max(0.2, periodSeconds);
+                PhaseOffsetSeconds = phaseOffsetSeconds;
+                StartTimestamp = Stopwatch.GetTimestamp();
+            }
+        }
+
+        /// <summary>
+        /// 按 TopLevel 弱引用隔离的统一 VSync 帧调度器：
+        /// 单 TopLevel 仅挂一个 RequestAnimationFrame 回调，合并推进所有活跃托管补间，零 PopupRoot 泄漏。
+        /// </summary>
+        private static class UnifiedFrameScheduler
+        {
+            private sealed class TopLevelDriver
+            {
+                private readonly WeakReference<TopLevel> _topLevelRef;
+                private readonly Dictionary<Visual, ActiveVisualTween> _tweens = new();
+                private readonly Dictionary<Visual, SpinState> _spins = new();
+                private readonly Dictionary<Visual, PulseState> _pulses = new();
+                private readonly Dictionary<Visual, FlowState> _flows = new();
+                private readonly List<Visual> _pendingRemove = new(8);
+                private readonly List<ActiveVisualTween> _finishCallbacks = new(8);
+                private bool _frameRequested;
+
+                public TopLevelDriver(TopLevel topLevel)
                 {
-                    Visual = visual;
-                    Slot = slot;
-                    DegreesPerSecond = dps;
-                    LastTimestamp = Stopwatch.GetTimestamp();
+                    _topLevelRef = new WeakReference<TopLevel>(topLevel);
+                }
+
+                public int ActiveCount => _tweens.Count + _spins.Count + _pulses.Count + _flows.Count;
+
+                public void SetTween(Visual visual, ActiveVisualTween tween)
+                {
+                    _tweens[visual] = tween;
+                    RequestFrameIfNeeded();
+                }
+
+                public bool RemoveTween(Visual visual) => _tweens.Remove(visual);
+
+                public void SetSpin(Visual visual, double dps)
+                {
+                    _tweens.Remove(visual);
+                    var slot = EnsureTransformSlot(visual);
+                    if (_spins.TryGetValue(visual, out var existing))
+                    {
+                        existing.DegreesPerSecond = dps;
+                    }
+                    else
+                    {
+                        _spins[visual] = new SpinState(visual, slot, dps);
+                    }
+
+                    RequestFrameIfNeeded();
+                }
+
+                public bool RemoveSpin(Visual visual) => _spins.Remove(visual);
+
+                public void SetPulse(Visual visual, double minOpacity, double maxOpacity, double periodSeconds)
+                {
+                    _pulses[visual] = new PulseState(visual, minOpacity, maxOpacity, periodSeconds);
+                    RequestFrameIfNeeded();
+                }
+
+                public bool RemovePulse(Visual visual) => _pulses.Remove(visual);
+
+                public void SetFlow(Visual visual, double distance, double period, double phaseOffset)
+                {
+                    if (_flows.TryGetValue(visual, out var existing)
+                        && Math.Abs(existing.CycleDistance - distance) < 0.01
+                        && Math.Abs(existing.PeriodSeconds - period) < 0.001
+                        && Math.Abs(existing.PhaseOffsetSeconds - phaseOffset) < 0.001)
+                    {
+                        RequestFrameIfNeeded();
+                        return;
+                    }
+
+                    _tweens.Remove(visual);
+                    var slot = EnsureTransformSlot(visual);
+                    slot.Translate.Y = 0.0;
+                    slot.Translate.X = -distance;
+                    _flows[visual] = new FlowState(visual, slot, distance, period, phaseOffset);
+                    RequestFrameIfNeeded();
+                }
+
+                public bool RemoveFlow(Visual visual) => _flows.Remove(visual);
+
+                private void RequestFrameIfNeeded()
+                {
+                    if (_frameRequested || ActiveCount == 0)
+                        return;
+
+                    if (!_topLevelRef.TryGetTarget(out var topLevel))
+                    {
+                        ClearAll();
+                        return;
+                    }
+
+                    _frameRequested = true;
+                    topLevel.RequestAnimationFrame(OnFrame);
+                }
+
+                private void ClearAll()
+                {
+                    _tweens.Clear();
+                    _spins.Clear();
+                    _pulses.Clear();
+                    _flows.Clear();
+                }
+
+                private void OnFrame(TimeSpan _)
+                {
+                    _frameRequested = false;
+                    if (ActiveCount == 0)
+                        return;
+
+                    if (!_topLevelRef.TryGetTarget(out var topLevel))
+                    {
+                        ClearAll();
+                        return;
+                    }
+
+                    var hostVisible = IsTopLevelEffectivelyVisible(topLevel);
+                    var now = Stopwatch.GetTimestamp();
+
+                    // 1. 推进一次性补间
+                    if (_tweens.Count > 0)
+                    {
+                        _pendingRemove.Clear();
+                        _finishCallbacks.Clear();
+
+                        foreach (var pair in _tweens)
+                        {
+                            var visual = pair.Key;
+                            var tween = pair.Value;
+                            if (!visual.IsAttachedToVisualTree())
+                            {
+                                _pendingRemove.Add(visual);
+                                continue;
+                            }
+
+                            if (!hostVisible)
+                            {
+                                tween.SnapToEnd();
+                                _pendingRemove.Add(visual);
+                                _finishCallbacks.Add(tween);
+                                continue;
+                            }
+
+                            if (tween.Step(now))
+                            {
+                                _pendingRemove.Add(visual);
+                                _finishCallbacks.Add(tween);
+                            }
+                        }
+
+                        for (var i = 0; i < _pendingRemove.Count; i++)
+                        {
+                            var v = _pendingRemove[i];
+                            _tweens.Remove(v);
+                            VisualToDriver.Remove(v);
+                        }
+
+                        for (var i = 0; i < _finishCallbacks.Count; i++)
+                            _finishCallbacks[i].Complete();
+                    }
+
+                    // 2. 推进旋转加载
+                    if (_spins.Count > 0)
+                    {
+                        _pendingRemove.Clear();
+                        foreach (var pair in _spins)
+                        {
+                            var state = pair.Value;
+                            if (!hostVisible || !state.Visual.IsEffectivelyVisible || !state.Visual.IsAttachedToVisualTree())
+                            {
+                                _pendingRemove.Add(pair.Key);
+                                continue;
+                            }
+
+                            var dt = Stopwatch.GetElapsedTime(state.LastTimestamp, now).TotalSeconds;
+                            state.LastTimestamp = now;
+                            state.Slot.Rotate.Angle = (state.Slot.Rotate.Angle + state.DegreesPerSecond * dt) % 360.0;
+                        }
+
+                        for (var i = 0; i < _pendingRemove.Count; i++)
+                            _spins.Remove(_pendingRemove[i]);
+                    }
+
+                    // 3. 推进降级呼吸脉动
+                    if (_pulses.Count > 0)
+                    {
+                        _pendingRemove.Clear();
+                        foreach (var pair in _pulses)
+                        {
+                            var state = pair.Value;
+                            if (!hostVisible || !state.Visual.IsEffectivelyVisible || !state.Visual.IsAttachedToVisualTree())
+                            {
+                                _pendingRemove.Add(pair.Key);
+                                continue;
+                            }
+
+                            var elapsed = Stopwatch.GetElapsedTime(state.StartTimestamp, now).TotalSeconds;
+                            var wave = 0.5 - 0.5 * Math.Cos(elapsed / state.PeriodSeconds * Math.PI * 2.0);
+                            state.Visual.Opacity = state.MinOpacity + (state.MaxOpacity - state.MinOpacity) * wave;
+                        }
+
+                        for (var i = 0; i < _pendingRemove.Count; i++)
+                            _pulses.Remove(_pendingRemove[i]);
+                    }
+
+                    // 4. 推进降级流光循环
+                    if (_flows.Count > 0)
+                    {
+                        _pendingRemove.Clear();
+                        foreach (var pair in _flows)
+                        {
+                            var state = pair.Value;
+                            if (!hostVisible || !state.Visual.IsEffectivelyVisible || !state.Visual.IsAttachedToVisualTree())
+                            {
+                                _pendingRemove.Add(pair.Key);
+                                continue;
+                            }
+
+                            // 布局完成后立即无缝升级至 CompositionVisual 合成线程动画并退出 UI 线程循环
+                            if (CompositorLoopRegistry.TryStartFlow(state.Visual, state.CycleDistance, state.PeriodSeconds, state.PhaseOffsetSeconds))
+                            {
+                                _pendingRemove.Add(pair.Key);
+                                continue;
+                            }
+
+                            var elapsed = Stopwatch.GetElapsedTime(state.StartTimestamp, now).TotalSeconds + state.PhaseOffsetSeconds;
+                            var progress = elapsed / state.PeriodSeconds % 1.0;
+                            if (progress < 0.0)
+                                progress += 1.0;
+                            state.Slot.Translate.X = -state.CycleDistance * (1.0 - progress);
+                        }
+
+                        for (var i = 0; i < _pendingRemove.Count; i++)
+                            _flows.Remove(_pendingRemove[i]);
+                    }
+
+                    if (ActiveCount > 0)
+                        RequestFrameIfNeeded();
                 }
             }
 
-            private static readonly Dictionary<Visual, SpinState> Active = new();
-            private static readonly List<Visual> Detached = new(4);
-            private static TopLevel? _hookedTopLevel;
-            private static bool _frameRequested;
+            private static readonly ConditionalWeakTable<TopLevel, TopLevelDriver> Drivers = new();
+            private static readonly ConditionalWeakTable<Visual, TopLevelDriver> VisualToDriver = new();
+            private static readonly List<WeakReference<TopLevelDriver>> TrackedDrivers = new(4);
 
-            public static int ActiveCount => Active.Count;
-
-            public static void Start(Visual visual, double degreesPerSecond)
+            public static int TotalActiveCount
             {
-                TweenScheduler.Cancel(visual);
-                var slot = EnsureTransformSlot(visual);
-                if (Active.TryGetValue(visual, out var existing))
+                get
                 {
-                    existing.DegreesPerSecond = degreesPerSecond;
+                    var total = 0;
+                    for (var i = TrackedDrivers.Count - 1; i >= 0; i--)
+                    {
+                        if (TrackedDrivers[i].TryGetTarget(out var driver))
+                            total += driver.ActiveCount;
+                        else
+                            TrackedDrivers.RemoveAt(i);
+                    }
+
+                    return total;
+                }
+            }
+
+            private static TopLevelDriver GetDriver(TopLevel topLevel)
+            {
+                if (Drivers.TryGetValue(topLevel, out var existing))
+                    return existing;
+
+                var created = new TopLevelDriver(topLevel);
+                Drivers.Add(topLevel, created);
+                TrackedDrivers.Add(new WeakReference<TopLevelDriver>(created));
+                return created;
+            }
+
+            public static void StartTween(Visual visual, TopLevel topLevel, ActiveVisualTween tween)
+            {
+                if (VisualToDriver.TryGetValue(visual, out var oldDriver))
+                    oldDriver.RemoveTween(visual);
+
+                var driver = GetDriver(topLevel);
+                VisualToDriver.AddOrUpdate(visual, driver);
+                driver.SetTween(visual, tween);
+            }
+
+            public static void CancelTween(Visual visual)
+            {
+                if (VisualToDriver.TryGetValue(visual, out var driver))
+                    driver.RemoveTween(visual);
+            }
+
+            public static void StartSpin(Visual visual, TopLevel topLevel, double dps)
+            {
+                if (VisualToDriver.TryGetValue(visual, out var oldDriver))
+                    oldDriver.RemoveSpin(visual);
+
+                var driver = GetDriver(topLevel);
+                VisualToDriver.AddOrUpdate(visual, driver);
+                driver.SetSpin(visual, dps);
+            }
+
+            public static void StopSpin(Visual visual, bool immediate)
+            {
+                var wasActive = VisualToDriver.TryGetValue(visual, out var driver) && driver.RemoveSpin(visual);
+                if (!TryGetTransformSlot(visual, out var slot))
                     return;
-                }
 
-                Active[visual] = new SpinState(visual, slot, degreesPerSecond);
-                EnsureFrameRequested(visual);
-            }
-
-            public static void Stop(Visual visual, bool immediate)
-            {
-                var wasActive = Active.Remove(visual);
-                var slot = EnsureTransformSlot(visual);
                 if (immediate || !wasActive)
                 {
                     slot.Rotate.Angle = 0.0;
@@ -776,270 +1273,50 @@ namespace XIVLauncher.Avalonia.Motion
                     onCompleted: () => slot.Rotate.Angle = 0.0);
             }
 
-            private static void EnsureFrameRequested(Visual hint)
+            public static void StartPulse(Visual visual, TopLevel topLevel, double minOpacity, double maxOpacity, double periodSeconds)
             {
-                if (_frameRequested)
-                    return;
+                if (VisualToDriver.TryGetValue(visual, out var oldDriver))
+                    oldDriver.RemovePulse(visual);
 
-                var topLevel = TopLevel.GetTopLevel(hint) ?? _hookedTopLevel;
-                if (topLevel == null)
-                    return;
-
-                _hookedTopLevel = topLevel;
-                _frameRequested = true;
-                topLevel.RequestAnimationFrame(OnFrame);
+                var driver = GetDriver(topLevel);
+                VisualToDriver.AddOrUpdate(visual, driver);
+                driver.SetPulse(visual, minOpacity, maxOpacity, periodSeconds);
             }
 
-            private static void OnFrame(TimeSpan _)
+            public static void StopPulse(Visual visual, double restoreOpacity, bool immediate)
             {
-                _frameRequested = false;
-                if (Active.Count == 0)
-                    return;
-
-                var now = Stopwatch.GetTimestamp();
-                Detached.Clear();
-                Visual? nextHint = null;
-
-                foreach (var pair in Active)
-                {
-                    var state = pair.Value;
-                    if (!IsVisualHostVisible(state.Visual))
-                    {
-                        Detached.Add(pair.Key);
-                        continue;
-                    }
-
-                    var dt = Stopwatch.GetElapsedTime(state.LastTimestamp, now).TotalSeconds;
-                    state.LastTimestamp = now;
-                    state.Slot.Rotate.Angle = (state.Slot.Rotate.Angle + state.DegreesPerSecond * dt) % 360.0;
-                    nextHint ??= state.Visual;
-                }
-
-                for (var i = 0; i < Detached.Count; i++)
-                    Active.Remove(Detached[i]);
-
-                if (Active.Count > 0 && nextHint != null)
-                    EnsureFrameRequested(nextHint);
-            }
-        }
-
-        private static class PulseScheduler
-        {
-            private sealed class PulseState
-            {
-                public Visual Visual;
-                public double MinOpacity;
-                public double MaxOpacity;
-                public double PeriodSeconds;
-                public long StartTimestamp;
-
-                public PulseState(Visual visual, double minOpacity, double maxOpacity, double periodSeconds)
-                {
-                    Visual = visual;
-                    MinOpacity = minOpacity;
-                    MaxOpacity = maxOpacity;
-                    PeriodSeconds = Math.Max(0.2, periodSeconds);
-                    StartTimestamp = Stopwatch.GetTimestamp();
-                }
-            }
-
-            private static readonly Dictionary<Visual, PulseState> Active = new();
-            private static readonly List<Visual> Detached = new(4);
-            private static TopLevel? _hookedTopLevel;
-            private static bool _frameRequested;
-
-            public static int ActiveCount => Active.Count;
-
-            public static void Start(Visual visual, double minOpacity, double maxOpacity, double periodSeconds)
-            {
-                Active[visual] = new PulseState(visual, minOpacity, maxOpacity, periodSeconds);
-                EnsureFrameRequested(visual);
-            }
-
-            public static void Stop(Visual visual, double restoreOpacity, bool immediate = false)
-            {
-                var wasActive = Active.Remove(visual);
+                var wasActive = VisualToDriver.TryGetValue(visual, out var driver) && driver.RemovePulse(visual);
                 if (immediate || !IsVisualHostVisible(visual))
                 {
-                    TweenScheduler.Cancel(visual);
+                    CancelTween(visual);
                     visual.Opacity = restoreOpacity;
                     return;
                 }
 
                 if (wasActive || Math.Abs(visual.Opacity - restoreOpacity) > 0.005)
-                {
                     AnimateTo(visual, targetOpacity: restoreOpacity, duration: MicroDuration, easing: ModernEasingKind.MicroEase);
-                }
             }
 
-            private static void EnsureFrameRequested(Visual hint)
+            public static void StartFlow(Visual visual, TopLevel topLevel, double distance, double period, double phaseOffset)
             {
-                if (_frameRequested)
-                    return;
+                if (VisualToDriver.TryGetValue(visual, out var oldDriver))
+                    oldDriver.RemoveFlow(visual);
 
-                var topLevel = TopLevel.GetTopLevel(hint) ?? _hookedTopLevel;
-                if (topLevel == null)
-                    return;
-
-                _hookedTopLevel = topLevel;
-                _frameRequested = true;
-                topLevel.RequestAnimationFrame(OnFrame);
+                var driver = GetDriver(topLevel);
+                VisualToDriver.AddOrUpdate(visual, driver);
+                driver.SetFlow(visual, Math.Max(0.0, distance), Math.Max(0.2, period), phaseOffset);
             }
 
-            private static void OnFrame(TimeSpan _)
+            public static void StopFlow(Visual visual)
             {
-                _frameRequested = false;
-                if (Active.Count == 0)
-                    return;
+                if (VisualToDriver.TryGetValue(visual, out var driver))
+                    driver.RemoveFlow(visual);
 
-                var now = Stopwatch.GetTimestamp();
-                Detached.Clear();
-                Visual? nextHint = null;
-
-                foreach (var pair in Active)
+                if (TryGetTransformSlot(visual, out var slot))
                 {
-                    var state = pair.Value;
-                    if (!IsVisualHostVisible(state.Visual))
-                    {
-                        Detached.Add(pair.Key);
-                        continue;
-                    }
-
-                    var elapsed = Stopwatch.GetElapsedTime(state.StartTimestamp, now).TotalSeconds;
-                    var wave = 0.5 - 0.5 * Math.Cos(elapsed / state.PeriodSeconds * Math.PI * 2.0);
-                    state.Visual.Opacity = state.MinOpacity + (state.MaxOpacity - state.MinOpacity) * wave;
-                    nextHint ??= state.Visual;
+                    slot.Translate.X = 0.0;
+                    slot.Translate.Y = 0.0;
                 }
-
-                for (var i = 0; i < Detached.Count; i++)
-                    Active.Remove(Detached[i]);
-
-                if (Active.Count > 0 && nextHint != null)
-                    EnsureFrameRequested(nextHint);
-            }
-        }
-
-        private static class FlowScheduler
-        {
-            private sealed class FlowState
-            {
-                public Visual Visual;
-                public ModernTransformSlot Slot;
-                public double CycleDistance;
-                public double PeriodSeconds;
-                public double PhaseOffsetSeconds;
-                public long StartTimestamp;
-
-                public FlowState(
-                    Visual visual,
-                    ModernTransformSlot slot,
-                    double cycleDistance,
-                    double periodSeconds,
-                    double phaseOffsetSeconds)
-                {
-                    Visual = visual;
-                    Slot = slot;
-                    CycleDistance = Math.Max(0.0, cycleDistance);
-                    PeriodSeconds = Math.Max(0.2, periodSeconds);
-                    PhaseOffsetSeconds = phaseOffsetSeconds;
-                    StartTimestamp = Stopwatch.GetTimestamp();
-                }
-            }
-
-            private static readonly Dictionary<Visual, FlowState> Active = new();
-            private static readonly List<Visual> Detached = new(4);
-            private static TopLevel? _hookedTopLevel;
-            private static bool _frameRequested;
-
-            public static int ActiveCount => Active.Count;
-
-            public static void Start(
-                Visual visual,
-                double cycleDistance,
-                double periodSeconds,
-                double phaseOffsetSeconds)
-            {
-                var distance = Math.Max(0.0, cycleDistance);
-                var period = Math.Max(0.2, periodSeconds);
-                if (Active.TryGetValue(visual, out var existing))
-                {
-                    if (Math.Abs(existing.CycleDistance - distance) < 0.01
-                        && Math.Abs(existing.PeriodSeconds - period) < 0.001
-                        && Math.Abs(existing.PhaseOffsetSeconds - phaseOffsetSeconds) < 0.001)
-                    {
-                        EnsureFrameRequested(visual);
-                        return;
-                    }
-
-                    Active.Remove(visual);
-                }
-
-                TweenScheduler.Cancel(visual);
-                var slot = EnsureTransformSlot(visual);
-                slot.Translate.Y = 0.0;
-                slot.Translate.X = -distance;
-                Active[visual] = new FlowState(visual, slot, distance, period, phaseOffsetSeconds);
-                EnsureFrameRequested(visual);
-            }
-
-            public static void Stop(Visual visual)
-            {
-                Active.Remove(visual);
-                if (visual.RenderTransform is TransformGroup group
-                    && group.Children.Count == 3
-                    && group.Children[2] is TranslateTransform translate)
-                {
-                    translate.X = 0.0;
-                    translate.Y = 0.0;
-                }
-            }
-
-            private static void EnsureFrameRequested(Visual hint)
-            {
-                if (_frameRequested)
-                    return;
-
-                var topLevel = TopLevel.GetTopLevel(hint) ?? _hookedTopLevel;
-                if (topLevel == null)
-                    return;
-
-                _hookedTopLevel = topLevel;
-                _frameRequested = true;
-                topLevel.RequestAnimationFrame(OnFrame);
-            }
-
-            private static void OnFrame(TimeSpan _)
-            {
-                _frameRequested = false;
-                if (Active.Count == 0)
-                    return;
-
-                var now = Stopwatch.GetTimestamp();
-                Detached.Clear();
-                Visual? nextHint = null;
-
-                foreach (var pair in Active)
-                {
-                    var state = pair.Value;
-                    if (!IsVisualHostVisible(state.Visual))
-                    {
-                        Detached.Add(pair.Key);
-                        continue;
-                    }
-
-                    var elapsed = Stopwatch.GetElapsedTime(state.StartTimestamp, now).TotalSeconds + state.PhaseOffsetSeconds;
-                    var progress = elapsed / state.PeriodSeconds % 1.0;
-                    if (progress < 0.0)
-                        progress += 1.0;
-                    state.Slot.Translate.X = -state.CycleDistance * (1.0 - progress);
-                    nextHint ??= state.Visual;
-                }
-
-                for (var i = 0; i < Detached.Count; i++)
-                    Active.Remove(Detached[i]);
-
-                if (Active.Count > 0 && nextHint != null)
-                    EnsureFrameRequested(nextHint);
             }
         }
     }

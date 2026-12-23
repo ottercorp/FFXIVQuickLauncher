@@ -1,0 +1,79 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:behaviors="clr-namespace:XIVLauncher.Avalonia.Behaviors"
+             xmlns:viewModel="clr-namespace:XIVLauncher.Windows.ViewModel;assembly=XIVLauncher.AppCore"
+             mc:Ignorable="d"
+             x:Class="XIVLauncher.Avalonia.Views.Modern.ModernInjectPageView"
+             x:DataType="viewModel:MainWindowViewModel">
+
+    <DockPanel Margin="26,22" LastChildFill="True">
+        <StackPanel DockPanel.Dock="Top"
+                    Spacing="4"
+                    Margin="0,0,0,14">
+            <TextBlock Text="注入器模式"
+                       FontSize="18"
+                       FontWeight="Bold"
+                       Foreground="{DynamicResource ModernTextPrimaryBrush}" />
+            <TextBlock Text="选择正在运行的游戏进程以注入 Dalamud"
+                       FontSize="12.5"
+                       Foreground="{DynamicResource ModernTextMutedBrush}" />
+        </StackPanel>
+
+        <Grid DockPanel.Dock="Bottom"
+              ColumnDefinitions="*,12,*"
+              Margin="0,14,0,0">
+            <Button Grid.Column="0"
+                    Classes="modern-secondary"
+                    Content="带到前台"
+                    Command="{Binding BringToFrontCommand}"
+                    HorizontalAlignment="Stretch"
+                    Height="40" />
+            <Button Grid.Column="2"
+                    Classes="modern-primary"
+                    Content="注入 Dalamud"
+                    Command="{Binding InjectGameCommand}"
+                    HorizontalAlignment="Stretch"
+                    Height="40" />
+        </Grid>
+
+        <Border BorderBrush="{DynamicResource ModernInputBorderBrush}"
+                BorderThickness="1"
+                CornerRadius="6"
+                Background="{DynamicResource ModernInputBgBrush}"
+                Padding="6"
+                ClipToBounds="True">
+            <ListBox ItemsSource="{Binding FfxivProcessCollection}"
+                     SelectedItem="{Binding SelectedProcess}"
+                     Background="Transparent"
+                     BorderThickness="0">
+                <ListBox.ItemTemplate>
+                    <DataTemplate DataType="viewModel:MainWindowViewModel+FfxivProcess"
+                                  x:DataType="viewModel:MainWindowViewModel+FfxivProcess">
+                        <Grid ColumnDefinitions="*,Auto" VerticalAlignment="Center">
+                            <TextBlock Grid.Column="0"
+                                       Text="{Binding DisplayName}"
+                                       FontSize="13"
+                                       Foreground="{DynamicResource ModernTextPrimaryBrush}"
+                                       VerticalAlignment="Center"
+                                       TextTrimming="CharacterEllipsis" />
+                            <Border Grid.Column="1"
+                                    Background="#33FF5B7B"
+                                    CornerRadius="3"
+                                    Padding="6,2"
+                                    Margin="6,0,0,0"
+                                    behaviors:ModernMotionBehaviors.AnimateBadgeReveal="True"
+                                    IsVisible="{Binding HasInjected}">
+                                <TextBlock Text="已注入"
+                                           FontSize="10.5"
+                                           FontWeight="SemiBold"
+                                           Foreground="#FFFF5B7B" />
+                            </Border>
+                        </Grid>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+        </Border>
+    </DockPanel>
+</UserControl>

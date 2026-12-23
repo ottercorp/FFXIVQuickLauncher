@@ -1,0 +1,1142 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:behaviors="clr-namespace:XIVLauncher.Avalonia.Behaviors"
+        xmlns:controls="clr-namespace:XIVLauncher.Avalonia.Controls">
+
+    <!-- ==================== 5. 现代按钮体系（彻底覆盖 Material 默认蓝按钮） ==================== -->
+    <!-- 5.1 次级按钮（精确复刻原版 .btn_type2） -->
+    <Style Selector="Button.modern-secondary, controls|FolderEntry Button">
+        <Setter Property="MinHeight" Value="36" />
+        <Setter Property="Height" Value="36" />
+        <Setter Property="Padding" Value="14,0" />
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="FontWeight" Value="Medium" />
+        <Setter Property="CornerRadius" Value="4" />
+        <Setter Property="Foreground" Value="{DynamicResource ModernTextPrimaryBrush}" />
+        <Setter Property="Background" Value="{DynamicResource ModernSecondaryBtnBgBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource ModernInputBorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="RenderTransformOrigin" Value="50%,50%" />
+        <Setter Property="RenderTransform" Value="scale(1)" />
+        <Setter Property="Transitions">
+            <Transitions>
+                <BrushTransition Property="Background" Duration="0:0:0.12" Easing="0.25,0.1,0.25,1" />
+                <BrushTransition Property="BorderBrush" Duration="0:0:0.12" Easing="0.25,0.1,0.25,1" />
+                <DoubleTransition Property="Opacity" Duration="0:0:0.16" Easing="0.25,0.1,0.25,1" />
+                <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.12" Easing="0.32,0.72,0,1" />
+            </Transitions>
+        </Setter>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border x:Name="PART_Border"
+                        Background="{TemplateBinding Background}"
+                        BorderBrush="{TemplateBinding BorderBrush}"
+                        BorderThickness="{TemplateBinding BorderThickness}"
+                        CornerRadius="{TemplateBinding CornerRadius}"
+                        Padding="{TemplateBinding Padding}">
+                    <ContentPresenter Content="{TemplateBinding Content}"
+                                      ContentTemplate="{TemplateBinding ContentTemplate}"
+                                      HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                      VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+                </Border>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="Button.modern-secondary:pointerover, controls|FolderEntry Button:pointerover">
+        <Setter Property="Background" Value="{DynamicResource ModernSecondaryBtnHoverBgBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource ModernInputHoverBorderBrush}" />
+    </Style>
+    <Style Selector="Button.modern-secondary:pressed, controls|FolderEntry Button:pressed">
+        <Setter Property="RenderTransform" Value="scale(0.975)" />
+    </Style>
+    <Style Selector="Button.modern-secondary:disabled">
+        <Setter Property="Opacity" Value="0.45" />
+    </Style>
+    <Style Selector="controls|FolderEntry Button">
+        <Setter Property="Width" Value="38" />
+        <Setter Property="Height" Value="38" />
+        <Setter Property="MinHeight" Value="38" />
+        <Setter Property="Padding" Value="0" />
+    </Style>
+
+    <!-- 5.2 主色渐变按钮（叠加轻量高光/按压覆层，平滑过渡不跳色） -->
+    <Style Selector="Button.modern-primary">
+        <Setter Property="MinHeight" Value="40" />
+        <Setter Property="Height" Value="40" />
+        <Setter Property="Padding" Value="18,0" />
+        <Setter Property="FontSize" Value="13.5" />
+        <Setter Property="FontWeight" Value="Bold" />
+        <Setter Property="CornerRadius" Value="4" />
+        <Setter Property="Background" Value="{DynamicResource ModernAccentGradientBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource ModernAccentOnColorBrush}" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="RenderTransformOrigin" Value="50%,50%" />
+        <Setter Property="RenderTransform" Value="scale(1)" />
+        <Setter Property="Transitions">
+            <Transitions>
+                <DoubleTransition Property="Opacity" Duration="0:0:0.16" Easing="0.25,0.1,0.25,1" />
+                <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.12" Easing="0.32,0.72,0,1" />
+            </Transitions>
+        </Setter>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border x:Name="PART_Border"
+                        CornerRadius="{TemplateBinding CornerRadius}"
+                        Background="{TemplateBinding Background}"
+                        BorderBrush="{TemplateBinding BorderBrush}"
+                        BorderThickness="{TemplateBinding BorderThickness}"
+                        ClipToBounds="True">
+                    <controls:RoundedClipPanel CornerRadius="{TemplateBinding CornerRadius}">
+                        <Border x:Name="PART_HoverSheen"
+                                Background="#FFFFFFFF"
+                                Opacity="0"
+                                IsHitTestVisible="False">
+                            <Border.Transitions>
+                                <Transitions>
+                                    <DoubleTransition Property="Opacity" Duration="0:0:0.13" Easing="0.25,0.1,0.25,1" />
+                                </Transitions>
+                            </Border.Transitions>
+                        </Border>
+                        <Border x:Name="PART_PressShade"
+                                Background="#FF000000"
+                                Opacity="0"
+                                IsHitTestVisible="False">
+                            <Border.Transitions>
+                                <Transitions>
+                                    <DoubleTransition Property="Opacity" Duration="0:0:0.10" Easing="0.25,0.1,0.25,1" />
+                                </Transitions>
+                            </Border.Transitions>
+                        </Border>
+                        <ContentPresenter Margin="{TemplateBinding Padding}"
+                                          Content="{TemplateBinding Content}"
+                                          ContentTemplate="{TemplateBinding ContentTemplate}"
+                                          HorizontalAlignment="Center"
+                                          VerticalAlignment="Center" />
+                    </controls:RoundedClipPanel>
+                </Border>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="Button.modern-primary /template/ Border#PART_Border">
+        <Setter Property="BoxShadow" Value="{DynamicResource ModernAccentButtonShadow}" />
+    </Style>
+    <Style Selector="Button.modern-primary:pointerover /template/ Border#PART_HoverSheen">
+        <Setter Property="Opacity" Value="0.12" />
+    </Style>
+    <Style Selector="Button.modern-primary:pressed /template/ Border#PART_PressShade">
+        <Setter Property="Opacity" Value="0.14" />
+    </Style>
+    <Style Selector="Button.modern-primary:pressed">
+        <Setter Property="RenderTransform" Value="scale(0.98)" />
+    </Style>
+    <Style Selector="Button.modern-primary:disabled">
+        <Setter Property="Opacity" Value="0.48" />
+    </Style>
+
+    <!-- 自定义取色器中的应用按钮直接用草稿色预览，并自动选择高对比度文字 -->
+    <Style Selector="Button.modern-primary.modern-accent-preview">
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="BorderBrush" Value="#33FFFFFF" />
+    </Style>
+    <Style Selector="Button.modern-primary.modern-accent-preview /template/ Border#PART_Border">
+        <Setter Property="BoxShadow" Value="0 3 10 0 #33000000" />
+    </Style>
+
+    <!-- 5.3 幽灵文字链接按钮 -->
+    <Style Selector="Button.modern-ghost-link">
+        <Setter Property="Padding" Value="8,6" />
+        <Setter Property="MinWidth" Value="0" />
+        <Setter Property="MinHeight" Value="30" />
+        <Setter Property="CornerRadius" Value="4" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Foreground" Value="{DynamicResource ModernAccentLinkBrush}" />
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="FontWeight" Value="Medium" />
+        <Setter Property="HorizontalContentAlignment" Value="Left" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="RenderTransformOrigin" Value="50%,50%" />
+        <Setter Property="RenderTransform" Value="scale(1)" />
+        <Setter Property="Transitions">
+            <Transitions>
+                <BrushTransition Property="Background" Duration="0:0:0.12" Easing="0.25,0.1,0.25,1" />
+                <BrushTransition Property="Foreground" Duration="0:0:0.12" Easing="0.25,0.1,0.25,1" />
+                <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.11" Easing="0.32,0.72,0,1" />
+            </Transitions>
+        </Setter>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Background="{TemplateBinding Background}"
+                        CornerRadius="{TemplateBinding CornerRadius}"
+                        Padding="{TemplateBinding Padding}">
+                    <ContentPresenter Content="{TemplateBinding Content}"
+                                      HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                      VerticalAlignment="Center" />
+                </Border>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="Button.modern-ghost-link:pointerover">
+        <Setter Property="Background" Value="{DynamicResource ModernSelectedBgBrush}" />
+    </Style>
+    <Style Selector="Button.modern-ghost-link:pressed">
+        <Setter Property="RenderTransform" Value="scale(0.975)" />
+    </Style>
+
+    <!-- 5.3.2 登录侧栏底部低调文字链接按钮 -->
+    <Style Selector="Button.modern-footer-link">
+        <Setter Property="Padding" Value="8,4" />
+        <Setter Property="MinWidth" Value="0" />
+        <Setter Property="MinHeight" Value="26" />
+        <Setter Property="CornerRadius" Value="4" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Foreground" Value="{DynamicResource ModernTextMutedBrush}" />
+        <Setter Property="FontSize" Value="12.5" />
+        <Setter Property="FontWeight" Value="Normal" />
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="RenderTransformOrigin" Value="50%,50%" />
+        <Setter Property="RenderTransform" Value="scale(1)" />
+        <Setter Property="Transitions">
+            <Transitions>
+                <BrushTransition Property="Background" Duration="0:0:0.12" Easing="0.25,0.1,0.25,1" />
+                <BrushTransition Property="Foreground" Duration="0:0:0.12" Easing="0.25,0.1,0.25,1" />
+                <DoubleTransition Property="Opacity" Duration="0:0:0.15" Easing="0.25,0.1,0.25,1" />
+                <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.11" Easing="0.32,0.72,0,1" />
+            </Transitions>
+        </Setter>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Background="{TemplateBinding Background}"
+                        CornerRadius="{TemplateBinding CornerRadius}"
+                        Padding="{TemplateBinding Padding}">
+                    <ContentPresenter Content="{TemplateBinding Content}"
+                                      HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                      VerticalAlignment="Center" />
+                </Border>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="Button.modern-footer-link:pointerover">
+        <Setter Property="Foreground" Value="{DynamicResource ModernTextPrimaryBrush}" />
+        <Setter Property="Background" Value="{DynamicResource ModernHoverBgBrush}" />
+    </Style>
+    <Style Selector="Button.modern-footer-link:pressed">
+        <Setter Property="RenderTransform" Value="scale(0.96)" />
+    </Style>
+    <Style Selector="Button.modern-footer-link:disabled">
+        <Setter Property="Opacity" Value="0.45" />
+    </Style>
+
+    <!-- 5.3.3 登录侧栏专属输入框与登录主按钮 -->
+    <Style Selector=".modern-login-form TextBox">
+        <Setter Property="MinHeight" Value="42" />
+        <Setter Property="Height" Value="42" />
+        <Setter Property="CornerRadius" Value="6" />
+        <Setter Property="FontSize" Value="13.5" />
+    </Style>
+    <Style Selector=".modern-login-form ComboBox">
+        <Setter Property="MinHeight" Value="42" />
+        <Setter Property="Height" Value="42" />
+        <Setter Property="CornerRadius" Value="6" />
+        <Setter Property="FontSize" Value="13.5" />
+    </Style>
+    <Style Selector="Button.modern-login-submit">
+        <Setter Property="MinHeight" Value="44" />
+        <Setter Property="Height" Value="44" />
+        <Setter Property="CornerRadius" Value="6" />
+        <Setter Property="FontSize" Value="15" />
+        <Setter Property="FontWeight" Value="Bold" />
+        <Setter Property="Foreground" Value="{DynamicResource ModernLoginSubmitOnColorBrush}" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="RenderTransformOrigin" Value="50%,50%" />
+        <Setter Property="RenderTransform" Value="scale(1)" />
+        <Setter Property="Transitions">
+            <Transitions>
+                <DoubleTransition Property="Opacity" Duration="0:0:0.16" Easing="0.25,0.1,0.25,1" />
+                <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.12" Easing="0.32,0.72,0,1" />
+            </Transitions>
+        </Setter>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border x:Name="PART_Border"
+                        CornerRadius="{TemplateBinding CornerRadius}"
+                        BoxShadow="0 6 18 0 #5203C75A"
+                        ClipToBounds="True">
+                    <Border.Background>
+                        <LinearGradientBrush StartPoint="0%,50%" EndPoint="100%,50%">
+                            <GradientStop Color="#FF05D460" Offset="0.0" />
+                            <GradientStop Color="#FF03C75A" Offset="0.55" />
+                            <GradientStop Color="#FF02B551" Offset="1.0" />
+                        </LinearGradientBrush>
+                    </Border.Background>
+                    <controls:RoundedClipPanel CornerRadius="{TemplateBinding CornerRadius}">
+                        <Border x:Name="PART_HoverSheen"
+                                Background="#FFFFFFFF"
+                                Opacity="0"
+                                IsHitTestVisible="False">
+                            <Border.Transitions>
+                                <Transitions>
+                                    <DoubleTransition Property="Opacity" Duration="0:0:0.13" Easing="0.25,0.1,0.25,1" />
+                                </Transitions>
+                            </Border.Transitions>
+                        </Border>
+                        <Border x:Name="PART_PressShade"
+                                Background="#FF000000"
+                                Opacity="0"
+                                IsHitTestVisible="False">
+                            <Border.Transitions>
+                                <Transitions>
+                                    <DoubleTransition Property="Opacity" Duration="0:0:0.10" Easing="0.25,0.1,0.25,1" />
+                                </Transitions>
+                            </Border.Transitions>
+                        </Border>
+                        <ContentPresenter Margin="{TemplateBinding Padding}"
+                                          Content="{TemplateBinding Content}"
+                                          ContentTemplate="{TemplateBinding ContentTemplate}"
+                                          HorizontalAlignment="Center"
+                                          VerticalAlignment="Center" />
+                    </controls:RoundedClipPanel>
+                </Border>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="Button.modern-login-submit:pointerover /template/ Border#PART_HoverSheen">
+        <Setter Property="Opacity" Value="0.12" />
+    </Style>
+    <Style Selector="Button.modern-login-submit:pressed /template/ Border#PART_PressShade">
+        <Setter Property="Opacity" Value="0.14" />
+    </Style>
+    <Style Selector="Button.modern-login-submit:pressed">
+        <Setter Property="RenderTransform" Value="scale(0.982)" />
+    </Style>
+    <Style Selector="Button.modern-login-submit:disabled">
+        <Setter Property="Opacity" Value="0.5" />
+    </Style>
+
+    <!-- 5.4 现代顶栏图标按钮（返回、刷新、注入、服务器状态、设置、最小化、最大化） -->
+    <Style Selector="Button.modern-util-btn">
+        <Setter Property="Width" Value="32" />
+        <Setter Property="Height" Value="32" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="MinWidth" Value="0" />
+        <Setter Property="MinHeight" Value="0" />
+        <Setter Property="CornerRadius" Value="4" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="RenderTransformOrigin" Value="50%,50%" />
+        <Setter Property="RenderTransform" Value="scale(1)" />
+        <Setter Property="Transitions">
+            <Transitions>
+                <BrushTransition Property="Background" Duration="0:0:0.12" Easing="0.25,0.1,0.25,1" />
+                <DoubleTransition Property="Opacity" Duration="0:0:0.16" Easing="0.25,0.1,0.25,1" />
+                <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.12" Easing="0.32,0.72,0,1" />
+            </Transitions>
+        </Setter>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border x:Name="PART_Border"
+                        Background="{TemplateBinding Background}"
+                        CornerRadius="{TemplateBinding CornerRadius}">
+                    <ContentPresenter Content="{TemplateBinding Content}"
+                                      HorizontalAlignment="Center"
+                                      VerticalAlignment="Center" />
+                </Border>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="Button.modern-util-btn:pointerover">
+        <Setter Property="Background" Value="{DynamicResource ModernHoverBgBrush}" />
+    </Style>
+    <Style Selector="Button.modern-util-btn:pressed">
+        <Setter Property="RenderTransform" Value="scale(0.92)" />
+    </Style>
+    <Style Selector="Button.modern-util-btn.active">
+        <Setter Property="Background" Value="{DynamicResource ModernAccentActiveBgBrush}" />
+    </Style>
+    <Style Selector="Button.modern-util-btn.active:pointerover">
+        <Setter Property="Background" Value="{DynamicResource ModernAccentActiveHoverBgBrush}" />
+    </Style>
+    <Style Selector="Button.modern-util-btn:disabled">
+        <Setter Property="Opacity" Value="0.38" />
+        <Setter Property="Cursor" Value="Arrow" />
+    </Style>
+
+    <!-- 5.5 现代顶栏关闭按钮（悬停平滑切入 #DE3D3F 红色 + 纯白叉号） -->
+    <Style Selector="Button.modern-close-btn">
+        <Setter Property="Width" Value="32" />
+        <Setter Property="Height" Value="32" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="MinWidth" Value="0" />
+        <Setter Property="MinHeight" Value="0" />
+        <Setter Property="CornerRadius" Value="4" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{DynamicResource ModernTextSecondaryBrush}" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="RenderTransformOrigin" Value="50%,50%" />
+        <Setter Property="RenderTransform" Value="scale(1)" />
+        <Setter Property="Transitions">
+            <Transitions>
+                <BrushTransition Property="Background" Duration="0:0:0.12" Easing="0.25,0.1,0.25,1" />
+                <BrushTransition Property="Foreground" Duration="0:0:0.12" Easing="0.25,0.1,0.25,1" />
+                <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.11" Easing="0.32,0.72,0,1" />
+            </Transitions>
+        </Setter>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Background="{TemplateBinding Background}"
+                        CornerRadius="{TemplateBinding CornerRadius}">
+                    <ContentPresenter Content="{TemplateBinding Content}"
+                                      HorizontalAlignment="Center"
+                                      VerticalAlignment="Center" />
+                </Border>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="Button.modern-close-btn:pointerover">
+        <Setter Property="Background" Value="#FFDE3D3F" />
+        <Setter Property="Foreground" Value="#FFFFFFFF" />
+    </Style>
+    <Style Selector="Button.modern-close-btn:pressed">
+        <Setter Property="RenderTransform" Value="scale(0.92)" />
+    </Style>
+
+    <!-- 5.6 现代首页圆形按钮 -->
+    <Style Selector="Button.modern-home-btn">
+        <Setter Property="Width" Value="46" />
+        <Setter Property="Height" Value="46" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="MinWidth" Value="0" />
+        <Setter Property="MinHeight" Value="0" />
+        <Setter Property="CornerRadius" Value="23" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderBrush" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="RenderTransformOrigin" Value="50%,50%" />
+        <Setter Property="RenderTransform" Value="scale(1)" />
+        <Setter Property="Transitions">
+            <Transitions>
+                <BrushTransition Property="Background" Duration="0:0:0.14" Easing="0.25,0.1,0.25,1" />
+                <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.14" Easing="0.32,0.72,0,1" />
+            </Transitions>
+        </Setter>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Background="{TemplateBinding Background}"
+                        BorderBrush="{TemplateBinding BorderBrush}"
+                        BorderThickness="{TemplateBinding BorderThickness}"
+                        CornerRadius="{TemplateBinding CornerRadius}">
+                    <ContentPresenter Content="{TemplateBinding Content}"
+                                      HorizontalAlignment="Center"
+                                      VerticalAlignment="Center" />
+                </Border>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="Button.modern-home-btn:pointerover">
+        <Setter Property="Background" Value="{DynamicResource ModernHoverBgBrush}" />
+        <Setter Property="RenderTransform" Value="scale(1.04)" />
+    </Style>
+    <Style Selector="Button.modern-home-btn:pressed">
+        <Setter Property="RenderTransform" Value="scale(0.94)" />
+    </Style>
+    <Style Selector="Button.modern-home-btn.active">
+        <Setter Property="Background" Value="{DynamicResource ModernSecondaryBtnHoverBgBrush}" />
+    </Style>
+
+    <!-- 5.7 现代主导航按钮（整块圆角区域均可响应悬停/点击，底部指示条从中心柔和舒展） -->
+    <Style Selector="Button.modern-gnb-btn">
+        <Setter Property="Padding" Value="14,10" />
+        <Setter Property="MinWidth" Value="0" />
+        <Setter Property="MinHeight" Value="44" />
+        <Setter Property="CornerRadius" Value="6" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="FontSize" Value="15" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Foreground" Value="{DynamicResource ModernTextSecondaryBrush}" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="RenderTransformOrigin" Value="50%,50%" />
+        <Setter Property="RenderTransform" Value="scale(1)" />
+        <Setter Property="Transitions">
+            <Transitions>
+                <BrushTransition Property="Foreground" Duration="0:0:0.14" Easing="0.25,0.1,0.25,1" />
+                <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.11" Easing="0.32,0.72,0,1" />
+            </Transitions>
+        </Setter>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Background="{TemplateBinding Background}"
+                        CornerRadius="{TemplateBinding CornerRadius}">
+                    <Grid RowDefinitions="*,2" Background="Transparent">
+                        <ContentPresenter Grid.Row="0"
+                                          Content="{TemplateBinding Content}"
+                                          Margin="{TemplateBinding Padding}"
+                                          HorizontalAlignment="Center"
+                                          VerticalAlignment="Center" />
+                        <Border x:Name="PART_Indicator"
+                                Grid.Row="1"
+                                Height="2"
+                                CornerRadius="1"
+                                Margin="12,0"
+                                Background="{DynamicResource ModernTextPrimaryBrush}"
+                                Opacity="0"
+                                RenderTransformOrigin="50%,50%"
+                                RenderTransform="scaleX(0.35)">
+                            <Border.Transitions>
+                                <Transitions>
+                                    <DoubleTransition Property="Opacity" Duration="0:0:0.16" Easing="0.25,0.1,0.25,1" />
+                                    <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.20" Easing="0.32,0.72,0,1" />
+                                </Transitions>
+                            </Border.Transitions>
+                        </Border>
+                    </Grid>
+                </Border>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="Button.modern-gnb-btn:pointerover">
+        <Setter Property="Foreground" Value="{DynamicResource ModernTextPrimaryBrush}" />
+    </Style>
+    <Style Selector="Button.modern-gnb-btn:pointerover /template/ Border#PART_Indicator">
+        <Setter Property="Opacity" Value="0.45" />
+        <Setter Property="RenderTransform" Value="scaleX(0.72)" />
+    </Style>
+    <Style Selector="Button.modern-gnb-btn:pressed">
+        <Setter Property="RenderTransform" Value="scale(0.97)" />
+    </Style>
+    <Style Selector="Button.modern-gnb-btn.active">
+        <Setter Property="Foreground" Value="{DynamicResource ModernTextPrimaryBrush}" />
+    </Style>
+    <Style Selector="Button.modern-gnb-btn.active /template/ Border#PART_Indicator">
+        <Setter Property="Opacity" Value="1" />
+        <Setter Property="RenderTransform" Value="scaleX(1)" />
+    </Style>
+
+    <!-- 5.7.1 顶栏外链标识图标与“当前活动”下拉活动项 -->
+    <Style Selector=":is(Control).modern-ext-icon">
+        <Setter Property="Opacity" Value="0.62" />
+        <Setter Property="Transitions">
+            <Transitions>
+                <DoubleTransition Property="Opacity" Duration="0:0:0.14" Easing="0.25,0.1,0.25,1" />
+            </Transitions>
+        </Setter>
+    </Style>
+    <Style Selector="Button.modern-gnb-ext-btn:pointerover :is(Control).modern-ext-icon,
+                     Button.modern-activity-item:pointerover :is(Control).modern-ext-icon">
+        <Setter Property="Opacity" Value="1" />
+    </Style>
+
+    <Style Selector="Button.modern-activity-item">
+        <Setter Property="MinHeight" Value="38" />
+        <Setter Property="Padding" Value="10,7" />
+        <Setter Property="Margin" Value="0,1" />
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="CornerRadius" Value="6" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Foreground" Value="{DynamicResource ModernTextPrimaryBrush}" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="RenderTransformOrigin" Value="50%,50%" />
+        <Setter Property="RenderTransform" Value="scale(1)" />
+        <Setter Property="Transitions">
+            <Transitions>
+                <BrushTransition Property="Background" Duration="0:0:0.11" Easing="0.25,0.1,0.25,1" />
+                <DoubleTransition Property="Opacity" Duration="0:0:0.14" Easing="0.25,0.1,0.25,1" />
+                <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.11" Easing="0.32,0.72,0,1" />
+            </Transitions>
+        </Setter>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Background="{TemplateBinding Background}"
+                        CornerRadius="{TemplateBinding CornerRadius}"
+                        Padding="{TemplateBinding Padding}">
+                    <ContentPresenter Content="{TemplateBinding Content}"
+                                      HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                      VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+                </Border>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="Button.modern-activity-item:pointerover">
+        <Setter Property="Background" Value="{DynamicResource ModernHoverBgBrush}" />
+    </Style>
+    <Style Selector="Button.modern-activity-item:pressed">
+        <Setter Property="Background" Value="{DynamicResource ModernSelectedBgBrush}" />
+        <Setter Property="RenderTransform" Value="scale(0.986)" />
+    </Style>
+
+    <!-- 5.7.2 公告动态页：精选活动不规则网格卡片（悬停内图轻微呼吸放大 + 边框提亮，按压微沉） -->
+    <Style Selector="Button.modern-bento-card">
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="MinWidth" Value="0" />
+        <Setter Property="MinHeight" Value="0" />
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+        <Setter Property="VerticalAlignment" Value="Stretch" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="VerticalContentAlignment" Value="Stretch" />
+        <Setter Property="CornerRadius" Value="4" />
+        <Setter Property="Background" Value="#FF16161C" />
+        <Setter Property="BorderBrush" Value="{DynamicResource ModernInputBorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="RenderTransformOrigin" Value="50%,50%" />
+        <Setter Property="RenderTransform" Value="scale(1)" />
+        <Setter Property="Transitions">
+            <Transitions>
+                <BrushTransition Property="BorderBrush" Duration="0:0:0.15" Easing="0.25,0.1,0.25,1" />
+                <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.12" Easing="0.32,0.72,0,1" />
+            </Transitions>
+        </Setter>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border x:Name="PART_CardBorder"
+                        Background="{TemplateBinding Background}"
+                        BorderBrush="{TemplateBinding BorderBrush}"
+                        BorderThickness="{TemplateBinding BorderThickness}"
+                        CornerRadius="{TemplateBinding CornerRadius}"
+                        ClipToBounds="True">
+                    <controls:RoundedClipPanel CornerRadius="3">
+                        <ContentPresenter x:Name="PART_CardContent"
+                                          Content="{TemplateBinding Content}"
+                                          HorizontalAlignment="Stretch"
+                                          VerticalAlignment="Stretch"
+                                          RenderTransformOrigin="50%,50%"
+                                          RenderTransform="scale(1)">
+                            <ContentPresenter.Transitions>
+                                <Transitions>
+                                    <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.24" Easing="0.32,0.72,0,1" />
+                                </Transitions>
+                            </ContentPresenter.Transitions>
+                        </ContentPresenter>
+                        <Border x:Name="PART_CardSheen"
+                                Background="#FFFFFFFF"
+                                Opacity="0"
+                                IsHitTestVisible="False">
+                            <Border.Transitions>
+                                <Transitions>
+                                    <DoubleTransition Property="Opacity" Duration="0:0:0.16" Easing="0.25,0.1,0.25,1" />
+                                </Transitions>
+                            </Border.Transitions>
+                        </Border>
+                    </controls:RoundedClipPanel>
+                </Border>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="Button.modern-bento-card:pointerover">
+        <Setter Property="BorderBrush" Value="{DynamicResource ModernInputHoverBorderBrush}" />
+    </Style>
+    <Style Selector="Button.modern-bento-card:pointerover /template/ ContentPresenter#PART_CardContent">
+        <Setter Property="RenderTransform" Value="scale(1.03)" />
+    </Style>
+    <Style Selector="Button.modern-bento-card:pointerover /template/ Border#PART_CardSheen">
+        <Setter Property="Opacity" Value="0.06" />
+    </Style>
+    <Style Selector="Button.modern-bento-card:pressed">
+        <Setter Property="RenderTransform" Value="scale(0.986)" />
+    </Style>
+
+    <!-- 5.7.3 公告动态页：单条公告行按钮（悬停底色浮现 + 右侧跳转箭头轻轻右探） -->
+    <Style Selector="Button.modern-news-row">
+        <Setter Property="Padding" Value="10,14" />
+        <Setter Property="MinWidth" Value="0" />
+        <Setter Property="MinHeight" Value="0" />
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="VerticalContentAlignment" Value="Stretch" />
+        <Setter Property="CornerRadius" Value="6" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="RenderTransformOrigin" Value="50%,50%" />
+        <Setter Property="RenderTransform" Value="scale(1)" />
+        <Setter Property="Transitions">
+            <Transitions>
+                <BrushTransition Property="Background" Duration="0:0:0.12" Easing="0.25,0.1,0.25,1" />
+                <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.11" Easing="0.32,0.72,0,1" />
+            </Transitions>
+        </Setter>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Background="{TemplateBinding Background}"
+                        CornerRadius="{TemplateBinding CornerRadius}"
+                        Padding="{TemplateBinding Padding}">
+                    <ContentPresenter Content="{TemplateBinding Content}"
+                                      HorizontalAlignment="Stretch"
+                                      VerticalAlignment="Stretch" />
+                </Border>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="Button.modern-news-row:pointerover">
+        <Setter Property="Background" Value="{DynamicResource ModernHoverBgBrush}" />
+    </Style>
+    <Style Selector="Button.modern-news-row:pressed">
+        <Setter Property="RenderTransform" Value="scale(0.994)" />
+    </Style>
+    <Style Selector="Path.modern-news-arrow">
+        <Setter Property="Opacity" Value="0.65" />
+        <Setter Property="RenderTransformOrigin" Value="50%,50%" />
+        <Setter Property="RenderTransform" Value="translateX(0px)" />
+        <Setter Property="Transitions">
+            <Transitions>
+                <DoubleTransition Property="Opacity" Duration="0:0:0.14" Easing="0.25,0.1,0.25,1" />
+                <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.18" Easing="0.32,0.72,0,1" />
+            </Transitions>
+        </Setter>
+    </Style>
+    <Style Selector="Button.modern-news-row:pointerover Path.modern-news-arrow">
+        <Setter Property="Opacity" Value="1" />
+        <Setter Property="RenderTransform" Value="translateX(4px)" />
+    </Style>
+
+    <!-- 5.8 现代设置侧边栏导航项（选中高亮由底层滑动胶囊统一承载，按钮自身仅提供悬停与文字提亮） -->
+    <Style Selector="Button.modern-settings-nav">
+        <Setter Property="Height" Value="40" />
+        <Setter Property="Padding" Value="14,0" />
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+        <Setter Property="HorizontalContentAlignment" Value="Left" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="CornerRadius" Value="6" />
+        <Setter Property="FontSize" Value="13.5" />
+        <Setter Property="FontWeight" Value="Medium" />
+        <Setter Property="Foreground" Value="{DynamicResource ModernTextSecondaryBrush}" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="RenderTransformOrigin" Value="50%,50%" />
+        <Setter Property="RenderTransform" Value="scale(1)" />
+        <Setter Property="Transitions">
+            <Transitions>
+                <BrushTransition Property="Background" Duration="0:0:0.12" Easing="0.25,0.1,0.25,1" />
+                <BrushTransition Property="Foreground" Duration="0:0:0.14" Easing="0.25,0.1,0.25,1" />
+                <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.11" Easing="0.32,0.72,0,1" />
+            </Transitions>
+        </Setter>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Background="{TemplateBinding Background}"
+                        CornerRadius="{TemplateBinding CornerRadius}"
+                        Padding="{TemplateBinding Padding}">
+                    <ContentPresenter Content="{TemplateBinding Content}"
+                                      HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                      VerticalAlignment="Center" />
+                </Border>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="Button.modern-settings-nav:pointerover">
+        <Setter Property="Foreground" Value="{DynamicResource ModernTextPrimaryBrush}" />
+        <Setter Property="Background" Value="{DynamicResource ModernHoverBgBrush}" />
+    </Style>
+    <Style Selector="Button.modern-settings-nav:pressed">
+        <Setter Property="RenderTransform" Value="scale(0.98)" />
+    </Style>
+    <Style Selector="Button.modern-settings-nav.active">
+        <Setter Property="Foreground" Value="{DynamicResource ModernTextPrimaryBrush}" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Background" Value="Transparent" />
+    </Style>
+
+    <!-- 5.9 圆形头像按钮 -->
+    <Style Selector="Button.modern-avatar-btn">
+        <Setter Property="Width" Value="38" />
+        <Setter Property="Height" Value="38" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="MinWidth" Value="0" />
+        <Setter Property="MinHeight" Value="0" />
+        <Setter Property="CornerRadius" Value="19" />
+        <Setter Property="Background" Value="#FF383842" />
+        <Setter Property="BorderBrush" Value="{DynamicResource ModernAccentPlayBorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="RenderTransformOrigin" Value="50%,50%" />
+        <Setter Property="RenderTransform" Value="scale(1)" />
+        <Setter Property="Transitions">
+            <Transitions>
+                <BrushTransition Property="BorderBrush" Duration="0:0:0.5" Easing="0.16,1,0.3,1" />
+                <DoubleTransition Property="Opacity" Duration="0:0:0.16" Easing="0.25,0.1,0.25,1" />
+                <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.14" Easing="0.32,0.72,0,1" />
+            </Transitions>
+        </Setter>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border x:Name="PART_Border"
+                        Background="{TemplateBinding Background}"
+                        BorderBrush="{TemplateBinding BorderBrush}"
+                        BorderThickness="{TemplateBinding BorderThickness}"
+                        CornerRadius="{TemplateBinding CornerRadius}"
+                        BoxShadow="{DynamicResource ModernAccentPlayShadow}"
+                        ClipToBounds="True">
+                    <controls:RoundedClipPanel CornerRadius="18">
+                        <ContentPresenter Content="{TemplateBinding Content}"
+                                          HorizontalAlignment="Center"
+                                          VerticalAlignment="Center" />
+                    </controls:RoundedClipPanel>
+                </Border>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="Button.modern-avatar-btn:pointerover">
+        <Setter Property="BorderBrush" Value="{DynamicResource ModernAccentPlayHoverBorderBrush}" />
+        <Setter Property="RenderTransform" Value="scale(1.05)" />
+    </Style>
+    <Style Selector="Button.modern-avatar-btn:pressed">
+        <Setter Property="RenderTransform" Value="scale(0.94)" />
+    </Style>
+    <Style Selector="Button.modern-avatar-btn:disabled">
+        <Setter Property="Opacity" Value="0.45" />
+    </Style>
+
+    <!-- 5.10 紫色极光启动大按钮内部点击层 -->
+    <Style Selector="Button.modern-play-btn">
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="MinWidth" Value="0" />
+        <Setter Property="MinHeight" Value="0" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Foreground" Value="{DynamicResource ModernAccentOnColorBrush}" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Transitions">
+            <Transitions>
+                <BrushTransition Property="Background" Duration="0:0:0.12" Easing="0.25,0.1,0.25,1" />
+            </Transitions>
+        </Setter>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Background="{TemplateBinding Background}"
+                        CornerRadius="{TemplateBinding CornerRadius}">
+                    <ContentPresenter Content="{TemplateBinding Content}"
+                                      HorizontalAlignment="Center"
+                                      VerticalAlignment="Center" />
+                </Border>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="Button.modern-play-btn:pressed">
+        <Setter Property="Background" Value="#24000000" />
+    </Style>
+    <!-- 启动大按钮整壳悬停高光与按压手感 -->
+    <Style Selector="Border.modern-play-shell">
+        <Setter Property="BorderBrush" Value="{DynamicResource ModernAccentPlayBorderBrush}" />
+        <Setter Property="RenderTransformOrigin" Value="50%,50%" />
+        <Setter Property="RenderTransform" Value="scale(1)" />
+        <Setter Property="Transitions">
+            <Transitions>
+                <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.14" Easing="0.32,0.72,0,1" />
+                <BrushTransition Property="BorderBrush" Duration="0:0:0.5" Easing="0.16,1,0.3,1" />
+            </Transitions>
+        </Setter>
+    </Style>
+    <Style Selector="Border.modern-play-shell:pointerover">
+        <Setter Property="BorderBrush" Value="{DynamicResource ModernAccentPlayHoverBorderBrush}" />
+    </Style>
+    <Style Selector="Border.modern-play-hover-sheen">
+        <Setter Property="Opacity" Value="0" />
+        <Setter Property="Transitions">
+            <Transitions>
+                <DoubleTransition Property="Opacity" Duration="0:0:0.5" Easing="0.16,1,0.3,1" />
+            </Transitions>
+        </Setter>
+    </Style>
+    <Style Selector="Border.modern-play-shell:pointerover Border.modern-play-hover-sheen">
+        <Setter Property="Opacity" Value="0.12" />
+    </Style>
+
+    <!-- 5.11 轻量小图标按钮 -->
+    <Style Selector="Button.modern-mini-icon-btn">
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="MinWidth" Value="0" />
+        <Setter Property="MinHeight" Value="0" />
+        <Setter Property="CornerRadius" Value="4" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="RenderTransformOrigin" Value="50%,50%" />
+        <Setter Property="RenderTransform" Value="scale(1)" />
+        <Setter Property="Transitions">
+            <Transitions>
+                <BrushTransition Property="Background" Duration="0:0:0.11" Easing="0.25,0.1,0.25,1" />
+                <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.11" Easing="0.32,0.72,0,1" />
+            </Transitions>
+        </Setter>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Background="{TemplateBinding Background}"
+                        CornerRadius="{TemplateBinding CornerRadius}"
+                        Padding="{TemplateBinding Padding}">
+                    <ContentPresenter Content="{TemplateBinding Content}"
+                                      HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                      VerticalAlignment="Center" />
+                </Border>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="Button.modern-mini-icon-btn:pointerover">
+        <Setter Property="Background" Value="{DynamicResource ModernHoverBgBrush}" />
+    </Style>
+    <Style Selector="Button.modern-mini-icon-btn:pressed">
+        <Setter Property="RenderTransform" Value="scale(0.92)" />
+    </Style>
+    <!-- 左上角公告整行按钮：与右侧 24px 切换按钮等高，按压微缩更克制避免文字抖动 -->
+    <Style Selector="Button.modern-notice-trigger:pressed">
+        <Setter Property="RenderTransform" Value="scale(0.992)" />
+    </Style>
+
+    <!-- 5.11.1 公告条 hover 显现的分离式方形选项按钮与新闻列表项 -->
+    <Style Selector="StackPanel.modern-notice-host Border.modern-notice-expand-host">
+        <Setter Property="Opacity" Value="0" />
+        <Setter Property="IsHitTestVisible" Value="False" />
+        <Setter Property="Transitions">
+            <Transitions>
+                <DoubleTransition Property="Opacity" Duration="0:0:0.12" Easing="0.25,0.1,0.25,1" />
+            </Transitions>
+        </Setter>
+    </Style>
+    <Style Selector="StackPanel.modern-notice-host:pointerover Border.modern-notice-expand-host,
+                     StackPanel.modern-notice-host Border.modern-notice-expand-host.modern-notice-menu-open">
+        <Setter Property="Opacity" Value="1" />
+        <Setter Property="IsHitTestVisible" Value="True" />
+    </Style>
+    <Style Selector="Button.modern-notice-list-item">
+        <Setter Property="Height" Value="32" />
+        <Setter Property="MinHeight" Value="32" />
+        <Setter Property="Padding" Value="4,0" />
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="CornerRadius" Value="3" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Foreground" Value="{DynamicResource ModernTextPrimaryBrush}" />
+        <Setter Property="FontSize" Value="12.5" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="RenderTransformOrigin" Value="50%,50%" />
+        <Setter Property="RenderTransform" Value="scale(1)" />
+        <Setter Property="Transitions">
+            <Transitions>
+                <BrushTransition Property="Background" Duration="0:0:0.11" Easing="0.25,0.1,0.25,1" />
+                <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.11" Easing="0.32,0.72,0,1" />
+            </Transitions>
+        </Setter>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Background="{TemplateBinding Background}"
+                        CornerRadius="{TemplateBinding CornerRadius}"
+                        Padding="{TemplateBinding Padding}">
+                    <ContentPresenter Content="{TemplateBinding Content}"
+                                      HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                      VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+                </Border>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="Button.modern-notice-list-item:pointerover">
+        <Setter Property="Background" Value="{DynamicResource ModernHoverBgBrush}" />
+    </Style>
+    <Style Selector="TextBlock.modern-notice-date">
+        <Setter Property="FontSize" Value="11" />
+        <Setter Property="FontWeight" Value="Medium" />
+        <Setter Property="Foreground" Value="{DynamicResource ModernNoticeDateBrush}" />
+    </Style>
+    <Style Selector="TextBlock.modern-notice-date.followup">
+        <Setter Property="FontWeight" Value="Bold" />
+        <Setter Property="Foreground" Value="{DynamicResource ModernNoticeFollowUpBrush}" />
+    </Style>
+    <Style Selector="TextBlock.modern-notice-date.important">
+        <Setter Property="FontWeight" Value="Bold" />
+        <Setter Property="Foreground" Value="{DynamicResource ModernNoticeImportantBrush}" />
+    </Style>
+    <Style Selector="Button.modern-notice-list-item:pressed">
+        <Setter Property="Background" Value="{DynamicResource ModernSelectedBgBrush}" />
+        <Setter Property="RenderTransform" Value="scale(0.988)" />
+    </Style>
+
+    <!-- 5.11 设置页当前壁纸预览条（拖入图片时高亮目标区域） -->
+    <Style Selector="Border.modern-wallpaper-preview">
+        <Setter Property="BorderBrush" Value="{DynamicResource ModernInputBorderBrush}" />
+        <Setter Property="Transitions">
+            <Transitions>
+                <BrushTransition Property="BorderBrush" Duration="0:0:0.15" Easing="0.25,0.1,0.25,1" />
+            </Transitions>
+        </Setter>
+    </Style>
+    <Style Selector="Border.modern-wallpaper-preview.modern-drop-active">
+        <Setter Property="BorderBrush" Value="{DynamicResource ModernAccentBrush}" />
+    </Style>
+
+    <!-- 5.12 设置页内置壁纸选择卡片按钮（悬停图片微放大 + 选中对勾轻柔弹现） -->
+    <Style Selector="Button.modern-wallpaper-tile">
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="MinWidth" Value="0" />
+        <Setter Property="MinHeight" Value="0" />
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+        <Setter Property="VerticalAlignment" Value="Stretch" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="VerticalContentAlignment" Value="Stretch" />
+        <Setter Property="CornerRadius" Value="6" />
+        <Setter Property="Background" Value="{DynamicResource ModernInputBgBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="BorderBrush" Value="{DynamicResource ModernInputBorderBrush}" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="RenderTransformOrigin" Value="50%,50%" />
+        <Setter Property="RenderTransform" Value="scale(1)" />
+        <Setter Property="Transitions">
+            <Transitions>
+                <BrushTransition Property="BorderBrush" Duration="0:0:0.15" Easing="0.25,0.1,0.25,1" />
+                <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.12" Easing="0.32,0.72,0,1" />
+            </Transitions>
+        </Setter>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Background="{TemplateBinding Background}"
+                        BorderBrush="{TemplateBinding BorderBrush}"
+                        BorderThickness="{TemplateBinding BorderThickness}"
+                        CornerRadius="{TemplateBinding CornerRadius}"
+                        ClipToBounds="True">
+                    <controls:RoundedClipPanel CornerRadius="5">
+                        <ContentPresenter Content="{TemplateBinding Content}"
+                                          HorizontalAlignment="Stretch"
+                                          VerticalAlignment="Stretch" />
+                    </controls:RoundedClipPanel>
+                </Border>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="Button.modern-wallpaper-tile:pointerover">
+        <Setter Property="BorderBrush" Value="{DynamicResource ModernInputHoverBorderBrush}" />
+    </Style>
+    <Style Selector="Button.modern-wallpaper-tile:pressed">
+        <Setter Property="RenderTransform" Value="scale(0.968)" />
+    </Style>
+    <Style Selector="Button.modern-wallpaper-tile.selected">
+        <Setter Property="BorderBrush" Value="{DynamicResource ModernAccentBrush}" />
+    </Style>
+    <Style Selector="Image.modern-wallpaper-thumb">
+        <Setter Property="RenderTransformOrigin" Value="50%,50%" />
+        <Setter Property="RenderTransform" Value="scale(1)" />
+        <Setter Property="Transitions">
+            <Transitions>
+                <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.22" Easing="0.32,0.72,0,1" />
+            </Transitions>
+        </Setter>
+    </Style>
+    <Style Selector="Button.modern-wallpaper-tile:pointerover Image.modern-wallpaper-thumb">
+        <Setter Property="RenderTransform" Value="scale(1.045)" />
+    </Style>
+    <Style Selector="Border.modern-wallpaper-check">
+        <Setter Property="Opacity" Value="0" />
+        <Setter Property="RenderTransformOrigin" Value="50%,50%" />
+        <Setter Property="RenderTransform" Value="scale(0.55)" />
+        <Setter Property="Transitions">
+            <Transitions>
+                <DoubleTransition Property="Opacity" Duration="0:0:0.15" Easing="0.25,0.1,0.25,1" />
+                <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.18" Easing="0.32,0.72,0,1" />
+            </Transitions>
+        </Setter>
+    </Style>
+    <Style Selector="Button.modern-wallpaper-tile.selected Border.modern-wallpaper-check">
+        <Setter Property="Opacity" Value="1" />
+        <Setter Property="RenderTransform" Value="scale(1)" />
+    </Style>
+
+    <!-- 5.12.1 设置页主题色色板：纯圆形色块按钮，选中态通过外圈描边表示 -->
+    <Style Selector="Button.modern-accent-swatch">
+        <!-- 外层预留 2px 余量，圆点悬停放大 1.08 倍后仍落在按钮自身范围内，不会被列表裁剪 -->
+        <Setter Property="Width" Value="42" />
+        <Setter Property="Height" Value="42" />
+        <Setter Property="Padding" Value="2" />
+        <Setter Property="MinWidth" Value="0" />
+        <Setter Property="MinHeight" Value="0" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="2" />
+        <Setter Property="BorderBrush" Value="Transparent" />
+        <Setter Property="CornerRadius" Value="19" />
+        <Setter Property="Foreground" Value="{DynamicResource ModernTextSecondaryBrush}" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border x:Name="PART_Visual"
+                        Width="38"
+                        Height="38"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center"
+                        Background="Transparent"
+                        BorderBrush="{TemplateBinding BorderBrush}"
+                        BorderThickness="{TemplateBinding BorderThickness}"
+                        CornerRadius="{TemplateBinding CornerRadius}"
+                        Padding="{TemplateBinding Padding}"
+                        RenderTransformOrigin="50%,50%"
+                        RenderTransform="scale(1)">
+                    <Border.Transitions>
+                        <Transitions>
+                            <BrushTransition Property="BorderBrush" Duration="0:0:0.12" Easing="0.25,0.1,0.25,1" />
+                            <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.12" Easing="0.32,0.72,0,1" />
+                        </Transitions>
+                    </Border.Transitions>
+                    <Border Background="{TemplateBinding Background}"
+                            CornerRadius="15"
+                            ClipToBounds="True">
+                        <ContentPresenter Content="{TemplateBinding Content}"
+                                          HorizontalAlignment="Center"
+                                          VerticalAlignment="Center" />
+                    </Border>
+                </Border>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="Button.modern-accent-swatch:pointerover">
+        <Setter Property="BorderBrush" Value="{DynamicResource ModernInputHoverBorderBrush}" />
+    </Style>
+    <Style Selector="Button.modern-accent-swatch:pointerover /template/ Border#PART_Visual">
+        <Setter Property="RenderTransform" Value="scale(1.08)" />
+    </Style>
+    <Style Selector="Button.modern-accent-swatch:pressed /template/ Border#PART_Visual">
+        <Setter Property="RenderTransform" Value="scale(0.94)" />
+    </Style>
+    <Style Selector="Button.modern-accent-swatch.selected">
+        <Setter Property="BorderBrush" Value="{DynamicResource ModernTextPrimaryBrush}" />
+    </Style>
+
+    <!-- 5.13 禁用联动分组平滑淡出（如关闭 Dalamud 开关时下方关联参数柔和降明） -->
+    <Style Selector="StackPanel.modern-disableable-group">
+        <Setter Property="Opacity" Value="1" />
+        <Setter Property="Transitions">
+            <Transitions>
+                <DoubleTransition Property="Opacity" Duration="0:0:0.18" Easing="0.25,0.1,0.25,1" />
+            </Transitions>
+        </Setter>
+    </Style>
+    <Style Selector="StackPanel.modern-disableable-group:disabled">
+        <Setter Property="Opacity" Value="0.45" />
+    </Style>
+</Styles>

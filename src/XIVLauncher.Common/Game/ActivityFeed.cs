@@ -158,17 +158,18 @@ namespace XIVLauncher.Common.Game
         private static readonly TimeSpan ChinaTimeOffset = TimeSpan.FromHours(8);
 
         /// <summary>
-        /// 解析远程活动 JSON 并按当前时间分组为【即将结束 — 正在进行 — 即将开始】。
-        /// 兼容标准对象格式 { "version": 1, "endingSoonDays": 3, "events": [...] } 与纯数组格式 [...]。
+        /// 解析远程活动 JSON 为原始条目与“即将结束”阈值窗口，便于缓存后重复按时间分类而避免重复反序列化。
         /// </summary>
-        public static ActivityFeedSnapshot ParseAndClassify(string json, DateTimeOffset nowUtc)
+        public static (List<ActivityEventItem>? Items, TimeSpan EndingSoonWindow) ParsePayload(string json)
         {
+            var defaultWindow = TimeSpan.FromDays(DefaultEndingSoonDays);
             if (string.IsNullOrWhiteSpace(json))
-                return ActivityFeedSnapshot.Empty;
+                return (null, defaultWindow);
 
             var trimmed = json.TrimStart('\uFEFF').TrimStart();
             if (string.IsNullOrEmpty(trimmed))
-                return ActivityFeedSnapshot.Empty;
+                return (null, defaultWindow);
+
             int endingSoonDays = DefaultEndingSoonDays;
             List<ActivityEventItem>? items;
 
@@ -184,7 +185,17 @@ namespace XIVLauncher.Common.Game
                 items = payload?.Events;
             }
 
-            return Classify(items, nowUtc, TimeSpan.FromDays(endingSoonDays));
+            return (items, TimeSpan.FromDays(endingSoonDays));
+        }
+
+        /// <summary>
+        /// 解析远程活动 JSON 并按当前时间分组为【即将结束 — 正在进行 — 即将开始】。
+        /// 兼容标准对象格式 { "version": 1, "endingSoonDays": 3, "events": [...] } 与纯数组格式 [...]。
+        /// </summary>
+        public static ActivityFeedSnapshot ParseAndClassify(string json, DateTimeOffset nowUtc)
+        {
+            var (items, window) = ParsePayload(json);
+            return Classify(items, nowUtc, window);
         }
 
         /// <summary>

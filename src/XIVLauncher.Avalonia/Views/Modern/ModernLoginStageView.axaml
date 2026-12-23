@@ -1,0 +1,392 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
+             xmlns:behaviors="clr-namespace:XIVLauncher.Avalonia.Behaviors"
+             xmlns:controls="clr-namespace:XIVLauncher.Avalonia.Controls"
+             xmlns:converters="clr-namespace:XIVLauncher.Avalonia.Converters"
+             xmlns:motion="clr-namespace:XIVLauncher.Avalonia.Motion"
+             xmlns:views="clr-namespace:XIVLauncher.Avalonia.Views"
+             xmlns:viewModel="clr-namespace:XIVLauncher.Windows.ViewModel;assembly=XIVLauncher.AppCore"
+             xmlns:game="clr-namespace:XIVLauncher.Common.Game;assembly=XIVLauncher.Common"
+             mc:Ignorable="d"
+             x:Class="XIVLauncher.Avalonia.Views.Modern.ModernLoginStageView"
+             x:DataType="viewModel:MainWindowViewModel">
+
+    <UserControl.Resources>
+        <converters:CachedRawByteArrayToBitmapConverter x:Key="ModernCachedBitmapConverter" />
+    </UserControl.Resources>
+
+    <Grid x:Name="LoginContentPanel">
+        <!-- 左下角官方 Logo -->
+        <Border x:Name="LoginLogoHost"
+                HorizontalAlignment="Left"
+                VerticalAlignment="Bottom"
+                Margin="15,0,0,14"
+                Padding="8,6"
+                CornerRadius="8"
+                IsHitTestVisible="False">
+            <Border.Background>
+                <RadialGradientBrush Center="30%,70%" GradientOrigin="30%,70%" RadiusX="70%" RadiusY="75%">
+                    <GradientStop Color="#66000000" Offset="0.0" />
+                    <GradientStop Color="#00000000" Offset="1.0" />
+                </RadialGradientBrush>
+            </Border.Background>
+            <Image Source="{x:Static views:ModernSharedAssets.FfxivLogo}"
+                   Width="248"
+                   Stretch="Uniform"
+                   HorizontalAlignment="Left"
+                   RenderOptions.BitmapInterpolationMode="MediumQuality" />
+        </Border>
+
+        <!-- 右侧整列毛玻璃登录容器 -->
+        <Border x:Name="LoginSidebarHost"
+                HorizontalAlignment="Right"
+                VerticalAlignment="Stretch"
+                Width="368"
+                Margin="0,6,28,24"
+                CornerRadius="10"
+                BoxShadow="0 14 32 0 #70000000">
+            <controls:FrostedGlassPanel x:Name="LoginSidebarGlass"
+                                        CornerRadius="10"
+                                        TopHighlightOpacity="1.0">
+                <Grid RowDefinitions="Auto,*"
+                      Margin="28,32,28,24">
+                    <!-- 侧栏顶部居中 FFXIV Logo -->
+                    <Image Grid.Row="0"
+                           Source="{x:Static views:ModernSharedAssets.FfxivLogo}"
+                           Width="196"
+                           Margin="0,4,0,22"
+                           Stretch="Uniform"
+                           HorizontalAlignment="Center"
+                           RenderOptions.BitmapInterpolationMode="MediumQuality" />
+
+                    <!-- 登录状态切换区：语义方向滑入/滑出 + 透明柔化 -->
+                    <Carousel Grid.Row="1"
+                              x:Name="ModernLoginCardCarousel"
+                              SelectedIndex="1"
+                              Focusable="False">
+                        <Carousel.PageTransition>
+                            <motion:ModernDirectionalTransition TravelDistance="16" />
+                        </Carousel.PageTransition>
+
+                        <!-- Slide 0: 登录中状态 -->
+                        <DockPanel LastChildFill="True">
+                            <Button DockPanel.Dock="Bottom"
+                                    Classes="modern-secondary"
+                                    Content="取消登录"
+                                    Command="{Binding LoginCancelCommand}"
+                                    HorizontalAlignment="Stretch"
+                                    Height="40"
+                                    Margin="0,16,0,0" />
+
+                            <StackPanel VerticalAlignment="Center"
+                                        HorizontalAlignment="Center"
+                                        Spacing="16">
+                                <controls:ModernSpinner x:Name="LoginProgressSpinner"
+                                                        Width="44"
+                                                        Height="44"
+                                                        StrokeThickness="3.5"
+                                                        Foreground="{DynamicResource ModernAccentBrush}"
+                                                        HorizontalAlignment="Center" />
+                                <TextBlock Text="{Binding IsLoggingInLoc}"
+                                           HorizontalAlignment="Center"
+                                           FontSize="16"
+                                           FontWeight="SemiBold"
+                                           Foreground="{DynamicResource ModernTextPrimaryBrush}" />
+                                <TextBlock Text="{Binding LoginMessage}"
+                                           IsVisible="{Binding LoginMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                           HorizontalAlignment="Center"
+                                           TextAlignment="Center"
+                                           TextWrapping="Wrap"
+                                           MaxWidth="288"
+                                           FontSize="13"
+                                           Foreground="{DynamicResource ModernTextSecondaryBrush}" />
+                            </StackPanel>
+                        </DockPanel>
+
+                        <!-- Slide 1: 账号信息填写与登录表单 -->
+                        <DockPanel Classes="modern-login-form"
+                                   LastChildFill="True">
+                            <DockPanel.KeyBindings>
+                                <KeyBinding Gesture="Enter"
+                                            Command="{Binding ModernSignInCommand}" />
+                            </DockPanel.KeyBindings>
+
+                            <!-- 底部极简文字功能链接 -->
+                            <StackPanel DockPanel.Dock="Bottom"
+                                        Orientation="Horizontal"
+                                        HorizontalAlignment="Center"
+                                        VerticalAlignment="Center"
+                                        Spacing="8"
+                                        Margin="0,14,0,0">
+                                <Button x:Name="LoginAccountSwitcherButton"
+                                        Classes="modern-footer-link"
+                                        Content="切换已存账号"
+                                        IsEnabled="{Binding CanSwitchAccount}"
+                                        ToolTip.Tip="{Binding OpenAccountSwitcherLoc}"
+                                        Click="AccountSwitcherButton_OnClick" />
+                                <Border Width="1"
+                                        IsVisible="{Binding SupportsManualInjection}"
+                                        Height="12"
+                                        VerticalAlignment="Center"
+                                        Background="{DynamicResource ModernSeparatorBrush}" />
+                                <Button Classes="modern-footer-link"
+                                        Content="注入器模式"
+                                        IsVisible="{Binding SupportsManualInjection}"
+                                        ToolTip.Tip="切换到 Dalamud 进程注入模式"
+                                        Command="{Binding InjectModeSwitchCommand}" />
+                            </StackPanel>
+
+                            <ScrollViewer VerticalScrollBarVisibility="Auto"
+                                          HorizontalScrollBarVisibility="Disabled">
+                                <StackPanel VerticalAlignment="Center"
+                                            Spacing="0">
+                                    <!-- 登录方式选择 -->
+                                    <ComboBox HorizontalAlignment="Stretch"
+                                              Margin="0,0,0,12"
+                                              ItemsSource="{Binding LoginTypes}"
+                                              SelectedItem="{Binding SelectedLoginType}"
+                                              PlaceholderText="选择登录方式"
+                                              ToolTip.Tip="登录方式">
+                                        <ComboBox.ItemTemplate>
+                                            <DataTemplate DataType="game:GuiLoginType"
+                                                          x:DataType="game:GuiLoginType">
+                                                <TextBlock Text="{Binding DisplayName}"
+                                                           TextTrimming="CharacterEllipsis" />
+                                            </DataTemplate>
+                                        </ComboBox.ItemTemplate>
+                                    </ComboBox>
+
+                                    <!-- 服务器大区选择 -->
+                                    <ComboBox HorizontalAlignment="Stretch"
+                                              Margin="0,0,0,12"
+                                              ItemsSource="{Binding SdoAreas}"
+                                              SelectedItem="{Binding Area}"
+                                              PlaceholderText="选择服务器大区"
+                                              ToolTip.Tip="服务器大区">
+                                        <ComboBox.ItemTemplate>
+                                            <DataTemplate DataType="game:SdoArea"
+                                                          x:DataType="game:SdoArea">
+                                                <TextBlock Text="{Binding AreaName}"
+                                                           TextTrimming="CharacterEllipsis" />
+                                            </DataTemplate>
+                                        </ComboBox.ItemTemplate>
+                                    </ComboBox>
+
+                                    <!-- 账号输入（切换登录方式时平滑展开/收起，不引发跳变） -->
+                                    <controls:SmoothReveal IsRevealed="{Binding IsUsernameVisible}">
+                                        <TextBox HorizontalAlignment="Stretch"
+                                                 Margin="0,0,0,12"
+                                                 Text="{Binding Username}"
+                                                 PlaceholderText="{Binding UsernameHint}">
+                                            <TextBox.InnerLeftContent>
+                                                <materialIcons:MaterialIcon Kind="AccountOutline"
+                                                                            Width="16"
+                                                                            Height="16"
+                                                                            Margin="0,0,8,0"
+                                                                            Foreground="{DynamicResource ModernTextMutedBrush}" />
+                                            </TextBox.InnerLeftContent>
+                                        </TextBox>
+                                    </controls:SmoothReveal>
+
+                                    <!-- 密码输入（切换登录方式时平滑展开/收起） -->
+                                    <controls:SmoothReveal IsRevealed="{Binding IsPasswordVisible}">
+                                        <TextBox HorizontalAlignment="Stretch"
+                                                 Margin="0,0,0,12"
+                                                 PasswordChar="●"
+                                                 RevealPassword="False"
+                                                 Text="{Binding Password}"
+                                                 PlaceholderText="{Binding PasswordHint}">
+                                            <TextBox.InnerLeftContent>
+                                                <materialIcons:MaterialIcon Kind="LockOutline"
+                                                                            Width="16"
+                                                                            Height="16"
+                                                                            Margin="0,0,8,0"
+                                                                            Foreground="{DynamicResource ModernTextMutedBrush}" />
+                                            </TextBox.InnerLeftContent>
+                                        </TextBox>
+                                    </controls:SmoothReveal>
+
+                                    <!-- 主登录按钮 -->
+                                    <Button Classes="modern-login-submit"
+                                            HorizontalAlignment="Stretch"
+                                            Margin="0,8,0,0"
+                                            Command="{Binding ModernSignInCommand}"
+                                            ToolTip.Tip="{Binding LoginTooltipLoc}"
+                                            Content="{Binding LoginLoc}" />
+
+                                    <!-- 快捷选项 -->
+                                    <WrapPanel Orientation="Horizontal"
+                                               HorizontalAlignment="Center"
+                                               Margin="0,14,0,0">
+                                        <CheckBox Content="{Binding FastLoginLabel}"
+                                                  Margin="0,0,14,0"
+                                                  IsChecked="{Binding IsFastLogin}"
+                                                  IsVisible="{Binding IsFastLoginVisible}"
+                                                  ToolTip.Tip="缓存登录信息，类 PC 叨鱼快速登录" />
+                                        <controls:SmoothReveal IsRevealed="{Binding IsUseSidVisible}"
+                                                               SlideOffset="4">
+                                            <CheckBox Content="使用SID"
+                                                      IsChecked="{Binding IsUseSid}"
+                                                      ToolTip.Tip="勾选后抓包换票登录并保存/复用换出的 SID（需勾选保存密码）。" />
+                                        </controls:SmoothReveal>
+                                    </WrapPanel>
+                                </StackPanel>
+                            </ScrollViewer>
+                        </DockPanel>
+
+                        <!-- Slide 2: 叨鱼扫码登录 -->
+                        <DockPanel LastChildFill="True">
+                            <TextBlock DockPanel.Dock="Top"
+                                       Text="请使用叨鱼扫描二维码登录"
+                                       HorizontalAlignment="Center"
+                                       FontSize="14"
+                                       FontWeight="SemiBold"
+                                       Foreground="{DynamicResource ModernTextPrimaryBrush}"
+                                       Margin="0,0,0,14" />
+
+                            <Button DockPanel.Dock="Bottom"
+                                    Classes="modern-secondary"
+                                    HorizontalAlignment="Stretch"
+                                    Height="40"
+                                    Margin="0,14,0,0"
+                                    Command="{Binding BackToLoginCommand}"
+                                    Content="返回登录" />
+
+                            <Border Background="White"
+                                    CornerRadius="8"
+                                    Padding="10"
+                                    HorizontalAlignment="Center"
+                                    VerticalAlignment="Center"
+                                    BoxShadow="0 10 28 0 #44000000">
+                                <Image Width="180"
+                                       Height="180"
+                                       Stretch="Uniform"
+                                       behaviors:ModernMotionBehaviors.FadeInOnImageLoad="True"
+                                       Source="{Binding QrCodeBytes, Converter={StaticResource ModernCachedBitmapConverter}}" />
+                            </Border>
+                        </DockPanel>
+
+                        <!-- Slide 3: 登录前注入器模式 -->
+                        <DockPanel LastChildFill="True">
+                            <Grid DockPanel.Dock="Top"
+                                  ColumnDefinitions="*,Auto"
+                                  Margin="0,0,0,10">
+                                <TextBlock Grid.Column="0"
+                                           Text="选择要注入的游戏进程"
+                                           FontSize="14.5"
+                                           FontWeight="Bold"
+                                           Foreground="{DynamicResource ModernTextPrimaryBrush}"
+                                           VerticalAlignment="Center" />
+                                <Button Grid.Column="1"
+                                        Classes="modern-ghost-link"
+                                        Padding="8,4"
+                                        MinHeight="26"
+                                        Command="{Binding BackToLoginCommand}"
+                                        Content="返回登录" />
+                            </Grid>
+
+                            <Grid DockPanel.Dock="Bottom"
+                                  ColumnDefinitions="*,10,*"
+                                  Margin="0,12,0,0">
+                                <Button Grid.Column="0"
+                                        Classes="modern-secondary"
+                                        Content="带到前台"
+                                        Command="{Binding BringToFrontCommand}"
+                                        HorizontalAlignment="Stretch"
+                                        Height="38" />
+                                <Button Grid.Column="2"
+                                        Classes="modern-primary"
+                                        Content="注入 Dalamud"
+                                        Command="{Binding InjectGameCommand}"
+                                        HorizontalAlignment="Stretch"
+                                        Height="38" />
+                            </Grid>
+
+                            <Border BorderBrush="{DynamicResource ModernInputBorderBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="6"
+                                    Background="{DynamicResource ModernInputBgBrush}"
+                                    Padding="4"
+                                    ClipToBounds="True">
+                                <ListBox ItemsSource="{Binding FfxivProcessCollection}"
+                                         SelectedItem="{Binding SelectedProcess}"
+                                         Background="Transparent"
+                                         BorderThickness="0">
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate DataType="viewModel:MainWindowViewModel+FfxivProcess"
+                                                      x:DataType="viewModel:MainWindowViewModel+FfxivProcess">
+                                            <Grid ColumnDefinitions="*,Auto" VerticalAlignment="Center">
+                                                <TextBlock Grid.Column="0"
+                                                           Text="{Binding DisplayName}"
+                                                           FontSize="12.5"
+                                                           Foreground="{DynamicResource ModernTextPrimaryBrush}"
+                                                           VerticalAlignment="Center"
+                                                           TextTrimming="CharacterEllipsis" />
+                                                <Border Grid.Column="1"
+                                                        Background="#33FF5B7B"
+                                                        CornerRadius="3"
+                                                        Padding="6,2"
+                                                        Margin="6,0,0,0"
+                                                        behaviors:ModernMotionBehaviors.AnimateBadgeReveal="True"
+                                                        IsVisible="{Binding HasInjected}">
+                                                    <TextBlock Text="已注入"
+                                                               FontSize="10.5"
+                                                               FontWeight="SemiBold"
+                                                               Foreground="#FFFF5B7B" />
+                                                </Border>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+                            </Border>
+                        </DockPanel>
+
+                        <!-- Slide 4: 静态登录验证码 -->
+                        <StackPanel Spacing="14"
+                                    VerticalAlignment="Center">
+                            <TextBlock Text="请输入验证码后点击提交"
+                                       HorizontalAlignment="Center"
+                                       FontSize="14.5"
+                                       FontWeight="SemiBold"
+                                       Foreground="{DynamicResource ModernTextPrimaryBrush}" />
+
+                            <Border Background="White"
+                                    CornerRadius="6"
+                                    Padding="8"
+                                    HorizontalAlignment="Center">
+                                <Image Width="188"
+                                       Height="66"
+                                       Stretch="Uniform"
+                                       behaviors:ModernMotionBehaviors.FadeInOnImageLoad="True"
+                                       Source="{Binding QrCodeBytes, Converter={StaticResource ModernCachedBitmapConverter}}" />
+                            </Border>
+
+                            <TextBox HorizontalAlignment="Stretch"
+                                     Height="40"
+                                     PlaceholderText="输入验证码"
+                                     Text="{Binding CaptchaCode}" />
+
+                            <Grid ColumnDefinitions="*,10,*">
+                                <Button Grid.Column="0"
+                                        Classes="modern-primary"
+                                        Content="提交"
+                                        Command="{Binding SubmitCaptchaCommand}"
+                                        HorizontalAlignment="Stretch"
+                                        Height="40" />
+                                <Button Grid.Column="2"
+                                        Classes="modern-secondary"
+                                        Content="取消"
+                                        Command="{Binding BackToLoginCommand}"
+                                        HorizontalAlignment="Stretch"
+                                        Height="40" />
+                            </Grid>
+                        </StackPanel>
+                    </Carousel>
+                </Grid>
+            </controls:FrostedGlassPanel>
+        </Border>
+    </Grid>
+</UserControl>

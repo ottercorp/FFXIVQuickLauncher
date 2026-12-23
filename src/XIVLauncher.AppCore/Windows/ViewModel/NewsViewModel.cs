@@ -41,12 +41,17 @@ namespace XIVLauncher.Windows.ViewModel
         {
             Title = title;
             Link = link;
-            ImageBytes = imageBytes;
+            _imageBytes = imageBytes;
         }
 
         public string Title { get; }
         public Uri? Link { get; }
-        public byte[]? ImageBytes { get; }
+        private byte[]? _imageBytes;
+        public byte[]? ImageBytes
+        {
+            get => _imageBytes;
+            set => SetProperty(ref _imageBytes, value);
+        }
     }
 
     /// <summary>
@@ -88,9 +93,14 @@ namespace XIVLauncher.Windows.ViewModel
         private CancellationTokenSource? _rotationCts;
         private bool _isRotationPaused;
         private bool _isNoticeRotationPaused;
+        private bool _isHostVisible = true;
         private int _noticeCount;
         private int _disposed;
         private int _loadGeneration;
+        private bool _coversLoadRequested;
+        private List<ModernNewsItemViewModel>? _pendingCoverItems;
+        private ClientLanguage _pendingCoverLanguage;
+        private int _pendingCoverGeneration;
 
         private Headlines? _headlines;
         private IReadOnlyList<Banner> _banners = Array.Empty<Banner>();
@@ -267,22 +277,25 @@ namespace XIVLauncher.Windows.ViewModel
                 var banners = headlines?.Banner ?? Array.Empty<Banner>();
                 var bannerImages = new byte[]?[banners.Length];
 
-                for (var i = 0; i < banners.Length; i++)
+                // 优先并发拉取首张 Banner，其余 Banner 后台并发流式填充，不再串行阻塞首屏公告渲染
+                if (banners.Length > 0 && banners[0]?.LsbBanner is { } firstBannerUri)
                 {
-                    if (Volatile.Read(ref _disposed) != 0 || generation != Volatile.Read(ref _loadGeneration))
-                        return;
-
-                    var bannerUri = banners[i]?.LsbBanner;
-                    if (bannerUri != null)
+                    try
                     {
-                        bannerImages[i] = await _launcher
-                            .DownloadAsLauncher(bannerUri.ToString(), language)
+                        bannerImages[0] = await _launcher
+                            .DownloadAsLauncher(firstBannerUri.ToString(), language)
                             .ConfigureAwait(false);
+                    }
+                    catch (Exception ex)
+                    {
+                        Log.Debug(ex, "下载首张活动横幅失败: {Url}", firstBannerUri);
                     }
                 }
 
                 if (Volatile.Read(ref _disposed) != 0 || generation != Volatile.Read(ref _loadGeneration))
                     return;
+
+                BannerCardViewModel?[] featuredCards = new BannerCardViewModel?[6];
 
                 await RunOnUiThreadAsync(() =>
                 {
@@ -307,17 +320,19 @@ namespace XIVLauncher.Windows.ViewModel
                     BannerRevision++;
 
                     // 同步更新现代模式公告页顶部的 6 格不规则精选活动网格
-                    BannerCardViewModel? BuildBannerCard(int idx) =>
-                        idx < banners.Length
+                    for (var idx = 0; idx < featuredCards.Length; idx++)
+                    {
+                        featuredCards[idx] = idx < banners.Length
                             ? new BannerCardViewModel(banners[idx]?.Title ?? string.Empty, banners[idx]?.Link, bannerImages[idx])
                             : null;
+                    }
 
-                    FeaturedBanner0 = BuildBannerCard(0);
-                    FeaturedBanner1 = BuildBannerCard(1);
-                    FeaturedBanner2 = BuildBannerCard(2);
-                    FeaturedBanner3 = BuildBannerCard(3);
-                    FeaturedBanner4 = BuildBannerCard(4);
-                    FeaturedBanner5 = BuildBannerCard(5);
+                    FeaturedBanner0 = featuredCards[0];
+                    FeaturedBanner1 = featuredCards[1];
+                    FeaturedBanner2 = featuredCards[2];
+                    FeaturedBanner3 = featuredCards[3];
+                    FeaturedBanner4 = featuredCards[4];
+                    FeaturedBanner5 = featuredCards[5];
 
                     NewsItems.Clear();
                     ModernNewsItems.Clear();
@@ -336,11 +351,21 @@ namespace XIVLauncher.Windows.ViewModel
                     Volatile.Write(ref _noticeCount, NewsItems.Count);
                     ApplyNoticeSelection(0);
 
-                    if (modernItemsToLoad.Count > 0)
+                    // 公告封面改为按需加载（用户首次进入公告动态页时才发起拉取），避免启动阶段为隐藏页面消耗带宽与解码 CPU
+                    _pendingCoverItems = modernItemsToLoad;
+                    _pendingCoverLanguage = language;
+                    _pendingCoverGeneration = generation;
+                    if (_coversLoadRequested && modernItemsToLoad.Count > 0)
                     {
                         _ = LoadNewsCoversAsync(modernItemsToLoad, language, generation);
                     }
                 }).ConfigureAwait(false);
+
+                // 后台并发拉取剩余 Banner，就绪后就地回填，不阻塞首屏
+                if (banners.Length > 1 && generation == Volatile.Read(ref _loadGeneration))
+                {
+                    _ = LoadRemainingBannersAsync(banners, bannerImages, featuredCards, language, generation);
+                }
 
                 if (generation == Volatile.Read(ref _loadGeneration))
                 {
@@ -378,6 +403,100 @@ namespace XIVLauncher.Windows.ViewModel
                     Volatile.Write(ref _noticeCount, NewsItems.Count);
                     ApplyNoticeSelection(0);
                 }).ConfigureAwait(false);
+            }
+        }
+
+        public void SetHostVisible(bool isVisible)
+        {
+            Volatile.Write(ref _isHostVisible, isVisible);
+        }
+
+        /// <summary>
+        /// 进入现代模式“公告动态”页时触发按需拉取新闻封面图，避免启动时为未打开的隐藏页面下载与解码。
+        /// </summary>
+        public void EnsureNewsCoversLoaded()
+        {
+            if (Volatile.Read(ref _disposed) != 0)
+                return;
+
+            if (_coversLoadRequested)
+                return;
+
+            _coversLoadRequested = true;
+            var items = _pendingCoverItems;
+            var generation = _pendingCoverGeneration;
+            if (items != null && items.Count > 0 && generation == Volatile.Read(ref _loadGeneration))
+            {
+                _ = LoadNewsCoversAsync(items, _pendingCoverLanguage, generation);
+            }
+        }
+
+        private async Task LoadRemainingBannersAsync(
+            Banner[] banners,
+            byte[]?[] bannerImages,
+            BannerCardViewModel?[] featuredCards,
+            ClientLanguage language,
+            int generation)
+        {
+            using var semaphore = new SemaphoreSlim(4);
+            var tasks = new List<Task>(banners.Length - 1);
+
+            for (var i = 1; i < banners.Length; i++)
+            {
+                var idx = i;
+                var bannerUri = banners[idx]?.LsbBanner;
+                if (bannerUri == null)
+                    continue;
+
+                tasks.Add(Task.Run(async () =>
+                {
+                    await semaphore.WaitAsync().ConfigureAwait(false);
+                    try
+                    {
+                        if (Volatile.Read(ref _disposed) != 0 || generation != Volatile.Read(ref _loadGeneration))
+                            return;
+
+                        var bytes = await _launcher.DownloadAsLauncher(bannerUri.ToString(), language).ConfigureAwait(false);
+                        if (bytes == null || bytes.Length == 0)
+                            return;
+
+                        if (Volatile.Read(ref _disposed) != 0 || generation != Volatile.Read(ref _loadGeneration))
+                            return;
+
+                        await RunOnUiThreadAsync(() =>
+                        {
+                            if (Volatile.Read(ref _disposed) != 0 || generation != Volatile.Read(ref _loadGeneration))
+                                return;
+
+                            bannerImages[idx] = bytes;
+                            if (idx < featuredCards.Length && featuredCards[idx] != null)
+                                featuredCards[idx]!.ImageBytes = bytes;
+
+                            if (_currentBannerIndex == idx)
+                            {
+                                CurrentBannerImageBytes = bytes;
+                                BannerRevision++;
+                            }
+                        }).ConfigureAwait(false);
+                    }
+                    catch (Exception ex)
+                    {
+                        Log.Debug(ex, "后台并发下载活动横幅失败: {Url}", bannerUri);
+                    }
+                    finally
+                    {
+                        semaphore.Release();
+                    }
+                }));
+            }
+
+            try
+            {
+                await Task.WhenAll(tasks).ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                Log.Debug(ex, "后台批量下载活动横幅异常");
             }
         }
 
@@ -621,6 +740,9 @@ namespace XIVLauncher.Windows.ViewModel
                 using var timer = new PeriodicTimer(BannerRotationInterval);
                 while (await timer.WaitForNextTickAsync(token).ConfigureAwait(false))
                 {
+                    if (!Volatile.Read(ref _isHostVisible))
+                        continue;
+
                     var pauseBanner = Volatile.Read(ref _isRotationPaused);
                     var pauseNotice = Volatile.Read(ref _isNoticeRotationPaused);
                     if (pauseBanner && pauseNotice)

@@ -4,13 +4,10 @@ using System;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
-using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Threading;
-using Avalonia.VisualTree;
 using Serilog;
 using XIVLauncher.Avalonia.Services;
-using XIVLauncher.Common.Game;
 using XIVLauncher.Services;
 using XIVLauncher.Windows.ViewModel;
 using XIVLauncher.Xaml;
@@ -28,12 +25,19 @@ namespace XIVLauncher.Avalonia.Views
         private const double ModernMinWidth = 960;
         private const double ModernMinHeight = 580;
 
+        private static readonly IBrush ClassicRootBg = new SolidColorBrush(Color.Parse("#FF303030"));
+        private static readonly IBrush ModernDarkRootBg = new SolidColorBrush(Color.Parse("#FF0E0E0E"));
+        private static readonly IBrush ModernLightRootBg = new SolidColorBrush(Color.Parse("#FFFFFFFF"));
+
         private readonly DispatcherTimer _modernWindowSizeSaveTimer = new() { Interval = TimeSpan.FromMilliseconds(750) };
         private (double Width, double Height)? _pendingModernWindowSize;
         private bool _everShown;
         private bool _positionRestored;
         private bool? _appliedModernStyle;
         private AccountSwitcherWindow? _activeAccountSwitcher;
+
+        private ClassicLauncherView? _classicView;
+        private ModernLauncherView? _modernView;
 
         public MainWindowViewModel? Model => DataContext as MainWindowViewModel;
 
@@ -59,7 +63,7 @@ namespace XIVLauncher.Avalonia.Views
             Closed += (_, _) =>
             {
                 _modernWindowSizeSaveTimer.Stop();
-                ModernView.ReleaseWallpaperVisuals();
+                DetachCurrentUiView();
                 viewModel.OnWindowClosed();
             };
             PropertyChanged += OnWindowPropertyChanged;
@@ -72,9 +76,14 @@ namespace XIVLauncher.Avalonia.Views
                 Activate();
                 Focus();
                 _everShown = true;
+                viewModel.News.SetHostVisible(WindowState != WindowState.Minimized);
             });
 
-            viewModel.HideRequested += () => Dispatcher.UIThread.Invoke(Hide);
+            viewModel.HideRequested += () => Dispatcher.UIThread.Invoke(() =>
+            {
+                viewModel.News.SetHostVisible(false);
+                Hide();
+            });
 
             viewModel.SettingsReloadRequested += () => Dispatcher.UIThread.Invoke(ReloadSettings);
 
@@ -83,7 +92,7 @@ namespace XIVLauncher.Avalonia.Views
                 ApplyUiStyle(viewModel.IsModernUi, forceResizeAndCenter: false);
             });
 
-            // 窗口构造阶段先同步边框与设置宿主，避免显示时闪烁
+            // 窗口构造阶段先同步边框与当前激活的唯一视图树，避免显示时闪烁与双树内存开销
             ApplyUiStyle(viewModel.IsModernUi, forceResizeAndCenter: false);
         }
 
@@ -98,18 +107,89 @@ namespace XIVLauncher.Avalonia.Views
             }
         }
 
+        private void EnsureActiveUiView(bool isModern)
+        {
+            if (isModern)
+            {
+                if (_classicView != null)
+                {
+                    _classicView.AccountSwitcherRequested -= ClassicView_OnAccountSwitcherRequested;
+                    _classicView.SettingsDismissed -= ClassicView_OnSettingsDismissed;
+                    _classicView.CloseMainWindowGracefully -= View_OnCloseMainWindowGracefully;
+                    _classicView = null;
+                }
+
+                if (_modernView == null)
+                {
+                    var modern = new ModernLauncherView();
+                    modern.WindowDragRequested += ModernView_OnWindowDragRequested;
+                    modern.MinimizeRequested += ModernView_OnMinimizeRequested;
+                    modern.MaximizeToggleRequested += ModernView_OnMaximizeToggleRequested;
+                    modern.CloseRequested += ModernView_OnCloseRequested;
+                    modern.AccountSwitcherRequested += ModernView_OnAccountSwitcherRequested;
+                    modern.SettingsDismissed += ModernView_OnSettingsDismissed;
+                    modern.CloseMainWindowGracefully += View_OnCloseMainWindowGracefully;
+                    _modernView = modern;
+                    UiRootHost.Content = modern;
+                    modern.UpdateMaximizeIcon(WindowState == WindowState.Maximized);
+                }
+            }
+            else
+            {
+                if (_modernView != null)
+                {
+                    _modernView.ReleaseWallpaperVisuals();
+                    _modernView.WindowDragRequested -= ModernView_OnWindowDragRequested;
+                    _modernView.MinimizeRequested -= ModernView_OnMinimizeRequested;
+                    _modernView.MaximizeToggleRequested -= ModernView_OnMaximizeToggleRequested;
+                    _modernView.CloseRequested -= ModernView_OnCloseRequested;
+                    _modernView.AccountSwitcherRequested -= ModernView_OnAccountSwitcherRequested;
+                    _modernView.SettingsDismissed -= ModernView_OnSettingsDismissed;
+                    _modernView.CloseMainWindowGracefully -= View_OnCloseMainWindowGracefully;
+                    _modernView = null;
+                }
+
+                if (_classicView == null)
+                {
+                    var classic = new ClassicLauncherView();
+                    classic.AccountSwitcherRequested += ClassicView_OnAccountSwitcherRequested;
+                    classic.SettingsDismissed += ClassicView_OnSettingsDismissed;
+                    classic.CloseMainWindowGracefully += View_OnCloseMainWindowGracefully;
+                    _classicView = classic;
+                    UiRootHost.Content = classic;
+                }
+            }
+        }
+
+        private void DetachCurrentUiView()
+        {
+            if (_modernView != null)
+            {
+                _modernView.ReleaseWallpaperVisuals();
+                _modernView = null;
+            }
+
+            _classicView = null;
+            UiRootHost.Content = null;
+        }
+
         private void ReloadSettings()
         {
-            SettingsControl.ReloadSettings();
-            ModernView.ReloadSettings();
+            _classicView?.ReloadSettings();
+            _modernView?.ReloadSettings();
             Model?.RefreshUiAppearanceFromSettings();
         }
 
         private void OnWindowPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
         {
-            if (e.Property == WindowStateProperty)
+            if (e.Property == IsVisibleProperty)
             {
-                ModernView.UpdateMaximizeIcon(WindowState == WindowState.Maximized);
+                Model?.News.SetHostVisible(IsVisible && WindowState != WindowState.Minimized);
+            }
+            else if (e.Property == WindowStateProperty)
+            {
+                Model?.News.SetHostVisible(IsVisible && WindowState != WindowState.Minimized);
+                _modernView?.UpdateMaximizeIcon(WindowState == WindowState.Maximized);
                 ScheduleMacTrafficLightsLayout();
 
                 if (WindowState == WindowState.Normal)
@@ -162,10 +242,7 @@ namespace XIVLauncher.Avalonia.Views
             _everShown = true;
             ScheduleMacTrafficLightsLayout();
 
-            if (Model != null && LoginCardCarousel.SelectedIndex != Model.LoginCardTransitionerIndex)
-            {
-                LoginCardCarousel.SelectedIndex = Model.LoginCardTransitionerIndex;
-            }
+            _classicView?.SyncLoginCardIndex();
 
             if (_positionRestored)
                 return;
@@ -238,15 +315,10 @@ namespace XIVLauncher.Avalonia.Views
         }
 
         /// <summary>
-        /// 同步传统/现代风格的窗口边框、可缩放性与自适应尺寸（两套界面框架互不干扰）。
+        /// 同步传统/现代风格的唯一激活视图树、窗口边框、可缩放性与自适应尺寸。
         /// </summary>
         private void ApplyUiStyle(bool isModern, bool forceResizeAndCenter)
         {
-            if (isModern)
-            {
-                ModernView.RefreshThemeVisuals();
-            }
-
             var styleChanged = _appliedModernStyle != isModern;
             if (styleChanged && !isModern && _appliedModernStyle == true)
             {
@@ -256,13 +328,19 @@ namespace XIVLauncher.Avalonia.Views
                 PersistPendingModernWindowSize();
             }
 
+            EnsureActiveUiView(isModern);
+            if (isModern)
+            {
+                _modernView?.RefreshThemeVisuals();
+            }
+
             _appliedModernStyle = isModern;
 
             // 仅切换壁纸或明暗配色时，只更新背景底色，不改动用户当前窗口位置与大小
             if (!styleChanged && !forceResizeAndCenter)
             {
                 if (isModern)
-                    Background = Brush.Parse(Model?.IsModernDarkTheme == false ? "#FFFFFFFF" : "#FF0E0E0E");
+                    Background = Model?.IsModernDarkTheme == false ? ModernLightRootBg : ModernDarkRootBg;
                 return;
             }
 
@@ -270,7 +348,6 @@ namespace XIVLauncher.Avalonia.Views
             {
                 if (OperatingSystem.IsMacOS())
                 {
-                    // macOS：保留原生红黄绿交通灯，同时把内容延伸到透明标题栏后方
                     WindowDecorations = global::Avalonia.Controls.WindowDecorations.Full;
                     ExtendClientAreaToDecorationsHint = true;
                 }
@@ -282,7 +359,7 @@ namespace XIVLauncher.Avalonia.Views
 
                 Win32Properties.SetWindowCornerPreference(this, Win32Properties.WindowCornerPreference.Round);
                 CanResize = true;
-                Background = Brush.Parse(Model?.IsModernDarkTheme == false ? "#FFFFFFFF" : "#FF0E0E0E");
+                Background = Model?.IsModernDarkTheme == false ? ModernLightRootBg : ModernDarkRootBg;
 
                 var (defaultWidth, defaultHeight, minWidth, minHeight, maxWidth, maxHeight) = CalculateModernWindowBounds();
                 if (WindowState == WindowState.Maximized)
@@ -302,9 +379,6 @@ namespace XIVLauncher.Avalonia.Views
             }
             else
             {
-                if (styleChanged)
-                    ModernView.ReleaseWallpaperVisuals();
-
                 if (WindowState != WindowState.Normal)
                     WindowState = WindowState.Normal;
 
@@ -316,7 +390,7 @@ namespace XIVLauncher.Avalonia.Views
                 MinHeight = ClassicHeight;
                 Width = ClassicWidth;
                 Height = ClassicHeight;
-                Background = Brush.Parse("#FF303030");
+                Background = ClassicRootBg;
 
                 if (_everShown)
                     CenterWindowOnCurrentScreen(ClassicWidth, ClassicHeight);
@@ -384,7 +458,6 @@ namespace XIVLauncher.Avalonia.Views
             var width = Math.Max(ModernMinWidth, Math.Round(ModernTargetWidth * scale));
             var height = Math.Max(ModernMinHeight, Math.Round(ModernTargetHeight * scale));
 
-            // 极小分辨率或高 DPI 缩放兜底：确保初始尺寸与最小尺寸均不超过可用工作区
             var maxAllowedWidth = Math.Min(logicalWorkWidth, Math.Max(800, maxWorkWidth));
             var maxAllowedHeight = Math.Min(logicalWorkHeight, Math.Max(500, maxWorkHeight));
             width = Math.Min(width, maxAllowedWidth);
@@ -410,53 +483,39 @@ namespace XIVLauncher.Avalonia.Views
             Position = new PixelPoint(x, y);
         }
 
-        private void OpenSettingsButton_OnClick(object? sender, RoutedEventArgs e)
+        private void ClassicView_OnSettingsDismissed(object? sender, bool reloadHeadlines)
         {
-            SettingsControl.ReloadSettings();
-            MainPageCarousel.SelectedIndex = 1;
-        }
-
-        private void SwitchToModernUiButton_OnClick(object? sender, RoutedEventArgs e)
-        {
-            Model?.SwitchToModernUi();
-        }
-
-        private void SettingsControl_OnSettingsDismissed(object? sender, EventArgs e)
-        {
-            MainPageCarousel.SelectedIndex = 0;
-            ModernView.ShowHomePage();
+            _classicView?.ShowHomePage();
 
             if (Model != null)
             {
                 Model.RefreshUiAppearanceFromSettings();
-                ModernView.ReloadSettings();
-                _ = Model.News.LoadHeadlinesAsync();
+                if (reloadHeadlines)
+                    _ = Model.News.LoadHeadlinesAsync();
             }
         }
 
         private void ModernView_OnSettingsDismissed(object? sender, EventArgs e)
         {
-            MainPageCarousel.SelectedIndex = 0;
-            ModernView.ShowHomePage();
+            var reloadHeadlines = _modernView?.LastSettingsSaveChangedHeadlinesSource == true;
+            _modernView?.ShowHomePage();
 
             if (Model != null)
             {
                 Model.RefreshUiAppearanceFromSettings();
-                if (Model.IsModernUi)
-                    ModernView.RefreshThemeVisuals();
-                SettingsControl.ReloadSettings();
-                _ = Model.News.LoadHeadlinesAsync();
+                if (reloadHeadlines)
+                    _ = Model.News.LoadHeadlinesAsync();
             }
         }
 
-        private void SettingsControl_OnCloseMainWindowGracefully(object? sender, EventArgs e)
+        private void View_OnCloseMainWindowGracefully(object? sender, EventArgs e)
         {
             Close();
         }
 
-        private void AccountSwitcherButton_OnClick(object? sender, RoutedEventArgs e)
+        private void ClassicView_OnAccountSwitcherRequested(object? sender, Control anchorControl)
         {
-            OpenAccountSwitcherAt(AccountSwitcherButton);
+            OpenAccountSwitcherAt(anchorControl);
         }
 
         private void ModernView_OnAccountSwitcherRequested(object? sender, Control anchorControl)
@@ -527,43 +586,6 @@ namespace XIVLauncher.Avalonia.Views
         private void ModernView_OnCloseRequested(object? sender, EventArgs e)
         {
             Close();
-        }
-
-        private void BannerImage_OnPointerPressed(object? sender, PointerPressedEventArgs e)
-        {
-            if (!e.GetCurrentPoint(sender as Visual).Properties.IsLeftButtonPressed)
-                return;
-
-            if (Model?.News.OpenBannerCommand.CanExecute(null) == true)
-            {
-                Model.News.OpenBannerCommand.Execute(null);
-                e.Handled = true;
-            }
-        }
-
-        private void NewsListBox_OnTapped(object? sender, TappedEventArgs e)
-        {
-            var itemContainer = FindAncestor<ListBoxItem>(e.Source as Visual);
-            if (itemContainer?.DataContext is not News newsItem)
-                return;
-
-            if (Model?.News.OpenNewsCommand.CanExecute(newsItem) == true)
-            {
-                Model.News.OpenNewsCommand.Execute(newsItem);
-            }
-        }
-
-        private static T? FindAncestor<T>(Visual? current) where T : Visual
-        {
-            while (current != null)
-            {
-                if (current is T match)
-                    return match;
-
-                current = current.GetVisualParent();
-            }
-
-            return null;
         }
     }
 }

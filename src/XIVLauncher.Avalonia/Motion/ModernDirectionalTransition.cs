@@ -7,6 +7,7 @@ using Avalonia;
 using Avalonia.Animation;
 using Avalonia.Controls;
 using Avalonia.Media;
+using Avalonia.Threading;
 
 namespace XIVLauncher.Avalonia.Motion
 {
@@ -44,11 +45,15 @@ namespace XIVLauncher.Avalonia.Motion
 
             var tcs = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             var remaining = 0;
+            CancellationTokenRegistration registration = default;
 
             void OnPieceFinished()
             {
                 if (Interlocked.Decrement(ref remaining) == 0)
+                {
+                    registration.Dispose();
                     tcs.TrySetResult();
+                }
             }
 
             if (from != null)
@@ -99,20 +104,29 @@ namespace XIVLauncher.Avalonia.Motion
 
             if (cancellationToken.CanBeCanceled)
             {
-                cancellationToken.Register(() =>
+                registration = cancellationToken.Register(() =>
                 {
-                    if (from != null)
+                    void ResetOnUi()
                     {
-                        ModernMotion.ResetVisualState(from, opacity: 1.0);
-                        from.IsVisible = false;
+                        if (from != null)
+                        {
+                            ModernMotion.ResetVisualState(from, opacity: 1.0);
+                            from.IsVisible = false;
+                        }
+
+                        if (to != null)
+                        {
+                            ModernMotion.ResetVisualState(to, opacity: 1.0);
+                            to.IsVisible = true;
+                        }
                     }
 
-                    if (to != null)
-                    {
-                        ModernMotion.ResetVisualState(to, opacity: 1.0);
-                        to.IsVisible = true;
-                    }
+                    if (Dispatcher.UIThread.CheckAccess())
+                        ResetOnUi();
+                    else
+                        Dispatcher.UIThread.Post(ResetOnUi, DispatcherPriority.Send);
 
+                    registration.Dispose();
                     tcs.TrySetCanceled(cancellationToken);
                 });
             }

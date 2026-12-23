@@ -35,6 +35,54 @@ namespace XIVLauncher.Settings
         private readonly string _configPath;
         private readonly object _syncRoot = new();
         private readonly JsonObject _root;
+        private int _batchDepth;
+        private bool _hasPendingSave;
+
+        /// <summary>
+        /// 暴露给单测验证落盘次数，避免批量保存时重复写盘回退。
+        /// </summary>
+        internal int SaveCount { get; private set; }
+
+        public IDisposable BeginBatchUpdate()
+        {
+            lock (_syncRoot)
+            {
+                _batchDepth++;
+            }
+
+            return new BatchUpdateScope(this);
+        }
+
+        private void EndBatchUpdate()
+        {
+            lock (_syncRoot)
+            {
+                if (_batchDepth > 0)
+                    _batchDepth--;
+
+                if (_batchDepth == 0 && _hasPendingSave)
+                {
+                    _hasPendingSave = false;
+                    SaveLocked();
+                }
+            }
+        }
+
+        private sealed class BatchUpdateScope : IDisposable
+        {
+            private JsonLauncherSettingsV3? _owner;
+
+            public BatchUpdateScope(JsonLauncherSettingsV3 owner)
+            {
+                _owner = owner;
+            }
+
+            public void Dispose()
+            {
+                var owner = System.Threading.Interlocked.Exchange(ref _owner, null);
+                owner?.EndBatchUpdate();
+            }
+        }
 
         public JsonLauncherSettingsV3(string configPath)
         {
@@ -421,11 +469,7 @@ namespace XIVLauncher.Settings
 
         private void SetString(string key, string? value)
         {
-            lock (_syncRoot)
-            {
-                _root[key] = value != null ? JsonValue.Create(value) : null;
-                SaveLocked();
-            }
+            SetNode(key, value != null ? JsonValue.Create(value) : null);
         }
 
         private bool? GetBool(string key)
@@ -447,11 +491,7 @@ namespace XIVLauncher.Settings
 
         private void SetBool(string key, bool? value)
         {
-            lock (_syncRoot)
-            {
-                _root[key] = value.HasValue ? JsonValue.Create(value.Value) : null;
-                SaveLocked();
-            }
+            SetNode(key, value.HasValue ? JsonValue.Create(value.Value) : null);
         }
 
         private int? GetInt32(string key)
@@ -473,11 +513,7 @@ namespace XIVLauncher.Settings
 
         private void SetInt32(string key, int? value)
         {
-            lock (_syncRoot)
-            {
-                _root[key] = value.HasValue ? JsonValue.Create(value.Value) : null;
-                SaveLocked();
-            }
+            SetNode(key, value.HasValue ? JsonValue.Create(value.Value) : null);
         }
 
         private long? GetInt64(string key)
@@ -499,11 +535,7 @@ namespace XIVLauncher.Settings
 
         private void SetInt64(string key, long value)
         {
-            lock (_syncRoot)
-            {
-                _root[key] = JsonValue.Create(value);
-                SaveLocked();
-            }
+            SetNode(key, JsonValue.Create(value));
         }
 
         private decimal? GetDecimal(string key)
@@ -525,11 +557,7 @@ namespace XIVLauncher.Settings
 
         private void SetDecimal(string key, decimal value)
         {
-            lock (_syncRoot)
-            {
-                _root[key] = JsonValue.Create(value);
-                SaveLocked();
-            }
+            SetNode(key, JsonValue.Create(value));
         }
 
         private DirectoryInfo? GetDirectoryInfo(string key)
@@ -581,20 +609,10 @@ namespace XIVLauncher.Settings
 
         private void SetAddonList(string key, List<AddonEntry>? value)
         {
-            lock (_syncRoot)
-            {
-                if (value == null)
-                {
-                    _root[key] = null;
-                }
-                else
-                {
-                    var raw = JsonSerializer.Serialize(value, SettingsJsonContext.Default.ListAddonEntry);
-                    _root[key] = JsonValue.Create(raw);
-                }
-
-                SaveLocked();
-            }
+            var nextNode = value == null
+                ? null
+                : JsonValue.Create(JsonSerializer.Serialize(value, SettingsJsonContext.Default.ListAddonEntry));
+            SetNode(key, nextNode);
         }
 
         private PreserveWindowPosition.WindowPlacement? GetWindowPlacement(string key)
@@ -625,20 +643,10 @@ namespace XIVLauncher.Settings
 
         private void SetWindowPlacement(string key, PreserveWindowPosition.WindowPlacement? value)
         {
-            lock (_syncRoot)
-            {
-                if (!value.HasValue)
-                {
-                    _root[key] = null;
-                }
-                else
-                {
-                    var raw = JsonSerializer.Serialize(value.Value, SettingsJsonContext.Default.WindowPlacement);
-                    _root[key] = JsonValue.Create(raw);
-                }
-
-                SaveLocked();
-            }
+            var nextNode = !value.HasValue
+                ? null
+                : JsonValue.Create(JsonSerializer.Serialize(value.Value, SettingsJsonContext.Default.WindowPlacement));
+            SetNode(key, nextNode);
         }
 
         private T? GetEnum<T>(string key, Func<string, T?> parser) where T : struct, Enum
@@ -660,32 +668,49 @@ namespace XIVLauncher.Settings
 
         private void SetEnum<T>(string key, T? value, Func<T, string> formatter) where T : struct, Enum
         {
+            SetNode(key, value.HasValue ? JsonValue.Create(formatter(value.Value)) : null);
+        }
+
+        private void SetNode(string key, JsonNode? nextNode)
+        {
             lock (_syncRoot)
             {
-                _root[key] = value.HasValue ? JsonValue.Create(formatter(value.Value)) : null;
+                // 值与当前已落盘内容完全一致时跳过写盘，消除冗余 I/O
+                if (_root.TryGetPropertyValue(key, out var existing) && JsonNode.DeepEquals(existing, nextNode))
+                    return;
+
+                _root[key] = nextNode;
+                if (_batchDepth > 0)
+                {
+                    _hasPendingSave = true;
+                    return;
+                }
+
                 SaveLocked();
             }
         }
 
         private void SaveLocked()
         {
-            using var ms = new MemoryStream();
+            using var ms = new MemoryStream(2048);
             using (var writer = new Utf8JsonWriter(ms, new JsonWriterOptions { Indented = true }))
             {
                 _root.WriteTo(writer);
             }
 
-            var json = Encoding.UTF8.GetString(ms.GetBuffer(), 0, (int)ms.Length);
+            var bytes = ms.ToArray();
             var tempPath = _configPath + ".tmp";
             try
             {
-                File.WriteAllText(tempPath, json);
+                File.WriteAllBytes(tempPath, bytes);
                 File.Move(tempPath, _configPath, overwrite: true);
             }
             catch
             {
-                File.WriteAllText(_configPath, json);
+                File.WriteAllBytes(_configPath, bytes);
             }
+
+            SaveCount++;
         }
 
         private static DalamudLoadMethod? ParseDalamudLoadMethod(string value) => value.ToLowerInvariant() switch

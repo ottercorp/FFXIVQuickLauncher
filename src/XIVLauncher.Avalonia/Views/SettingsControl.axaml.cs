@@ -50,6 +50,8 @@ namespace XIVLauncher.Avalonia.Views
             }
         }
 
+        public bool LastSaveChangedHeadlinesSource => ViewModel?.LastSaveChangedHeadlinesSource == true;
+
         public void ReloadSettings()
         {
             ViewModel?.Load();

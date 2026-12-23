@@ -27,6 +27,7 @@ namespace XIVLauncher.Avalonia.Controls
 
         private readonly TranslateTransform _childTranslate = new();
         private double _progress = 1.0;
+        private double _lastMeasuredHeight = double.NaN;
         private double _startProgress = 1.0;
         private double _targetProgress = 1.0;
         private long _startTimestamp;
@@ -173,12 +174,20 @@ namespace XIVLauncher.Avalonia.Controls
 
             _progress = _startProgress + (_targetProgress - _startProgress) * eased;
             ApplyProgressVisuals();
-            InvalidateMeasure();
+
+            // 仅当可见高度实际变化达到亚像素阈值时才触发 InvalidateMeasure，避免缓动尾段做无意义的全局重排
+            var estimatedHeight = Child != null ? Child.DesiredSize.Height * _progress : 0.0;
+            if (double.IsNaN(_lastMeasuredHeight) || Math.Abs(estimatedHeight - _lastMeasuredHeight) >= 0.4 || rawT >= 1.0)
+            {
+                _lastMeasuredHeight = estimatedHeight;
+                InvalidateMeasure();
+            }
 
             if (rawT >= 1.0)
             {
                 _animating = false;
                 _progress = _targetProgress;
+                _lastMeasuredHeight = double.NaN;
                 ApplyProgressVisuals();
                 InvalidateMeasure();
             }

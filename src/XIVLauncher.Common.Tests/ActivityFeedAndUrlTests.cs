@@ -184,5 +184,34 @@ namespace XIVLauncher.Common.Tests
             Assert.AreEqual(SdoWebUrlHelper.GameAppId, SdoWebUrlHelper.ResolveWebAppId("https://actff1.web.sdo.com/project/141028dgf/index.html"));
             Assert.AreEqual(9999, SdoWebUrlHelper.ResolveWebAppId("https://pay.sdo.com/item/GWPAY-100001900", explicitAppId: 9999));
         }
+
+        [TestMethod]
+        public void ParsePayload_CachesStructuredItemsForRepeatedClassification()
+        {
+            const string json = @"{
+              ""version"": 1,
+              ""endingSoonDays"": 2,
+              ""events"": [
+                {
+                  ""title"": ""限时活动"",
+                  ""url"": ""https://actff1.web.sdo.com/limited"",
+                  ""startTime"": ""2026-05-01T00:00:00+08:00"",
+                  ""endTime"": ""2026-05-15T12:00:00+08:00""
+                }
+              ]
+            }";
+
+            var (items, window) = ActivityFeedClassifier.ParsePayload(json);
+            Assert.IsNotNull(items);
+            Assert.AreEqual(TimeSpan.FromDays(2), window);
+
+            var early = ActivityFeedClassifier.Classify(items, new DateTimeOffset(2026, 5, 10, 12, 0, 0, TimeSpan.FromHours(8)).ToUniversalTime(), window);
+            Assert.AreEqual(1, early.Ongoing.Count);
+            Assert.AreEqual(0, early.EndingSoon.Count);
+
+            var late = ActivityFeedClassifier.Classify(items, new DateTimeOffset(2026, 5, 14, 12, 0, 0, TimeSpan.FromHours(8)).ToUniversalTime(), window);
+            Assert.AreEqual(0, late.Ongoing.Count);
+            Assert.AreEqual(1, late.EndingSoon.Count);
+        }
     }
 }

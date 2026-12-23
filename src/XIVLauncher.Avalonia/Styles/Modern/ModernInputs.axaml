@@ -1,0 +1,586 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:behaviors="clr-namespace:XIVLauncher.Avalonia.Behaviors"
+        xmlns:controls="clr-namespace:XIVLauncher.Avalonia.Controls">
+
+    <!-- ==================== 1. 基础输入框 TextBox（复刻原版 .inp_type） ==================== -->
+    <Style Selector="TextBox">
+        <Setter Property="MinHeight" Value="38" />
+        <Setter Property="Height" Value="38" />
+        <Setter Property="Padding" Value="12,0" />
+        <Setter Property="FontSize" Value="13.5" />
+        <Setter Property="CornerRadius" Value="4" />
+        <Setter Property="Background" Value="{DynamicResource ModernInputBgBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource ModernInputBorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Foreground" Value="{DynamicResource ModernTextPrimaryBrush}" />
+        <Setter Property="CaretBrush" Value="{DynamicResource ModernTextPrimaryBrush}" />
+        <Setter Property="SelectionBrush" Value="{DynamicResource ModernAccentFocusBrush}" />
+        <Setter Property="SelectionForegroundBrush" Value="#FFFFFFFF" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="HorizontalContentAlignment" Value="Left" />
+        <Setter Property="Transitions">
+            <Transitions>
+                <BrushTransition Property="Background" Duration="0:0:0.13" Easing="0.25,0.1,0.25,1" />
+                <BrushTransition Property="BorderBrush" Duration="0:0:0.14" Easing="0.25,0.1,0.25,1" />
+                <DoubleTransition Property="Opacity" Duration="0:0:0.16" Easing="0.25,0.1,0.25,1" />
+            </Transitions>
+        </Setter>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Panel>
+                    <Border x:Name="PART_Border"
+                            Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="{TemplateBinding CornerRadius}">
+                        <Grid ColumnDefinitions="Auto,*,Auto" Margin="{TemplateBinding Padding}">
+                            <ContentPresenter x:Name="PART_InnerLeft"
+                                              Grid.Column="0"
+                                              Content="{TemplateBinding InnerLeftContent}"
+                                              VerticalAlignment="Center"
+                                              Opacity="0.72">
+                                <ContentPresenter.Transitions>
+                                    <Transitions>
+                                        <DoubleTransition Property="Opacity" Duration="0:0:0.14" Easing="0.25,0.1,0.25,1" />
+                                    </Transitions>
+                                </ContentPresenter.Transitions>
+                            </ContentPresenter>
+                            <ScrollViewer Grid.Column="1"
+                                          Name="PART_ScrollViewer"
+                                          HorizontalScrollBarVisibility="{TemplateBinding (ScrollViewer.HorizontalScrollBarVisibility)}"
+                                          VerticalScrollBarVisibility="{TemplateBinding (ScrollViewer.VerticalScrollBarVisibility)}"
+                                          IsScrollChainingEnabled="False"
+                                          AllowAutoHide="True">
+                                <Panel VerticalAlignment="{TemplateBinding VerticalContentAlignment}">
+                                    <TextBlock Name="PART_Watermark"
+                                               Text="{TemplateBinding PlaceholderText}"
+                                               Foreground="{DynamicResource ModernTextMutedBrush}"
+                                               FontSize="{TemplateBinding FontSize}"
+                                               VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                                               HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                               IsHitTestVisible="False"
+                                               IsVisible="{TemplateBinding Text, Converter={x:Static StringConverters.IsNullOrEmpty}}" />
+                                    <TextPresenter Name="PART_TextPresenter"
+                                                   Text="{TemplateBinding Text, Mode=TwoWay}"
+                                                   CaretIndex="{TemplateBinding CaretIndex}"
+                                                   SelectionStart="{TemplateBinding SelectionStart}"
+                                                   SelectionEnd="{TemplateBinding SelectionEnd}"
+                                                   TextAlignment="{TemplateBinding TextAlignment}"
+                                                   TextWrapping="{TemplateBinding TextWrapping}"
+                                                   LineHeight="{TemplateBinding LineHeight}"
+                                                   LetterSpacing="{TemplateBinding LetterSpacing}"
+                                                   PasswordChar="{TemplateBinding PasswordChar}"
+                                                   RevealPassword="{TemplateBinding RevealPassword}"
+                                                   SelectionBrush="{TemplateBinding SelectionBrush}"
+                                                   SelectionForegroundBrush="{TemplateBinding SelectionForegroundBrush}"
+                                                   CaretBrush="{TemplateBinding CaretBrush}"
+                                                   VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                                                   HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" />
+                                </Panel>
+                            </ScrollViewer>
+                            <ContentPresenter Grid.Column="2"
+                                              Content="{TemplateBinding InnerRightContent}"
+                                              VerticalAlignment="Center" />
+                        </Grid>
+                    </Border>
+                    <!-- 轻量聚焦光环层：仅驱动 Opacity 合成，避免每帧重算阴影模糊 -->
+                    <Border x:Name="PART_FocusRing"
+                            IsHitTestVisible="False"
+                            CornerRadius="{TemplateBinding CornerRadius}"
+                            BorderBrush="{DynamicResource ModernAccentFocusBrush}"
+                            BorderThickness="2"
+                            Margin="-1"
+                            Opacity="0">
+                        <Border.Transitions>
+                            <Transitions>
+                                <DoubleTransition Property="Opacity" Duration="0:0:0.15" Easing="0.25,0.1,0.25,1" />
+                            </Transitions>
+                        </Border.Transitions>
+                    </Border>
+                </Panel>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="TextBox:pointerover">
+        <Setter Property="Background" Value="{DynamicResource ModernInputHoverBgBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource ModernInputHoverBorderBrush}" />
+    </Style>
+    <Style Selector="TextBox:focus">
+        <Setter Property="Background" Value="{DynamicResource ModernInputFocusBgBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource ModernAccentBrush}" />
+    </Style>
+    <Style Selector="TextBox:focus /template/ Border#PART_FocusRing">
+        <Setter Property="Opacity" Value="1" />
+    </Style>
+    <Style Selector="TextBox:focus /template/ ContentPresenter#PART_InnerLeft">
+        <Setter Property="Opacity" Value="1" />
+    </Style>
+    <Style Selector="TextBox:disabled">
+        <Setter Property="Opacity" Value="0.48" />
+    </Style>
+
+    <!-- ==================== 2. 下拉选择框 ComboBox（精确复刻原版 .select_type） ==================== -->
+    <Style Selector="ComboBox">
+        <Setter Property="MinHeight" Value="38" />
+        <Setter Property="Height" Value="38" />
+        <Setter Property="Padding" Value="12,0,10,0" />
+        <Setter Property="FontSize" Value="13.5" />
+        <Setter Property="FontWeight" Value="Medium" />
+        <Setter Property="CornerRadius" Value="4" />
+        <Setter Property="Background" Value="{DynamicResource ModernInputBgBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource ModernInputBorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Foreground" Value="{DynamicResource ModernTextPrimaryBrush}" />
+        <Setter Property="HorizontalContentAlignment" Value="Left" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Transitions">
+            <Transitions>
+                <BrushTransition Property="Background" Duration="0:0:0.13" Easing="0.25,0.1,0.25,1" />
+                <BrushTransition Property="BorderBrush" Duration="0:0:0.14" Easing="0.25,0.1,0.25,1" />
+                <DoubleTransition Property="Opacity" Duration="0:0:0.16" Easing="0.25,0.1,0.25,1" />
+            </Transitions>
+        </Setter>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Panel>
+                    <Border x:Name="PART_Border"
+                            Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="{TemplateBinding CornerRadius}">
+                        <Grid ColumnDefinitions="*,Auto" Margin="{TemplateBinding Padding}">
+                            <Panel Grid.Column="0" VerticalAlignment="Center">
+                                <TextBlock Name="PlaceholderTextBlock"
+                                           Text="{TemplateBinding PlaceholderText}"
+                                           Foreground="{DynamicResource ModernTextMutedBrush}"
+                                           FontSize="{TemplateBinding FontSize}"
+                                           VerticalAlignment="Center"
+                                           TextTrimming="CharacterEllipsis"
+                                           IsVisible="{TemplateBinding SelectionBoxItem, Converter={x:Static ObjectConverters.IsNull}}" />
+                                <ContentControl Name="ContentPresenter"
+                                                Content="{TemplateBinding SelectionBoxItem}"
+                                                ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
+                                                Foreground="{TemplateBinding Foreground}"
+                                                FontSize="{TemplateBinding FontSize}"
+                                                FontWeight="{TemplateBinding FontWeight}"
+                                                HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                                VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
+                            </Panel>
+
+                            <!-- 旋转下拉箭头：与弹出菜单同步 180° 平滑旋转 -->
+                            <Path x:Name="PART_Chevron"
+                                  Grid.Column="1"
+                                  Width="11"
+                                  Height="7"
+                                  Margin="8,0,2,0"
+                                  Stretch="Uniform"
+                                  VerticalAlignment="Center"
+                                  Fill="{DynamicResource ModernTextSecondaryBrush}"
+                                  RenderTransformOrigin="50%,50%"
+                                  RenderTransform="rotate(0deg)"
+                                  Data="M1.2 0.8L5.5 5.1L9.8 0.8L10.8 1.8L5.5 7.1L0.2 1.8L1.2 0.8Z">
+                                <Path.Transitions>
+                                    <Transitions>
+                                        <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.18" Easing="0.32,0.72,0,1" />
+                                        <BrushTransition Property="Fill" Duration="0:0:0.15" Easing="0.25,0.1,0.25,1" />
+                                    </Transitions>
+                                </Path.Transitions>
+                            </Path>
+                        </Grid>
+                    </Border>
+
+                    <!-- 下拉展开聚焦光环 -->
+                    <Border x:Name="PART_FocusRing"
+                            IsHitTestVisible="False"
+                            CornerRadius="{TemplateBinding CornerRadius}"
+                            BorderBrush="{DynamicResource ModernAccentFocusBrush}"
+                            BorderThickness="2"
+                            Margin="-1"
+                            Opacity="0">
+                        <Border.Transitions>
+                            <Transitions>
+                                <DoubleTransition Property="Opacity" Duration="0:0:0.15" Easing="0.25,0.1,0.25,1" />
+                            </Transitions>
+                        </Border.Transitions>
+                    </Border>
+
+                    <!-- 自绘现代圆角弹出下拉层（附带轻盈展开动效） -->
+                    <Popup Name="PART_Popup"
+                           WindowManagerAddShadowHint="False"
+                           IsOpen="{TemplateBinding IsDropDownOpen, Mode=TwoWay}"
+                           MinWidth="{Binding Bounds.Width, RelativeSource={RelativeSource TemplatedParent}}"
+                           MaxHeight="{TemplateBinding MaxDropDownHeight}"
+                           PlacementTarget="{Binding #PART_Border}"
+                           Placement="BottomEdgeAlignedLeft"
+                           VerticalOffset="4"
+                           IsLightDismissEnabled="True">
+                        <Border x:Name="PopupBorder"
+                                behaviors:ModernMotionBehaviors.AnimatePopup="True"
+                                Background="{DynamicResource ModernPopupBgBrush}"
+                                BorderBrush="{DynamicResource ModernPopupBorderBrush}"
+                                BorderThickness="1"
+                                CornerRadius="6"
+                                Padding="4"
+                                ClipToBounds="True"
+                                TextElement.Foreground="{DynamicResource ModernTextPrimaryBrush}">
+                            <ScrollViewer HorizontalScrollBarVisibility="{TemplateBinding ScrollViewer.HorizontalScrollBarVisibility}"
+                                          VerticalScrollBarVisibility="{TemplateBinding ScrollViewer.VerticalScrollBarVisibility}"
+                                          IsDeferredScrollingEnabled="{TemplateBinding (ScrollViewer.IsDeferredScrollingEnabled)}">
+                                <ItemsPresenter Name="PART_ItemsPresenter"
+                                                ItemsPanel="{TemplateBinding ItemsPanel}" />
+                            </ScrollViewer>
+                        </Border>
+                    </Popup>
+                </Panel>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="ComboBox:pointerover">
+        <Setter Property="Background" Value="{DynamicResource ModernInputHoverBgBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource ModernInputHoverBorderBrush}" />
+    </Style>
+    <Style Selector="ComboBox:dropdownopen">
+        <Setter Property="Background" Value="{DynamicResource ModernInputFocusBgBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource ModernAccentBrush}" />
+    </Style>
+    <Style Selector="ComboBox:dropdownopen /template/ Border#PART_FocusRing">
+        <Setter Property="Opacity" Value="1" />
+    </Style>
+    <Style Selector="ComboBox:dropdownopen /template/ Path#PART_Chevron">
+        <Setter Property="Fill" Value="{DynamicResource ModernAccentBrush}" />
+        <Setter Property="RenderTransform" Value="rotate(180deg)" />
+    </Style>
+    <Style Selector="ComboBox:disabled">
+        <Setter Property="Opacity" Value="0.48" />
+    </Style>
+
+    <!-- ComboBox 下拉项 -->
+    <Style Selector="ComboBoxItem">
+        <Setter Property="MinHeight" Value="34" />
+        <Setter Property="Padding" Value="10,6" />
+        <Setter Property="Margin" Value="0,1" />
+        <Setter Property="CornerRadius" Value="4" />
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="FontWeight" Value="Normal" />
+        <Setter Property="Foreground" Value="{DynamicResource ModernTextSecondaryBrush}" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="HorizontalContentAlignment" Value="Left" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Transitions">
+            <Transitions>
+                <BrushTransition Property="Background" Duration="0:0:0.11" Easing="0.25,0.1,0.25,1" />
+                <BrushTransition Property="Foreground" Duration="0:0:0.11" Easing="0.25,0.1,0.25,1" />
+            </Transitions>
+        </Setter>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border x:Name="PART_ItemBorder"
+                        Background="{TemplateBinding Background}"
+                        CornerRadius="{TemplateBinding CornerRadius}"
+                        Padding="{TemplateBinding Padding}">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <ContentPresenter Grid.Column="0"
+                                          Name="PART_ContentPresenter"
+                                          Content="{TemplateBinding Content}"
+                                          ContentTemplate="{TemplateBinding ContentTemplate}"
+                                          HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                          VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+                        <Path x:Name="PART_CheckMark"
+                              Grid.Column="1"
+                              Width="12"
+                              Height="10"
+                              Margin="10,0,2,0"
+                              Stretch="Uniform"
+                              VerticalAlignment="Center"
+                              Fill="{DynamicResource ModernAccentBrush}"
+                              Opacity="0"
+                              RenderTransformOrigin="50%,50%"
+                              RenderTransform="scale(0.6)"
+                              Data="M1.2 4.8L4.4 8.0L10.8 1.6L9.6 0.4L4.4 5.6L2.4 3.6L1.2 4.8Z">
+                            <Path.Transitions>
+                                <Transitions>
+                                    <DoubleTransition Property="Opacity" Duration="0:0:0.14" Easing="0.25,0.1,0.25,1" />
+                                    <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.17" Easing="0.32,0.72,0,1" />
+                                </Transitions>
+                            </Path.Transitions>
+                        </Path>
+                    </Grid>
+                </Border>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="ComboBoxItem:pointerover">
+        <Setter Property="Background" Value="{DynamicResource ModernHoverBgBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource ModernTextPrimaryBrush}" />
+    </Style>
+    <Style Selector="ComboBoxItem:selected">
+        <Setter Property="Background" Value="{DynamicResource ModernSelectedBgBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource ModernTextPrimaryBrush}" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="ComboBoxItem:selected /template/ Path#PART_CheckMark">
+        <Setter Property="Opacity" Value="1" />
+        <Setter Property="RenderTransform" Value="scale(1)" />
+    </Style>
+
+    <!-- ==================== 3. 复选框 CheckBox（复刻原版 .check_type2） ==================== -->
+    <Style Selector="CheckBox:not(.modern-toggle)">
+        <Setter Property="FontSize" Value="12.5" />
+        <Setter Property="Foreground" Value="{DynamicResource ModernTextSecondaryBrush}" />
+        <Setter Property="MinHeight" Value="24" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Transitions">
+            <Transitions>
+                <BrushTransition Property="Foreground" Duration="0:0:0.12" Easing="0.25,0.1,0.25,1" />
+                <DoubleTransition Property="Opacity" Duration="0:0:0.16" Easing="0.25,0.1,0.25,1" />
+            </Transitions>
+        </Setter>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                    <Border x:Name="PART_Box"
+                            Width="17"
+                            Height="17"
+                            CornerRadius="4"
+                            BorderThickness="1.5"
+                            BorderBrush="{DynamicResource ModernInputHoverBorderBrush}"
+                            Background="{DynamicResource ModernInputBgBrush}"
+                            VerticalAlignment="Center"
+                            RenderTransformOrigin="50%,50%"
+                            RenderTransform="scale(1)">
+                        <Border.Transitions>
+                            <Transitions>
+                                <BrushTransition Property="Background" Duration="0:0:0.14" Easing="0.25,0.1,0.25,1" />
+                                <BrushTransition Property="BorderBrush" Duration="0:0:0.14" Easing="0.25,0.1,0.25,1" />
+                                <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.12" Easing="0.32,0.72,0,1" />
+                            </Transitions>
+                        </Border.Transitions>
+                        <Path x:Name="PART_Check"
+                              Width="10"
+                              Height="8"
+                              Stretch="Uniform"
+                              HorizontalAlignment="Center"
+                              VerticalAlignment="Center"
+                              Fill="{DynamicResource ModernAccentOnColorBrush}"
+                              Opacity="0"
+                              RenderTransformOrigin="50%,50%"
+                              RenderTransform="scale(0.5)"
+                              Data="M1.0 4.2L3.8 7.0L9.4 1.4L8.3 0.3L3.8 4.8L2.1 3.1L1.0 4.2Z">
+                            <Path.Transitions>
+                                <Transitions>
+                                    <DoubleTransition Property="Opacity" Duration="0:0:0.14" Easing="0.25,0.1,0.25,1" />
+                                    <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.18" Easing="0.32,0.72,0,1" />
+                                </Transitions>
+                            </Path.Transitions>
+                        </Path>
+                    </Border>
+                    <ContentPresenter Content="{TemplateBinding Content}"
+                                      ContentTemplate="{TemplateBinding ContentTemplate}"
+                                      VerticalAlignment="Center" />
+                </StackPanel>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="CheckBox:not(.modern-toggle):pointerover">
+        <Setter Property="Foreground" Value="{DynamicResource ModernTextPrimaryBrush}" />
+    </Style>
+    <Style Selector="CheckBox:not(.modern-toggle):pointerover /template/ Border#PART_Box">
+        <Setter Property="BorderBrush" Value="{DynamicResource ModernAccentBrush}" />
+    </Style>
+    <Style Selector="CheckBox:not(.modern-toggle):pressed /template/ Border#PART_Box">
+        <Setter Property="RenderTransform" Value="scale(0.9)" />
+    </Style>
+    <Style Selector="CheckBox:not(.modern-toggle):checked /template/ Border#PART_Box">
+        <Setter Property="Background" Value="{DynamicResource ModernAccentBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource ModernAccentBrush}" />
+    </Style>
+    <Style Selector="CheckBox:not(.modern-toggle):checked /template/ Path#PART_Check">
+        <Setter Property="Opacity" Value="1" />
+        <Setter Property="RenderTransform" Value="scale(1)" />
+    </Style>
+
+    <!-- 3.2 原版药丸拨动开关（滑块采用 RenderTransform 丝滑滑动 + 按压微拉伸，告别位置瞬移） -->
+    <Style Selector="CheckBox.modern-toggle">
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="MinHeight" Value="26" />
+        <Setter Property="Transitions">
+            <Transitions>
+                <DoubleTransition Property="Opacity" Duration="0:0:0.16" Easing="0.25,0.1,0.25,1" />
+            </Transitions>
+        </Setter>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border x:Name="PART_Track"
+                        Width="50"
+                        Height="26"
+                        CornerRadius="13"
+                        BorderThickness="1"
+                        BorderBrush="{DynamicResource ModernInputBorderBrush}"
+                        Background="{DynamicResource ModernToggleOffBrush}"
+                        Padding="3">
+                    <Border.Transitions>
+                        <Transitions>
+                            <BrushTransition Property="Background" Duration="0:0:0.18" Easing="0.25,0.1,0.25,1" />
+                            <BrushTransition Property="BorderBrush" Duration="0:0:0.18" Easing="0.25,0.1,0.25,1" />
+                        </Transitions>
+                    </Border.Transitions>
+                    <Panel>
+                        <TextBlock x:Name="PART_OnLabel"
+                                   Text="ON"
+                                   FontSize="9.5"
+                                   FontWeight="Bold"
+                                   Foreground="{DynamicResource ModernAccentOnColorBrush}"
+                                   HorizontalAlignment="Left"
+                                   VerticalAlignment="Center"
+                                   Margin="5,0,0,0"
+                                   Opacity="0"
+                                   IsHitTestVisible="False">
+                            <TextBlock.Transitions>
+                                <Transitions>
+                                    <DoubleTransition Property="Opacity" Duration="0:0:0.14" Easing="0.25,0.1,0.25,1" />
+                                </Transitions>
+                            </TextBlock.Transitions>
+                        </TextBlock>
+                        <TextBlock x:Name="PART_OffLabel"
+                                   Text="OFF"
+                                   FontSize="9.5"
+                                   FontWeight="SemiBold"
+                                   Foreground="{DynamicResource ModernTextMutedBrush}"
+                                   HorizontalAlignment="Right"
+                                   VerticalAlignment="Center"
+                                   Margin="0,0,4,0"
+                                   Opacity="1"
+                                   IsHitTestVisible="False">
+                            <TextBlock.Transitions>
+                                <Transitions>
+                                    <DoubleTransition Property="Opacity" Duration="0:0:0.14" Easing="0.25,0.1,0.25,1" />
+                                </Transitions>
+                            </TextBlock.Transitions>
+                        </TextBlock>
+                        <!-- 轨道内净宽 = 50 - 2(边框) - 6(内边距) = 42px，圆钮宽 18px，滑动行程精确 24px -->
+                        <Border x:Name="PART_Knob"
+                                Width="18"
+                                Height="18"
+                                CornerRadius="9"
+                                Background="{DynamicResource ModernToggleKnobOffBrush}"
+                                HorizontalAlignment="Left"
+                                VerticalAlignment="Center"
+                                RenderTransformOrigin="50%,50%"
+                                RenderTransform="translateX(0px)"
+                                BoxShadow="0 1 4 0 #44000000">
+                            <Border.Transitions>
+                                <Transitions>
+                                    <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.20" Easing="0.32,0.72,0,1" />
+                                    <BrushTransition Property="Background" Duration="0:0:0.16" Easing="0.25,0.1,0.25,1" />
+                                </Transitions>
+                            </Border.Transitions>
+                        </Border>
+                    </Panel>
+                </Border>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="CheckBox.modern-toggle:pointerover /template/ Border#PART_Track">
+        <Setter Property="BorderBrush" Value="{DynamicResource ModernInputHoverBorderBrush}" />
+    </Style>
+    <Style Selector="CheckBox.modern-toggle:pressed /template/ Border#PART_Knob">
+        <Setter Property="RenderTransform" Value="translateX(1px) scaleX(1.12)" />
+    </Style>
+    <Style Selector="CheckBox.modern-toggle:checked /template/ Border#PART_Track">
+        <Setter Property="Background" Value="{DynamicResource ModernAccentBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource ModernAccentBrush}" />
+    </Style>
+    <Style Selector="CheckBox.modern-toggle:checked /template/ Border#PART_Knob">
+        <Setter Property="RenderTransform" Value="translateX(24px)" />
+        <Setter Property="Background" Value="#FFFFFFFF" />
+    </Style>
+    <Style Selector="CheckBox.modern-toggle:checked:pressed /template/ Border#PART_Knob">
+        <Setter Property="RenderTransform" Value="translateX(23px) scaleX(1.12)" />
+    </Style>
+    <Style Selector="CheckBox.modern-toggle:checked /template/ TextBlock#PART_OnLabel">
+        <Setter Property="Opacity" Value="1" />
+    </Style>
+    <Style Selector="CheckBox.modern-toggle:checked /template/ TextBlock#PART_OffLabel">
+        <Setter Property="Opacity" Value="0" />
+    </Style>
+    <Style Selector="CheckBox.modern-toggle:disabled">
+        <Setter Property="Opacity" Value="0.45" />
+    </Style>
+
+    <!-- ==================== 4. 单选框 RadioButton ==================== -->
+    <Style Selector="RadioButton">
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="Foreground" Value="{DynamicResource ModernTextSecondaryBrush}" />
+        <Setter Property="MinHeight" Value="26" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Transitions">
+            <Transitions>
+                <BrushTransition Property="Foreground" Duration="0:0:0.13" Easing="0.25,0.1,0.25,1" />
+            </Transitions>
+        </Setter>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                    <Border x:Name="PART_Outer"
+                            Width="18"
+                            Height="18"
+                            CornerRadius="9"
+                            BorderThickness="1.5"
+                            BorderBrush="{DynamicResource ModernInputHoverBorderBrush}"
+                            Background="{DynamicResource ModernInputBgBrush}"
+                            VerticalAlignment="Center"
+                            RenderTransformOrigin="50%,50%"
+                            RenderTransform="scale(1)">
+                        <Border.Transitions>
+                            <Transitions>
+                                <BrushTransition Property="BorderBrush" Duration="0:0:0.14" Easing="0.25,0.1,0.25,1" />
+                                <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.12" Easing="0.32,0.72,0,1" />
+                            </Transitions>
+                        </Border.Transitions>
+                        <Ellipse x:Name="PART_Inner"
+                                 Width="8"
+                                 Height="8"
+                                 Fill="{DynamicResource ModernAccentBrush}"
+                                 HorizontalAlignment="Center"
+                                 VerticalAlignment="Center"
+                                 Opacity="0"
+                                 RenderTransformOrigin="50%,50%"
+                                 RenderTransform="scale(0.35)">
+                            <Ellipse.Transitions>
+                                <Transitions>
+                                    <DoubleTransition Property="Opacity" Duration="0:0:0.14" Easing="0.25,0.1,0.25,1" />
+                                    <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.18" Easing="0.32,0.72,0,1" />
+                                </Transitions>
+                            </Ellipse.Transitions>
+                        </Ellipse>
+                    </Border>
+                    <ContentPresenter Content="{TemplateBinding Content}"
+                                      ContentTemplate="{TemplateBinding ContentTemplate}"
+                                      VerticalAlignment="Center" />
+                </StackPanel>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="RadioButton:pointerover">
+        <Setter Property="Foreground" Value="{DynamicResource ModernTextPrimaryBrush}" />
+    </Style>
+    <Style Selector="RadioButton:pointerover /template/ Border#PART_Outer">
+        <Setter Property="BorderBrush" Value="{DynamicResource ModernAccentBrush}" />
+    </Style>
+    <Style Selector="RadioButton:pressed /template/ Border#PART_Outer">
+        <Setter Property="RenderTransform" Value="scale(0.9)" />
+    </Style>
+    <Style Selector="RadioButton:checked">
+        <Setter Property="Foreground" Value="{DynamicResource ModernTextPrimaryBrush}" />
+    </Style>
+    <Style Selector="RadioButton:checked /template/ Border#PART_Outer">
+        <Setter Property="BorderBrush" Value="{DynamicResource ModernAccentBrush}" />
+    </Style>
+    <Style Selector="RadioButton:checked /template/ Ellipse#PART_Inner">
+        <Setter Property="Opacity" Value="1" />
+        <Setter Property="RenderTransform" Value="scale(1)" />
+    </Style>
+</Styles>

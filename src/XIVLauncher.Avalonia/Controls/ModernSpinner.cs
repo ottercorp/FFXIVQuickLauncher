@@ -3,19 +3,21 @@
 using System;
 using System.Diagnostics;
 using Avalonia;
+using Avalonia.Animation.Easings;
 using Avalonia.Controls;
 using Avalonia.Controls.Shapes;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Rendering.Composition;
+using Avalonia.Rendering.Composition.Animations;
 using XIVLauncher.Avalonia.Motion;
 
 namespace XIVLauncher.Avalonia.Controls
 {
     /// <summary>
-    /// 现代模式专用高帧率环形加载指示器。
-    /// 仅在初始化/样式变化时构建静态底环与圆头弧段，运行期间完全由 VSync 帧回调驱动 GPU 合成的
-    /// RotateTransform.Angle，彻底消除 Material.Avalonia 默认循环 ProgressBar 的逐帧几何重建、
-    /// 分段速度跳变及可见性切换时的时间戳跳帧问题。
+    /// 现代模式专用高帧率环形加载指示器：
+    /// 优先通过 Avalonia 12 CompositionVisual 合成线程驱动旋转（UI 线程 0 帧唤醒、即使 UI 忙碌也满帧丝滑），
+    /// 仅在合成层尚未就绪时短暂回退到 VSync 帧回调。
     /// </summary>
     public sealed class ModernSpinner : Panel
     {
@@ -34,14 +36,15 @@ namespace XIVLauncher.Avalonia.Controls
         public static readonly StyledProperty<double> DegreesPerSecondProperty =
             AvaloniaProperty.Register<ModernSpinner, double>(nameof(DegreesPerSecond), 340.0);
 
-        // 单帧最大时间步长限制（50ms），避免短暂调度延迟导致角度突跳
         private const double MaxDeltaSeconds = 0.05;
+        private static readonly LinearEasing SharedLinearEasing = new();
 
         private readonly Ellipse _trackRing;
         private readonly Arc _indicatorArc;
         private readonly RotateTransform _rotateTransform;
 
         private bool _isAttached;
+        private bool _compositorSpinning;
         private bool _frameRequested;
         private long _lastTimestamp;
         private TopLevel? _hookedTopLevel;
@@ -115,10 +118,19 @@ namespace XIVLauncher.Avalonia.Controls
             {
                 SyncStrokeAppearance();
             }
-            else if (change.Property == IsActiveProperty || change.Property == IsVisibleProperty)
+            else if (change.Property == IsActiveProperty
+                || change.Property == IsVisibleProperty
+                || change.Property == DegreesPerSecondProperty)
             {
                 SyncSpinLoop();
             }
+        }
+
+        protected override Size ArrangeOverride(Size finalSize)
+        {
+            var arranged = base.ArrangeOverride(finalSize);
+            UpdateCompositorCenterPoint(arranged);
+            return arranged;
         }
 
         protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
@@ -136,18 +148,13 @@ namespace XIVLauncher.Avalonia.Controls
             _isAttached = false;
             _hookedTopLevel = null;
             _lastTimestamp = 0;
+            StopCompositorSpin();
             ModernMotion.ReducedMotionChanged -= OnReducedMotionChanged;
         }
 
-        private void OnReducedMotionChanged(object? sender, bool _)
-        {
-            SyncSpinLoop();
-        }
+        private void OnReducedMotionChanged(object? sender, bool _) => SyncSpinLoop();
 
-        private void OnEffectiveViewportChanged(object? sender, EffectiveViewportChangedEventArgs e)
-        {
-            SyncSpinLoop();
-        }
+        private void OnEffectiveViewportChanged(object? sender, EffectiveViewportChangedEventArgs e) => SyncSpinLoop();
 
         private void SyncStrokeAppearance()
         {
@@ -171,16 +178,67 @@ namespace XIVLauncher.Avalonia.Controls
                 && ModernMotion.IsVisualHostVisible(this);
         }
 
+        private void UpdateCompositorCenterPoint(Size size)
+        {
+            var compVisual = ElementComposition.GetElementVisual(_indicatorArc);
+            if (compVisual != null && size.Width > 0 && size.Height > 0)
+                compVisual.CenterPoint = new Vector3D(size.Width * 0.5, size.Height * 0.5, 0.0);
+        }
+
+        private bool TryStartCompositorSpin()
+        {
+            var compVisual = ElementComposition.GetElementVisual(_indicatorArc);
+            if (compVisual == null)
+                return false;
+
+            if (_compositorSpinning)
+                return true;
+
+            _rotateTransform.Angle = 0.0;
+            var size = Bounds.Size;
+            if (size.Width > 0 && size.Height > 0)
+                compVisual.CenterPoint = new Vector3D(size.Width * 0.5, size.Height * 0.5, 0.0);
+
+            var periodSeconds = 360.0 / Math.Max(30.0, DegreesPerSecond);
+            var anim = compVisual.Compositor.CreateScalarKeyFrameAnimation();
+            anim.Duration = TimeSpan.FromSeconds(periodSeconds);
+            anim.IterationBehavior = AnimationIterationBehavior.Forever;
+            anim.InsertKeyFrame(0.0f, 0.0f, SharedLinearEasing);
+            anim.InsertKeyFrame(1.0f, (float)(Math.PI * 2.0), SharedLinearEasing);
+
+            compVisual.StartAnimation("RotationAngle", anim);
+            _compositorSpinning = true;
+            return true;
+        }
+
+        private void StopCompositorSpin()
+        {
+            if (!_compositorSpinning)
+                return;
+
+            _compositorSpinning = false;
+            var compVisual = ElementComposition.GetElementVisual(_indicatorArc);
+            if (compVisual != null)
+            {
+                compVisual.StopAnimation("RotationAngle");
+                compVisual.RotationAngle = 0.0f;
+            }
+        }
+
         private void SyncSpinLoop()
         {
             if (!ShouldSpin())
             {
                 _lastTimestamp = 0;
+                StopCompositorSpin();
                 if (ModernMotion.IsReducedMotion)
-                {
                     _rotateTransform.Angle = 0.0;
-                }
+                return;
+            }
 
+            if (TryStartCompositorSpin())
+            {
+                _lastTimestamp = 0;
                 return;
             }
 
@@ -202,6 +260,13 @@ namespace XIVLauncher.Avalonia.Controls
             _frameRequested = false;
 
             if (!ShouldSpin())
+            {
+                _lastTimestamp = 0;
+                return;
+            }
+
+            // 合成层就绪后立即升级至渲染线程动画并退出 UI 线程帧循环
+            if (TryStartCompositorSpin())
             {
                 _lastTimestamp = 0;
                 return;

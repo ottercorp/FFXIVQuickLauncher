@@ -1,0 +1,300 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
+             xmlns:behaviors="clr-namespace:XIVLauncher.Avalonia.Behaviors"
+             xmlns:controls="clr-namespace:XIVLauncher.Avalonia.Controls"
+             xmlns:viewModel="clr-namespace:XIVLauncher.Windows.ViewModel;assembly=XIVLauncher.AppCore"
+             xmlns:game="clr-namespace:XIVLauncher.Common.Game;assembly=XIVLauncher.Common"
+             mc:Ignorable="d"
+             x:Class="XIVLauncher.Avalonia.Views.Modern.ModernNoticeWidgetView"
+             x:Name="NoticeWidgetRoot"
+             x:DataType="viewModel:MainWindowViewModel">
+
+    <StackPanel x:Name="NoticeBarHost"
+                Classes="modern-notice-host"
+                Background="Transparent"
+                HorizontalAlignment="Left"
+                VerticalAlignment="Top"
+                Margin="32,12,0,0"
+                Orientation="Horizontal"
+                Spacing="6"
+                behaviors:HoverCommandBehavior.PointerEnteredCommand="{Binding News.PauseNoticeRotationCommand}"
+                behaviors:HoverCommandBehavior.PointerExitedCommand="{Binding News.ResumeNoticeRotationCommand}">
+        <Panel Width="420"
+               VerticalAlignment="Top">
+            <Border x:Name="NoticeBarCard"
+                    VerticalAlignment="Top"
+                    CornerRadius="4">
+                <controls:FrostedGlassPanel x:Name="NoticeBarGlass"
+                                            Width="420"
+                                            Height="38"
+                                            CornerRadius="4"
+                                            BorderWidth="0"
+                                            TopHighlightOpacity="0">
+                    <Grid ColumnDefinitions="*,Auto" Margin="8,0,8,0">
+                        <Button Grid.Column="0"
+                                Classes="modern-mini-icon-btn modern-notice-trigger"
+                                Height="24"
+                                Padding="6,0,6,0"
+                                HorizontalAlignment="Stretch"
+                                HorizontalContentAlignment="Stretch"
+                                VerticalAlignment="Center"
+                                ClipToBounds="True"
+                                Command="{Binding News.OpenCurrentNoticeCommand}"
+                                ToolTip.Tip="{Binding News.CurrentNoticeTitle}">
+                            <Panel x:Name="NoticeSlideViewport"
+                                   ClipToBounds="True">
+                                <Grid x:Name="NoticeOutgoingPage"
+                                      ColumnDefinitions="Auto,*"
+                                      IsVisible="False"
+                                      IsHitTestVisible="False">
+                                    <Path Grid.Column="0"
+                                          Width="13"
+                                          Height="13"
+                                          Stretch="Uniform"
+                                          Fill="{DynamicResource ModernAccentBrush}"
+                                          Margin="0,0,7,0"
+                                          VerticalAlignment="Center"
+                                          Data="M13.2133 1.66663L7.14665 4.65329H2.78665C2.50665 4.65329 2.27332 4.87996 2.27332 5.16663V10.8466C2.27332 11.1266 2.49998 11.36 2.78665 11.36H7.14665L13.2133 14.3466C13.4933 14.3466 13.7266 14.12 13.7266 13.8333V2.17996C13.7266 1.89996 13.5 1.66663 13.2133 1.66663Z" />
+                                    <TextBlock x:Name="NoticeOutgoingText"
+                                               Grid.Column="1"
+                                               FontSize="12.5"
+                                               FontWeight="Medium"
+                                               Foreground="{DynamicResource ModernTextPrimaryBrush}"
+                                               Opacity="0.9"
+                                               HorizontalAlignment="Stretch"
+                                               VerticalAlignment="Center"
+                                               TextAlignment="Left"
+                                               TextWrapping="NoWrap"
+                                               TextTrimming="CharacterEllipsis" />
+                                </Grid>
+                                <Grid x:Name="NoticeCurrentPage"
+                                      ColumnDefinitions="Auto,*">
+                                    <Path Grid.Column="0"
+                                          Width="13"
+                                          Height="13"
+                                          Stretch="Uniform"
+                                          Fill="{DynamicResource ModernAccentBrush}"
+                                          Margin="0,0,7,0"
+                                          VerticalAlignment="Center"
+                                          Data="M13.2133 1.66663L7.14665 4.65329H2.78665C2.50665 4.65329 2.27332 4.87996 2.27332 5.16663V10.8466C2.27332 11.1266 2.49998 11.36 2.78665 11.36H7.14665L13.2133 14.3466C13.4933 14.3466 13.7266 14.12 13.7266 13.8333V2.17996C13.7266 1.89996 13.5 1.66663 13.2133 1.66663Z" />
+                                    <TextBlock x:Name="NoticeCurrentText"
+                                               Grid.Column="1"
+                                               FontSize="12.5"
+                                               FontWeight="Medium"
+                                               Foreground="{DynamicResource ModernTextPrimaryBrush}"
+                                               Opacity="0.9"
+                                               HorizontalAlignment="Stretch"
+                                               VerticalAlignment="Center"
+                                               TextAlignment="Left"
+                                               TextWrapping="NoWrap"
+                                               TextTrimming="CharacterEllipsis" />
+                                </Grid>
+                            </Panel>
+                        </Button>
+
+                        <StackPanel Grid.Column="1"
+                                    Orientation="Horizontal"
+                                    Spacing="2"
+                                    Margin="6,0,0,0"
+                                    VerticalAlignment="Center">
+                            <Button Classes="modern-mini-icon-btn"
+                                    Width="24"
+                                    Height="24"
+                                    Command="{Binding News.PrevNoticeCommand}">
+                                <Path Width="6"
+                                      Height="10"
+                                      Stretch="Uniform"
+                                      Fill="{DynamicResource ModernTextSecondaryBrush}"
+                                      Data="M1.97969 6.92882L7.91967 12.8688L6.92944 13.859L0 6.92951L6.92944 0L7.91898 0.989535L1.97969 6.92882Z" />
+                            </Button>
+                            <Button Classes="modern-mini-icon-btn"
+                                    Width="24"
+                                    Height="24"
+                                    Command="{Binding News.NextNoticeCommand}">
+                                <Path Width="6"
+                                      Height="10"
+                                      Stretch="Uniform"
+                                      Fill="{DynamicResource ModernTextSecondaryBrush}"
+                                      Data="M6.02031 6.92882L0.08033 12.8688L1.07056 13.859L8 6.92951L1.07056 0L0.08102 0.989535L6.02031 6.92882Z" />
+                            </Button>
+                        </StackPanel>
+                    </Grid>
+                </controls:FrostedGlassPanel>
+            </Border>
+
+            <!-- 同位置/同宽度/同毛玻璃材质的虚拟化新闻列表视图：视口容纳 5 条（5×32px） -->
+            <Border x:Name="NoticeListCard"
+                    IsVisible="False"
+                    IsHitTestVisible="False"
+                    VerticalAlignment="Top"
+                    CornerRadius="4">
+                <controls:FrostedGlassPanel x:Name="NoticeListGlass"
+                                            Width="420"
+                                            CornerRadius="4"
+                                            BorderWidth="0"
+                                            TopHighlightOpacity="0">
+                    <ListBox x:Name="NoticeListBox"
+                             Classes="modern-virtual-list"
+                             MaxHeight="160"
+                             Margin="4,3"
+                             Background="Transparent"
+                             BorderThickness="0"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                             ScrollViewer.VerticalScrollBarVisibility="Auto"
+                             ItemsSource="{Binding News.NewsItems}">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate DataType="game:News"
+                                          x:DataType="game:News">
+                                <Button Classes="modern-notice-list-item"
+                                        Command="{Binding #NoticeWidgetRoot.((viewModel:MainWindowViewModel)DataContext).News.OpenNewsCommand}"
+                                        CommandParameter="{Binding}"
+                                        ToolTip.Tip="{Binding Title}"
+                                        Click="NoticeListItem_OnClick">
+                                    <Grid ColumnDefinitions="Auto,*" VerticalAlignment="Center" Opacity="0.9">
+                                        <TextBlock Grid.Column="0"
+                                                   Classes="modern-notice-date"
+                                                   Classes.followup="{Binding IsFollowUpNotice}"
+                                                   Classes.important="{Binding IsImportantNotice}"
+                                                   Text="{Binding ShortDateText}"
+                                                   Margin="2,0,8,0"
+                                                   VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="1"
+                                                   Text="{Binding Title}"
+                                                   FontSize="12.5"
+                                                   TextWrapping="NoWrap"
+                                                   TextTrimming="CharacterEllipsis"
+                                                   VerticalAlignment="Center" />
+                                    </Grid>
+                                </Button>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </controls:FrostedGlassPanel>
+            </Border>
+        </Panel>
+
+        <!-- 与公告条分离的毛玻璃选项按钮（hover 时显现，点击打开多行显示与停靠位置菜单） -->
+        <Border x:Name="NoticeExpandButtonHost"
+                Classes="modern-notice-expand-host"
+                Width="38"
+                Height="38"
+                VerticalAlignment="Top"
+                CornerRadius="4">
+            <controls:FrostedGlassPanel x:Name="NoticeExpandGlass"
+                                        Width="38"
+                                        Height="38"
+                                        CornerRadius="4"
+                                        BorderWidth="0"
+                                        TopHighlightOpacity="0">
+                <Button x:Name="NoticeExpandButton"
+                        Classes="modern-mini-icon-btn modern-notice-expand-btn"
+                        Width="38"
+                        Height="38"
+                        ToolTip.Tip="通知列表选项">
+                    <StackPanel Orientation="Horizontal"
+                                Spacing="3"
+                                HorizontalAlignment="Center"
+                                VerticalAlignment="Center"
+                                IsHitTestVisible="False">
+                        <Ellipse Width="3" Height="3" Fill="{DynamicResource ModernTextSecondaryBrush}" />
+                        <Ellipse Width="3" Height="3" Fill="{DynamicResource ModernTextSecondaryBrush}" />
+                        <Ellipse Width="3" Height="3" Fill="{DynamicResource ModernTextSecondaryBrush}" />
+                    </StackPanel>
+                    <Button.Flyout>
+                        <Flyout Placement="BottomEdgeAlignedRight"
+                                HorizontalOffset="16"
+                                VerticalOffset="-2"
+                                ShowMode="Transient"
+                                Opened="NoticeMenuFlyout_OnOpened"
+                                Closed="NoticeMenuFlyout_OnClosed">
+                            <Border x:Name="NoticeMenuCard"
+                                    Padding="16,8,16,24"
+                                    Background="Transparent">
+                                <Border Width="264"
+                                        behaviors:ModernMotionBehaviors.AnimatePopup="True"
+                                        Background="Transparent"
+                                        CornerRadius="8"
+                                        BoxShadow="{DynamicResource ModernPopupShadow}"
+                                        TextElement.Foreground="{DynamicResource ModernTextPrimaryBrush}">
+                                    <controls:FrostedGlassPanel x:Name="NoticeMenuGlass"
+                                                                CornerRadius="8"
+                                                                Padding="10,8"
+                                                                BorderWidth="0"
+                                                                TopHighlightOpacity="0">
+                                        <StackPanel Spacing="12">
+                                            <Grid ColumnDefinitions="*,Auto">
+                                                <Grid Grid.Column="0"
+                                                      ColumnDefinitions="Auto,*"
+                                                      VerticalAlignment="Center"
+                                                      Margin="0,0,16,0">
+                                                    <materialIcons:MaterialIcon Grid.Column="0"
+                                                                                Kind="FormatListBulleted"
+                                                                                Width="15"
+                                                                                Height="15"
+                                                                                Margin="0,0,10,0"
+                                                                                Foreground="{DynamicResource ModernTextSecondaryBrush}"
+                                                                                VerticalAlignment="Center" />
+                                                    <TextBlock Grid.Column="1"
+                                                               Text="多行显示"
+                                                               FontSize="13"
+                                                               FontWeight="Normal"
+                                                               Foreground="{DynamicResource ModernTextPrimaryBrush}"
+                                                               VerticalAlignment="Center" />
+                                                </Grid>
+                                                <CheckBox x:Name="NoticeMultiLineToggle"
+                                                          Grid.Column="1"
+                                                          Classes="modern-toggle"
+                                                          IsChecked="False"
+                                                          VerticalAlignment="Center"
+                                                          Click="NoticeMultiLineToggle_OnClick" />
+                                            </Grid>
+
+                                            <Grid ColumnDefinitions="*,Auto">
+                                                <Grid Grid.Column="0"
+                                                      ColumnDefinitions="Auto,*"
+                                                      VerticalAlignment="Center"
+                                                      Margin="0,0,16,0">
+                                                    <materialIcons:MaterialIcon Grid.Column="0"
+                                                                                Kind="CropFree"
+                                                                                Width="15"
+                                                                                Height="15"
+                                                                                Margin="0,0,10,0"
+                                                                                Foreground="{DynamicResource ModernTextSecondaryBrush}"
+                                                                                VerticalAlignment="Center" />
+                                                    <TextBlock Grid.Column="1"
+                                                               Text="显示位置"
+                                                               FontSize="13"
+                                                               FontWeight="Normal"
+                                                               Foreground="{DynamicResource ModernTextPrimaryBrush}"
+                                                               VerticalAlignment="Center" />
+                                                </Grid>
+                                                <ComboBox x:Name="NoticePositionComboBox"
+                                                          Grid.Column="1"
+                                                          Width="104"
+                                                          MinHeight="28"
+                                                          Height="28"
+                                                          Padding="8,0,8,0"
+                                                          FontSize="12.5"
+                                                          HorizontalAlignment="Right"
+                                                          VerticalAlignment="Center"
+                                                          SelectionChanged="NoticePositionComboBox_OnSelectionChanged">
+                                                    <ComboBoxItem Content="左上角" />
+                                                    <ComboBoxItem Content="右上角" />
+                                                    <ComboBoxItem Content="左下角" />
+                                                    <ComboBoxItem Content="右下角" />
+                                                </ComboBox>
+                                            </Grid>
+                                        </StackPanel>
+                                    </controls:FrostedGlassPanel>
+                                </Border>
+                            </Border>
+                        </Flyout>
+                    </Button.Flyout>
+                </Button>
+            </controls:FrostedGlassPanel>
+        </Border>
+    </StackPanel>
+</UserControl>

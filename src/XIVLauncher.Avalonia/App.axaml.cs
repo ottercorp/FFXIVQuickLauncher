@@ -491,42 +491,45 @@ namespace XIVLauncher.Avalonia
         {
             Settings = new JsonLauncherSettingsV3(GetConfigPath("launcher"));
 
-            if (Settings.EnableVerboseLog.GetValueOrDefault(false))
+            using (Settings.BeginBatchUpdate())
             {
-                LogInit.LevelSwitch.MinimumLevel = LogEventLevel.Verbose;
-            }
-
-            Settings.EnableVerboseLog = false;
-            Log.Information("Current log level is {Level}", LogInit.LevelSwitch.MinimumLevel);
-
-            if (string.IsNullOrEmpty(Settings.AcceptLanguage))
-            {
-                Settings.AcceptLanguage = ApiHelpers.GenerateAcceptLanguage();
-            }
-
-            UniqueIdCache = new CommonUniqueIdCache(new FileInfo(Path.Combine(Paths.RoamingPath, "uidCache.json")));
-
-            try
-            {
-                if (!string.IsNullOrEmpty(CommandLine.AccountName))
+                if (Settings.EnableVerboseLog.GetValueOrDefault(false))
                 {
-                    Settings.CurrentAccountId = CommandLine.AccountName;
-                    Log.Verbose("Account override: '{0}'", CommandLine.AccountName);
+                    LogInit.LevelSwitch.MinimumLevel = LogEventLevel.Verbose;
                 }
 
-                if (!string.IsNullOrEmpty(CommandLine.SteamTicket))
+                Settings.EnableVerboseLog = false;
+                Log.Information("Current log level is {Level}", LogInit.LevelSwitch.MinimumLevel);
+
+                if (string.IsNullOrEmpty(Settings.AcceptLanguage))
                 {
-                    GlobalSteamTicket = Convert.FromBase64String(CommandLine.SteamTicket);
+                    Settings.AcceptLanguage = ApiHelpers.GenerateAcceptLanguage();
                 }
 
-                if (CommandLine.ClientLanguage != null)
+                UniqueIdCache = new CommonUniqueIdCache(new FileInfo(Path.Combine(Paths.RoamingPath, "uidCache.json")));
+
+                try
                 {
-                    Settings.Language = CommandLine.ClientLanguage;
+                    if (!string.IsNullOrEmpty(CommandLine.AccountName))
+                    {
+                        Settings.CurrentAccountId = CommandLine.AccountName;
+                        Log.Verbose("Account override: '{0}'", CommandLine.AccountName);
+                    }
+
+                    if (!string.IsNullOrEmpty(CommandLine.SteamTicket))
+                    {
+                        GlobalSteamTicket = Convert.FromBase64String(CommandLine.SteamTicket);
+                    }
+
+                    if (CommandLine.ClientLanguage != null)
+                    {
+                        Settings.Language = CommandLine.ClientLanguage;
+                    }
                 }
-            }
-            catch (Exception ex)
-            {
-                Log.Error(ex, "Could not apply settings overrides from command line");
+                catch (Exception ex)
+                {
+                    Log.Error(ex, "Could not apply settings overrides from command line");
+                }
             }
         }
 

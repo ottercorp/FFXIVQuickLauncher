@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.IO;
 using XIVLauncher.Accounts.Cred;
@@ -112,6 +113,17 @@ namespace XIVLauncher.Settings
         /// 现代模式下是否在下次启动时自动登录并直接进入最终大厅阶段。
         /// </summary>
         bool? ModernAutoSignIn { get; set; }
+
+        /// <summary>
+        /// 开启批量写入作用域，在作用域结束时合并执行一次磁盘持久化，避免连续修改多项配置时反复阻塞写盘。
+        /// </summary>
+        IDisposable BeginBatchUpdate() => NoOpSettingsBatchScope.Instance;
         #endregion
+    }
+
+    internal sealed class NoOpSettingsBatchScope : IDisposable
+    {
+        public static readonly NoOpSettingsBatchScope Instance = new();
+        public void Dispose() { }
     }
 }
