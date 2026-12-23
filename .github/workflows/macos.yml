@@ -1,0 +1,110 @@
+name: macOS DMG
+
+on:
+  pull_request:
+    branches: [avalonia-migration, CN]
+  push:
+    branches: [avalonia-migration, CN]
+    tags: ['*']
+  workflow_dispatch:
+    inputs:
+      sign:
+        description: Sign and notarize with Developer ID
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 45
+    outputs:
+      sign: ${{ steps.mode.outputs.sign }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - run: git submodule update --init src/FfxivArgLauncher
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
+        with:
+          dotnet-version: 10.0.x
+      - name: Choose distribution mode
+        id: mode
+        env:
+          SIGN: >-
+            ${{ github.repository == 'ottercorp/FFXIVQuickLauncher' &&
+                (github.ref_type == 'tag' || github.ref == 'refs/heads/CN' || github.ref == 'refs/heads/avalonia-migration') &&
+                ((github.event_name == 'workflow_dispatch' && inputs.sign) ||
+                 (github.event_name == 'push' && vars.MACOS_SIGNING == 'true')) }}
+        run: echo "sign=$SIGN" >> "$GITHUB_OUTPUT"
+      - name: Publish Native AOT and package the app
+        run: bash scripts/macos/build.sh
+      - name: Create ad hoc test image
+        if: steps.mode.outputs.sign != 'true'
+        run: bash scripts/macos/package.sh test
+      - name: Preserve executable bits and links for signing
+        if: steps.mode.outputs.sign == 'true'
+        run: ditto -c -k --keepParent stage/XIVLauncherCN.app unsigned.zip
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: ${{ steps.mode.outputs.sign == 'true' && 'macos-signing-input' || 'macos-arm64-adhoc' }}
+          path: ${{ steps.mode.outputs.sign == 'true' && 'unsigned.zip' || 'dist/*' }}
+          if-no-files-found: error
+
+  sign:
+    needs: build
+    if: needs.build.outputs.sign == 'true' && github.event_name != 'pull_request'
+    runs-on: macos-15
+    environment: macos-signing
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/macos
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: macos-signing-input
+      - run: ditto -x -k unsigned.zip stage
+      - name: Sign, notarize and staple app and DMG
+        env:
+          MACOS_CERTIFICATE_BASE64: ${{ secrets.MACOS_CERTIFICATE_BASE64 }}
+          MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+        run: bash scripts/macos/package.sh release
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: macos-arm64-notarized
+          path: dist/*
+          if-no-files-found: error
+
+  release:
+    needs: sign
+    if: github.event_name == 'push' && github.ref_type == 'tag' && vars.MACOS_RELEASE == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: macos-arm64-notarized
+          path: dist
+      - name: Attach to the release created by Windows CI
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          for attempt in {1..40}; do
+            if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+              gh release upload "$GITHUB_REF_NAME" dist/*.dmg dist/*.sha256
+              exit 0
+            fi
+            sleep 30
+          done
+          echo "::error::Release missing. Re-run this job after Windows CI publishes it."
+          exit 1
