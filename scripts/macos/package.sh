@@ -21,7 +21,7 @@ setup_signing() {
     security create-keychain -p "$password" "$keychain"
     security set-keychain-settings -lut 7200 "$keychain"
     security unlock-keychain -p "$password" "$keychain"
-    security import "$tmp/cert.p12" -k "$keychain" -P "$MACOS_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+    security import "$tmp/cert.p12" -f pkcs12 -k "$keychain" -P "$MACOS_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
     rm "$tmp/cert.p12"
     unset MACOS_CERTIFICATE_BASE64 MACOS_CERTIFICATE_PASSWORD
     security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$password" "$keychain" >/dev/null
