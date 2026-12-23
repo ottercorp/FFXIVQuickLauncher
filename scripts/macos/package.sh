@@ -6,7 +6,33 @@ test -x "$app/Contents/MacOS/XIVLauncherCN"
 test -s "$app/Contents/MacOS/FfxivArgLauncher/FfxivArgLauncher.exe"
 tmp=$(mktemp -d "$RUNNER_TEMP/xl-sign.XXXXXXXX")
 keychain="$tmp/signing.keychain-db"
+# The user search list is shared with other jobs on self-hosted Macs.
+# Re-read it on cleanup so we remove only our entry. Paths may contain spaces.
+update_search_list() {
+    local action=$1 found=false path quoted='^[[:space:]]*"([^"]+)"[[:space:]]*$'
+    local -a paths=()
+    if [[ $action == add ]]; then paths+=("$keychain"); fi
+    security list-keychains -d user > "$tmp/search-list" || return 1
+    while IFS= read -r path; do
+        [[ -n $path ]] || continue
+        [[ $path =~ $quoted ]] || return 1
+        path=${BASH_REMATCH[1]}
+        if [[ $path == "$keychain" ]]; then
+            found=true
+        else
+            paths+=("$path")
+        fi
+    done < "$tmp/search-list"
+    if [[ $action == remove && $found == false ]]; then return 0; fi
+    # Bash 3.2 with nounset treats an empty array as unset.
+    security list-keychains -d user -s ${paths[@]+"${paths[@]}"}
+}
+
+signing_started=false
 cleanup() {
+    if [[ $signing_started == true ]]; then
+        update_search_list remove || echo "::warning::Could not restore keychain search list." >&2
+    fi
     security delete-keychain "$keychain" >/dev/null 2>&1 || true
     rm -rf "$tmp"
 }
@@ -58,6 +84,28 @@ add_developer_id_g2() {
     echo "Added Apple Developer ID G2 to the temporary keychain."
 }
 
+# Keep certificate subjects and raw trust output off the Actions log.
+check_chain() {
+    local label=$1 result status=0
+    shift
+    result=$(security verify-cert -v -p codeSign -c "$tmp/leaf.pem" "$@" 2>&1) || status=$?
+    echo "verify-cert ($label) exit=$status"
+    if [[ $status != 0 ]]; then
+        printf '%s\n' "$result" |
+            grep -Eio 'CSSMERR_[A-Z0-9_]+|errSec[A-Za-z]+|-[0-9]{4,6}|expired|not yet valid|revoked|untrusted|not trusted|unable to build chain|missing intermediate|invalid (signature|certificate)|policy fail(ure)?' |
+            sort -u | sed 's/^/  Trust error: /' || true
+    fi
+}
+
+diagnose_signing() {
+    security find-certificate -c "Developer ID Application:" -p "$keychain" > "$tmp/leaf.pem" || return 1
+    openssl x509 -in "$tmp/leaf.pem" -noout -dates || return 1
+    check_chain "user search list"
+    if [[ -s "$tmp/DeveloperIDG2CA.cer" ]]; then
+        check_chain "explicit G2" -c "$tmp/DeveloperIDG2CA.cer"
+    fi
+}
+
 setup_signing() {
     : "${MACOS_CERTIFICATE_BASE64:?}" "${MACOS_CERTIFICATE_PASSWORD:?}"
     : "${APPLE_ID:?}" "${APPLE_TEAM_ID:?}" "${APPLE_APP_PASSWORD:?}"
@@ -65,6 +113,8 @@ setup_signing() {
     password=$(openssl rand -hex 32)
     printf '%s' "$MACOS_CERTIFICATE_BASE64" | base64 -D > "$tmp/cert.p12"
     security create-keychain -p "$password" "$keychain"
+    signing_started=true
+    update_search_list add
     security set-keychain-settings -lut 7200 "$keychain"
     security unlock-keychain -p "$password" "$keychain"
     security import "$tmp/cert.p12" -f pkcs12 -k "$keychain" -P "$MACOS_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
@@ -88,6 +138,9 @@ setup_signing() {
         elif [[ $matched == 0 ]]; then
             echo "No team match. Check APPLE_TEAM_ID and remove any surrounding whitespace." >&2
         elif [[ $trusted == 0 ]]; then
+            if [[ $developer == 1 ]]; then
+                diagnose_signing || echo "Could not inspect the signing certificate." >&2
+            fi
             echo "No matching identity passed code signing validation. Check issuer chain, expiry and trust." >&2
         elif [[ $trusted -gt 1 ]]; then
             echo "Multiple valid identities match. Export only one signing identity in the P12." >&2
