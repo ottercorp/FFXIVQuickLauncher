@@ -1,0 +1,21 @@
+name: macOS DMG
+
+# Keep these inputs in sync with the workflow on avalonia-migration.
+on:
+  workflow_dispatch:
+    inputs:
+      sign:
+        description: Sign and notarize with Developer ID
+        type: boolean
+        default: false
+
+permissions: {}
+
+jobs:
+  select-branch:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Select the Avalonia branch
+        run: |
+          echo "::error::Select avalonia-migration in the Run workflow branch menu and try again. This branch only provides the manual entry point."
+          exit 1

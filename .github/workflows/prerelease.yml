@@ -1,0 +1,21 @@
+name: Pre-release
+
+# Keep these inputs in sync with the workflow on avalonia-migration.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (default: <VersionPrefix>-preview.<run_number>)"
+        required: false
+        type: string
+
+permissions: {}
+
+jobs:
+  select-branch:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Select the Avalonia branch
+        run: |
+          echo "::error::Select avalonia-migration in the Run workflow branch menu and try again. This branch only provides the manual entry point."
+          exit 1
