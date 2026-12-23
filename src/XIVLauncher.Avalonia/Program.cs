@@ -3,6 +3,7 @@
 using System;
 using System.Linq;
 using Avalonia;
+using Velopack;
 
 namespace XIVLauncher.Avalonia
 {
@@ -13,6 +14,9 @@ namespace XIVLauncher.Avalonia
         [STAThread]
         public static void Main(string[] args)
         {
+            // Handle Velopack install and update hooks before Avalonia creates any windows.
+            // Unix packages share a cache across channels. Only apply an update selected from our feed.
+            VelopackApp.Build().SetAutoApplyOnStartup(OperatingSystem.IsWindows() && Updates.Enabled).Run();
             _forceSoftwareRendering = ShouldUseSoftwareRendering(args);
 
             BuildAvaloniaApp()

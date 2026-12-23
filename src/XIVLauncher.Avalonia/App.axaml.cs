@@ -4,7 +4,7 @@ using System;
 using System.Globalization;
 using System.IO;
 using System.Linq;
-using System.Net.Http;
+using System.Threading;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
@@ -17,7 +17,7 @@ using Material.Colors;
 using Material.Styles.Themes;
 using Serilog;
 using Serilog.Events;
-using Velopack;
+using Velopack.Locators;
 using XIVLauncher.Accounts;
 using XIVLauncher.Avalonia.Services;
 using XIVLauncher.Avalonia.Views;
@@ -406,52 +406,6 @@ namespace XIVLauncher.Avalonia
                 Log.Error(ex, "Could not set up Steam");
             }
 
-            // The Velopack feed and installer currently ship Windows binaries only.
-            if (OperatingSystem.IsWindows())
-                VelopackApp.Build().Run();
-
-#if !XL_NOAUTOUPDATE
-            if (OperatingSystem.IsWindows() && !EnvironmentSettings.IsDisableUpdates)
-            {
-                try
-                {
-                    Log.Information("Starting update check...");
-
-                    _updateWindow = new UpdateLoadingDialog();
-                    _updateWindow.Show();
-
-                    var updateMgr = new Updates();
-                    updateMgr.OnUpdateCheckFinished += OnUpdateCheckFinished;
-
-                    Task.Run(() => updateMgr.Run(EnvironmentSettings.IsPreRelease, AppServices.Changelog));
-                }
-                catch (Exception ex)
-                {
-                    Log.Error(ex, "Could not dispatch update check");
-
-                    if (ex is HttpRequestException httpRequestException && httpRequestException.StatusCode.HasValue && (int)httpRequestException.StatusCode is 403 or 444 or 522)
-                    {
-                        ShowDialogOrFallback(
-                            "错误: " + $"服务器返回了错误代码 {httpRequestException.StatusCode}.\n你的IP可能被WAF封禁, 请前往频道进行上报." + Environment.NewLine +
-                            "XIVLauncher could not check for updates. Please check your internet connection or try again.\n\n" + ex,
-                            "XIVLauncher Error",
-                            DialogIcon.Error);
-                    }
-                    else
-                    {
-                        ShowDialogOrFallback(
-                            "错误: " + ex.Message + Environment.NewLine +
-                            "XIVLauncher could not check for updates. Please check your internet connection or try again.\n\n" + ex,
-                            "XIVLauncher Error",
-                            DialogIcon.Error);
-                    }
-
-                    Environment.Exit(0);
-                    return;
-                }
-            }
-#endif
-
             try
             {
                 if (Settings?.LauncherLanguage == LauncherLanguage.Russian &&
@@ -468,54 +422,37 @@ namespace XIVLauncher.Avalonia
                 // ignored
             }
 
-#if !WINDOWS && !XL_NOAUTOUPDATE
-            if (!EnvironmentSettings.IsDisableUpdates && !string.IsNullOrEmpty(AppUtil.UnixReleaseTag))
+#if !XL_NOAUTOUPDATE
+            if (Updates.Enabled && VelopackLocator.Current.CurrentlyInstalledVersion != null &&
+                VelopackLocator.Current.Channel is not ("linux-x64-ci" or "osx-arm64-ci"))
             {
-                _ = UpdateUnixLauncherAsync(args);
+                _ = UpdateLauncherAsync(args);
                 return;
             }
 #endif
-            if (!OperatingSystem.IsWindows() || EnvironmentSettings.IsDisableUpdates)
-            {
-                OnUpdateCheckFinished(true);
-                return;
-            }
-
-#if XL_NOAUTOUPDATE
             OnUpdateCheckFinished(true);
-#endif
         }
 
-#if !WINDOWS && !XL_NOAUTOUPDATE
-        private async Task UpdateUnixLauncherAsync(string[] args)
+#if !XL_NOAUTOUPDATE
+        private async Task UpdateLauncherAsync(string[] args)
         {
-            var restarted = false;
-            using var timeout = new System.Threading.CancellationTokenSource(TimeSpan.FromMinutes(10));
-            try
+            using var cancellation = new CancellationTokenSource();
+            _updateWindow = new UpdateLoadingDialog();
+            if (!OperatingSystem.IsWindows())
             {
-                _updateWindow = new UpdateLoadingDialog();
+                cancellation.CancelAfter(TimeSpan.FromMinutes(10));
                 _updateWindow.SkipUpdateButton.IsVisible = true;
-                _updateWindow.SkipUpdateButton.Click += (_, _) => timeout.Cancel();
-                _updateWindow.Closed += (_, _) => timeout.Cancel();
-                _updateWindow.Show();
-                var model = (XIVLauncher.Windows.ViewModel.UpdateLoadingDialogViewModel)_updateWindow.DataContext!;
-                var preview = EnvironmentSettings.IsPreRelease || string.Equals(Settings?.UpdateChannel, "beta", StringComparison.OrdinalIgnoreCase);
-                restarted = await Common.Unix.UnixLauncherUpdater.RunAsync(AppUtil.UnixReleaseTag, preview, args,
-                    message => AppServices.Dispatcher.Post(() => model.UpdateCheckLoc = message), timeout.Token);
-            }
-            catch (OperationCanceledException)
-            {
-                Log.Information("Launcher update skipped or timed out");
-            }
-            catch (Exception ex)
-            {
-                Log.Warning(ex, "Launcher update failed, continuing with the installed version");
+                _updateWindow.SkipUpdateButton.Click += (_, _) => cancellation.Cancel();
+                _updateWindow.Closed += (_, _) => cancellation.Cancel();
             }
 
-            if (restarted)
-                AppServices.Lifetime.Exit();
-            else
-                OnUpdateCheckFinished(true);
+            _updateWindow.Show();
+            var model = (XIVLauncher.Windows.ViewModel.UpdateLoadingDialogViewModel)_updateWindow.DataContext!;
+            var updates = new Updates();
+            updates.OnUpdateCheckFinished += OnUpdateCheckFinished;
+            await Task.Run(() => updates.Run(EnvironmentSettings.IsPreRelease, AppServices.Changelog,
+                restartArgs: args, cancelToken: cancellation.Token,
+                progress: percent => AppServices.Dispatcher.Post(() => model.UpdateCheckLoc = $"正在下载启动器更新… {percent}%")));
         }
 #endif
 
