@@ -468,6 +468,13 @@ namespace XIVLauncher.Avalonia
                 // ignored
             }
 
+#if !WINDOWS && !XL_NOAUTOUPDATE
+            if (!EnvironmentSettings.IsDisableUpdates && !string.IsNullOrEmpty(AppUtil.UnixReleaseTag))
+            {
+                _ = UpdateUnixLauncherAsync(args);
+                return;
+            }
+#endif
             if (!OperatingSystem.IsWindows() || EnvironmentSettings.IsDisableUpdates)
             {
                 OnUpdateCheckFinished(true);
@@ -478,6 +485,39 @@ namespace XIVLauncher.Avalonia
             OnUpdateCheckFinished(true);
 #endif
         }
+
+#if !WINDOWS && !XL_NOAUTOUPDATE
+        private async Task UpdateUnixLauncherAsync(string[] args)
+        {
+            var restarted = false;
+            using var timeout = new System.Threading.CancellationTokenSource(TimeSpan.FromMinutes(10));
+            try
+            {
+                _updateWindow = new UpdateLoadingDialog();
+                _updateWindow.SkipUpdateButton.IsVisible = true;
+                _updateWindow.SkipUpdateButton.Click += (_, _) => timeout.Cancel();
+                _updateWindow.Closed += (_, _) => timeout.Cancel();
+                _updateWindow.Show();
+                var model = (XIVLauncher.Windows.ViewModel.UpdateLoadingDialogViewModel)_updateWindow.DataContext!;
+                var preview = EnvironmentSettings.IsPreRelease || string.Equals(Settings?.UpdateChannel, "beta", StringComparison.OrdinalIgnoreCase);
+                restarted = await Common.Unix.UnixLauncherUpdater.RunAsync(AppUtil.UnixReleaseTag, preview, args,
+                    message => AppServices.Dispatcher.Post(() => model.UpdateCheckLoc = message), timeout.Token);
+            }
+            catch (OperationCanceledException)
+            {
+                Log.Information("Launcher update skipped or timed out");
+            }
+            catch (Exception ex)
+            {
+                Log.Warning(ex, "Launcher update failed, continuing with the installed version");
+            }
+
+            if (restarted)
+                AppServices.Lifetime.Exit();
+            else
+                OnUpdateCheckFinished(true);
+        }
+#endif
 
         private static void OnSerilogLogLine(object? sender, (string Line, LogEventLevel Level, DateTimeOffset TimeStamp, Exception? Exception) e)
         {

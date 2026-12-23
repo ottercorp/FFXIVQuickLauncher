@@ -5,6 +5,7 @@ on:
     branches: [avalonia-migration, CN]
   push:
     branches: [avalonia-migration, CN]
+    tags: ['*', '!*-preview.*']
   workflow_dispatch:
 
 permissions:
@@ -25,6 +26,8 @@ jobs:
       - name: Install Native AOT dependencies
         run: sudo apt-get update && sudo apt-get install -y clang zlib1g-dev
       - name: Publish Linux package
+        env:
+          XL_RELEASE_TAG: ${{ github.event_name == 'push' && github.ref_type == 'tag' && github.ref_name || '' }}
         run: bash scripts/linux/build.sh
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
@@ -33,3 +36,30 @@ jobs:
             dist/XIVLauncherCN-linux-x64.tar.gz
             dist/XIVLauncherCN-linux-x64.tar.gz.sha256
           if-no-files-found: error
+
+  release:
+    needs: build
+    if: github.repository == 'ottercorp/FFXIVQuickLauncher' && github.event_name == 'push' && github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: linux-x64
+          path: dist
+      - name: Attach to the release created by Windows CI
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          for attempt in {1..40}; do
+            if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+              gh release upload "$GITHUB_REF_NAME" dist/*.tar.gz dist/*.sha256
+              exit 0
+            fi
+            sleep 30
+          done
+          echo "::error::Release missing. Re-run this job after Windows CI publishes it."
+          exit 1

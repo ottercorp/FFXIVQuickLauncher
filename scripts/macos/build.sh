@@ -30,6 +30,9 @@ for item in "$bin"/*; do
     ln -s "../Resources/$name" "$item"
 done
 ln -s ../Resources "$bin/Resources"
+if [[ -n ${XL_RELEASE_TAG:-} ]]; then
+    printf '%s\n' "$XL_RELEASE_TAG" > "$res/launcher-release"
+fi
 
 icons="$RUNNER_TEMP/AppIcon.iconset"
 mkdir "$icons"

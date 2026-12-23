@@ -52,8 +52,30 @@ namespace XIVLauncher
             return attrs.FirstOrDefault(a => a.Key == "BuildOrigin")?.Value;
         }
 
+        // Native AOT file versions omit the release revision and preview number.
+        public static string UnixReleaseTag { get; } = ReadUnixReleaseTag();
+
+        private static string ReadUnixReleaseTag()
+        {
+            if (OperatingSystem.IsWindows())
+                return null;
+            try
+            {
+                var marker = Path.Combine(Paths.ResourcesPath, "launcher-release");
+                return File.Exists(marker) ? File.ReadAllText(marker).Trim() : null;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                Log.Warning(ex, "Could not read launcher release tag");
+                return null;
+            }
+        }
+
         public static string GetAssemblyVersion()
         {
+            if (!string.IsNullOrEmpty(UnixReleaseTag))
+                return UnixReleaseTag;
+
             var processPath = Environment.ProcessPath;
             if (!string.IsNullOrEmpty(processPath))
             {

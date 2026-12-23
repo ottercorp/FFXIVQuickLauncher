@@ -297,7 +297,10 @@ namespace XIVLauncher.Settings
             get
             {
                 var channel = GetString(nameof(UpdateChannel));
-                return string.IsNullOrWhiteSpace(channel) ? (EnableBeta == true ? "beta" : "win") : channel;
+                if (!string.IsNullOrWhiteSpace(channel))
+                    return channel;
+                return EnableBeta == true || AppUtil.UnixReleaseTag?.Contains("-preview.", StringComparison.Ordinal) == true
+                    ? "beta" : "win";
             }
             set => SetString(nameof(UpdateChannel), value);
         }

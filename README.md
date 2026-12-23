@@ -28,6 +28,8 @@ FF14 原版启动器已经很老了，这导致它运行缓慢且不支持保存
 
 ### 在 Linux 和 macOS 上运行 Avalonia 启动器
 
+从 [Releases](https://github.com/ottercorp/FFXIVQuickLauncher/releases) 安装的 Linux x64 和 macOS Apple Silicon 启动器会在启动时检查更新。Linux 请将压缩包解压到独立目录，macOS 请先把应用拖出 DMG。两者都需要对安装目录的上一级有写权限。正式版默认只接收正式版，预览版默认也接收预览更新。可在启动时跳过本次更新，或设置环境变量 `XL_NOAUTOUPDATE=true` 关闭自动更新。源码构建默认不检查更新。
+
 安装 .NET 10 SDK 后，在仓库根目录运行以下命令。首次构建需要先初始化用于启动国服客户端的 `FfxivArgLauncher` 子模块。
 
 ```sh

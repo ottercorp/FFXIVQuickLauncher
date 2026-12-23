@@ -43,6 +43,8 @@ jobs:
                    github.ref == 'refs/heads/CN'))) }}
         run: echo "sign=$SIGN" >> "$GITHUB_OUTPUT"
       - name: Publish Native AOT and package the app
+        env:
+          XL_RELEASE_TAG: ${{ steps.mode.outputs.sign == 'true' && github.ref_type == 'tag' && github.ref_name || '' }}
         run: bash scripts/macos/build.sh
       - name: Create ad hoc test image
         if: steps.mode.outputs.sign != 'true'
