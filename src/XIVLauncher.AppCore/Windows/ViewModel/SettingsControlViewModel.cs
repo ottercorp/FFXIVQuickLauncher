@@ -60,6 +60,8 @@ namespace XIVLauncher.Windows.ViewModel
         private string _selectedModernAccentColor = ModernAccentColors.Default;
         private int _selectedModernWallpaperIndex = 11;
         private string _modernCustomWallpaperPath;
+        private bool _isModernNoticeListExpanded;
+        private int _selectedModernNoticePositionIndex = (int)ModernNoticePosition.TopLeft;
 
         private bool _otpServerEnabled;
         private bool _autoStartSteam;
@@ -284,6 +286,18 @@ namespace XIVLauncher.Windows.ViewModel
         }
 
         public bool IsCustomWallpaperSelected => !string.IsNullOrEmpty(ModernCustomWallpaperPath);
+
+        public bool IsModernNoticeListExpanded
+        {
+            get => _isModernNoticeListExpanded;
+            set => SetProperty(ref _isModernNoticeListExpanded, value);
+        }
+
+        public int SelectedModernNoticePositionIndex
+        {
+            get => _selectedModernNoticePositionIndex;
+            set => SetProperty(ref _selectedModernNoticePositionIndex, (int)NormalizeModernNoticePosition((ModernNoticePosition)value));
+        }
 
         public int SelectedPatchAcquisitionMethodIndex
         {
@@ -524,6 +538,8 @@ namespace XIVLauncher.Windows.ViewModel
                 SelectedModernAccentColor = NormalizeModernAccentColor(settings.ModernAccentColor);
                 SelectedModernWallpaperIndex = NormalizeWallpaperIndex(settings.ModernWallpaperIndex);
                 ModernCustomWallpaperPath = settings.ModernCustomWallpaperPath;
+                IsModernNoticeListExpanded = settings.ModernNoticeListExpanded == true;
+                SelectedModernNoticePositionIndex = (int)NormalizeModernNoticePosition(settings.ModernNoticePosition);
 
                 UpdateGamePathSafeguard();
             }
@@ -562,6 +578,8 @@ namespace XIVLauncher.Windows.ViewModel
             public string ModernAccentColor { get; init; }
             public int ModernWallpaperIndex { get; init; }
             public string ModernCustomWallpaperPath { get; init; }
+            public bool ModernNoticeListExpanded { get; init; }
+            public ModernNoticePosition ModernNoticePosition { get; init; }
         }
 
         private SettingsSnapshot CreateSettingsSnapshot() => new()
@@ -592,6 +610,8 @@ namespace XIVLauncher.Windows.ViewModel
             ModernAccentColor = NormalizeModernAccentColor(SelectedModernAccentColor),
             ModernWallpaperIndex = NormalizeWallpaperIndex(SelectedModernWallpaperIndex),
             ModernCustomWallpaperPath = string.IsNullOrWhiteSpace(ModernCustomWallpaperPath) ? string.Empty : ModernCustomWallpaperPath.Trim(),
+            ModernNoticeListExpanded = IsModernNoticeListExpanded,
+            ModernNoticePosition = NormalizeModernNoticePosition((ModernNoticePosition)SelectedModernNoticePositionIndex),
         };
 
         private void CaptureSettingsSnapshot()
@@ -707,6 +727,8 @@ namespace XIVLauncher.Windows.ViewModel
                         : ModernThemeMode.Dark;
                     settings.ModernAccentColor = NormalizeModernAccentColor(SelectedModernAccentColor);
                     settings.ModernWallpaperIndex = NormalizeWallpaperIndex(SelectedModernWallpaperIndex);
+                    settings.ModernNoticeListExpanded = IsModernNoticeListExpanded;
+                    settings.ModernNoticePosition = NormalizeModernNoticePosition((ModernNoticePosition)SelectedModernNoticePositionIndex);
 
                     if (persistedCustomWallpaperPath == null)
                     {
@@ -764,6 +786,12 @@ namespace XIVLauncher.Windows.ViewModel
         {
             var value = index.GetValueOrDefault(11);
             return value is >= 1 and <= 12 ? value : 11;
+        }
+
+        private static ModernNoticePosition NormalizeModernNoticePosition(ModernNoticePosition? position)
+        {
+            var value = position.GetValueOrDefault(ModernNoticePosition.TopLeft);
+            return Enum.IsDefined(typeof(ModernNoticePosition), value) ? value : ModernNoticePosition.TopLeft;
         }
 
         private static bool TryPersistCustomWallpaper(string sourcePath, out string persistedPath, out string errorMessage)

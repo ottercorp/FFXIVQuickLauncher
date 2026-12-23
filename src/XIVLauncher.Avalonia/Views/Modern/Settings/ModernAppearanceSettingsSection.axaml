@@ -12,7 +12,8 @@
              x:Class="XIVLauncher.Avalonia.Views.Modern.Settings.ModernAppearanceSettingsSection"
              x:DataType="viewModel:SettingsControlViewModel">
 
-    <ScrollViewer VerticalScrollBarVisibility="Auto">
+    <ScrollViewer x:Name="AppearanceScrollViewer"
+                  VerticalScrollBarVisibility="Auto">
         <StackPanel Margin="28,22,28,28" Spacing="20">
             <!-- 界面风格（传统 / 现代） -->
             <Grid ColumnDefinitions="*,220">
@@ -35,9 +36,10 @@
                 </ComboBox>
             </Grid>
 
-            <!-- 现代主题配色与壁纸设置（切换现代/传统风格时平滑展开收起） -->
-            <controls:SmoothReveal IsRevealed="{Binding IsModernUiSelected, Mode=OneWay}">
-                <StackPanel Spacing="20">
+            <!-- 现代主题配色、壁纸与通知列表设置（切换现代/传统风格时平滑展开收起） -->
+            <controls:SmoothReveal IsRevealed="{Binding IsModernUiSelected, Mode=OneWay}"
+                                   Margin="-12,0">
+                <StackPanel Margin="12,0,12,10" Spacing="20">
                     <!-- 现代主题配色（深色 / 浅色） -->
                     <Grid ColumnDefinitions="*,220">
                         <StackPanel Grid.Column="0" Spacing="3" VerticalAlignment="Center" Margin="0,0,16,0">
@@ -117,71 +119,82 @@
                                       Data="M1.0 4.2L3.8 7.0L9.4 1.4L8.3 0.3L3.8 4.8L2.1 3.1L1.0 4.2Z" />
                                 <Button.Flyout>
                                     <Flyout Placement="RightEdgeAlignedTop"
-                                            HorizontalOffset="10"
-                                            VerticalOffset="-24"
+                                            HorizontalOffset="-6"
+                                            VerticalOffset="-32"
                                             ShowMode="Transient"
                                             Opened="CustomAccentFlyout_OnOpened">
-                                        <Border Width="300"
-                                                behaviors:ModernMotionBehaviors.AnimatePopup="True"
-                                                Background="{DynamicResource ModernPopupBgBrush}"
-                                                BorderBrush="{DynamicResource ModernPopupBorderBrush}"
-                                                BorderThickness="1"
-                                                CornerRadius="10"
-                                                Padding="14"
-                                                TextElement.Foreground="{DynamicResource ModernTextPrimaryBrush}">
-                                            <StackPanel Spacing="10">
-                                                <Grid ColumnDefinitions="Auto,Auto"
-                                                      ColumnSpacing="14"
-                                                      HorizontalAlignment="Center">
-                                                    <controls:HueValueRingSpectrum x:Name="CustomAccentSpectrum"
-                                                                                   Grid.Column="0"
-                                                                                   Width="230"
-                                                                                   Height="230"
-                                                                                   Shape="Ring"
-                                                                                   Components="HueValue"
-                                                                                   ColorChanged="CustomAccentSpectrum_OnColorChanged" />
-                                                    <colorPrimitives:ColorSlider x:Name="CustomAccentSaturationSlider"
-                                                                                Grid.Column="1"
-                                                                                Width="20"
-                                                                                Height="230"
-                                                                                Orientation="Vertical"
-                                                                                ColorModel="Hsva"
-                                                                                ColorComponent="Component2"
-                                                                                IsPerceptive="False"
-                                                                                IsAlphaVisible="False"
-                                                                                ColorChanged="CustomAccentSaturationSlider_OnColorChanged" />
-                                                </Grid>
-                                                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
-                                                    <TextBox x:Name="CustomAccentHexTextBox"
-                                                             Grid.Column="0"
-                                                             Height="32"
-                                                             MinHeight="32"
-                                                             Padding="8,0"
-                                                             VerticalContentAlignment="Center"
-                                                             FontFamily="Consolas"
-                                                             FontSize="12.5"
-                                                             MaxLength="7"
-                                                             Text="#7748F5"
-                                                             TextChanged="CustomAccentHexTextBox_OnTextChanged"
-                                                             LostFocus="CustomAccentHexTextBox_OnLostFocus"
-                                                             KeyDown="CustomAccentHexTextBox_OnKeyDown" />
-                                                    <Button Grid.Column="1"
-                                                            Classes="modern-secondary"
-                                                            Height="32"
-                                                            MinHeight="32"
-                                                            Padding="12,0"
-                                                            Content="取消"
-                                                            Click="CustomAccentCancel_OnClick" />
-                                                    <Button x:Name="CustomAccentApplyButton"
-                                                            Grid.Column="2"
-                                                            Classes="modern-primary modern-accent-preview"
-                                                            Height="32"
-                                                            MinHeight="32"
-                                                            Padding="12,0"
-                                                            Content="应用"
-                                                            Click="CustomAccentApply_OnClick" />
-                                                </Grid>
-                                            </StackPanel>
+                                        <Border Padding="16,8,16,24"
+                                                Background="Transparent">
+                                            <Border Width="300"
+                                                    behaviors:ModernMotionBehaviors.AnimatePopup="True"
+                                                    Background="Transparent"
+                                                    CornerRadius="8"
+                                                    BoxShadow="{DynamicResource ModernPopupShadow}"
+                                                    TextElement.Foreground="{DynamicResource ModernTextPrimaryBrush}">
+                                                <controls:FrostedGlassPanel CornerRadius="8"
+                                                                            Padding="14"
+                                                                            BorderWidth="0"
+                                                                            TopHighlightOpacity="0"
+                                                                            BackdropImage="{DynamicResource ModernGlassBackdropImage}"
+                                                                            BackdropHost="{DynamicResource ModernGlassBackdropHost}"
+                                                                            IsDarkTheme="{DynamicResource ModernIsDarkTheme}"
+                                                                            TintBrush="{DynamicResource ModernSettingsPopupGlassTintBrush}">
+                                                    <StackPanel Spacing="10">
+                                                        <Grid ColumnDefinitions="Auto,Auto"
+                                                              ColumnSpacing="14"
+                                                              HorizontalAlignment="Center">
+                                                            <controls:HueValueRingSpectrum x:Name="CustomAccentSpectrum"
+                                                                                           Grid.Column="0"
+                                                                                           Width="230"
+                                                                                           Height="230"
+                                                                                           Shape="Ring"
+                                                                                           Components="HueValue"
+                                                                                           ColorChanged="CustomAccentSpectrum_OnColorChanged" />
+                                                            <colorPrimitives:ColorSlider x:Name="CustomAccentSaturationSlider"
+                                                                                        Grid.Column="1"
+                                                                                        Width="20"
+                                                                                        Height="230"
+                                                                                        Orientation="Vertical"
+                                                                                        ColorModel="Hsva"
+                                                                                        ColorComponent="Component2"
+                                                                                        IsPerceptive="False"
+                                                                                        IsAlphaVisible="False"
+                                                                                        ColorChanged="CustomAccentSaturationSlider_OnColorChanged" />
+                                                        </Grid>
+                                                        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                                                            <TextBox x:Name="CustomAccentHexTextBox"
+                                                                     Grid.Column="0"
+                                                                     Height="32"
+                                                                     MinHeight="32"
+                                                                     Padding="10,0"
+                                                                     CornerRadius="6"
+                                                                     VerticalContentAlignment="Center"
+                                                                     FontFamily="Consolas"
+                                                                     FontSize="12.5"
+                                                                     MaxLength="7"
+                                                                     Text="#7748F5"
+                                                                     TextChanged="CustomAccentHexTextBox_OnTextChanged"
+                                                                     LostFocus="CustomAccentHexTextBox_OnLostFocus"
+                                                                     KeyDown="CustomAccentHexTextBox_OnKeyDown" />
+                                                            <Button Grid.Column="1"
+                                                                    Classes="modern-secondary"
+                                                                    Height="32"
+                                                                    MinHeight="32"
+                                                                    Padding="12,0"
+                                                                    Content="取消"
+                                                                    Click="CustomAccentCancel_OnClick" />
+                                                            <Button x:Name="CustomAccentApplyButton"
+                                                                    Grid.Column="2"
+                                                                    Classes="modern-primary modern-accent-preview"
+                                                                    Height="32"
+                                                                    MinHeight="32"
+                                                                    Padding="12,0"
+                                                                    Content="应用"
+                                                                    Click="CustomAccentApply_OnClick" />
+                                                        </Grid>
+                                                    </StackPanel>
+                                                </controls:FrostedGlassPanel>
+                                            </Border>
                                         </Border>
                                     </Flyout>
                                 </Button.Flyout>
@@ -230,9 +243,9 @@
                         <!-- 当前壁纸预览条 -->
                         <Border x:Name="WallpaperPreviewCard"
                                 Classes="modern-wallpaper-preview"
-                                CornerRadius="6"
+                                CornerRadius="8"
                                 BorderThickness="1"
-                                Background="{DynamicResource ModernInputBgBrush}"
+                                Background="{DynamicResource ModernSettingsInputBgBrush}"
                                 Padding="10">
                             <Grid ColumnDefinitions="112,*,Auto" VerticalAlignment="Center">
                                 <Border Grid.Column="0"
@@ -377,104 +390,61 @@
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
                     </StackPanel>
+
+                    <Border Height="1" Background="{DynamicResource ModernSeparatorBrush}" />
+
+                    <!-- 通知列表选项（与其他设置项保持一致的无卡片样式，跳转定位时仅通过底层高亮提示） -->
+                    <Panel x:Name="NoticeSettingsSection">
+                        <Border x:Name="NoticeSettingsHighlight"
+                                Classes="modern-setting-anchor"
+                                Margin="-10,-8"
+                                CornerRadius="8"
+                                BorderThickness="1"
+                                IsHitTestVisible="False" />
+
+                        <StackPanel Spacing="20">
+                            <Grid ColumnDefinitions="*,Auto">
+                                <StackPanel Grid.Column="0" Spacing="3" VerticalAlignment="Center" Margin="0,0,16,0">
+                                    <TextBlock Text="通知列表多行显示"
+                                               FontSize="13.5"
+                                               FontWeight="SemiBold"
+                                               Foreground="{DynamicResource ModernTextPrimaryBrush}" />
+                                    <TextBlock Text="在主页展开多条公告列表，关闭时以单行轮播展示"
+                                               FontSize="12"
+                                               Foreground="{DynamicResource ModernTextMutedBrush}"
+                                               TextWrapping="Wrap" />
+                                </StackPanel>
+                                <CheckBox Grid.Column="1"
+                                          Classes="modern-toggle"
+                                          IsChecked="{Binding IsModernNoticeListExpanded, Mode=TwoWay}"
+                                          VerticalAlignment="Center" />
+                            </Grid>
+
+                            <Grid ColumnDefinitions="*,220">
+                                <StackPanel Grid.Column="0" Spacing="3" VerticalAlignment="Center" Margin="0,0,16,0">
+                                    <TextBlock Text="通知列表显示位置"
+                                               FontSize="13.5"
+                                               FontWeight="SemiBold"
+                                               Foreground="{DynamicResource ModernTextPrimaryBrush}" />
+                                    <TextBlock Text="设置主页通知列表在窗口四个角落的停靠位置"
+                                               FontSize="12"
+                                               Foreground="{DynamicResource ModernTextMutedBrush}"
+                                               TextWrapping="Wrap" />
+                                </StackPanel>
+                                <ComboBox Grid.Column="1"
+                                          SelectedIndex="{Binding SelectedModernNoticePositionIndex, Mode=TwoWay}"
+                                          HorizontalAlignment="Stretch"
+                                          VerticalAlignment="Center">
+                                    <ComboBoxItem Content="左上角" />
+                                    <ComboBoxItem Content="右上角" />
+                                    <ComboBoxItem Content="左下角" />
+                                    <ComboBoxItem Content="右下角" />
+                                </ComboBox>
+                            </Grid>
+                        </StackPanel>
+                    </Panel>
                 </StackPanel>
             </controls:SmoothReveal>
-
-            <Border Height="1" Background="{DynamicResource ModernSeparatorBrush}" />
-
-            <!-- 启动器语言 -->
-            <StackPanel Spacing="6">
-                <Grid ColumnDefinitions="*,220">
-                    <TextBlock Grid.Column="0"
-                               Text="{Binding ChooseLauncherLanguageLoc, Mode=OneWay}"
-                               FontSize="13.5"
-                               FontWeight="SemiBold"
-                               Foreground="{DynamicResource ModernTextPrimaryBrush}"
-                               VerticalAlignment="Center"
-                               Margin="0,0,16,0" />
-                    <ComboBox Grid.Column="1"
-                              SelectedIndex="{Binding SelectedLauncherLanguageIndex, Mode=TwoWay}"
-                              HorizontalAlignment="Stretch"
-                              VerticalAlignment="Center">
-                        <ComboBoxItem Content="日本語" />
-                        <ComboBoxItem Content="English" />
-                        <ComboBoxItem Content="Deutsch" />
-                        <ComboBoxItem Content="Français" />
-                        <ComboBoxItem Content="Italiano" />
-                        <ComboBoxItem Content="Español" />
-                        <ComboBoxItem Content="Português" />
-                        <ComboBoxItem Content="한국어" />
-                        <ComboBoxItem Content="Norsk" />
-                        <ComboBoxItem Content="русский" />
-                        <ComboBoxItem Content="简体中文" />
-                        <ComboBoxItem Content="繁體中文" />
-                        <ComboBoxItem Content="svenska" />
-                    </ComboBox>
-                </Grid>
-
-                <TextBlock Text="{Binding LauncherLanguageHelpCtaLoc, Mode=OneWay}"
-                           FontSize="12"
-                           Foreground="{DynamicResource ModernAccentLinkBrush}"
-                           TextDecorations="Underline"
-                           Cursor="Hand"
-                           PointerPressed="I18nCta_OnPointerPressed" />
-
-                <controls:SmoothReveal IsRevealed="{Binding IsLanguageNoticeVisible, Mode=OneWay}"
-                                       SlideOffset="4">
-                    <TextBlock Foreground="#FFFF8A65"
-                               FontSize="12"
-                               TextWrapping="Wrap"
-                               Text="{Binding LauncherLanguageNoticeLoc, Mode=OneWay}" />
-                </controls:SmoothReveal>
-            </StackPanel>
-
-            <Border IsVisible="{Binding IsWindows}" Height="1" Background="{DynamicResource ModernSeparatorBrush}" />
-
-            <!-- 密码加密方式 -->
-            <Grid ColumnDefinitions="*,220" IsVisible="{Binding IsWindows}">
-                <StackPanel Grid.Column="0" Spacing="3" VerticalAlignment="Center" Margin="0,0,16,0">
-                    <TextBlock Text="自动登录密码加密方式"
-                               FontSize="13.5"
-                               FontWeight="SemiBold"
-                               Foreground="{DynamicResource ModernTextPrimaryBrush}" />
-                    <TextBlock Text="建议使用系统凭据管理器或 Windows Hello 保护保存的凭据"
-                               FontSize="12"
-                               Foreground="{DynamicResource ModernTextMutedBrush}"
-                               TextWrapping="Wrap" />
-                </StackPanel>
-                <ComboBox Grid.Column="1"
-                          SelectedIndex="{Binding SelectedCredTypeIndex, Mode=TwoWay}"
-                          HorizontalAlignment="Stretch"
-                          VerticalAlignment="Center">
-                    <ComboBoxItem Content="无 (不建议)" />
-                    <ComboBoxItem Content="系统凭据管理器" />
-                    <ComboBoxItem Content="Windows Hello" />
-                </ComboBox>
-            </Grid>
-
-            <Border Height="1" Background="{DynamicResource ModernSeparatorBrush}" />
-
-            <!-- 客户端语言（国服锁定显示） -->
-            <Grid ColumnDefinitions="*,220">
-                <TextBlock Grid.Column="0"
-                           Text="{Binding ChooseLanguageLoc, Mode=OneWay}"
-                           FontSize="13.5"
-                           FontWeight="SemiBold"
-                           Foreground="{DynamicResource ModernTextPrimaryBrush}"
-                           VerticalAlignment="Center"
-                           Margin="0,0,16,0" />
-                <ComboBox Grid.Column="1"
-                          SelectedIndex="{Binding SelectedClientLanguageIndex, Mode=TwoWay}"
-                          IsEnabled="False"
-                          HorizontalAlignment="Stretch"
-                          VerticalAlignment="Center">
-                    <ComboBoxItem Content="日本語" />
-                    <ComboBoxItem Content="English" />
-                    <ComboBoxItem Content="Deutsch" />
-                    <ComboBoxItem Content="Français" />
-                    <ComboBoxItem Content="中文(国服)" />
-                </ComboBox>
-            </Grid>
         </StackPanel>
     </ScrollViewer>
 </UserControl>

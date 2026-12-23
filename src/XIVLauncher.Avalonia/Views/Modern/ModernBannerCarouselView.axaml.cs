@@ -1,12 +1,15 @@
 #nullable enable
 
 using System;
+using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using XIVLauncher.Avalonia.Converters;
 using XIVLauncher.Avalonia.Motion;
+using XIVLauncher.Common.Util;
 using XIVLauncher.Windows.ViewModel;
 
 namespace XIVLauncher.Avalonia.Views.Modern
@@ -16,6 +19,8 @@ namespace XIVLauncher.Avalonia.Views.Modern
     /// </summary>
     public partial class ModernBannerCarouselView : UserControl
     {
+        private const double FallbackTitleMaxWidth = 196.0;
+
         private string _lastBannerTitle = string.Empty;
         private Bitmap? _currentBannerBitmap;
 
@@ -24,6 +29,7 @@ namespace XIVLauncher.Avalonia.Views.Modern
         public ModernBannerCarouselView()
         {
             InitializeComponent();
+            BannerSlideViewport.SizeChanged += (_, _) => UpdateCurrentBannerTitleText();
         }
 
         /// <summary>
@@ -33,7 +39,7 @@ namespace XIVLauncher.Avalonia.Views.Modern
         {
             _lastBannerTitle = title;
             _currentBannerBitmap = CachedRawByteArrayToBitmapConverter.DecodeCached(imageBytes, maxDecodeWidth: 540);
-            BannerCurrentTitle.Text = title;
+            BannerCurrentTitle.Text = FormatBannerTitle(title);
             BannerCurrentImage.Source = _currentBannerBitmap;
             BannerOutgoingPage.IsVisible = false;
             BannerOutgoingImage.Source = null;
@@ -56,7 +62,7 @@ namespace XIVLauncher.Avalonia.Views.Modern
             _lastBannerTitle = nextTitle;
 
             BannerCurrentImage.Source = nextBitmap;
-            BannerCurrentTitle.Text = nextTitle;
+            BannerCurrentTitle.Text = FormatBannerTitle(nextTitle);
 
             if (sameContent
                 || (previousBitmap == null && string.IsNullOrEmpty(previousTitle))
@@ -71,11 +77,12 @@ namespace XIVLauncher.Avalonia.Views.Modern
 
             var pageWidth = BannerSlideViewport.Bounds.Width > 1.0 ? BannerSlideViewport.Bounds.Width : 270.0;
             var slideFromX = direction >= 0 ? pageWidth : -pageWidth;
+            var formattedPreviousTitle = FormatBannerTitle(previousTitle);
 
             if (ModernMotion.IsReducedMotion)
             {
                 BannerOutgoingImage.Source = previousBitmap;
-                BannerOutgoingTitle.Text = previousTitle;
+                BannerOutgoingTitle.Text = formattedPreviousTitle;
                 BannerOutgoingPage.IsVisible = true;
                 ModernMotion.ResetVisualState(BannerOutgoingPage, opacity: 1.0);
                 ModernMotion.AnimateTo(
@@ -99,7 +106,7 @@ namespace XIVLauncher.Avalonia.Views.Modern
             }
 
             BannerOutgoingImage.Source = previousBitmap;
-            BannerOutgoingTitle.Text = previousTitle;
+            BannerOutgoingTitle.Text = formattedPreviousTitle;
             BannerOutgoingPage.IsVisible = true;
             var outSlot = ModernMotion.EnsureTransformSlot(BannerOutgoingPage);
             ModernMotion.CancelVisualAnimations(BannerOutgoingPage);
@@ -132,6 +139,48 @@ namespace XIVLauncher.Avalonia.Views.Modern
                 targetTranslateX: 0.0,
                 duration: ModernMotion.StageDuration,
                 easing: ModernEasingKind.AppleStandard);
+        }
+
+        private void UpdateCurrentBannerTitleText()
+        {
+            if (!string.IsNullOrEmpty(_lastBannerTitle))
+                BannerCurrentTitle.Text = FormatBannerTitle(_lastBannerTitle);
+        }
+
+        private string FormatBannerTitle(string? title)
+        {
+            if (string.IsNullOrWhiteSpace(title))
+                return string.Empty;
+
+            var viewportWidth = BannerSlideViewport.Bounds.Width;
+            var margin = BannerCurrentTitle.Margin;
+            var availableWidth = viewportWidth > margin.Left + margin.Right + 24.0
+                ? viewportWidth - margin.Left - margin.Right
+                : FallbackTitleMaxWidth;
+
+            var typeface = new Typeface(
+                BannerCurrentTitle.FontFamily,
+                BannerCurrentTitle.FontStyle,
+                BannerCurrentTitle.FontWeight,
+                BannerCurrentTitle.FontStretch);
+            var fontSize = BannerCurrentTitle.FontSize > 0 ? BannerCurrentTitle.FontSize : 11.5;
+
+            return BannerTitleBalancer.FormatBalancedTwoLines(
+                title,
+                availableWidth,
+                segment => MeasureTextWidth(segment, typeface, fontSize));
+        }
+
+        private static double MeasureTextWidth(string text, Typeface typeface, double fontSize)
+        {
+            var formatted = new FormattedText(
+                text,
+                CultureInfo.CurrentUICulture,
+                FlowDirection.LeftToRight,
+                typeface,
+                fontSize,
+                Brushes.White);
+            return formatted.WidthIncludingTrailingWhitespace;
         }
 
         private void BannerImage_OnPointerPressed(object? sender, PointerPressedEventArgs e)

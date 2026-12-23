@@ -37,6 +37,7 @@ namespace XIVLauncher.Avalonia.Services
         public SolidColorBrush NoticeGlassTintBrush { get; } = new(Color.Parse("#780C0C12"));
         public SolidColorBrush SubPageGlassTintBrush { get; } = new(Color.Parse("#D616161C"));
         public SolidColorBrush SettingsGlassTintBrush { get; } = new(Color.Parse("#DE18181F"));
+        public SolidColorBrush SettingsPopupGlassTintBrush { get; } = new(Color.Parse("#BD12121A"));
         public SolidColorBrush SubPageOverlayBrush { get; } = new(Color.Parse("#A808080C"));
 
         private bool? _appliedIsDark;
@@ -103,11 +104,14 @@ namespace XIVLauncher.Avalonia.Services
             NoticeGlassTintBrush.Color = isDark ? Color.Parse("#780C0C12") : Color.Parse("#9CEEEFF4");
             SubPageGlassTintBrush.Color = isDark ? Color.Parse("#D616161C") : Color.Parse("#E0F4F5F8");
             SettingsGlassTintBrush.Color = isDark ? Color.Parse("#DE18181F") : Color.Parse("#E6F4F5F8");
+            SettingsPopupGlassTintBrush.Color = isDark ? Color.Parse("#BD12121A") : Color.Parse("#DBF0F1F6");
             SubPageOverlayBrush.Color = isDark ? Color.Parse("#A808080C") : Color.Parse("#B8F4F5F8");
         }
 
         private static void ApplyThemePaletteResources(IResourceDictionary resources, bool isDark)
         {
+            resources["ModernIsDarkTheme"] = isDark;
+
             if (isDark)
             {
                 SetResourceBrush(resources, "ModernTextPrimaryBrush", "#FFFFFFFF");
@@ -118,6 +122,12 @@ namespace XIVLauncher.Avalonia.Services
                 SetResourceBrush(resources, "ModernInputFocusBgBrush", "#E014141C");
                 SetResourceBrush(resources, "ModernInputBorderBrush", "#33FFFFFF");
                 SetResourceBrush(resources, "ModernInputHoverBorderBrush", "#59FFFFFF");
+                SetResourceBrush(resources, "ModernSettingsInputBgBrush", "#14FFFFFF");
+                SetResourceBrush(resources, "ModernSettingsInputHoverBgBrush", "#20FFFFFF");
+                SetResourceBrush(resources, "ModernSettingsInputFocusBgBrush", "#26FFFFFF");
+                SetResourceBrush(resources, "ModernSettingsInputBorderBrush", "#16FFFFFF");
+                SetResourceBrush(resources, "ModernSettingsInputHoverBorderBrush", "#30FFFFFF");
+                SetResourceBrush(resources, "ModernSettingsPopupGlassTintBrush", "#BD12121A");
                 SetResourceBrush(resources, "ModernPopupBgBrush", "#FF181820");
                 SetResourceBrush(resources, "ModernPopupBorderBrush", "#FF383846");
                 SetResourceBrush(resources, "ModernSidebarBgBrush", "#BA121218");
@@ -126,8 +136,8 @@ namespace XIVLauncher.Avalonia.Services
                 SetResourceBrush(resources, "ModernSecondaryBtnHoverBgBrush", "#30FFFFFF");
                 SetResourceBrush(resources, "ModernSeparatorBrush", "#20FFFFFF");
                 SetResourceBrush(resources, "ModernScrollThumbBrush", "#4DFFFFFF");
-                SetResourceBrush(resources, "ModernToggleOffBrush", "#FF2D2D36");
-                SetResourceBrush(resources, "ModernToggleKnobOffBrush", "#FF9E9EA8");
+                SetResourceBrush(resources, "ModernToggleOffBrush", "#29FFFFFF");
+                SetResourceBrush(resources, "ModernToggleKnobOffBrush", "#FFE0E0E8");
                 SetResourceBrush(resources, "ModernActivityUrgentBrush", "#FFFF9D5C");
                 SetResourceBrush(resources, "ModernActivityUrgentBgBrush", "#26FF8A4C");
                 SetResourceBrush(resources, "ModernActivityUpcomingBrush", "#FFB197FF");
@@ -146,6 +156,12 @@ namespace XIVLauncher.Avalonia.Services
                 SetResourceBrush(resources, "ModernInputFocusBgBrush", "#FFFFFFFF");
                 SetResourceBrush(resources, "ModernInputBorderBrush", "#29000000");
                 SetResourceBrush(resources, "ModernInputHoverBorderBrush", "#4D000000");
+                SetResourceBrush(resources, "ModernSettingsInputBgBrush", "#0E000000");
+                SetResourceBrush(resources, "ModernSettingsInputHoverBgBrush", "#17000000");
+                SetResourceBrush(resources, "ModernSettingsInputFocusBgBrush", "#E6FFFFFF");
+                SetResourceBrush(resources, "ModernSettingsInputBorderBrush", "#14000000");
+                SetResourceBrush(resources, "ModernSettingsInputHoverBorderBrush", "#29000000");
+                SetResourceBrush(resources, "ModernSettingsPopupGlassTintBrush", "#DBF0F1F6");
                 SetResourceBrush(resources, "ModernPopupBgBrush", "#FFFFFFFF");
                 SetResourceBrush(resources, "ModernPopupBorderBrush", "#FFD2D2DC");
                 SetResourceBrush(resources, "ModernSidebarBgBrush", "#CCFFFFFF");
@@ -154,7 +170,7 @@ namespace XIVLauncher.Avalonia.Services
                 SetResourceBrush(resources, "ModernSecondaryBtnHoverBgBrush", "#22000000");
                 SetResourceBrush(resources, "ModernSeparatorBrush", "#1C000000");
                 SetResourceBrush(resources, "ModernScrollThumbBrush", "#40000000");
-                SetResourceBrush(resources, "ModernToggleOffBrush", "#FFD0D0DA");
+                SetResourceBrush(resources, "ModernToggleOffBrush", "#24000000");
                 SetResourceBrush(resources, "ModernToggleKnobOffBrush", "#FFFFFFFF");
                 SetResourceBrush(resources, "ModernActivityUrgentBrush", "#FFD45B12");
                 SetResourceBrush(resources, "ModernActivityUrgentBgBrush", "#1EE06E28");

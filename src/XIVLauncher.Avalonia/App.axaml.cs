@@ -21,6 +21,7 @@ using Velopack;
 using XIVLauncher.Accounts;
 using XIVLauncher.Avalonia.Services;
 using XIVLauncher.Avalonia.Views;
+using XIVLauncher.Avalonia.Views.Modern.Dialogs;
 using XIVLauncher.Common;
 using XIVLauncher.Common.Dalamud;
 using XIVLauncher.Common.Game;
@@ -216,12 +217,12 @@ namespace XIVLauncher.Avalonia
         }
 
 #if !XL_NOAUTOUPDATE
-        private UpdateLoadingDialog? _updateWindow;
+        private Window? _updateWindow;
 #endif
         private IClassicDesktopStyleApplicationLifetime? _desktopLifetime;
         private FileInfo? _dalamudRunnerOverride;
         private MainWindow? _mainWindow;
-        private DalamudLoadingOverlayWindow? _dalamudOverlay;
+        private Window? _dalamudOverlay;
         private bool _useFullExceptionHandler;
 
         public App()
@@ -417,7 +418,9 @@ namespace XIVLauncher.Avalonia
                 {
                     Log.Information("Starting update check...");
 
-                    _updateWindow = new UpdateLoadingDialog();
+                    _updateWindow = ModernWindowTheme.IsModernActive()
+                        ? new ModernUpdateLoadingDialog()
+                        : new UpdateLoadingDialog();
                     _updateWindow.Show();
 
                     var updateMgr = new Updates();
@@ -587,9 +590,20 @@ namespace XIVLauncher.Avalonia
                         Settings.DalamudRolloutBucket = DalamudUpdater.RolloutBucket;
                     }
 
-                    _dalamudOverlay = new DalamudLoadingOverlayWindow();
-                    _dalamudOverlay.Hide();
-                    DalamudUpdater.Overlay = _dalamudOverlay;
+                    if (ModernWindowTheme.IsModernActive())
+                    {
+                        var modernOverlay = new ModernDalamudLoadingOverlayWindow();
+                        _dalamudOverlay = modernOverlay;
+                        modernOverlay.Hide();
+                        DalamudUpdater.Overlay = modernOverlay;
+                    }
+                    else
+                    {
+                        var classicOverlay = new DalamudLoadingOverlayWindow();
+                        _dalamudOverlay = classicOverlay;
+                        classicOverlay.Hide();
+                        DalamudUpdater.Overlay = classicOverlay;
+                    }
 
                     DalamudUpdater.Run(Updates.HaveFeatureFlag(Updates.LeaseFeatureFlags.ForceProxyDalamudAndAssets));
                 }
@@ -605,7 +619,14 @@ namespace XIVLauncher.Avalonia
             var overlay = _dalamudOverlay;
             _dalamudOverlay = null;
 
-            if (overlay != null && !overlay.IsClosed)
+            var isClosed = overlay switch
+            {
+                DalamudLoadingOverlayWindow classic => classic.IsClosed,
+                ModernDalamudLoadingOverlayWindow modern => modern.IsClosed,
+                _ => true,
+            };
+
+            if (overlay != null && !isClosed)
             {
                 overlay.Close();
             }

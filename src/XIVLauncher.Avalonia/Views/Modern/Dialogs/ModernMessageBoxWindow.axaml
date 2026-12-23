@@ -1,0 +1,254 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
+        xmlns:behaviors="clr-namespace:XIVLauncher.Avalonia.Behaviors"
+        xmlns:viewModel="clr-namespace:XIVLauncher.Windows.ViewModel;assembly=XIVLauncher.AppCore"
+        x:DataType="viewModel:CustomMessageBoxViewModel"
+        x:Class="XIVLauncher.Avalonia.Views.Modern.Dialogs.ModernMessageBoxWindow"
+        Title="{Binding Caption}"
+        Icon="avares://XIVLauncherCN/Resources/dalamud_icon.ico"
+        MinWidth="380"
+        MaxWidth="600"
+        SizeToContent="WidthAndHeight"
+        WindowDecorations="None"
+        TransparencyLevelHint="AcrylicBlur, Blur, None"
+        Background="Transparent"
+        CanResize="False"
+        WindowStartupLocation="CenterOwner"
+        Foreground="{DynamicResource ModernTextPrimaryBrush}"
+        FontSize="13">
+    <Window.Styles>
+        <StyleInclude Source="avares://XIVLauncherCN/Styles/ModernTheme.axaml" />
+    </Window.Styles>
+
+    <Border Padding="{DynamicResource ModernDialogOuterPadding}" Background="Transparent">
+        <Border Classes="modern-root modern-settings-root"
+                MinWidth="380"
+                MaxWidth="600"
+                CornerRadius="{DynamicResource ModernDialogCornerRadius}"
+                Background="{DynamicResource ModernDialogSurfaceBrush}"
+                BorderBrush="{DynamicResource ModernDialogBorderBrush}"
+                BorderThickness="{DynamicResource ModernDialogBorderThickness}"
+                BoxShadow="{DynamicResource ModernDialogShadow}"
+                ClipToBounds="True">
+            <Panel>
+                <Border Background="{DynamicResource ModernDialogSheenBrush}"
+                        IsHitTestVisible="False" />
+                <Grid RowDefinitions="Auto,*,Auto">
+                    <!-- 顶部可拖拽标题栏 -->
+                    <Border Grid.Row="0"
+                            Padding="20,12,12,12"
+                            Background="{DynamicResource ModernDialogHeaderBgBrush}"
+                            BorderBrush="{DynamicResource ModernSeparatorBrush}"
+                            BorderThickness="0,0,0,1"
+                            behaviors:WindowDragBehavior.EnableDrag="True">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <TextBlock x:Name="DialogTitleText"
+                                       Grid.Column="0"
+                                       Text="{Binding Caption}"
+                                       FontSize="13.5"
+                                       FontWeight="SemiBold"
+                                       Foreground="{DynamicResource ModernTextPrimaryBrush}"
+                                       VerticalAlignment="Center"
+                                       TextTrimming="CharacterEllipsis"
+                                       Margin="0,0,12,0" />
+                        <Button Grid.Column="1"
+                                Classes="modern-util-btn"
+                                Width="28"
+                                Height="28"
+                                ToolTip.Tip="关闭"
+                                Click="CloseButton_OnClick">
+                            <Path Width="10"
+                                  Height="10"
+                                  Stretch="Uniform"
+                                  Fill="{DynamicResource ModernTextSecondaryBrush}"
+                                  Data="M21 11.7148L16.7139 15.999L21 20.2852L20.2861 21L16 16.7139L11.7139 21L11 20.2852L15.2852 15.999L11 11.7148L11.7148 11L16 15.2852L20.2852 11L21 11.7148Z" />
+                        </Button>
+                    </Grid>
+                </Border>
+
+                <!-- 主体消息内容 -->
+                <Grid Grid.Row="1"
+                      Margin="20,18,20,18"
+                      ColumnDefinitions="Auto,*">
+                    <Grid.ContextMenu>
+                        <ContextMenu>
+                            <MenuItem Header="{Binding CopyWithShortcutLoc}"
+                                      Command="{Binding CopyMessageTextCommand}" />
+                        </ContextMenu>
+                    </Grid.ContextMenu>
+
+                    <Border Grid.Column="0"
+                            Width="38"
+                            Height="38"
+                            CornerRadius="10"
+                            Margin="0,0,14,0"
+                            VerticalAlignment="Top"
+                            Background="{DynamicResource ModernSettingsInputBgBrush}"
+                            IsVisible="{Binding Icon, Converter={StaticResource DialogIconToVisibilityConverter}}">
+                        <materialIcons:MaterialIcon Width="22"
+                                                    Height="22"
+                                                    HorizontalAlignment="Center"
+                                                    VerticalAlignment="Center"
+                                                    Kind="{Binding Icon, Converter={StaticResource DialogIconToIconKindConverter}}"
+                                                    Foreground="{Binding Icon, Converter={StaticResource DialogIconToBrushConverter}}" />
+                    </Border>
+
+                    <StackPanel Grid.Column="1" Spacing="12" MinHeight="42" VerticalAlignment="Center">
+                        <TextBlock x:Name="MessageTextBlock"
+                                   FontSize="13.5"
+                                   LineHeight="20"
+                                   Foreground="{DynamicResource ModernTextPrimaryBrush}"
+                                   Text="{Binding MessageText}"
+                                   TextWrapping="Wrap"
+                                   VerticalAlignment="Center" />
+
+                        <TextBox x:Name="DescriptionTextBox"
+                                 Height="NaN"
+                                 MinHeight="72"
+                                 MaxHeight="170"
+                                 Padding="10,8"
+                                 FontSize="12"
+                                 CornerRadius="8"
+                                 Text="{Binding DescriptionText, Mode=OneWay}"
+                                 IsVisible="{Binding HasDescription}"
+                                 IsReadOnly="True"
+                                 AcceptsReturn="True"
+                                 TextWrapping="Wrap"
+                                 VerticalContentAlignment="Top"
+                                 ScrollViewer.VerticalScrollBarVisibility="Auto" />
+                    </StackPanel>
+                </Grid>
+
+                <!-- 底部辅助链接与操作按钮 -->
+                <Border Grid.Row="2"
+                        Padding="18,12,18,14"
+                        BorderBrush="{DynamicResource ModernSeparatorBrush}"
+                        BorderThickness="0,1,0,0">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                        <WrapPanel Grid.Column="0"
+                                   Orientation="Horizontal"
+                                   VerticalAlignment="Center">
+                            <Button Classes="modern-ghost-link"
+                                    Padding="7,4"
+                                    MinHeight="28"
+                                    Margin="0,2,4,2"
+                                    IsVisible="{Binding ShowOfficialLauncher}"
+                                    Command="{Binding StartOfficialLauncherCommand}">
+                                <StackPanel Orientation="Horizontal" Spacing="5">
+                                    <materialIcons:MaterialIcon Kind="Launch" Width="14" Height="14" />
+                                    <TextBlock VerticalAlignment="Center" FontSize="12" Text="{Binding OfficialLauncherLoc}" />
+                                </StackPanel>
+                            </Button>
+
+                            <Button Classes="modern-ghost-link"
+                                    Padding="7,4"
+                                    MinHeight="28"
+                                    Margin="0,2,4,2"
+                                    IsVisible="{Binding ShowDiscordLink}"
+                                    Command="{Binding OpenQQChannelCommand}">
+                                <StackPanel Orientation="Horizontal" Spacing="5">
+                                    <materialIcons:MaterialIcon Kind="Qqchat" Width="14" Height="14" />
+                                    <TextBlock VerticalAlignment="Center" FontSize="12" Text="加入 QQ 频道" />
+                                </StackPanel>
+                            </Button>
+
+                            <Button Classes="modern-ghost-link"
+                                    Padding="7,4"
+                                    MinHeight="28"
+                                    Margin="0,2,4,2"
+                                    IsVisible="{Binding ShowHelpLinks}"
+                                    Command="{Binding OpenFaqCommand}">
+                                <StackPanel Orientation="Horizontal" Spacing="5">
+                                    <materialIcons:MaterialIcon Kind="HelpCircleOutline" Width="14" Height="14" />
+                                    <TextBlock VerticalAlignment="Center" FontSize="12" Text="{Binding OpenFaqLoc}" />
+                                </StackPanel>
+                            </Button>
+
+                            <Button Classes="modern-ghost-link"
+                                    Padding="7,4"
+                                    MinHeight="28"
+                                    Margin="0,2,4,2"
+                                    IsVisible="{Binding ShowReportLinks}"
+                                    Command="{Binding OpenIntegrityReportCommand}">
+                                <StackPanel Orientation="Horizontal" Spacing="5">
+                                    <materialIcons:MaterialIcon Kind="FileDocumentOutline" Width="14" Height="14" />
+                                    <TextBlock VerticalAlignment="Center" FontSize="12" Text="{Binding OpenIntegrityReportLoc}" />
+                                </StackPanel>
+                            </Button>
+
+                            <Button Classes="modern-ghost-link"
+                                    Padding="7,4"
+                                    MinHeight="28"
+                                    Margin="0,2,4,2"
+                                    IsVisible="{Binding ShowNewGitHubIssue}"
+                                    Command="{Binding OpenGitHubIssueCommand}">
+                                <StackPanel Orientation="Horizontal" Spacing="5">
+                                    <materialIcons:MaterialIcon Kind="Github" Width="14" Height="14" />
+                                    <TextBlock VerticalAlignment="Center" FontSize="12" Text="{Binding ReportErrorLoc}" />
+                                </StackPanel>
+                            </Button>
+
+                            <Button Classes="modern-ghost-link"
+                                    Padding="7,4"
+                                    MinHeight="28"
+                                    Margin="0,2,4,2"
+                                    IsVisible="{Binding ShowPackTroubleshooting}"
+                                    Command="{Binding PackTroubleshootingCommand}">
+                                <StackPanel Orientation="Horizontal" Spacing="5">
+                                    <materialIcons:MaterialIcon Kind="BugOutline" Width="14" Height="14" />
+                                    <TextBlock VerticalAlignment="Center" FontSize="12" Text="打包日志" />
+                                </StackPanel>
+                            </Button>
+                        </WrapPanel>
+
+                        <StackPanel Grid.Column="1"
+                                    Orientation="Horizontal"
+                                    HorizontalAlignment="Right"
+                                    VerticalAlignment="Center"
+                                    Spacing="8">
+                            <Button x:Name="Button1"
+                                    Classes.modern-secondary="{Binding !IsButton1Default}"
+                                    Classes.modern-primary="{Binding IsButton1Default}"
+                                    MinWidth="82"
+                                    Height="34"
+                                    MinHeight="34"
+                                    Padding="14,0"
+                                    FontSize="12.5"
+                                    Content="{Binding Button1Text}"
+                                    Command="{Binding Button1Command}"
+                                    IsVisible="{Binding IsButton1Visible}"
+                                    IsEnabled="{Binding IsButton1Enabled}"
+                                    IsDefault="{Binding IsButton1Default}" />
+                            <Button x:Name="Button2"
+                                    Classes.modern-secondary="{Binding !IsButton2Default}"
+                                    Classes.modern-primary="{Binding IsButton2Default}"
+                                    MinWidth="82"
+                                    Height="34"
+                                    MinHeight="34"
+                                    Padding="14,0"
+                                    FontSize="12.5"
+                                    Content="{Binding Button2Text}"
+                                    Command="{Binding Button2Command}"
+                                    IsVisible="{Binding IsButton2Visible}"
+                                    IsDefault="{Binding IsButton2Default}" />
+                            <Button x:Name="Button3"
+                                    Classes.modern-secondary="{Binding !IsButton3Default}"
+                                    Classes.modern-primary="{Binding IsButton3Default}"
+                                    MinWidth="82"
+                                    Height="34"
+                                    MinHeight="34"
+                                    Padding="14,0"
+                                    FontSize="12.5"
+                                    Content="{Binding Button3Text}"
+                                    Command="{Binding Button3Command}"
+                                    IsVisible="{Binding IsButton3Visible}"
+                                    IsDefault="{Binding IsButton3Default}" />
+                        </StackPanel>
+                    </Grid>
+                </Border>
+            </Grid>
+            </Panel>
+        </Border>
+    </Border>
+</Window>

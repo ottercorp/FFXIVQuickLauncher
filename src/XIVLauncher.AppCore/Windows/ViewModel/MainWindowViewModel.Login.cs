@@ -392,6 +392,8 @@ namespace XIVLauncher.Windows.ViewModel
                     return;
 
                 BeginNewModernSession();
+                _suspendedModernSession = null;
+                IsModernAddingAccount = false;
                 _modernLoginResult = loginResult;
                 _modernLoginObtainedAtUtc = DateTime.UtcNow;
                 _modernAccountId = accountId;

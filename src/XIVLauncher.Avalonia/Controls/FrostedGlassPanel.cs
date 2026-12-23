@@ -6,6 +6,7 @@ using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 
 namespace XIVLauncher.Avalonia.Controls
@@ -50,6 +51,7 @@ namespace XIVLauncher.Avalonia.Controls
         private Visual? _subscribedHost;
         private TopLevel? _cachedPanelRoot;
         private TopLevel? _cachedHostRoot;
+        private WindowBase? _subscribedPopupWindow;
 
         // 几何脏检查与 Render 复用缓存：避免 Render() 内部重复遍历视觉树
         private Size _lastLocalSize;
@@ -202,12 +204,20 @@ namespace XIVLauncher.Avalonia.Controls
             base.OnAttachedToVisualTree(e);
             _cachedPanelRoot = TopLevel.GetTopLevel(this);
             _cachedHostRoot = _subscribedHost != null ? TopLevel.GetTopLevel(_subscribedHost) : null;
+            UpdatePopupWindowSubscription();
             ResetGeometryCache();
+
+            // Popup/Flyout 首帧可能在布局后才落到最终屏幕坐标，渲染阶段补一次对齐检查
+            if (_cachedPanelRoot != null && _cachedHostRoot != null && !ReferenceEquals(_cachedPanelRoot, _cachedHostRoot))
+            {
+                Dispatcher.UIThread.Post(() => InvalidateIfGeometryChanged(), DispatcherPriority.Render);
+            }
         }
 
         protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
         {
             base.OnDetachedFromVisualTree(e);
+            UnsubscribePopupWindow();
             ResubscribeHost(null);
             _cachedPanelRoot = null;
             _cachedHostRoot = null;
@@ -224,6 +234,40 @@ namespace XIVLauncher.Avalonia.Controls
 
             if (_subscribedHost is Control newControl)
                 newControl.SizeChanged += OnHostSizeChanged;
+
+            if (_cachedPanelRoot != null)
+                UpdatePopupWindowSubscription();
+        }
+
+        private void UpdatePopupWindowSubscription()
+        {
+            var nextPopupWindow = _cachedPanelRoot is WindowBase window
+                && _cachedHostRoot != null
+                && !ReferenceEquals(_cachedPanelRoot, _cachedHostRoot)
+                ? window
+                : null;
+
+            if (ReferenceEquals(_subscribedPopupWindow, nextPopupWindow))
+                return;
+
+            UnsubscribePopupWindow();
+            _subscribedPopupWindow = nextPopupWindow;
+            if (_subscribedPopupWindow != null)
+                _subscribedPopupWindow.PositionChanged += OnPopupPositionChanged;
+        }
+
+        private void UnsubscribePopupWindow()
+        {
+            if (_subscribedPopupWindow != null)
+            {
+                _subscribedPopupWindow.PositionChanged -= OnPopupPositionChanged;
+                _subscribedPopupWindow = null;
+            }
+        }
+
+        private void OnPopupPositionChanged(object? sender, PixelPointEventArgs e)
+        {
+            InvalidateIfGeometryChanged();
         }
 
         private void ResetGeometryCache()

@@ -9,6 +9,7 @@ using Avalonia.Controls;
 using CheapLoc;
 using Serilog;
 using XIVLauncher.Avalonia.Views;
+using XIVLauncher.Avalonia.Views.Modern.Dialogs;
 using XIVLauncher.Services;
 using XIVLauncher.Windows.ViewModel;
 
@@ -111,7 +112,9 @@ namespace XIVLauncher.Avalonia.Services
         private async Task<DialogResult> ShowDialogCoreAsync(DialogRequest request)
         {
             var viewModel = new CustomMessageBoxViewModel(request);
-            var window = new CustomMessageBoxWindow(viewModel);
+            Window window = ModernWindowTheme.IsModernActive()
+                ? new ModernMessageBoxWindow(viewModel)
+                : new CustomMessageBoxWindow(viewModel);
 
             var owner = _windowProvider();
             var hasVisibleOwner = owner != null && owner.IsVisible;

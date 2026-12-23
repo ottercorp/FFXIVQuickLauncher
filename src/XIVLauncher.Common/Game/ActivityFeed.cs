@@ -113,7 +113,7 @@ namespace XIVLauncher.Common.Game
         public int? AppId { get; }
 
         /// <summary>
-        /// 右侧简洁时间提示（如“剩余 2 天”、“至 05/20”、“3 天后开始”）。
+        /// 右侧简洁时间提示（如“剩余 2 天”、“剩余 15 天”、“长期进行”、“3 天后”）。
         /// </summary>
         public string TimeHintText { get; }
 
@@ -268,26 +268,48 @@ namespace XIVLauncher.Common.Game
                 }
                 else
                 {
-                    var hint = FormatOngoingHint(endUtc);
+                    var hint = FormatOngoingHint(endUtc, nowUtc);
                     ongoing.Add(new ClassifiedActivityEvent(title, url, startUtc, endUtc, ActivityGroupKind.Ongoing, hint, dateRangeText, appId));
                 }
             }
 
-            // 即将结束：越早截止排越前；正在进行：有截止时间且越早截止排越前，长期活动排末尾；即将开始：越早开始排越前
-            endingSoon.Sort((a, b) => Nullable.Compare(a.EndTimeUtc, b.EndTimeUtc));
-            ongoing.Sort((a, b) =>
-            {
-                if (a.EndTimeUtc.HasValue && b.EndTimeUtc.HasValue)
-                    return a.EndTimeUtc.Value.CompareTo(b.EndTimeUtc.Value);
-                if (a.EndTimeUtc.HasValue)
-                    return -1;
-                if (b.EndTimeUtc.HasValue)
-                    return 1;
-                return a.StartTimeUtc.CompareTo(b.StartTimeUtc);
-            });
-            upcoming.Sort((a, b) => a.StartTimeUtc.CompareTo(b.StartTimeUtc));
+            // 组内统一按剩余时间升序排列：即将结束/正在进行按截止剩余时间升序（长期活动排末尾），即将开始按距离开始时间升序
+            endingSoon.Sort((a, b) => CompareByEndTimeThenStart(a, b));
+            ongoing.Sort((a, b) => CompareByEndTimeThenStart(a, b));
+            upcoming.Sort((a, b) => CompareByStartTimeThenEnd(a, b));
 
             return new ActivityFeedSnapshot(endingSoon, ongoing, upcoming);
+        }
+
+        private static int CompareByEndTimeThenStart(ClassifiedActivityEvent a, ClassifiedActivityEvent b)
+        {
+            if (a.EndTimeUtc.HasValue && b.EndTimeUtc.HasValue)
+            {
+                var endCmp = a.EndTimeUtc.Value.CompareTo(b.EndTimeUtc.Value);
+                if (endCmp != 0)
+                    return endCmp;
+            }
+            else if (a.EndTimeUtc.HasValue)
+            {
+                return -1;
+            }
+            else if (b.EndTimeUtc.HasValue)
+            {
+                return 1;
+            }
+
+            var startCmp = a.StartTimeUtc.CompareTo(b.StartTimeUtc);
+            return startCmp != 0 ? startCmp : StringComparer.Ordinal.Compare(a.Title, b.Title);
+        }
+
+        private static int CompareByStartTimeThenEnd(ClassifiedActivityEvent a, ClassifiedActivityEvent b)
+        {
+            var startCmp = a.StartTimeUtc.CompareTo(b.StartTimeUtc);
+            if (startCmp != 0)
+                return startCmp;
+
+            var endCmp = Nullable.Compare(a.EndTimeUtc, b.EndTimeUtc);
+            return endCmp != 0 ? endCmp : StringComparer.Ordinal.Compare(a.Title, b.Title);
         }
 
         /// <summary>
@@ -358,13 +380,12 @@ namespace XIVLauncher.Common.Game
             return $"剩余 {days} 天";
         }
 
-        private static string FormatOngoingHint(DateTimeOffset? endUtc)
+        private static string FormatOngoingHint(DateTimeOffset? endUtc, DateTimeOffset nowUtc)
         {
             if (!endUtc.HasValue)
                 return "长期进行";
 
-            var endChina = endUtc.Value.ToOffset(ChinaTimeOffset);
-            return $"至 {endChina:MM/dd}";
+            return FormatRemainingHint(endUtc.Value - nowUtc);
         }
 
         private static string FormatUpcomingHint(DateTimeOffset startUtc, DateTimeOffset nowUtc)
@@ -376,11 +397,8 @@ namespace XIVLauncher.Common.Game
             if (untilStart.TotalHours < 24.0)
                 return $"{Math.Max(1, (int)Math.Ceiling(untilStart.TotalHours))} 小时后";
 
-            if (untilStart.TotalDays <= 7.0)
-                return $"{(int)Math.Ceiling(untilStart.TotalDays)} 天后";
-
-            var startChina = startUtc.ToOffset(ChinaTimeOffset);
-            return $"{startChina:MM/dd} 开始";
+            var days = (int)Math.Ceiling(untilStart.TotalDays);
+            return $"{days} 天后";
         }
 
         private static string FormatDateRange(DateTimeOffset startUtc, DateTimeOffset? endUtc)

@@ -5,7 +5,7 @@
 
     <!-- ==================== 5. 现代按钮体系（彻底覆盖 Material 默认蓝按钮） ==================== -->
     <!-- 5.1 次级按钮（精确复刻原版 .btn_type2） -->
-    <Style Selector="Button.modern-secondary, controls|FolderEntry Button">
+    <Style Selector="Button.modern-secondary, controls|FolderEntry Button, controls|FileEntry Button">
         <Setter Property="MinHeight" Value="36" />
         <Setter Property="Height" Value="36" />
         <Setter Property="Padding" Value="14,0" />
@@ -45,21 +45,41 @@
             </ControlTemplate>
         </Setter>
     </Style>
-    <Style Selector="Button.modern-secondary:pointerover, controls|FolderEntry Button:pointerover">
+    <Style Selector="Button.modern-secondary:pointerover, controls|FolderEntry Button:pointerover, controls|FileEntry Button:pointerover">
         <Setter Property="Background" Value="{DynamicResource ModernSecondaryBtnHoverBgBrush}" />
         <Setter Property="BorderBrush" Value="{DynamicResource ModernInputHoverBorderBrush}" />
     </Style>
-    <Style Selector="Button.modern-secondary:pressed, controls|FolderEntry Button:pressed">
+    <Style Selector="Button.modern-secondary:pressed, controls|FolderEntry Button:pressed, controls|FileEntry Button:pressed">
         <Setter Property="RenderTransform" Value="scale(0.975)" />
     </Style>
     <Style Selector="Button.modern-secondary:disabled">
         <Setter Property="Opacity" Value="0.45" />
     </Style>
-    <Style Selector="controls|FolderEntry Button">
+    <Style Selector="controls|FolderEntry Button, controls|FileEntry Button">
         <Setter Property="Width" Value="38" />
         <Setter Property="Height" Value="38" />
         <Setter Property="MinHeight" Value="38" />
         <Setter Property="Padding" Value="0" />
+    </Style>
+    <!-- 设置页次级按钮与目录/文件选择按钮对齐 8px 圆角通透玻璃语言 -->
+    <Style Selector=".modern-settings-root Button.modern-secondary, .modern-settings-root controls|FolderEntry Button, .modern-settings-root controls|FileEntry Button">
+        <Setter Property="MinHeight" Value="36" />
+        <Setter Property="Height" Value="36" />
+        <Setter Property="CornerRadius" Value="8" />
+        <Setter Property="Background" Value="{DynamicResource ModernSettingsInputBgBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource ModernSettingsInputBorderBrush}" />
+    </Style>
+    <Style Selector=".modern-settings-root Button.modern-secondary:pointerover, .modern-settings-root controls|FolderEntry Button:pointerover, .modern-settings-root controls|FileEntry Button:pointerover">
+        <Setter Property="Background" Value="{DynamicResource ModernSettingsInputHoverBgBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource ModernSettingsInputHoverBorderBrush}" />
+    </Style>
+    <Style Selector=".modern-settings-root controls|FolderEntry Button, .modern-settings-root controls|FileEntry Button">
+        <Setter Property="Width" Value="36" />
+        <Setter Property="Height" Value="36" />
+        <Setter Property="MinHeight" Value="36" />
+    </Style>
+    <Style Selector=".modern-settings-root Button.modern-primary">
+        <Setter Property="CornerRadius" Value="8" />
     </Style>
 
     <!-- 5.2 主色渐变按钮（叠加轻量高光/按压覆层，平滑过渡不跳色） -->
@@ -235,15 +255,17 @@
     </Style>
 
     <!-- 5.3.3 登录侧栏专属输入框与登录主按钮 -->
-    <Style Selector=".modern-login-form TextBox">
+    <Style Selector=".modern-login-form TextBox:not(.outline):not(.Outline):not(.filled):not(.Filled)">
         <Setter Property="MinHeight" Value="42" />
         <Setter Property="Height" Value="42" />
+        <Setter Property="Padding" Value="12,0" />
         <Setter Property="CornerRadius" Value="6" />
         <Setter Property="FontSize" Value="13.5" />
     </Style>
-    <Style Selector=".modern-login-form ComboBox">
+    <Style Selector=".modern-login-form ComboBox:not(.outline):not(.Outline):not(.filled):not(.Filled)">
         <Setter Property="MinHeight" Value="42" />
         <Setter Property="Height" Value="42" />
+        <Setter Property="Padding" Value="12,0,10,0" />
         <Setter Property="CornerRadius" Value="6" />
         <Setter Property="FontSize" Value="13.5" />
     </Style>
@@ -546,8 +568,8 @@
     </Style>
 
     <Style Selector="Button.modern-activity-item">
-        <Setter Property="MinHeight" Value="38" />
-        <Setter Property="Padding" Value="10,7" />
+        <Setter Property="MinHeight" Value="30" />
+        <Setter Property="Padding" Value="8,5" />
         <Setter Property="Margin" Value="0,1" />
         <Setter Property="HorizontalAlignment" Value="Stretch" />
         <Setter Property="HorizontalContentAlignment" Value="Stretch" />
@@ -841,20 +863,16 @@
     <Style Selector="Button.modern-play-btn:pressed">
         <Setter Property="Background" Value="#24000000" />
     </Style>
-    <!-- 启动大按钮整壳悬停高光与按压手感 -->
+    <!-- 启动大按钮整壳悬停高光与按压手感（无外框白边） -->
     <Style Selector="Border.modern-play-shell">
-        <Setter Property="BorderBrush" Value="{DynamicResource ModernAccentPlayBorderBrush}" />
+        <Setter Property="BorderBrush" Value="Transparent" />
         <Setter Property="RenderTransformOrigin" Value="50%,50%" />
         <Setter Property="RenderTransform" Value="scale(1)" />
         <Setter Property="Transitions">
             <Transitions>
                 <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.14" Easing="0.32,0.72,0,1" />
-                <BrushTransition Property="BorderBrush" Duration="0:0:0.5" Easing="0.16,1,0.3,1" />
             </Transitions>
         </Setter>
-    </Style>
-    <Style Selector="Border.modern-play-shell:pointerover">
-        <Setter Property="BorderBrush" Value="{DynamicResource ModernAccentPlayHoverBorderBrush}" />
     </Style>
     <Style Selector="Border.modern-play-hover-sheen">
         <Setter Property="Opacity" Value="0" />
@@ -919,8 +937,7 @@
             </Transitions>
         </Setter>
     </Style>
-    <Style Selector="StackPanel.modern-notice-host:pointerover Border.modern-notice-expand-host,
-                     StackPanel.modern-notice-host Border.modern-notice-expand-host.modern-notice-menu-open">
+    <Style Selector="StackPanel.modern-notice-host:pointerover Border.modern-notice-expand-host">
         <Setter Property="Opacity" Value="1" />
         <Setter Property="IsHitTestVisible" Value="True" />
     </Style>

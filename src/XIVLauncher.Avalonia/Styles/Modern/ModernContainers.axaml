@@ -130,6 +130,16 @@
         <Setter Property="Opacity" Value="1" />
     </Style>
 
+    <!-- ==================== 7.5 现代圆角进度条 ProgressBar.modern-progress ==================== -->
+    <Style Selector="ProgressBar.modern-progress">
+        <Setter Property="MinHeight" Value="5" />
+        <Setter Property="Height" Value="6" />
+        <Setter Property="CornerRadius" Value="3" />
+        <Setter Property="Foreground" Value="{DynamicResource ModernAccentBrush}" />
+        <Setter Property="Background" Value="{DynamicResource ModernProgressTrackBrush}" />
+        <Setter Property="BorderThickness" Value="0" />
+    </Style>
+
     <!-- ==================== 8. 下拉浮层容器与菜单 PopupRoot / MenuFlyout / ContextMenu / MenuItem ==================== -->
     <Style Selector="Popup">
         <Setter Property="WindowManagerAddShadowHint" Value="False" />
@@ -228,41 +238,50 @@
     </Style>
 
     <Style Selector="MenuFlyoutPresenter, ContextMenu">
-        <Setter Property="Background" Value="{DynamicResource ModernPopupBgBrush}" />
-        <Setter Property="BorderBrush" Value="{DynamicResource ModernPopupBorderBrush}" />
-        <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="CornerRadius" Value="6" />
-        <Setter Property="Padding" Value="4" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="CornerRadius" Value="8" />
+        <Setter Property="Padding" Value="6" />
         <Setter Property="MinWidth" Value="176" />
         <Setter Property="Template">
             <ControlTemplate>
-                <Border Name="PART_PopupBorder"
-                        behaviors:ModernMotionBehaviors.AnimatePopup="True"
-                        Background="{TemplateBinding Background}"
-                        BorderBrush="{TemplateBinding BorderBrush}"
-                        BorderThickness="{TemplateBinding BorderThickness}"
-                        CornerRadius="{TemplateBinding CornerRadius}"
-                        Padding="{TemplateBinding Padding}"
-                        ClipToBounds="True">
-                    <ScrollViewer HorizontalScrollBarVisibility="Disabled"
-                                  VerticalScrollBarVisibility="Auto">
-                        <ItemsPresenter Name="PART_ItemsPresenter"
-                                        ItemsPanel="{TemplateBinding ItemsPanel}"
-                                        KeyboardNavigation.TabNavigation="Continue" />
-                    </ScrollViewer>
+                <Border Padding="16,8,16,24"
+                        Background="Transparent">
+                    <Border Name="PART_PopupBorder"
+                            behaviors:ModernMotionBehaviors.AnimatePopup="True"
+                            Background="Transparent"
+                            CornerRadius="{TemplateBinding CornerRadius}"
+                            BoxShadow="{DynamicResource ModernPopupShadow}"
+                            TextElement.Foreground="{DynamicResource ModernTextPrimaryBrush}">
+                        <controls:FrostedGlassPanel CornerRadius="{TemplateBinding CornerRadius}"
+                                                    Padding="{TemplateBinding Padding}"
+                                                    BorderWidth="0"
+                                                    TopHighlightOpacity="0"
+                                                    BackdropImage="{DynamicResource ModernGlassBackdropImage}"
+                                                    BackdropHost="{DynamicResource ModernGlassBackdropHost}"
+                                                    IsDarkTheme="{DynamicResource ModernIsDarkTheme}"
+                                                    TintBrush="{DynamicResource ModernSettingsPopupGlassTintBrush}">
+                            <ScrollViewer HorizontalScrollBarVisibility="Disabled"
+                                          VerticalScrollBarVisibility="Auto">
+                                <ItemsPresenter Name="PART_ItemsPresenter"
+                                                ItemsPanel="{TemplateBinding ItemsPanel}"
+                                                KeyboardNavigation.TabNavigation="Continue" />
+                            </ScrollViewer>
+                        </controls:FrostedGlassPanel>
+                    </Border>
                 </Border>
             </ControlTemplate>
         </Setter>
     </Style>
 
     <Style Selector="MenuItem">
-        <Setter Property="MinHeight" Value="32" />
+        <Setter Property="MinHeight" Value="34" />
         <Setter Property="Padding" Value="10,6" />
         <Setter Property="Margin" Value="0,1" />
         <Setter Property="FontSize" Value="13" />
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="Foreground" Value="{DynamicResource ModernTextPrimaryBrush}" />
-        <Setter Property="CornerRadius" Value="4" />
+        <Setter Property="CornerRadius" Value="6" />
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="Transitions">
             <Transitions>
@@ -336,6 +355,7 @@
                      Border.modern-root.modern-reduced-motion Border.modern-play-shell,
                      Border.modern-root.modern-reduced-motion Border.modern-play-hover-sheen,
                      Border.modern-root.modern-reduced-motion Border.modern-notice-expand-host,
+                     Border.modern-root.modern-reduced-motion Border.modern-setting-anchor,
                      Border.modern-root.modern-reduced-motion StackPanel.modern-disableable-group,
                      Border.modern-root.modern-reduced-motion Path.modern-news-arrow,
                      Border.modern-root.modern-reduced-motion :is(Control).modern-ext-icon,
@@ -344,7 +364,9 @@
         <Setter Property="Transitions" Value="{x:Null}" />
     </Style>
     <Style Selector="Border.modern-root.modern-reduced-motion Button:pressed,
-                     Border.modern-root.modern-reduced-motion Button:pointerover">
+                     Border.modern-root.modern-reduced-motion Button:pointerover,
+                     Border.modern-root.modern-reduced-motion ComboBoxItem:pressed,
+                     Border.modern-root.modern-reduced-motion RadioButton:pressed">
         <Setter Property="RenderTransform" Value="none" />
     </Style>
     <Style Selector="Border.modern-root.modern-reduced-motion Button.modern-bento-card:pointerover /template/ ContentPresenter#PART_CardContent,

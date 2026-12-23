@@ -8,6 +8,7 @@ using Serilog;
 using XIVLauncher.Avalonia.Motion;
 using XIVLauncher.Avalonia.Views.Modern.Settings;
 using XIVLauncher.Common.Addon;
+using XIVLauncher.Common.Addon.Implementations;
 using XIVLauncher.Windows.ViewModel;
 
 namespace XIVLauncher.Avalonia.Views
@@ -21,6 +22,9 @@ namespace XIVLauncher.Avalonia.Views
         private readonly Control[] _sectionPanels;
         private readonly Button[] _navButtons;
         private ModernAppearanceSettingsSection? _appearanceSection;
+        private GenericAddonSetupWindowViewModel? _activeAddonEditorVm;
+        private AddonEntry? _editingAddonEntry;
+        private AdvancedSettingsViewModel? _activeAdvancedSettingsVm;
         private int _currentCategoryIndex;
 
         public event EventHandler? SettingsDismissed;
@@ -74,8 +78,19 @@ namespace XIVLauncher.Avalonia.Views
 
         public void ReloadSettings()
         {
+            CloseAutoLaunchEditor();
+            CloseAdvancedSettingsInline();
             ViewModel?.Load();
             _appearanceSection?.RefreshState(animatePreview: false);
+        }
+
+        /// <summary>
+        /// 切换到“界面与通用”分类并滚动定位到“通知列表”配置区域。
+        /// </summary>
+        public void NavigateToNoticeSettings()
+        {
+            SwitchCategory(1);
+            EnsureAppearanceSection().ScrollToNoticeSettings();
         }
 
         /// <summary>
@@ -112,6 +127,8 @@ namespace XIVLauncher.Avalonia.Views
             if (_currentCategoryIndex == index)
                 return;
 
+            CloseAutoLaunchEditor();
+            CloseAdvancedSettingsInline();
             _currentCategoryIndex = index;
 
             for (var i = 0; i < _navButtons.Length; i++)
@@ -141,8 +158,8 @@ namespace XIVLauncher.Avalonia.Views
 
         private static string GetCategoryTitle(int index) => index switch
         {
-            0 => "游戏路径与启动参数",
-            1 => "界面与通用设置",
+            0 => "通用",
+            1 => "外观",
             2 => "自动启动扩展程序",
             3 => "游戏内组件 (Dalamud)",
             4 => "游戏更新与补丁",
@@ -165,12 +182,124 @@ namespace XIVLauncher.Avalonia.Views
             if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
                 return;
 
-            if (sender is Control { DataContext: AddonEntry entry } &&
-                ViewModel?.EditAddonCommand.CanExecute(entry) == true)
+            if (sender is Control { DataContext: AddonEntry entry })
             {
-                ViewModel.EditAddonCommand.Execute(entry);
+                OpenAutoLaunchEditor(entry);
                 e.Handled = true;
             }
+        }
+
+        private void AutoLaunchAddButton_OnClick(object? sender, RoutedEventArgs e)
+        {
+            OpenAutoLaunchEditor(existingEntry: null);
+        }
+
+        private void AutoLaunchEditButton_OnClick(object? sender, RoutedEventArgs e)
+        {
+            if (ViewModel?.SelectedAddon is { } selected)
+                OpenAutoLaunchEditor(selected);
+        }
+
+        private void OpenAutoLaunchEditor(AddonEntry? existingEntry)
+        {
+            CloseAutoLaunchEditor();
+
+            GenericAddon? existingAddon = existingEntry?.Addon as GenericAddon;
+            if (existingEntry != null && existingAddon == null)
+                return;
+
+            _editingAddonEntry = existingEntry;
+            AutoLaunchEditorTitleText.Text = existingEntry == null ? "添加自动启动程序" : "编辑自动启动程序";
+
+            var editorVm = new GenericAddonSetupWindowViewModel(existingAddon);
+            editorVm.RequestClose += OnAutoLaunchEditorRequestClose;
+            _activeAddonEditorVm = editorVm;
+            AutoLaunchEditorPanel.DataContext = editorVm;
+
+            AutoLaunchListPanel.IsVisible = false;
+            AutoLaunchEditorPanel.IsVisible = true;
+        }
+
+        private void OnAutoLaunchEditorRequestClose(object? sender, EventArgs e)
+        {
+            var editorVm = _activeAddonEditorVm;
+            var editingEntry = _editingAddonEntry;
+            CloseAutoLaunchEditor();
+
+            if (editorVm?.Result is not { } result || string.IsNullOrWhiteSpace(result.Path) || ViewModel == null)
+                return;
+
+            if (editingEntry == null)
+            {
+                var created = new AddonEntry
+                {
+                    IsEnabled = true,
+                    Addon = result,
+                };
+                ViewModel.AddonList.Add(created);
+                ViewModel.SelectedAddon = created;
+            }
+            else
+            {
+                var idx = ViewModel.AddonList.IndexOf(editingEntry);
+                if (idx >= 0)
+                {
+                    var updated = new AddonEntry
+                    {
+                        IsEnabled = editingEntry.IsEnabled,
+                        Addon = result,
+                    };
+                    ViewModel.AddonList[idx] = updated;
+                    ViewModel.SelectedAddon = updated;
+                }
+            }
+
+            ViewModel.SaveAddonListCommand.Execute(null);
+        }
+
+        private void CloseAutoLaunchEditor()
+        {
+            if (_activeAddonEditorVm != null)
+            {
+                _activeAddonEditorVm.RequestClose -= OnAutoLaunchEditorRequestClose;
+                _activeAddonEditorVm = null;
+            }
+
+            _editingAddonEntry = null;
+            AutoLaunchEditorPanel.DataContext = null;
+            AutoLaunchEditorPanel.IsVisible = false;
+            AutoLaunchListPanel.IsVisible = true;
+        }
+
+        private void OpenAdvancedSettingsInline_OnClick(object? sender, RoutedEventArgs e)
+        {
+            CloseAdvancedSettingsInline();
+
+            var advVm = new AdvancedSettingsViewModel();
+            advVm.RequestClose += OnAdvancedSettingsRequestClose;
+            _activeAdvancedSettingsVm = advVm;
+            AboutAdvancedPanel.DataContext = advVm;
+
+            AboutMainPanel.IsVisible = false;
+            AboutAdvancedPanel.IsVisible = true;
+        }
+
+        private void OnAdvancedSettingsRequestClose(object? sender, EventArgs e)
+        {
+            CloseAdvancedSettingsInline();
+        }
+
+        private void CloseAdvancedSettingsInline()
+        {
+            if (_activeAdvancedSettingsVm != null)
+            {
+                _activeAdvancedSettingsVm.RequestClose -= OnAdvancedSettingsRequestClose;
+                _activeAdvancedSettingsVm = null;
+            }
+
+            AboutAdvancedPanel.DataContext = null;
+            AboutAdvancedPanel.IsVisible = false;
+            AboutMainPanel.IsVisible = true;
         }
 
         private void VersionText_OnPointerPressed(object? sender, PointerPressedEventArgs e)
@@ -204,6 +333,15 @@ namespace XIVLauncher.Avalonia.Views
                 ViewModel.LogoClickCommand.Execute(null);
                 e.Handled = true;
             }
+        }
+
+        private void I18nCta_OnPointerPressed(object? sender, PointerPressedEventArgs e)
+        {
+            if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+                return;
+
+            ViewModel?.OpenI18nCommand.Execute(null);
+            e.Handled = true;
         }
     }
 }

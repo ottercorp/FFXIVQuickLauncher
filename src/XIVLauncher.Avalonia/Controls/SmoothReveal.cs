@@ -87,7 +87,9 @@ namespace XIVLauncher.Avalonia.Controls
             else if (change.Property == IsRevealedProperty)
             {
                 var target = change.GetNewValue<bool>() ? 1.0 : 0.0;
-                if (!_attached || ModernMotion.IsReducedMotion || !ModernMotion.IsVisualHostVisible(this))
+                // 仅当本容器及其所有祖先与顶层窗口均实际可见时才播放展开/收起动效；
+                // 在隐藏面板（如未打开的高级设置子页）内绑定初始化时直接静默落位，避免初次进入播放多余收起动画。
+                if (!_attached || ModernMotion.IsReducedMotion || !ModernMotion.IsVisualEffectivelyActive(this))
                 {
                     SnapTo(target);
                 }

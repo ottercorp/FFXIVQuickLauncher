@@ -1,0 +1,65 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:behaviors="clr-namespace:XIVLauncher.Avalonia.Behaviors"
+        xmlns:controls="clr-namespace:XIVLauncher.Avalonia.Controls"
+        xmlns:viewModel="clr-namespace:XIVLauncher.Windows.ViewModel;assembly=XIVLauncher.AppCore"
+        x:DataType="viewModel:UpdateLoadingDialogViewModel"
+        x:Class="XIVLauncher.Avalonia.Views.Modern.Dialogs.ModernUpdateLoadingDialog"
+        Title="XIVLauncher 更新检查"
+        Icon="avares://XIVLauncherCN/Resources/dalamud_icon.ico"
+        Width="328"
+        SizeToContent="Height"
+        WindowDecorations="None"
+        TransparencyLevelHint="AcrylicBlur, Blur, None"
+        Background="Transparent"
+        CanResize="False"
+        WindowStartupLocation="CenterScreen"
+        Foreground="{DynamicResource ModernTextPrimaryBrush}"
+        behaviors:WindowDragBehavior.EnableDrag="True">
+    <Window.Styles>
+        <StyleInclude Source="avares://XIVLauncherCN/Styles/ModernTheme.axaml" />
+    </Window.Styles>
+
+    <Border Padding="{DynamicResource ModernDialogOuterPadding}" Background="Transparent">
+        <Border Classes="modern-root modern-settings-root"
+                CornerRadius="{DynamicResource ModernDialogCornerRadius}"
+                Background="{DynamicResource ModernDialogSurfaceBrush}"
+                BorderBrush="{DynamicResource ModernDialogBorderBrush}"
+                BorderThickness="{DynamicResource ModernDialogBorderThickness}"
+                BoxShadow="{DynamicResource ModernDialogShadow}">
+            <Panel>
+                <Border Background="{DynamicResource ModernDialogSheenBrush}"
+                        IsHitTestVisible="False" />
+                <StackPanel Margin="24,22" Spacing="12">
+                <controls:ModernSpinner IsActive="True"
+                                        Width="34"
+                                        Height="34"
+                                        StrokeThickness="3"
+                                        Foreground="{DynamicResource ModernAccentBrush}"
+                                        HorizontalAlignment="Center" />
+
+                <TextBlock Text="{Binding UpdateCheckLoc}"
+                           FontSize="14.5"
+                           FontWeight="SemiBold"
+                           Foreground="{DynamicResource ModernTextPrimaryBrush}"
+                           HorizontalAlignment="Center"
+                           TextAlignment="Center" />
+
+                <StackPanel Spacing="6" Margin="0,2,0,0">
+                    <TextBlock Text="{Binding AutoLoginHintLoc}"
+                               FontSize="12"
+                               Foreground="{DynamicResource ModernTextMutedBrush}"
+                               TextAlignment="Center"
+                               TextWrapping="Wrap" />
+
+                    <TextBlock Text="{Binding ResetUidCacheHintLoc}"
+                               FontSize="12"
+                               Foreground="{DynamicResource ModernTextMutedBrush}"
+                               TextAlignment="Center"
+                               TextWrapping="Wrap" />
+                </StackPanel>
+                </StackPanel>
+            </Panel>
+        </Border>
+    </Border>
+</Window>

@@ -126,7 +126,6 @@ namespace XIVLauncher.Avalonia.Views
                     modern.MinimizeRequested += ModernView_OnMinimizeRequested;
                     modern.MaximizeToggleRequested += ModernView_OnMaximizeToggleRequested;
                     modern.CloseRequested += ModernView_OnCloseRequested;
-                    modern.AccountSwitcherRequested += ModernView_OnAccountSwitcherRequested;
                     modern.SettingsDismissed += ModernView_OnSettingsDismissed;
                     modern.CloseMainWindowGracefully += View_OnCloseMainWindowGracefully;
                     _modernView = modern;
@@ -143,7 +142,6 @@ namespace XIVLauncher.Avalonia.Views
                     _modernView.MinimizeRequested -= ModernView_OnMinimizeRequested;
                     _modernView.MaximizeToggleRequested -= ModernView_OnMaximizeToggleRequested;
                     _modernView.CloseRequested -= ModernView_OnCloseRequested;
-                    _modernView.AccountSwitcherRequested -= ModernView_OnAccountSwitcherRequested;
                     _modernView.SettingsDismissed -= ModernView_OnSettingsDismissed;
                     _modernView.CloseMainWindowGracefully -= View_OnCloseMainWindowGracefully;
                     _modernView = null;
@@ -514,11 +512,6 @@ namespace XIVLauncher.Avalonia.Views
         }
 
         private void ClassicView_OnAccountSwitcherRequested(object? sender, Control anchorControl)
-        {
-            OpenAccountSwitcherAt(anchorControl);
-        }
-
-        private void ModernView_OnAccountSwitcherRequested(object? sender, Control anchorControl)
         {
             OpenAccountSwitcherAt(anchorControl);
         }

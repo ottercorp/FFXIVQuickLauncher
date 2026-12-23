@@ -1,6 +1,7 @@
 #nullable enable
 
 using System;
+using System.Collections.Generic;
 using System.ComponentModel;
 using System.Threading;
 using System.Threading.Tasks;
@@ -79,8 +80,11 @@ namespace XIVLauncher.Avalonia.Views
         private bool _isWallpaperIntroRunning;
         private bool? _lastMaximizedState;
         private readonly DispatcherTimer _activitiesCloseTimer;
+        private readonly HashSet<Control> _openActivitiesToolTips = new();
+        private IDisposable? _toolTipOpenSubscription;
         private bool _activitiesPinnedByClick;
         private long _activitiesOpenedByHoverTicks;
+        private Control? _accountSwitcherAnchor;
 
         internal int ThemeRefreshCount => _themeController.ThemeApplyCount;
         internal int WallpaperRefreshCount { get; private set; }
@@ -89,7 +93,6 @@ namespace XIVLauncher.Avalonia.Views
         public event EventHandler? MinimizeRequested;
         public event EventHandler? MaximizeToggleRequested;
         public event EventHandler? CloseRequested;
-        public event EventHandler<Control>? AccountSwitcherRequested;
         public event EventHandler? SettingsDismissed;
         public event EventHandler? CloseMainWindowGracefully;
 
@@ -110,8 +113,11 @@ namespace XIVLauncher.Avalonia.Views
                 SettingsModalGlass,
                 ActivitiesDropdownGlass,
                 LaunchOptionsMenuGlass,
-                NoticeWidget.MenuGlass,
+                AccountSwitcherGlass,
             ];
+
+            Resources["ModernGlassBackdropHost"] = BackgroundLayer;
+            Resources["ModernGlassBackdropImage"] = null;
 
             foreach (var glass in _glassPanels)
             {
@@ -141,7 +147,7 @@ namespace XIVLauncher.Avalonia.Views
             SettingsModalGlass.TintBrush = _themeController.SettingsGlassTintBrush;
             ActivitiesDropdownGlass.TintBrush = _themeController.NoticeGlassTintBrush;
             LaunchOptionsMenuGlass.TintBrush = _themeController.NoticeGlassTintBrush;
-            NoticeWidget.MenuGlass.TintBrush = _themeController.NoticeGlassTintBrush;
+            AccountSwitcherGlass.TintBrush = _themeController.NoticeGlassTintBrush;
             SubPageBackdropOverlay.Background = _themeController.SubPageOverlayBrush;
 
             DataContextChanged += OnDataContextChanged;
@@ -200,6 +206,8 @@ namespace XIVLauncher.Avalonia.Views
         {
             ModernMotion.ReducedMotionChanged += OnReducedMotionChanged;
             SyncReducedMotionClass(ModernMotion.RefreshSystemReducedMotion());
+            _toolTipOpenSubscription?.Dispose();
+            _toolTipOpenSubscription = ToolTip.IsOpenProperty.Changed.Subscribe(new ToolTipOpenObserver(this));
 
             if (TopLevel.GetTopLevel(this) is Window window && !ReferenceEquals(_hookedWindow, window))
             {
@@ -229,6 +237,9 @@ namespace XIVLauncher.Avalonia.Views
         private void OnDetachedFromVisualTree(object? sender, VisualTreeAttachmentEventArgs e)
         {
             ModernMotion.ReducedMotionChanged -= OnReducedMotionChanged;
+            _toolTipOpenSubscription?.Dispose();
+            _toolTipOpenSubscription = null;
+            _openActivitiesToolTips.Clear();
             if (_hookedWindow != null)
             {
                 _hookedWindow.Activated -= OnHostWindowActivated;
@@ -239,6 +250,7 @@ namespace XIVLauncher.Avalonia.Views
             }
 
             CloseActivitiesPopup();
+            CloseAccountSwitcherPopup();
             ModernMotion.SetSpinning(RefreshIconPath, isSpinning: false, immediate: true);
             ModernMotion.SetSpinning(ActivitiesRefreshIcon, isSpinning: false, immediate: true);
             ModernMotion.SetPulseOpacity(PlayAuroraGlow, active: false, minOpacity: 0.45, maxOpacity: 0.85, restoreOpacity: 0.55, immediate: true);
@@ -263,7 +275,10 @@ namespace XIVLauncher.Avalonia.Views
             {
                 var isVisible = change.GetNewValue<bool>();
                 if (!isVisible)
+                {
                     CloseActivitiesPopup();
+                    CloseAccountSwitcherPopup();
+                }
                 SyncContinuousAnimations(immediateStop: !isVisible);
             }
         }
@@ -276,6 +291,7 @@ namespace XIVLauncher.Avalonia.Views
         private void OnHostWindowDeactivated(object? sender, EventArgs e)
         {
             CloseActivitiesPopup();
+            CloseAccountSwitcherPopup();
         }
 
         private void OnHostWindowPositionChanged(object? sender, PixelPointEventArgs e)
@@ -283,6 +299,8 @@ namespace XIVLauncher.Avalonia.Views
             // 仅跨 TopLevel 弹层需要响应主窗口屏幕坐标平移，常规内嵌面板跳过
             if (ActivitiesPopup.IsOpen)
                 ActivitiesDropdownGlass.InvalidateIfGeometryChanged();
+            if (AccountSwitcherPopup.IsOpen)
+                AccountSwitcherGlass.InvalidateIfGeometryChanged();
         }
 
         private void OnHostWindowPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
@@ -428,6 +446,7 @@ namespace XIVLauncher.Avalonia.Views
             {
                 glass.BackdropImage = null;
             }
+            Resources["ModernGlassBackdropImage"] = null;
 
             _modernSettingsView?.ReleaseWallpaperVisuals();
             ModernWallpaperItem.ClearCaches();
@@ -624,6 +643,7 @@ namespace XIVLauncher.Avalonia.Views
             {
                 glass.BackdropImage = blurredWallpaper;
             }
+            Resources["ModernGlassBackdropImage"] = blurredWallpaper;
 
             if (replayWallpaperIntro)
             {
@@ -792,6 +812,15 @@ namespace XIVLauncher.Avalonia.Views
             {
                 RefreshThemeVisuals();
             }
+            else if (e.PropertyName == nameof(MainWindowViewModel.ModernNoticeListExpanded))
+            {
+                if (_currentPage == ModernSubPage.Home)
+                    NoticeWidget.SetNoticeListExpanded(Model.ModernNoticeListExpanded, animate: true, persist: false);
+            }
+            else if (e.PropertyName == nameof(MainWindowViewModel.ModernNoticePosition))
+            {
+                NoticeWidget.ApplyNoticePosition(Model.ModernNoticePosition);
+            }
             else if (e.PropertyName == nameof(MainWindowViewModel.IsModernLoggedIn))
             {
                 ApplyActivePage(ModernSubPage.Home, animate: false);
@@ -950,6 +979,7 @@ namespace XIVLauncher.Avalonia.Views
         private void ApplyActivePage(ModernSubPage page, bool animate = true)
         {
             CloseActivitiesPopup();
+            CloseAccountSwitcherPopup();
 
             if (_currentPage == ModernSubPage.Inject && page != ModernSubPage.Inject && Model?.IsInjectMode == true)
                 Model.SwitchCard(MainWindowViewModel.LoginCard.MainPage);
@@ -958,7 +988,10 @@ namespace XIVLauncher.Avalonia.Views
             if (page != ModernSubPage.Home)
                 NoticeWidget.SetNoticeListExpanded(false, animate: false, persist: false);
             else if (!wasHome)
+            {
                 NoticeWidget.SetNoticeListExpanded(_boundViewModel?.GetModernNoticeListExpanded() == true, animate: false, persist: false);
+                NoticeWidget.ApplyNoticePosition(_boundViewModel?.GetModernNoticePosition() ?? ModernNoticePosition.TopLeft);
+            }
 
             var shouldAnimate = animate && _currentPage != page && ModernMotion.IsVisualHostVisible(this);
             _currentPage = page;
@@ -1241,6 +1274,7 @@ namespace XIVLauncher.Avalonia.Views
         {
             _activitiesPinnedByClick = false;
             _activitiesCloseTimer.Stop();
+            _openActivitiesToolTips.Clear();
             ActivitiesNavButton.Classes.Set("active", false);
             ModernMotion.SetSpinning(ActivitiesRefreshIcon, isSpinning: false, immediate: true);
 
@@ -1254,8 +1288,62 @@ namespace XIVLauncher.Avalonia.Views
         private void ActivitiesCloseTimer_OnTick(object? sender, EventArgs e)
         {
             _activitiesCloseTimer.Stop();
-            if (!_activitiesPinnedByClick && !ActivitiesNavHost.IsPointerOver && !ActivitiesDropdownCard.IsPointerOver)
+            if (!_activitiesPinnedByClick
+                && !ActivitiesNavHost.IsPointerOver
+                && !ActivitiesDropdownCard.IsPointerOver
+                && !HasOpenActivitiesToolTip())
+            {
                 ActivitiesPopup.IsOpen = false;
+            }
+        }
+
+        private bool HasOpenActivitiesToolTip()
+        {
+            _openActivitiesToolTips.RemoveWhere(control => !ToolTip.GetIsOpen(control));
+            return _openActivitiesToolTips.Count > 0;
+        }
+
+        private void OnAnyToolTipIsOpenChanged(AvaloniaPropertyChangedEventArgs<bool> change)
+        {
+            if (change.Sender is not Control owner)
+                return;
+
+            var isOpen = change.NewValue.GetValueOrDefault();
+            if (isOpen)
+            {
+                if (ActivitiesPopup.IsOpen && IsDescendantOf(owner, ActivitiesDropdownCard))
+                {
+                    _openActivitiesToolTips.Add(owner);
+                    _activitiesCloseTimer.Stop();
+                }
+            }
+            else if (_openActivitiesToolTips.Remove(owner))
+            {
+                // 光标离开活动项 Tooltip 导致 Tooltip 关闭后，若已不在面板或触发按钮上则按原延迟关闭面板
+                if (!_activitiesPinnedByClick
+                    && ActivitiesPopup.IsOpen
+                    && !ActivitiesNavHost.IsPointerOver
+                    && !ActivitiesDropdownCard.IsPointerOver
+                    && !HasOpenActivitiesToolTip())
+                {
+                    _activitiesCloseTimer.Stop();
+                    _activitiesCloseTimer.Start();
+                }
+            }
+        }
+
+        private sealed class ToolTipOpenObserver : IObserver<AvaloniaPropertyChangedEventArgs<bool>>
+        {
+            private readonly ModernLauncherView _owner;
+
+            public ToolTipOpenObserver(ModernLauncherView owner)
+            {
+                _owner = owner;
+            }
+
+            public void OnNext(AvaloniaPropertyChangedEventArgs<bool> value) => _owner.OnAnyToolTipIsOpenChanged(value);
+            public void OnError(Exception error) { }
+            public void OnCompleted() { }
         }
 
         private void ActivityItem_OnClick(object? sender, RoutedEventArgs e)
@@ -1265,24 +1353,48 @@ namespace XIVLauncher.Avalonia.Views
 
         private void OnRootPointerPressedTunnel(object? sender, PointerPressedEventArgs e)
         {
-            if (!ActivitiesPopup.IsOpen)
-                return;
+            var sourceVisual = e.Source as Visual;
 
-            if (e.Source is Visual sourceVisual
-                && (IsDescendantOf(sourceVisual, ActivitiesNavHost) || IsDescendantOf(sourceVisual, ActivitiesDropdownCard)))
+            if (ActivitiesPopup.IsOpen
+                && (sourceVisual == null
+                    || (!IsDescendantOf(sourceVisual, ActivitiesNavHost) && !IsDescendantOf(sourceVisual, ActivitiesDropdownCard))))
             {
-                return;
+                CloseActivitiesPopup();
             }
 
-            CloseActivitiesPopup();
+            if (AccountSwitcherPopup.IsOpen
+                && (sourceVisual == null
+                    || (!IsDescendantOf(sourceVisual, AccountSwitcherCard)
+                        && (_accountSwitcherAnchor == null || !IsDescendantOf(sourceVisual, _accountSwitcherAnchor)))))
+            {
+                CloseAccountSwitcherPopup();
+            }
         }
 
         private void OnRootKeyDownTunnel(object? sender, KeyEventArgs e)
         {
-            if (e.Key == Key.Escape && ActivitiesPopup.IsOpen)
+            if (e.Key == Key.Escape)
             {
-                CloseActivitiesPopup();
-                e.Handled = true;
+                if (ActivitiesPopup.IsOpen)
+                {
+                    CloseActivitiesPopup();
+                    e.Handled = true;
+                }
+
+                if (AccountSwitcherPopup.IsOpen)
+                {
+                    CloseAccountSwitcherPopup();
+                    e.Handled = true;
+                }
+                else if (!e.Handled
+                         && _currentPage == ModernSubPage.Home
+                         && Model?.IsModernAddingAccount == true
+                         && Model.LoginCardTransitionerIndex == (int)MainWindowViewModel.LoginCard.MainPage
+                         && Model.CancelModernAddAccountCommand.CanExecute(null))
+                {
+                    Model.CancelModernAddAccountCommand.Execute(null);
+                    e.Handled = true;
+                }
             }
         }
 
@@ -1290,6 +1402,7 @@ namespace XIVLauncher.Avalonia.Views
         {
             _activitiesCloseTimer.Stop();
             _activitiesPinnedByClick = false;
+            _openActivitiesToolTips.Clear();
             if (ActivitiesPopup.IsOpen)
                 ActivitiesPopup.IsOpen = false;
         }
@@ -1351,6 +1464,14 @@ namespace XIVLauncher.Avalonia.Views
             ApplyActivePage(ModernSubPage.Settings);
         }
 
+        private void NoticeWidget_OnOptionsRequested(object? sender, EventArgs e)
+        {
+            var settings = EnsureModernSettingsView();
+            settings.ReloadSettings();
+            ApplyActivePage(ModernSubPage.Settings);
+            settings.NavigateToNoticeSettings();
+        }
+
         private void ModernSettings_OnSettingsDismissed(object? sender, EventArgs e)
         {
             ApplyActivePage(ModernSubPage.Home);
@@ -1369,18 +1490,93 @@ namespace XIVLauncher.Avalonia.Views
 
         private void LoginStage_OnAccountSwitcherRequested(object? sender, Control anchor)
         {
-            if (Model?.CanSwitchAccount == true)
-                AccountSwitcherRequested?.Invoke(this, anchor);
+            ToggleAccountSwitcherPopup(anchor);
         }
 
         private void AccountSwitcherButton_OnClick(object? sender, RoutedEventArgs e)
         {
-            if (Model?.CanSwitchAccount != true)
+            var anchor = sender as Control
+                         ?? (Model?.IsModernLoggedIn == true ? ModernAccountSwitcherButton : LoginStageRoot.AccountSwitcherAnchor);
+            ToggleAccountSwitcherPopup(anchor);
+        }
+
+        private void ToggleAccountSwitcherPopup(Control anchor)
+        {
+            if (Model?.AccountManager == null || !Model.CanSwitchAccount)
                 return;
 
-            var anchor = sender as Control
-                         ?? (Model.IsModernLoggedIn ? ModernAccountSwitcherButton : LoginStageRoot.AccountSwitcherAnchor);
-            AccountSwitcherRequested?.Invoke(this, anchor);
+            CloseActivitiesPopup();
+
+            if (AccountSwitcherPopup.IsOpen && ReferenceEquals(_accountSwitcherAnchor, anchor))
+            {
+                CloseAccountSwitcherPopup();
+                return;
+            }
+
+            _accountSwitcherAnchor = anchor;
+            AccountSwitcherContent.BindAccountManager(
+                Model.AccountManager,
+                currentLoggedInAccountId: Model.CurrentModernLoggedInAccountId,
+                showAddAccount: Model.IsModernLoggedIn);
+            AccountSwitcherPopup.PlacementTarget = anchor;
+
+            // 大厅右上角头像向下右对齐展开；登录页底部链接向上居中展开
+            if (ReferenceEquals(anchor, ModernAccountSwitcherButton))
+            {
+                AccountSwitcherPopup.Placement = PlacementMode.BottomEdgeAlignedRight;
+                AccountSwitcherPopup.HorizontalOffset = 16;
+                AccountSwitcherPopup.VerticalOffset = -2;
+            }
+            else
+            {
+                AccountSwitcherPopup.Placement = PlacementMode.Top;
+                AccountSwitcherPopup.HorizontalOffset = 0;
+                AccountSwitcherPopup.VerticalOffset = 20;
+            }
+
+            AccountSwitcherPopup.IsOpen = true;
+        }
+
+        private void CloseAccountSwitcherPopup()
+        {
+            AccountSwitcherContent.HideActiveRowFlyout();
+            if (AccountSwitcherPopup.IsOpen)
+                AccountSwitcherPopup.IsOpen = false;
+            _accountSwitcherAnchor = null;
+        }
+
+        private void AccountSwitcherPopup_OnOpened(object? sender, EventArgs e)
+        {
+            Dispatcher.UIThread.Post(() => AccountSwitcherGlass.InvalidateIfGeometryChanged(), DispatcherPriority.Render);
+        }
+
+        private void AccountSwitcherPopup_OnClosed(object? sender, EventArgs e)
+        {
+            _accountSwitcherAnchor = null;
+        }
+
+        private void ModernAccountSwitcher_OnAccountSwitched(object? sender, XIVLauncher.Accounts.XivAccount account)
+        {
+            CloseAccountSwitcherPopup();
+            Model?.ApplyAccount(account, saveAsCurrent: true);
+        }
+
+        private void ModernAccountSwitcher_OnAccountRemoved(object? sender, XIVLauncher.Accounts.XivAccount removedAccount)
+        {
+            Model?.OnAccountRemoved(removedAccount);
+            if (Model?.CanSwitchAccount != true)
+                CloseAccountSwitcherPopup();
+        }
+
+        private void ModernAccountSwitcher_OnAddAccountRequested(object? sender, EventArgs e)
+        {
+            CloseAccountSwitcherPopup();
+            Model?.BeginModernAddAccount();
+        }
+
+        private void ModernAccountSwitcher_OnRequestClose(object? sender, EventArgs e)
+        {
+            CloseAccountSwitcherPopup();
         }
     }
 }

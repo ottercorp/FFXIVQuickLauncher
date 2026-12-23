@@ -161,6 +161,7 @@ namespace XIVLauncher.Windows.ViewModel
             ModernLaunchNoThirdCommand = new AsyncRelayCommand(() => ExecuteModernLaunchCommandAsync(AfterLoginAction.StartWithoutThird), () => !IsLoggingIn && !IsLaunchingGame && IsModernLoggedIn);
             ModernLaunchRepairCommand = new AsyncRelayCommand(() => ExecuteModernLaunchCommandAsync(AfterLoginAction.Repair), () => !IsLoggingIn && !IsLaunchingGame && IsModernLoggedIn);
             ModernSwitchAccountCommand = new RelayCommand(SwitchModernAccount, () => !IsLoggingIn && !IsLaunchingGame);
+            CancelModernAddAccountCommand = new RelayCommand(CancelModernAddAccount, () => !IsLoggingIn && !IsLaunchingGame && IsModernAddingAccount);
             OpenRechargeCenterCommand = new AsyncRelayCommand(() => OpenSdoWebLinkAsync(RechargeCenterUrl, SdoWebUrlHelper.PaymentAppId));
             OpenItemShopCommand = new AsyncRelayCommand(() => OpenSdoWebLinkAsync(ItemShopUrl, SdoWebUrlHelper.ShoppingAppId));
             OpenRisingStonesCommand = new AsyncRelayCommand(() => OpenSdoWebLinkAsync(RisingStonesUrl, SdoWebUrlHelper.RisingStonesAppId));
@@ -200,12 +201,14 @@ namespace XIVLauncher.Windows.ViewModel
             IsInjectMode = false;
             FfxivProcessCollection = new ObservableCollection<FfxivProcess>();
 
-            // 初始化界面风格、现代模式主题色、壁纸编号与自定义壁纸路径
+            // 初始化界面风格、现代模式主题色、壁纸编号、自定义壁纸路径与通知列表偏好
             _uiStyle = _settings.UiStyle.GetValueOrDefault(LauncherUiStyle.Classic);
             _modernThemeMode = _settings.ModernThemeMode.GetValueOrDefault(ModernThemeMode.Dark);
             _modernAccentColor = NormalizeModernAccentColor(_settings.ModernAccentColor);
             _modernWallpaperIndex = NormalizeWallpaperIndex(_settings.ModernWallpaperIndex);
             _modernCustomWallpaperPath = NormalizeCustomWallpaperPath(_settings.ModernCustomWallpaperPath);
+            _modernNoticeListExpanded = _settings.ModernNoticeListExpanded == true;
+            _modernNoticePosition = GetModernNoticePosition();
         }
 
         private static string BuildWindowTitle()
@@ -442,6 +445,17 @@ namespace XIVLauncher.Windows.ViewModel
             if (saveAsCurrent && (IsLoggingIn || IsLaunchingGame))
                 return;
 
+            // 现代模式下点击当前已登录的账号时保持留在大厅，不退回登录页
+            if (saveAsCurrent && IsCurrentModernLoggedInAccount(account))
+                return;
+
+            // 若当前处于“添加账号”进入的登录页，且用户点回了被挂起的原账号，直接恢复原会话返回大厅
+            if (saveAsCurrent && IsModernUi && _suspendedModernSession != null && MatchesSuspendedModernAccount(account))
+            {
+                CancelModernAddAccount();
+                return;
+            }
+
             if (saveAsCurrent && AccountManager != null)
             {
                 AccountManager.CurrentAccount = account;
@@ -526,6 +540,7 @@ namespace XIVLauncher.Windows.ViewModel
 
         public void SaveModernNoticeListExpanded(bool expanded)
         {
+            ModernNoticeListExpanded = expanded;
             if ((_settings.ModernNoticeListExpanded ?? false) == expanded)
                 return;
 
@@ -540,6 +555,10 @@ namespace XIVLauncher.Windows.ViewModel
 
         public void SaveModernNoticePosition(ModernNoticePosition position)
         {
+            if (!Enum.IsDefined(position))
+                position = ModernNoticePosition.TopLeft;
+
+            ModernNoticePosition = position;
             if (_settings.ModernNoticePosition == position)
                 return;
 
@@ -547,7 +566,7 @@ namespace XIVLauncher.Windows.ViewModel
         }
 
         /// <summary>
-        /// 从持久化设置中重新同步界面风格、明暗主题、强调色和壁纸选择。
+        /// 从持久化设置中重新同步界面风格、明暗主题、强调色、壁纸与通知列表设置。
         /// </summary>
         public void RefreshUiAppearanceFromSettings()
         {
@@ -556,6 +575,8 @@ namespace XIVLauncher.Windows.ViewModel
             var newAccent = NormalizeModernAccentColor(_settings.ModernAccentColor);
             var newWallpaper = NormalizeWallpaperIndex(_settings.ModernWallpaperIndex);
             var newCustomWallpaper = NormalizeCustomWallpaperPath(_settings.ModernCustomWallpaperPath);
+            var newNoticeListExpanded = GetModernNoticeListExpanded();
+            var newNoticePosition = GetModernNoticePosition();
 
             var switchedToModern = false;
             var changed = false;
@@ -595,6 +616,16 @@ namespace XIVLauncher.Windows.ViewModel
             {
                 ModernCustomWallpaperPath = newCustomWallpaper;
                 changed = true;
+            }
+
+            if (ModernNoticeListExpanded != newNoticeListExpanded)
+            {
+                ModernNoticeListExpanded = newNoticeListExpanded;
+            }
+
+            if (ModernNoticePosition != newNoticePosition)
+            {
+                ModernNoticePosition = newNoticePosition;
             }
 
             if (changed)
@@ -790,6 +821,12 @@ namespace XIVLauncher.Windows.ViewModel
                 }
             }
 
+            if (_suspendedModernSession != null && MatchesSuspendedModernAccount(removedAccount))
+            {
+                _suspendedModernSession = null;
+                IsModernAddingAccount = false;
+            }
+
             if (Password == PresudoPassword && MatchesCurrentFormAccount(removedAccount))
             {
                 Password = string.Empty;
@@ -860,6 +897,133 @@ namespace XIVLauncher.Windows.ViewModel
             }
         }
 
+        private sealed record SuspendedModernSession(
+            Launcher.LoginResult LoginResult,
+            DateTime LoginObtainedAtUtc,
+            string AccountId,
+            string SndaId,
+            string AccountSummary,
+            byte[] AvatarBytes,
+            XivAccount CurrentAccount,
+            string Username,
+            bool IsFastLogin,
+            SdoArea Area,
+            GuiLoginType LoginType,
+            string CheckedGamePath,
+            string CheckedAreaId);
+
+        private SuspendedModernSession _suspendedModernSession;
+
+        public string CurrentModernLoggedInAccountId =>
+            IsModernUi && IsModernLoggedIn
+                ? (!string.IsNullOrEmpty(_modernAccountId) ? _modernAccountId : AccountManager?.CurrentAccount?.Id)
+                : null;
+
+        public bool IsCurrentModernLoggedInAccount(XivAccount account)
+        {
+            if (!IsModernUi || !IsModernLoggedIn || account == null)
+                return false;
+
+            if (!string.IsNullOrEmpty(_modernAccountId) && !string.IsNullOrEmpty(account.Id))
+                return string.Equals(_modernAccountId, account.Id, StringComparison.Ordinal);
+
+            if (!string.IsNullOrEmpty(_modernAccountSndaId) && !string.IsNullOrEmpty(account.SndaId))
+                return string.Equals(_modernAccountSndaId, account.SndaId, StringComparison.Ordinal);
+
+            return AccountManager?.CurrentAccount != null
+                && string.Equals(AccountManager.CurrentAccount.Id, account.Id, StringComparison.Ordinal);
+        }
+
+        private bool MatchesSuspendedModernAccount(XivAccount account)
+        {
+            var suspended = _suspendedModernSession;
+            if (suspended == null || account == null)
+                return false;
+
+            if (!string.IsNullOrEmpty(suspended.AccountId) && !string.IsNullOrEmpty(account.Id))
+                return string.Equals(suspended.AccountId, account.Id, StringComparison.Ordinal);
+
+            if (!string.IsNullOrEmpty(suspended.SndaId) && !string.IsNullOrEmpty(account.SndaId))
+                return string.Equals(suspended.SndaId, account.SndaId, StringComparison.Ordinal);
+
+            return suspended.CurrentAccount != null
+                && string.Equals(suspended.CurrentAccount.Id, account.Id, StringComparison.Ordinal);
+        }
+
+        /// <summary>
+        /// 现代模式专用：从已登录大厅点击“添加账号”进入登录页；保留原会话快照，支持取消后无缝返回原账号。
+        /// </summary>
+        public void BeginModernAddAccount()
+        {
+            if (!IsModernUi || !IsModernLoggedIn || IsLoggingIn || IsLaunchingGame)
+                return;
+
+            _suspendedModernSession = new SuspendedModernSession(
+                _modernLoginResult,
+                _modernLoginObtainedAtUtc,
+                _modernAccountId,
+                _modernAccountSndaId,
+                ModernLoggedInAccountSummary,
+                ModernAccountAvatarBytes,
+                AccountManager?.CurrentAccount,
+                Username,
+                IsFastLogin,
+                Area,
+                SelectedLoginType,
+                _modernCheckedGamePath,
+                _modernCheckedAreaId);
+
+            // 暂停旧会话异步回调，但保留凭据对象以便取消时立即恢复
+            InvalidateModernSession();
+            IsModernAddingAccount = true;
+            IsModernLoggedIn = false;
+
+            Username = string.Empty;
+            Password = string.Empty;
+            IsFastLogin = true;
+            SwitchCard(LoginCard.MainPage);
+        }
+
+        /// <summary>
+        /// 现代模式专用：取消“添加账号”，恢复进入登录页前的原已登录账号会话。
+        /// </summary>
+        public void CancelModernAddAccount()
+        {
+            if (IsLoggingIn || IsLaunchingGame)
+                return;
+
+            var snapshot = _suspendedModernSession;
+            _suspendedModernSession = null;
+            IsModernAddingAccount = false;
+
+            if (snapshot == null || !IsModernUi)
+                return;
+
+            BeginNewModernSession();
+            _modernLoginResult = snapshot.LoginResult;
+            _modernLoginObtainedAtUtc = snapshot.LoginObtainedAtUtc;
+            _modernAccountId = snapshot.AccountId;
+            _modernAccountSndaId = snapshot.SndaId;
+            _modernCheckedGamePath = snapshot.CheckedGamePath;
+            _modernCheckedAreaId = snapshot.CheckedAreaId;
+            ModernLoggedInAccountSummary = snapshot.AccountSummary;
+            ModernAccountAvatarBytes = snapshot.AvatarBytes;
+
+            if (AccountManager != null && snapshot.CurrentAccount != null)
+                AccountManager.CurrentAccount = snapshot.CurrentAccount;
+
+            Username = snapshot.Username;
+            IsFastLogin = snapshot.IsFastLogin;
+            if (snapshot.Area != null)
+                Area = snapshot.Area;
+            if (snapshot.LoginType != null)
+                SelectedLoginType = snapshot.LoginType;
+            Password = HasSavedPasswordForCurrentForm() ? PresudoPassword : string.Empty;
+
+            SwitchCard(LoginCard.MainPage);
+            IsModernLoggedIn = true;
+        }
+
         /// <summary>
         /// 清理现代模式缓存的登录凭据与界面状态。
         /// 始终清除内存中的明文密码；若当前账号已保存密码且勾选“保存密码”，则回填占位掩码以保持界面与实际登录行为一致。
@@ -867,6 +1031,8 @@ namespace XIVLauncher.Windows.ViewModel
         private void ResetModernSession(bool preserveSavedPasswordPlaceholder = true)
         {
             InvalidateModernSession();
+            _suspendedModernSession = null;
+            IsModernAddingAccount = false;
             _modernLoginResult = null;
             _modernLoginObtainedAtUtc = default;
             _modernAccountId = null;
@@ -983,6 +1149,8 @@ namespace XIVLauncher.Windows.ViewModel
 
         public IRelayCommand ModernSwitchAccountCommand { get; }
 
+        public IRelayCommand CancelModernAddAccountCommand { get; }
+
         public IAsyncRelayCommand OpenRechargeCenterCommand { get; }
 
         public IAsyncRelayCommand OpenItemShopCommand { get; }
@@ -1009,6 +1177,7 @@ namespace XIVLauncher.Windows.ViewModel
                 ModernLaunchNoThirdCommand?.NotifyCanExecuteChanged();
                 ModernLaunchRepairCommand?.NotifyCanExecuteChanged();
                 ModernSwitchAccountCommand?.NotifyCanExecuteChanged();
+                CancelModernAddAccountCommand?.NotifyCanExecuteChanged();
             }
 
             var dispatcher = GetDispatcherOrNull();
@@ -1084,6 +1253,17 @@ namespace XIVLauncher.Windows.ViewModel
         {
             get => _isRefreshingContent;
             private set => SetProperty(ref _isRefreshingContent, value);
+        }
+
+        private bool _isModernAddingAccount;
+        public bool IsModernAddingAccount
+        {
+            get => _isModernAddingAccount;
+            private set
+            {
+                if (SetProperty(ref _isModernAddingAccount, value))
+                    CancelModernAddAccountCommand?.NotifyCanExecuteChanged();
+            }
         }
 
         private bool _isModernLoggedIn;
@@ -1413,6 +1593,20 @@ namespace XIVLauncher.Windows.ViewModel
         {
             get => _modernCustomWallpaperPath;
             private set => SetProperty(ref _modernCustomWallpaperPath, value);
+        }
+
+        private bool _modernNoticeListExpanded;
+        public bool ModernNoticeListExpanded
+        {
+            get => _modernNoticeListExpanded;
+            private set => SetProperty(ref _modernNoticeListExpanded, value);
+        }
+
+        private ModernNoticePosition _modernNoticePosition = ModernNoticePosition.TopLeft;
+        public ModernNoticePosition ModernNoticePosition
+        {
+            get => _modernNoticePosition;
+            private set => SetProperty(ref _modernNoticePosition, value);
         }
 
         public string ModernVersionText => $"XIVLauncherCN v{AppUtil.GetAssemblyVersion()}";

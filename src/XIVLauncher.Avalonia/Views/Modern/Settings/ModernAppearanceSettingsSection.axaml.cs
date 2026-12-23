@@ -6,6 +6,7 @@ using System.ComponentModel;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -13,6 +14,7 @@ using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Serilog;
 using XIVLauncher.Avalonia.Motion;
 using XIVLauncher.Services;
@@ -44,6 +46,8 @@ namespace XIVLauncher.Avalonia.Views.Modern.Settings
         private bool _wallpaperGalleryBound;
         private int _previewLoadGeneration;
         private Bitmap? _currentPreviewBitmap;
+        private bool _pendingScrollToNoticeSettings;
+        private int _noticeHighlightGeneration;
 
         private SettingsControlViewModel? ViewModel => DataContext as SettingsControlViewModel;
 
@@ -56,12 +60,74 @@ namespace XIVLauncher.Avalonia.Views.Modern.Settings
             WallpaperSettingsPanel.AddHandler(DragDrop.DragLeaveEvent, WallpaperSettingsPanel_OnDragLeave);
             WallpaperSettingsPanel.AddHandler(DragDrop.DropEvent, WallpaperSettingsPanel_OnDrop);
             DataContextChanged += OnDataContextChanged;
+            LayoutUpdated += OnSectionLayoutUpdated;
         }
 
         public void RefreshState(bool animatePreview)
         {
             RefreshAccentColorPickerState();
             RefreshWallpaperPickerState(animatePreview);
+        }
+
+        /// <summary>
+        /// 滚动定位到“通知列表”配置区域并短暂高亮提示当前位置。
+        /// </summary>
+        public void ScrollToNoticeSettings()
+        {
+            _pendingScrollToNoticeSettings = true;
+            Dispatcher.UIThread.Post(TryExecutePendingNoticeScroll, DispatcherPriority.Loaded);
+        }
+
+        private void OnSectionLayoutUpdated(object? sender, EventArgs e)
+        {
+            if (_pendingScrollToNoticeSettings)
+                TryExecutePendingNoticeScroll();
+        }
+
+        private void TryExecutePendingNoticeScroll()
+        {
+            if (!_pendingScrollToNoticeSettings)
+                return;
+
+            if (!NoticeSettingsSection.IsEffectivelyVisible || NoticeSettingsSection.Bounds.Height <= 0 || AppearanceScrollViewer.Bounds.Height <= 0)
+                return;
+
+            if (AppearanceScrollViewer.Content is not Visual scrollContent)
+                return;
+
+            if (NoticeSettingsSection.TransformToVisual(scrollContent) is not { } matrix)
+                return;
+
+            _pendingScrollToNoticeSettings = false;
+            var topInContent = matrix.Transform(default).Y;
+            var targetY = Math.Max(0.0, topInContent - 24.0);
+            var maxScrollY = Math.Max(0.0, AppearanceScrollViewer.Extent.Height - AppearanceScrollViewer.Viewport.Height);
+            AppearanceScrollViewer.Offset = new Vector(AppearanceScrollViewer.Offset.X, Math.Min(targetY, maxScrollY));
+            TriggerNoticeSectionHighlight();
+        }
+
+        private void TriggerNoticeSectionHighlight()
+        {
+            var generation = Interlocked.Increment(ref _noticeHighlightGeneration);
+            NoticeSettingsHighlight.Classes.Set("highlighted", true);
+            _ = ClearNoticeSectionHighlightAsync(generation);
+        }
+
+        private async Task ClearNoticeSectionHighlightAsync(int generation)
+        {
+            try
+            {
+                await Task.Delay(2200).ConfigureAwait(false);
+                await Dispatcher.UIThread.InvokeAsync(() =>
+                {
+                    if (Volatile.Read(ref _noticeHighlightGeneration) == generation)
+                        NoticeSettingsHighlight.Classes.Set("highlighted", false);
+                });
+            }
+            catch (Exception ex)
+            {
+                Log.Debug(ex, "清除通知列表设置高亮态时出错");
+            }
         }
 
         public void ReleaseWallpaperVisuals()
@@ -497,15 +563,6 @@ namespace XIVLauncher.Avalonia.Views.Modern.Settings
                 return;
 
             ViewModel.ModernCustomWallpaperPath = null;
-        }
-
-        private void I18nCta_OnPointerPressed(object? sender, PointerPressedEventArgs e)
-        {
-            if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
-                return;
-
-            ViewModel?.OpenI18nCommand.Execute(null);
-            e.Handled = true;
         }
     }
 }

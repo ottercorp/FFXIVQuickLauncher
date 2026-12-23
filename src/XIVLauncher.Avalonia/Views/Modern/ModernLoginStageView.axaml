@@ -217,6 +217,18 @@
                                             ToolTip.Tip="{Binding LoginTooltipLoc}"
                                             Content="{Binding LoginLoc}" />
 
+                                    <!-- 从切换账号点击“添加账号”进入登录页时显示：取消并返回原已登录账号 -->
+                                    <Button Classes="modern-secondary"
+                                            HorizontalAlignment="Stretch"
+                                            Height="38"
+                                            MinHeight="38"
+                                            CornerRadius="6"
+                                            Margin="0,10,0,0"
+                                            IsVisible="{Binding IsModernAddingAccount}"
+                                            Command="{Binding CancelModernAddAccountCommand}"
+                                            ToolTip.Tip="取消添加账号并返回原已登录账号"
+                                            Content="取消" />
+
                                     <!-- 快捷选项 -->
                                     <WrapPanel Orientation="Horizontal"
                                                HorizontalAlignment="Center"
