@@ -437,22 +437,29 @@ namespace XIVLauncher.Avalonia
         private async Task UpdateLauncherAsync(string[] args)
         {
             using var cancellation = new CancellationTokenSource();
-            _updateWindow = new UpdateLoadingDialog();
-            if (!OperatingSystem.IsWindows())
+            try
             {
-                cancellation.CancelAfter(TimeSpan.FromMinutes(10));
-                _updateWindow.SkipUpdateButton.IsVisible = true;
-                _updateWindow.SkipUpdateButton.Click += (_, _) => cancellation.Cancel();
-                _updateWindow.Closed += (_, _) => cancellation.Cancel();
-            }
+                _updateWindow = new UpdateLoadingDialog();
+                if (!OperatingSystem.IsWindows())
+                {
+                    cancellation.CancelAfter(TimeSpan.FromMinutes(10));
+                    _updateWindow.SkipUpdateButton.IsVisible = true;
+                    _updateWindow.SkipUpdateButton.Click += (_, _) => cancellation.Cancel();
+                    _updateWindow.Closed += (_, _) => cancellation.Cancel();
+                }
 
-            _updateWindow.Show();
-            var model = (XIVLauncher.Windows.ViewModel.UpdateLoadingDialogViewModel)_updateWindow.DataContext!;
-            var updates = new Updates();
-            updates.OnUpdateCheckFinished += OnUpdateCheckFinished;
-            await Task.Run(() => updates.Run(EnvironmentSettings.IsPreRelease, AppServices.Changelog,
-                restartArgs: args, cancelToken: cancellation.Token,
-                progress: percent => AppServices.Dispatcher.Post(() => model.UpdateCheckLoc = $"正在下载启动器更新… {percent}%")));
+                _updateWindow.Show();
+                var model = (XIVLauncher.Windows.ViewModel.UpdateLoadingDialogViewModel)_updateWindow.DataContext!;
+                var updates = new Updates();
+                updates.OnUpdateCheckFinished += OnUpdateCheckFinished;
+                await Task.Run(() => updates.Run(EnvironmentSettings.IsPreRelease, AppServices.Changelog,
+                    restartArgs: args, cancelToken: cancellation.Token,
+                    progress: percent => AppServices.Dispatcher.Post(() => model.UpdateCheckLoc = $"正在下载启动器更新… {percent}%")));
+            }
+            catch (Exception ex)
+            {
+                EarlyInitExceptionHandler(this, new UnhandledExceptionEventArgs(ex, true));
+            }
         }
 #endif
 

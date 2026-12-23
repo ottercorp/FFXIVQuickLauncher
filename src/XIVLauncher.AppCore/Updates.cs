@@ -221,18 +221,18 @@ namespace XIVLauncher
             !(OperatingSystem.IsMacOS() && Environment.ProcessPath?.StartsWith("/Volumes/", StringComparison.Ordinal) == true);
 #endif
 
-        internal static bool IsPreviewPackage => VelopackLocator.IsCurrentSet &&
-            VelopackLocator.Current.Channel is "linux-x64-beta" or "osx-arm64-beta" or "win-preview";
+        internal static string? PreviewChannel => !VelopackLocator.IsCurrentSet ? null : VelopackLocator.Current.Channel switch
+        {
+            "linux-x64-beta" or "osx-arm64-beta" => "beta",
+            "win-preview" => "win-preview",
+            _ => null
+        };
 
         // Settings use the historical "win" and "beta" names on all platforms.
         private static string GetChannel(string channel)
         {
             if (OperatingSystem.IsWindows())
-            {
-                if (channel == "beta" && VelopackLocator.Current.Channel == "win-preview")
-                    return "win-preview";
                 return channel;
-            }
 
             var platform = OperatingSystem.IsMacOS() ? "osx-arm64" : "linux-x64";
             return channel == "beta" ? platform + "-beta" : platform;
@@ -283,8 +283,19 @@ namespace XIVLauncher
                 try
                 {
                     var check = mgr.CheckForUpdatesAsync();
-                    newRelease = OperatingSystem.IsWindows() ? await check :
-                        await check.WaitAsync(TimeSpan.FromSeconds(6), cancelToken);
+                    if (OperatingSystem.IsWindows())
+                        newRelease = await check;
+                    else
+                    {
+                        // WaitAsync can stop waiting before the underlying request fails.
+                        _ = check.ContinueWith(static t => { _ = t.Exception; }, TaskContinuationOptions.OnlyOnFaulted);
+                        newRelease = await check.WaitAsync(TimeSpan.FromSeconds(6), cancelToken);
+                    }
+                }
+                catch (HttpRequestException ex) when (OperatingSystem.IsWindows() && ex.StatusCode == HttpStatusCode.NotFound && channel == "win-preview")
+                {
+                    // The preview feed does not exist until the first manual release.
+                    newRelease = null;
                 }
                 catch (HttpRequestException ex) when (OperatingSystem.IsWindows() && ex.StatusCode == System.Net.HttpStatusCode.NotFound
                                                       && channel != "win" && channel != "beta")
