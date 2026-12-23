@@ -820,7 +820,21 @@ namespace XIVLauncher.Windows.ViewModel
                 // 若当前已指向托管目录内的同一文件则无需重复拷贝
                 if (!string.Equals(fullSource, targetPath, StringComparison.OrdinalIgnoreCase))
                 {
+                    var previousWriteTimeUtc = File.Exists(targetPath)
+                        ? File.GetLastWriteTimeUtc(targetPath)
+                        : (DateTime?)null;
+
                     File.Copy(fullSource, targetPath, overwrite: true);
+
+                    // File.Copy 会保留源文件的修改时间；覆盖同名文件时确保时间戳推进，避免两张图片恰好同时间戳同大小导致缓存键碰撞
+                    if (previousWriteTimeUtc.HasValue && File.GetLastWriteTimeUtc(targetPath) == previousWriteTimeUtc.Value)
+                    {
+                        var nowUtc = DateTime.UtcNow;
+                        var nextWriteTimeUtc = nowUtc > previousWriteTimeUtc.Value
+                            ? nowUtc
+                            : previousWriteTimeUtc.Value.AddTicks(TimeSpan.TicksPerMillisecond);
+                        File.SetLastWriteTimeUtc(targetPath, nextWriteTimeUtc);
+                    }
                 }
 
                 persistedPath = targetPath;

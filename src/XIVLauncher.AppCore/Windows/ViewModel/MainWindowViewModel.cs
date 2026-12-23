@@ -1,5 +1,6 @@
 using System;
 using System.Collections.ObjectModel;
+using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -207,6 +208,7 @@ namespace XIVLauncher.Windows.ViewModel
             _modernAccentColor = NormalizeModernAccentColor(_settings.ModernAccentColor);
             _modernWallpaperIndex = NormalizeWallpaperIndex(_settings.ModernWallpaperIndex);
             _modernCustomWallpaperPath = NormalizeCustomWallpaperPath(_settings.ModernCustomWallpaperPath);
+            _modernCustomWallpaperStamp = BuildCustomWallpaperStamp(_modernCustomWallpaperPath);
             _modernNoticeListExpanded = _settings.ModernNoticeListExpanded == true;
             _modernNoticePosition = GetModernNoticePosition();
         }
@@ -575,6 +577,7 @@ namespace XIVLauncher.Windows.ViewModel
             var newAccent = NormalizeModernAccentColor(_settings.ModernAccentColor);
             var newWallpaper = NormalizeWallpaperIndex(_settings.ModernWallpaperIndex);
             var newCustomWallpaper = NormalizeCustomWallpaperPath(_settings.ModernCustomWallpaperPath);
+            var newCustomWallpaperStamp = BuildCustomWallpaperStamp(newCustomWallpaper);
             var newNoticeListExpanded = GetModernNoticeListExpanded();
             var newNoticePosition = GetModernNoticePosition();
 
@@ -615,6 +618,14 @@ namespace XIVLauncher.Windows.ViewModel
             if (!string.Equals(ModernCustomWallpaperPath, newCustomWallpaper, StringComparison.Ordinal))
             {
                 ModernCustomWallpaperPath = newCustomWallpaper;
+                _modernCustomWallpaperStamp = newCustomWallpaperStamp;
+                changed = true;
+            }
+            else if (!string.Equals(_modernCustomWallpaperStamp, newCustomWallpaperStamp, StringComparison.Ordinal))
+            {
+                // 同扩展名覆盖自定义壁纸时路径不变但文件内容已更新，仍需通知主视图重算壁纸缓存键并刷新
+                _modernCustomWallpaperStamp = newCustomWallpaperStamp;
+                OnPropertyChanged(nameof(ModernCustomWallpaperPath));
                 changed = true;
             }
 
@@ -717,6 +728,26 @@ namespace XIVLauncher.Windows.ViewModel
         private static string NormalizeCustomWallpaperPath(string path)
         {
             return string.IsNullOrWhiteSpace(path) ? null : path.Trim();
+        }
+
+        private static string BuildCustomWallpaperStamp(string path)
+        {
+            if (string.IsNullOrWhiteSpace(path))
+                return null;
+
+            try
+            {
+                var info = new FileInfo(path);
+                if (!info.Exists || info.Length <= 0)
+                    return null;
+
+                return $"{info.FullName}|{info.LastWriteTimeUtc.Ticks}|{info.Length}";
+            }
+            catch (Exception ex)
+            {
+                Log.Warning(ex, "读取自定义壁纸文件版本信息失败: {WallpaperPath}", path);
+                return null;
+            }
         }
 
         private void OpenWorldStatus()
@@ -1589,6 +1620,7 @@ namespace XIVLauncher.Windows.ViewModel
         }
 
         private string _modernCustomWallpaperPath;
+        private string _modernCustomWallpaperStamp;
         public string ModernCustomWallpaperPath
         {
             get => _modernCustomWallpaperPath;

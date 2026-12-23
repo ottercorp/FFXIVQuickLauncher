@@ -125,6 +125,12 @@ namespace XIVLauncher.Avalonia.Views
         public Bitmap? PreviewBitmap => LoadThumbnail(Index, IsDarkTheme, decodeWidth: 360);
 
         /// <summary>
+        /// 获取自定义壁纸的版本键（包含规范路径、修改时间与字节数）；未配置或文件不可用时返回 null。
+        /// </summary>
+        public static string? GetCustomWallpaperCacheKey(string? customWallpaperPath) =>
+            TryBuildCustomCacheKey(customWallpaperPath, out _, out var cacheKey) ? cacheKey : null;
+
+        /// <summary>
         /// 尝试零耗时从内存 LRU 中同时命中高清壁纸与模糊底图（命中时 UI 线程可直接瞬间切换）。
         /// </summary>
         public static bool TryGetCachedWallpaperPair(
@@ -460,18 +466,21 @@ namespace XIVLauncher.Avalonia.Views
         {
             try
             {
-                // 读入内存流再解码，避免占用本地文件句柄导致后续覆盖失败；超过上限宽度时自动降采样，避免 4K/8K 图耗尽内存
+                // 读入字节数组再分别创建独立只读流，避免占用本地文件句柄导致后续覆盖失败：
+                // SKCodec.Create(Stream) 在释放时会连带关闭底层流，探测尺寸与实际解码不能共用同一个 MemoryStream。
                 var bytes = File.ReadAllBytes(filePath);
-                using var ms = new MemoryStream(bytes, writable: false);
-                if (maxDecodeWidth.HasValue)
+                var shouldDownscale = false;
+                if (maxDecodeWidth is > 0)
                 {
-                    using var codec = SKCodec.Create(ms);
-                    ms.Position = 0;
-                    if (codec != null && codec.Info.Width > maxDecodeWidth.Value)
-                        return Bitmap.DecodeToWidth(ms, maxDecodeWidth.Value, BitmapInterpolationMode.MediumQuality);
+                    using var probeStream = new MemoryStream(bytes, writable: false);
+                    using var codec = SKCodec.Create(probeStream);
+                    shouldDownscale = codec != null && codec.Info.Width > maxDecodeWidth.Value;
                 }
 
-                return new Bitmap(ms);
+                using var decodeStream = new MemoryStream(bytes, writable: false);
+                return shouldDownscale
+                    ? Bitmap.DecodeToWidth(decodeStream, maxDecodeWidth!.Value, BitmapInterpolationMode.MediumQuality)
+                    : new Bitmap(decodeStream);
             }
             catch (Exception ex)
             {

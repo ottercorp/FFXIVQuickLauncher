@@ -70,7 +70,7 @@ namespace XIVLauncher.Avalonia.Views
         private bool _hasAppliedInitialWallpaper;
         private bool? _appliedWallpaperDark;
         private int? _appliedWallpaperIndex;
-        private string? _appliedCustomWallpaperPath;
+        private string? _appliedCustomWallpaperKey;
         private int _wallpaperLoadGeneration;
         private CancellationTokenSource? _wallpaperLoadCts;
         private Bitmap? _pinnedCurrentWallpaper;
@@ -439,7 +439,7 @@ namespace XIVLauncher.Avalonia.Views
             _hasAppliedInitialWallpaper = false;
             _appliedWallpaperDark = null;
             _appliedWallpaperIndex = null;
-            _appliedCustomWallpaperPath = null;
+            _appliedCustomWallpaperKey = null;
             _themeController.ResetAppliedState();
 
             foreach (var glass in _glassPanels)
@@ -465,12 +465,12 @@ namespace XIVLauncher.Avalonia.Views
             var accentColor = Model.ModernAccentColor;
             var wallpaperIndex = Model.ModernWallpaperIndex;
             var customWallpaperPath = Model.ModernCustomWallpaperPath;
+            var customWallpaperKey = ModernWallpaperItem.GetCustomWallpaperCacheKey(customWallpaperPath);
 
             var (themeChanged, _) = _themeController.Apply(Resources, isDark, accentColor);
-            var wallpaperChanged = !_hasAppliedInitialWallpaper
-                || _appliedWallpaperDark != isDark
+            var wallpaperChanged = _appliedWallpaperDark != isDark
                 || _appliedWallpaperIndex != wallpaperIndex
-                || !string.Equals(_appliedCustomWallpaperPath, customWallpaperPath, StringComparison.Ordinal);
+                || !string.Equals(_appliedCustomWallpaperKey, customWallpaperKey, StringComparison.Ordinal);
 
             if (!themeChanged && !wallpaperChanged)
                 return;
@@ -482,7 +482,7 @@ namespace XIVLauncher.Avalonia.Views
                 WallpaperRefreshCount++;
                 _appliedWallpaperDark = isDark;
                 _appliedWallpaperIndex = wallpaperIndex;
-                _appliedCustomWallpaperPath = customWallpaperPath;
+                _appliedCustomWallpaperKey = customWallpaperKey;
 
                 if (ModernWallpaperItem.TryGetCachedWallpaperPair(wallpaperIndex, isDark, customWallpaperPath, out var cachedFull, out var cachedBlur))
                 {
@@ -623,6 +623,15 @@ namespace XIVLauncher.Avalonia.Views
             catch (Exception ex)
             {
                 Serilog.Log.Warning(ex, "异步加载现代主题壁纸失败");
+                Dispatcher.UIThread.Post(() =>
+                {
+                    if (Volatile.Read(ref _wallpaperLoadGeneration) == generation)
+                    {
+                        _appliedWallpaperDark = null;
+                        _appliedWallpaperIndex = null;
+                        _appliedCustomWallpaperKey = null;
+                    }
+                });
             }
         }
 
