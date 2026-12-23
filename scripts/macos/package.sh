@@ -109,6 +109,9 @@ diagnose_signing() {
 setup_signing() {
     : "${MACOS_CERTIFICATE_BASE64:?}" "${MACOS_CERTIFICATE_PASSWORD:?}"
     : "${APPLE_ID:?}" "${APPLE_TEAM_ID:?}" "${APPLE_APP_PASSWORD:?}"
+    # Keep credentials out of the environment of unrelated child processes.
+    notary_auth=(--apple-id "$APPLE_ID" --team-id "$APPLE_TEAM_ID" --password "$APPLE_APP_PASSWORD")
+    unset APPLE_APP_PASSWORD
     local password identity issuer total developer matched trusted terminal
     password=$(openssl rand -hex 32)
     printf '%s' "$MACOS_CERTIFICATE_BASE64" | base64 -D > "$tmp/cert.p12"
@@ -150,19 +153,15 @@ setup_signing() {
         exit 1
     fi
     signing=(--sign "$identity" --keychain "$keychain" --timestamp)
-    xcrun notarytool store-credentials xl --keychain "$keychain" \
-        --apple-id "$APPLE_ID" --team-id "$APPLE_TEAM_ID" --password "$APPLE_APP_PASSWORD"
-    unset APPLE_APP_PASSWORD
 }
 
 notarize() {
     local result="$tmp/submission.json" id
-    local auth=(--keychain "$keychain" --keychain-profile xl)
-    if ! xcrun notarytool submit "$1" "${auth[@]}" --wait --timeout 40m --output-format json > "$result" ||
+    if ! xcrun notarytool submit "$1" "${notary_auth[@]}" --wait --timeout 40m --output-format json > "$result" ||
        ! jq -e '.status == "Accepted"' "$result" >/dev/null; then
         cat "$result" >&2
         id=$(jq -r '.id // empty' "$result")
-        if [[ -n "$id" ]]; then xcrun notarytool log "$id" "${auth[@]}" || true; fi
+        if [[ -n "$id" ]]; then xcrun notarytool log "$id" "${notary_auth[@]}" || true; fi
         return 1
     fi
     xcrun stapler staple "$2"
@@ -219,6 +218,7 @@ if [[ $1 == release ]]; then
     codesign --force "${signing[@]}" "$dmg"
     codesign --verify --strict "$dmg"
     notarize "$dmg" "$dmg"
+    unset notary_auth
     spctl --assess --type open --context context:primary-signature --verbose "$dmg"
 fi
 hdiutil verify "$dmg"
