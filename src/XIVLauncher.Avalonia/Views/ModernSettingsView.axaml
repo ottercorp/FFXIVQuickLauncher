@@ -63,12 +63,12 @@
                         </StackPanel>
                     </Button>
 
-                    <Button Classes="modern-primary"
+                    <Button x:Name="SaveAndApplyButton"
+                            Classes="modern-primary"
                             HorizontalAlignment="Stretch"
                             Height="40"
                             Command="{Binding AcceptCommand}"
-                            IsEnabled="{Binding HasUnsavedChanges}"
-                            ToolTip.Tip="{Binding SaveSettingsLoc, Mode=OneWay}"
+                            IsEnabled="False"
                             Content="保存并应用" />
                 </StackPanel>
 

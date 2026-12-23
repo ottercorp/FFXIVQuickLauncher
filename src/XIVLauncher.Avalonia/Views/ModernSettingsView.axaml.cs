@@ -1,6 +1,7 @@
 #nullable enable
 
 using System;
+using System.ComponentModel;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -21,6 +22,7 @@ namespace XIVLauncher.Avalonia.Views
     {
         private readonly Control[] _sectionPanels;
         private readonly Button[] _navButtons;
+        private SettingsControlViewModel? _boundViewModel;
         private ModernAppearanceSettingsSection? _appearanceSection;
         private GenericAddonSetupWindowViewModel? _activeAddonEditorVm;
         private AddonEntry? _editingAddonEntry;
@@ -32,6 +34,7 @@ namespace XIVLauncher.Avalonia.Views
         public event EventHandler? CloseMainWindowGracefully;
 
         private SettingsControlViewModel? ViewModel => DataContext as SettingsControlViewModel;
+        private bool IsInlineSubPageOpen => _activeAddonEditorVm != null || _activeAdvancedSettingsVm != null;
 
         public bool LastSaveChangedHeadlinesSource => ViewModel?.LastSaveChangedHeadlinesSource == true;
 
@@ -60,6 +63,7 @@ namespace XIVLauncher.Avalonia.Views
             ];
 
             NavButtonsStack.SizeChanged += (_, _) => SyncSidebarIndicator(_currentCategoryIndex);
+            DataContextChanged += OnDataContextChanged;
 
             try
             {
@@ -82,6 +86,40 @@ namespace XIVLauncher.Avalonia.Views
             CloseAdvancedSettingsInline();
             ViewModel?.Load();
             _appearanceSection?.RefreshState(animatePreview: false);
+            UpdateSaveAndApplyButtonState();
+        }
+
+        private void OnDataContextChanged(object? sender, EventArgs e)
+        {
+            if (_boundViewModel != null)
+                _boundViewModel.PropertyChanged -= OnViewModelPropertyChanged;
+
+            _boundViewModel = ViewModel;
+
+            if (_boundViewModel != null)
+                _boundViewModel.PropertyChanged += OnViewModelPropertyChanged;
+
+            UpdateSaveAndApplyButtonState();
+        }
+
+        private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
+        {
+            if (string.IsNullOrEmpty(e.PropertyName) || e.PropertyName == nameof(SettingsControlViewModel.HasUnsavedChanges))
+                UpdateSaveAndApplyButtonState();
+        }
+
+        /// <summary>
+        /// 同步左侧“保存并应用”按钮的可用状态：
+        /// 内嵌子页面（自动启动新增/编辑、高级设置）使用独立保存逻辑，打开期间临时禁用外层保存以防未确认内容被丢弃。
+        /// </summary>
+        private void UpdateSaveAndApplyButtonState()
+        {
+            var isSubPageOpen = IsInlineSubPageOpen;
+            SaveAndApplyButton.IsEnabled = !isSubPageOpen && ViewModel?.HasUnsavedChanges == true;
+            ToolTip.SetTip(
+                SaveAndApplyButton,
+                isSubPageOpen ? "请先在当前子页面确认或取消后再保存设置" : ViewModel?.SaveSettingsLoc);
+            ToolTip.SetShowOnDisabled(SaveAndApplyButton, isSubPageOpen);
         }
 
         /// <summary>
@@ -218,6 +256,7 @@ namespace XIVLauncher.Avalonia.Views
 
             AutoLaunchListPanel.IsVisible = false;
             AutoLaunchEditorPanel.IsVisible = true;
+            UpdateSaveAndApplyButtonState();
         }
 
         private void OnAutoLaunchEditorRequestClose(object? sender, EventArgs e)
@@ -269,6 +308,7 @@ namespace XIVLauncher.Avalonia.Views
             AutoLaunchEditorPanel.DataContext = null;
             AutoLaunchEditorPanel.IsVisible = false;
             AutoLaunchListPanel.IsVisible = true;
+            UpdateSaveAndApplyButtonState();
         }
 
         private void OpenAdvancedSettingsInline_OnClick(object? sender, RoutedEventArgs e)
@@ -282,6 +322,7 @@ namespace XIVLauncher.Avalonia.Views
 
             AboutMainPanel.IsVisible = false;
             AboutAdvancedPanel.IsVisible = true;
+            UpdateSaveAndApplyButtonState();
         }
 
         private void OnAdvancedSettingsRequestClose(object? sender, EventArgs e)
@@ -300,6 +341,7 @@ namespace XIVLauncher.Avalonia.Views
             AboutAdvancedPanel.DataContext = null;
             AboutAdvancedPanel.IsVisible = false;
             AboutMainPanel.IsVisible = true;
+            UpdateSaveAndApplyButtonState();
         }
 
         private void VersionText_OnPointerPressed(object? sender, PointerPressedEventArgs e)
