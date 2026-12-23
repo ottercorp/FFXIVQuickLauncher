@@ -71,7 +71,7 @@ jobs:
 
   build-macos:
     if: github.event_name == 'workflow_dispatch'
-    runs-on: macos-latest
+    runs-on: macos-arm64
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
@@ -81,8 +81,39 @@ jobs:
       - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
         with:
           dotnet-version: 10.0.x
-      - name: Publish ad-hoc macOS app and DMG
-        run: bash scripts/macos/build.sh && bash scripts/macos/package.sh test
+      - name: Publish macOS app
+        run: bash scripts/macos/build.sh
+      - name: Preserve executable bits and links for signing
+        run: ditto -c -k --keepParent stage/XIVLauncherCN.app unsigned.zip
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: prerelease-macos-unsigned
+          path: unsigned.zip
+          if-no-files-found: error
+
+  sign-macos:
+    if: github.event_name == 'workflow_dispatch'
+    needs: build-macos
+    runs-on: macos-arm64
+    environment: macos-signing
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/macos
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: prerelease-macos-unsigned
+      - run: ditto -x -k unsigned.zip stage
+      - name: Sign, notarize and staple app and DMG
+        env:
+          MACOS_CERTIFICATE_BASE64: ${{ secrets.MACOS_CERTIFICATE_BASE64 }}
+          MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+        run: bash scripts/macos/package.sh release
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: prerelease-macos
@@ -122,7 +153,7 @@ jobs:
 
   publish:
     if: github.event_name == 'workflow_dispatch'
-    needs: [prepare, build-linux, build-macos, build-windows]
+    needs: [prepare, build-linux, sign-macos, build-windows]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -150,9 +181,7 @@ jobs:
           Assets:
           - Windows portable: extract \`XIVLauncherCN-win-x64.zip\`
           - Linux: extract \`XIVLauncherCN-linux-x64.tar.gz\` and run \`linux-x64/XIVLauncherCN\`
-          - macOS (Apple Silicon): open \`XIVLauncherCN-macos-arm64-adhoc.dmg\` and drag to Applications. It is ad-hoc signed, not notarized; on first launch use right-click > Open, or run:
-
-            \`xattr -dr com.apple.quarantine /Applications/XIVLauncherCN.app\`
+          - macOS (Apple Silicon): open \`XIVLauncherCN-macos-arm64.dmg\` and drag to Applications. It is signed with a Developer ID certificate and notarized by Apple.
 
           SHA-256 checksums are included alongside each archive/disk image.
           EOF

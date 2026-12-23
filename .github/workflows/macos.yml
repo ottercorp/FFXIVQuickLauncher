@@ -19,7 +19,8 @@ permissions:
 jobs:
   build:
     if: ${{ !(github.event_name == 'push' && github.ref_type == 'tag' && contains(github.ref_name, '-preview.')) }}
-    runs-on: macos-latest
+    # Fork PRs stay on GitHub-hosted runners; only trusted refs and same-repo PRs use the self-hosted Mac.
+    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && 'macos-latest' || 'macos-arm64' }}
     timeout-minutes: 45
     outputs:
       sign: ${{ steps.mode.outputs.sign }}
@@ -58,7 +59,7 @@ jobs:
   sign:
     needs: build
     if: needs.build.outputs.sign == 'true' && github.event_name != 'pull_request'
-    runs-on: macos-latest
+    runs-on: macos-arm64
     environment: macos-signing
     timeout-minutes: 100
     steps:
