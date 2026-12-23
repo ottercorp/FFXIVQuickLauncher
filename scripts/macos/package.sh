@@ -51,19 +51,20 @@ notarize() {
     xcrun stapler validate "$2"
 }
 
+# Ad hoc builds lack a Team ID for hardened runtime library validation.
 case "${1:-}" in
-    release) setup_signing; suffix="" ;;
-    test) signing=(--sign -); suffix="-adhoc" ;;
+    release) setup_signing; app_signing=("${signing[@]}" --options runtime); suffix="" ;;
+    test) app_signing=(--sign -); suffix="-adhoc" ;;
     *) echo "Usage: bash scripts/macos/package.sh test|release" >&2; exit 2 ;;
 esac
 
 # Sign Mach-O libraries first. Windows PE files are sealed as bundle resources.
 while IFS= read -r -d '' file; do
     if [[ $(file -b "$file") == *Mach-O* ]]; then
-        codesign --force "${signing[@]}" --options runtime "$file"
+        codesign --force "${app_signing[@]}" "$file"
     fi
 done < <(find "$app/Contents" -type f ! -path "$app/Contents/MacOS/XIVLauncherCN" -print0)
-codesign --force "${signing[@]}" --options runtime "$app"
+codesign --force "${app_signing[@]}" "$app"
 codesign --verify --deep --strict --verbose=2 "$app"
 
 if [[ $1 == release ]]; then
