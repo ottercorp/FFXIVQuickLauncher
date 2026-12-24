@@ -19,6 +19,7 @@
         <StackPanel Spacing="10">
             <TextBlock Text="{Binding UpdateCheckLoc}"
                        HorizontalAlignment="Center"
+                       TextWrapping="Wrap"
                        TextAlignment="Center" />
 
             <ProgressBar Classes="circular"
@@ -27,6 +28,9 @@
                          Height="36"
                          HorizontalAlignment="Center"
                          Margin="0,12,0,12" />
+
+            <Button x:Name="SkipUpdateButton" IsVisible="False"
+                    HorizontalAlignment="Center" Content="跳过本次更新" />
 
             <TextBlock x:Name="AutoLoginDisclaimer"
                        Text="{Binding AutoLoginHintLoc}"

@@ -22,7 +22,10 @@ jobs:
       contents: write # Must be 'write' to create a release
       attestations: write
     steps:
-      - uses: actions/checkout@v1
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
       - name: Initialize Submodules
         run: git submodule update --init --recursive
       - name: Restore Nuget Packages
@@ -75,7 +78,7 @@ jobs:
               throw "Select a branch whose name contains only letters, digits, dots, underscores or hyphens."
             }
             $channel = $env:GITHUB_REF_NAME.ToLowerInvariant()
-            if ($channel -in @("win", "beta")) {
+            if ($channel -in @("win", "beta", "win-preview")) {
               throw "Reserved update channel: $channel"
             }
             $versionChannel = $channel -replace '[^A-Za-z0-9-]', '-'
@@ -89,13 +92,13 @@ jobs:
             $refver = $(git describe --tags) -replace '^(\d+\.\d+\.\d+-\d+).*','$1.beta.'
             $refver = $refver + $datePart
           }
-          echo "::set-output name=version::$refver"
+          "version=$refver" >> $env:GITHUB_OUTPUT
 
           cd src\
           mkdir Releases
-          dotnet tool install -g vpk
-          vpk download s3 --channel $channel --bucket $env:S3Bucket --endpoint $env:S3Endpoint --keyId $env:S3AccessKeyID --secret $env:S3AccessKeySecret
-          vpk pack -u XIVLauncherCN -v $refver -p .\bin\win-x64 -o .\Releases -e XIVLauncherCN.exe --channel $channel --packAuthors OtterCorp --releaseNotes .\XIVLauncher.Avalonia\Resources\CHANGELOG.txt --icon .\XIVLauncher.Avalonia\Resources\dalamud_icon.ico --splashImage .\XIVLauncher.Avalonia\Resources\logo.png --framework net10.0-x64-desktop
+          dotnet tool restore
+          dotnet vpk download s3 --channel $channel --bucket $env:S3Bucket --endpoint $env:S3Endpoint --keyId $env:S3AccessKeyID --secret $env:S3AccessKeySecret
+          dotnet vpk pack -r win-x64 -u XIVLauncherCN -v $refver -p .\bin\win-x64 -o .\Releases -e XIVLauncherCN.exe --channel $channel --packAuthors OtterCorp --releaseNotes .\XIVLauncher.Avalonia\Resources\CHANGELOG.txt --icon .\XIVLauncher.Avalonia\Resources\dalamud_icon.ico --splashImage .\XIVLauncher.Avalonia\Resources\logo.png --framework net10.0-x64-desktop
 
           Expand-Archive -Path ".\Releases\XIVLauncherCN-$channel-Portable.zip" -DestinationPath .\Releases\scratch -Force
           7z a .\Releases\XIVLauncherCN-$channel-Portable.7z .\Releases\scratch\* -t7z -mx=9
@@ -107,7 +110,7 @@ jobs:
           $content = $json | ConvertTo-Json
           set-content -Path .\Releases\assets.$channel.json -Value $content
 
-          vpk upload s3 --channel $channel --bucket $env:S3Bucket --endpoint $env:S3Endpoint --keyId $env:S3AccessKeyID --secret $env:S3AccessKeySecret --keepMaxReleases 5
+          dotnet vpk upload s3 --channel $channel --bucket $env:S3Bucket --endpoint $env:S3Endpoint --keyId $env:S3AccessKeyID --secret $env:S3AccessKeySecret --keepMaxReleases 5
 
           Remove-Item -Force .\Releases\*.zip
           Remove-Item -Force .\Releases\*.exe

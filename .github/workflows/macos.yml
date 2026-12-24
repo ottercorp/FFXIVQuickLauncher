@@ -44,6 +44,8 @@ jobs:
         run: echo "sign=$SIGN" >> "$GITHUB_OUTPUT"
       - name: Publish Native AOT and package the app
         run: bash scripts/macos/build.sh
+      - run: dotnet tool restore
+        if: steps.mode.outputs.sign != 'true'
       - name: Create ad hoc test image
         if: steps.mode.outputs.sign != 'true'
         run: bash scripts/macos/package.sh test
@@ -53,7 +55,7 @@ jobs:
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: ${{ steps.mode.outputs.sign == 'true' && 'macos-signing-input' || 'macos-arm64-adhoc' }}
-          path: ${{ steps.mode.outputs.sign == 'true' && 'unsigned.zip' || 'dist/*' }}
+          path: ${{ steps.mode.outputs.sign == 'true' && 'unsigned.zip' || 'dist/' }}
           if-no-files-found: error
 
   sign:
@@ -66,13 +68,21 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
-          sparse-checkout: scripts/macos
+          sparse-checkout: |
+            .config
+            scripts
+            src/XIVLauncher.Avalonia/Resources
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet tool restore
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
           name: macos-signing-input
       - run: ditto -x -k unsigned.zip stage
       - name: Sign, notarize and staple app and DMG
         env:
+          XL_RELEASE_TAG: ${{ github.event_name == 'push' && github.ref_type == 'tag' && github.ref_name || '' }}
           MACOS_CERTIFICATE_BASE64: ${{ secrets.MACOS_CERTIFICATE_BASE64 }}
           MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
           APPLE_ID: ${{ secrets.APPLE_ID }}
@@ -82,7 +92,7 @@ jobs:
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: macos-arm64-notarized
-          path: dist/*
+          path: dist/
           if-no-files-found: error
 
   release:
@@ -93,6 +103,16 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            .config
+            scripts
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet tool restore
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
           name: macos-arm64-notarized
@@ -104,10 +124,17 @@ jobs:
         run: |
           for attempt in {1..40}; do
             if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-              gh release upload "$GITHUB_REF_NAME" dist/*.dmg dist/*.sha256
+              gh release upload "$GITHUB_REF_NAME" dist/*.dmg dist/*.sha256 --clobber
               exit 0
             fi
             sleep 30
           done
           echo "::error::Release missing. Re-run this job after Windows CI publishes it."
           exit 1
+      - name: Publish Velopack updates
+        env:
+          S3AccessKeyID: ${{ secrets.S3ACCESSKEYID }}
+          S3AccessKeySecret: ${{ secrets.S3ACCESSKEYSECRET }}
+          S3Bucket: ${{ secrets.S3BUCKET }}
+          S3Endpoint: ${{ secrets.S3ENDPOINT }}
+        run: bash scripts/upload-updates.sh dist/updates

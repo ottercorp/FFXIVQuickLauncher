@@ -1,5 +1,6 @@
 #!/bin/bash
 set -euo pipefail
+source scripts/velopack.sh
 
 app=stage/XIVLauncherCN.app
 test -x "$app/Contents/MacOS/XIVLauncherCN"
@@ -152,6 +153,7 @@ setup_signing() {
         fi
         exit 1
     fi
+    signing_identity=$identity
     signing=(--sign "$identity" --keychain "$keychain" --timestamp)
 }
 
@@ -181,7 +183,24 @@ while IFS= read -r -d '' file; do
         codesign --force "${app_signing[@]}" "$file"
     fi
 done < <(find "$app/Contents" -type f ! -path "$app/Contents/MacOS/XIVLauncherCN" -print0)
-codesign --force "${app_signing[@]}" "$app"
+# vpk adds UpdateMac and sq.version. Sign that exact bundle for both updates and the DMG.
+if [[ $1 == release ]]; then
+    # Native AOT doesn't need the default JIT and library-validation exceptions.
+    plutil -create xml1 "$tmp/app.entitlements"
+    pack_launcher osx-arm64 "$app" --noInst --signDisableDeep --signAppIdentity "$signing_identity" \
+        --keychain "$keychain" --signEntitlements "$tmp/app.entitlements"
+else
+    pack_launcher osx-arm64 "$app" --noInst
+fi
+mv "$app" "$tmp/original.app"
+ditto -x -k "Releases/XIVLauncherCN-$channel-Portable.zip" stage
+test -x "$app/Contents/MacOS/UpdateMac"
+test -s "$app/Contents/MacOS/sq.version"
+test -s "$app/Contents/MacOS/FfxivArgLauncher/FfxivArgLauncher.exe"
+if [[ $1 == test ]]; then
+    codesign --force --sign - "$app/Contents/MacOS/UpdateMac"
+    codesign --force --sign - "$app"
+fi
 codesign --verify --deep --strict --verbose=2 "$app"
 
 if [[ $1 == release ]]; then

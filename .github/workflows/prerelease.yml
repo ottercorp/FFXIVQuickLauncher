@@ -46,6 +46,7 @@ jobs:
           echo "Resolved pre-release tag: $tag"
 
   build-linux:
+    needs: prepare
     if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -58,15 +59,15 @@ jobs:
         with:
           dotnet-version: 10.0.x
       - name: Install Native AOT dependencies
-        run: sudo apt-get update && sudo apt-get install -y clang zlib1g-dev
+        run: sudo apt-get update && sudo apt-get install -y clang zlib1g-dev squashfs-tools
       - name: Publish Linux package
+        env:
+          XL_RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
         run: bash scripts/linux/build.sh
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: prerelease-linux
-          path: |
-            dist/XIVLauncherCN-linux-x64.tar.gz
-            dist/XIVLauncherCN-linux-x64.tar.gz.sha256
+          path: dist/
           if-no-files-found: error
 
   build-macos:
@@ -93,7 +94,7 @@ jobs:
 
   sign-macos:
     if: github.event_name == 'workflow_dispatch'
-    needs: build-macos
+    needs: [prepare, build-macos]
     runs-on: macos-arm64
     environment: macos-signing
     timeout-minutes: 100
@@ -101,13 +102,21 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
-          sparse-checkout: scripts/macos
+          sparse-checkout: |
+            .config
+            scripts
+            src/XIVLauncher.Avalonia/Resources
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet tool restore
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
           name: prerelease-macos-unsigned
       - run: ditto -x -k unsigned.zip stage
       - name: Sign, notarize and staple app and DMG
         env:
+          XL_RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
           MACOS_CERTIFICATE_BASE64: ${{ secrets.MACOS_CERTIFICATE_BASE64 }}
           MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
           APPLE_ID: ${{ secrets.APPLE_ID }}
@@ -117,10 +126,11 @@ jobs:
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: prerelease-macos
-          path: dist/*
+          path: dist/
           if-no-files-found: error
 
   build-windows:
+    needs: prepare
     if: github.event_name == 'workflow_dispatch'
     runs-on: windows-2022
     timeout-minutes: 45
@@ -138,27 +148,42 @@ jobs:
       - name: Build Release
         working-directory: src
         run: dotnet build XIVLauncher.sln -c Release --no-restore
-      - name: Package portable build
-        shell: pwsh
+      - name: Package Windows portable build with Velopack
+        shell: bash
+        env:
+          XL_RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
         run: |
-          New-Item -ItemType Directory -Force dist | Out-Null
-          Compress-Archive -Path src/bin/win-x64/* -DestinationPath dist/XIVLauncherCN-win-x64.zip -Force
-          $hash = (Get-FileHash dist/XIVLauncherCN-win-x64.zip -Algorithm SHA256).Hash.ToLower()
-          [System.IO.File]::WriteAllText((Join-Path $PWD 'dist/XIVLauncherCN-win-x64.zip.sha256'), "$hash  XIVLauncherCN-win-x64.zip`n", [System.Text.Encoding]::ASCII)
+          dotnet tool restore
+          source scripts/velopack.sh
+          pack_launcher win-x64 src/bin/win-x64 --noInst --framework net10.0-x64-desktop \
+            --icon src/XIVLauncher.Avalonia/Resources/dalamud_icon.ico --splashImage src/XIVLauncher.Avalonia/Resources/logo.png
+          cp "Releases/XIVLauncherCN-$channel-Portable.zip" dist/XIVLauncherCN-win-x64.zip
+          cd dist
+          sha256sum XIVLauncherCN-win-x64.zip > XIVLauncherCN-win-x64.zip.sha256
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: prerelease-windows
-          path: dist/*
+          path: dist/
           if-no-files-found: error
 
   publish:
     if: github.event_name == 'workflow_dispatch'
     needs: [prepare, build-linux, sign-macos, build-windows]
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            .config
+            scripts
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet tool restore
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
           # Keep the unsigned macOS signing input out of release assets.
@@ -182,7 +207,7 @@ jobs:
 
           Assets:
           - Windows portable: extract \`XIVLauncherCN-win-x64.zip\`
-          - Linux: extract \`XIVLauncherCN-linux-x64.tar.gz\` and run \`linux-x64/XIVLauncherCN\`
+          - Linux: make XIVLauncherCN-linux-x64.AppImage executable and run it.
           - macOS (Apple Silicon): open \`XIVLauncherCN-macos-arm64.dmg\` and drag to Applications. It is signed with a Developer ID certificate and notarized by Apple.
 
           SHA-256 checksums are included alongside each archive/disk image.
@@ -190,6 +215,13 @@ jobs:
             gh release create "$TAG" --target "$GITHUB_SHA" --title "XIVLauncherCN $TAG" --prerelease --notes-file "$notes"
             rm -f "$notes"
           fi
-          mapfile -d '' files < <(find artifacts -type f -print0)
+          mapfile -d '' files < <(find artifacts -mindepth 2 -maxdepth 2 -type f -print0)
           test "${#files[@]}" -gt 0
           gh release upload "$TAG" "${files[@]}" --clobber
+      - name: Publish Velopack updates
+        env:
+          S3AccessKeyID: ${{ secrets.S3ACCESSKEYID }}
+          S3AccessKeySecret: ${{ secrets.S3ACCESSKEYSECRET }}
+          S3Bucket: ${{ secrets.S3BUCKET }}
+          S3Endpoint: ${{ secrets.S3ENDPOINT }}
+        run: bash scripts/upload-updates.sh artifacts/prerelease-{linux,macos,windows}/updates

@@ -5,6 +5,7 @@ on:
     branches: [avalonia-migration, CN]
   push:
     branches: [avalonia-migration, CN]
+    tags: ['*', '!*-preview.*']
   workflow_dispatch:
 
 permissions:
@@ -23,13 +24,57 @@ jobs:
         with:
           dotnet-version: 10.0.x
       - name: Install Native AOT dependencies
-        run: sudo apt-get update && sudo apt-get install -y clang zlib1g-dev
+        run: sudo apt-get update && sudo apt-get install -y clang zlib1g-dev squashfs-tools
       - name: Publish Linux package
+        env:
+          XL_RELEASE_TAG: ${{ github.event_name == 'push' && github.ref_type == 'tag' && github.ref_name || '' }}
         run: bash scripts/linux/build.sh
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: linux-x64
-          path: |
-            dist/XIVLauncherCN-linux-x64.tar.gz
-            dist/XIVLauncherCN-linux-x64.tar.gz.sha256
+          path: dist/
           if-no-files-found: error
+
+  release:
+    needs: build
+    if: github.repository == 'ottercorp/FFXIVQuickLauncher' && github.event_name == 'push' && github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            .config
+            scripts
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet tool restore
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: linux-x64
+          path: dist
+      - name: Attach to the release created by Windows CI
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          for attempt in {1..40}; do
+            if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+              gh release upload "$GITHUB_REF_NAME" dist/*.AppImage dist/*.sha256 --clobber
+              exit 0
+            fi
+            sleep 30
+          done
+          echo "::error::Release missing. Re-run this job after Windows CI publishes it."
+          exit 1
+      - name: Publish Velopack updates
+        env:
+          S3AccessKeyID: ${{ secrets.S3ACCESSKEYID }}
+          S3AccessKeySecret: ${{ secrets.S3ACCESSKEYSECRET }}
+          S3Bucket: ${{ secrets.S3BUCKET }}
+          S3Endpoint: ${{ secrets.S3ENDPOINT }}
+        run: bash scripts/upload-updates.sh dist/updates
