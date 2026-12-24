@@ -8,6 +8,7 @@ using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using CheapLoc;
 using Serilog;
+using Velopack.Locators;
 using XIVLauncher.Common;
 using XIVLauncher.Common.Game.Patch;
 using XIVLauncher.Common.Util;
@@ -54,6 +55,9 @@ namespace XIVLauncher
 
         public static string GetAssemblyVersion()
         {
+            if (VelopackLocator.IsCurrentSet && VelopackLocator.Current.CurrentlyInstalledVersion is { } version)
+                return version.ToString();
+
             var processPath = Environment.ProcessPath;
             if (!string.IsNullOrEmpty(processPath))
             {

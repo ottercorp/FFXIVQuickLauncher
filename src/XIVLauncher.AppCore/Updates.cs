@@ -4,10 +4,13 @@ using System.Net;
 using System.Net.Http;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Threading;
 using System.Threading.Tasks;
 using CheapLoc;
 using Serilog;
 using Velopack;
+using Velopack.Locators;
+using XIVLauncher.Common;
 using XIVLauncher.Common.Util;
 using XIVLauncher.Serialization;
 using XIVLauncher.Services;
@@ -211,16 +214,49 @@ namespace XIVLauncher
                 && System.Text.RegularExpressions.Regex.IsMatch(channel, @"\A[A-Za-z0-9._-]+\z");
         }
 
+#if XL_NOAUTOUPDATE
+        public static bool Enabled => false;
+#else
+        public static bool Enabled => !EnvironmentSettings.IsDisableUpdates &&
+            !(OperatingSystem.IsMacOS() && Environment.ProcessPath?.StartsWith("/Volumes/", StringComparison.Ordinal) == true);
+#endif
+
+        internal static string? PreviewChannel => !VelopackLocator.IsCurrentSet ? null : VelopackLocator.Current.Channel switch
+        {
+            "linux-x64-beta" or "osx-arm64-beta" => "beta",
+            "win-preview" => "win-preview",
+            _ => null
+        };
+
+        // Settings use the historical "win" and "beta" names on all platforms.
+        private static string GetChannel(string channel)
+        {
+            if (OperatingSystem.IsWindows())
+                return channel;
+
+            var platform = OperatingSystem.IsMacOS() ? "osx-arm64" : "linux-x64";
+            return channel == "beta" ? platform + "-beta" : platform;
+        }
+
         private static UpdateManager CreateManager(string channel)
         {
-            return new UpdateManager(UPDATE_URL, new UpdateOptions { ExplicitChannel = channel, AllowVersionDowngrade = true });
+            var feed = GetChannel(channel);
+            var url = OperatingSystem.IsWindows() ? UPDATE_URL : UPDATE_URL + "/unix";
+            return new UpdateManager(url, new UpdateOptions
+            {
+                ExplicitChannel = feed,
+                AllowVersionDowngrade = OperatingSystem.IsWindows() || feed != VelopackLocator.Current.Channel
+            });
         }
 
         public async Task Run(
             bool downloadPrerelease,
             IChangelogPresenter? changelogPresenter = null,
             IDialogService? dialogService = null,
-            IAppLifetime? appLifetime = null)
+            IAppLifetime? appLifetime = null,
+            string[]? restartArgs = null,
+            Action<int>? progress = null,
+            CancellationToken cancelToken = default)
         {
 #if RELEASENOUPDATE
             OnUpdateCheckFinished?.Invoke(true);
@@ -239,13 +275,29 @@ namespace XIVLauncher
                 if (!IsValidChannel(channel))
                     channel = "win";
 
+                if (downloadPrerelease && !OperatingSystem.IsWindows())
+                    channel = "beta";
+
                 var mgr = CreateManager(channel);
                 UpdateInfo? newRelease;
                 try
                 {
-                    newRelease = await mgr.CheckForUpdatesAsync();
+                    var check = mgr.CheckForUpdatesAsync();
+                    if (OperatingSystem.IsWindows())
+                        newRelease = await check;
+                    else
+                    {
+                        // WaitAsync can stop waiting before the underlying request fails.
+                        _ = check.ContinueWith(static t => { _ = t.Exception; }, TaskContinuationOptions.OnlyOnFaulted);
+                        newRelease = await check.WaitAsync(TimeSpan.FromSeconds(6), cancelToken);
+                    }
                 }
-                catch (HttpRequestException ex) when (ex.StatusCode == System.Net.HttpStatusCode.NotFound
+                catch (HttpRequestException ex) when (OperatingSystem.IsWindows() && ex.StatusCode == HttpStatusCode.NotFound && channel == "win-preview")
+                {
+                    // The preview feed does not exist until the first manual release.
+                    newRelease = null;
+                }
+                catch (HttpRequestException ex) when (OperatingSystem.IsWindows() && ex.StatusCode == System.Net.HttpStatusCode.NotFound
                                                       && channel != "win" && channel != "beta")
                 {
                     Log.Warning("Update channel {Channel} not found, checking win instead", channel);
@@ -257,21 +309,27 @@ namespace XIVLauncher
                 {
                     var changelog = newRelease.TargetFullRelease.NotesMarkdown;
                     // download new version
-                    await mgr.DownloadUpdatesAsync(newRelease);
+                    await mgr.DownloadUpdatesAsync(newRelease, progress, cancelToken);
+                    cancelToken.ThrowIfCancellationRequested();
+                    if (!OperatingSystem.IsWindows())
+                    {
+                        mgr.ApplyUpdatesAndRestart(newRelease, restartArgs);
+                        return;
+                    }
 
                     try
                     {
                         presenter.ShowUpdateNotice(
                             newRelease.TargetFullRelease.Version.ToString(),
                             changelog,
-                            () => mgr.ApplyUpdatesAndRestart(newRelease));
+                            () => mgr.ApplyUpdatesAndRestart(newRelease, restartArgs));
 
                         OnUpdateCheckFinished?.Invoke(false);
                     }
                     catch (Exception ex)
                     {
                         Log.Error(ex, "Could not show changelog window");
-                        mgr.ApplyUpdatesAndRestart(newRelease);
+                        mgr.ApplyUpdatesAndRestart(newRelease, restartArgs);
                     }
                 }
                 else
@@ -389,6 +447,14 @@ namespace XIVLauncher
                 // #endif
 
                 #endregion
+            }
+            catch (Exception ex) when (!OperatingSystem.IsWindows())
+            {
+                if (ex is OperationCanceledException or TimeoutException)
+                    Log.Information("Launcher update skipped or timed out");
+                else
+                    Log.Warning(ex, "Launcher update failed, continuing with the installed version");
+                OnUpdateCheckFinished?.Invoke(true);
             }
             catch (Exception ex)
             {

@@ -1000,11 +1000,8 @@
                                                    Margin="0,0,16,0" />
                                         <ComboBox Grid.Column="1"
                                                   HorizontalAlignment="Stretch"
-                                                  SelectedIndex="{Binding ChannelIndex, Mode=TwoWay}">
-                                            <ComboBoxItem Content="正式版" />
-                                            <ComboBoxItem Content="测试版" />
-                                            <ComboBoxItem Content="其他分支" />
-                                        </ComboBox>
+                                                  ItemsSource="{Binding ChannelOptions}"
+                                                  SelectedIndex="{Binding ChannelIndex, Mode=TwoWay}" />
                                     </Grid>
 
                                     <controls:SmoothReveal IsRevealed="{Binding IsCustomChannel}" SlideOffset="4">

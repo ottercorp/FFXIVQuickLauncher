@@ -43,7 +43,18 @@
                            FontWeight="SemiBold"
                            Foreground="{DynamicResource ModernTextPrimaryBrush}"
                            HorizontalAlignment="Center"
+                           TextWrapping="Wrap"
                            TextAlignment="Center" />
+
+                <Button x:Name="SkipUpdateButton"
+                        Classes="modern-secondary"
+                        IsVisible="False"
+                        Height="32"
+                        MinHeight="32"
+                        Padding="14,0"
+                        FontSize="12.5"
+                        HorizontalAlignment="Center"
+                        Content="跳过本次更新" />
 
                 <StackPanel Spacing="6" Margin="0,2,0,0">
                     <TextBlock Text="{Binding AutoLoginHintLoc}"

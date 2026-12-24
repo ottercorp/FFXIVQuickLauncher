@@ -16,7 +16,12 @@ namespace XIVLauncher.Windows.ViewModel
             ResetUidCacheHintLoc = Loc.Localize("ResetUidCacheHint", "Hold the control key to reset UID cache!");
         }
 
-        public string UpdateCheckLoc { get; private set; }
+        private string _updateCheckLoc;
+        public string UpdateCheckLoc
+        {
+            get => _updateCheckLoc;
+            set => SetProperty(ref _updateCheckLoc, value);
+        }
         public string AutoLoginHintLoc { get; private set; }
         public string ResetUidCacheHintLoc { get; private set; }
     }

@@ -37,7 +37,7 @@
         <PackageReference Include="Serilog.Sinks.Async" Version="2.2.0" />
         <PackageReference Include="Serilog.Sinks.Console" Version="6.1.2" />
         <PackageReference Include="Serilog.Sinks.File" Version="8.0.0" />
-        <PackageReference Include="Velopack" Version="0.0.1053" />
+        <PackageReference Include="Velopack" Version="1.2.161" />
         <PackageReference Update="Microsoft.CodeAnalysis.NetAnalyzers" Version="9.0.0" />
     </ItemGroup>
 

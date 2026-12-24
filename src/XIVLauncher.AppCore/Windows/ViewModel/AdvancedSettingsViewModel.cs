@@ -73,6 +73,10 @@ public class AdvancedSettingsViewModel : ViewModelBase
         set => SetProperty(ref _forceNorthAmerica, value);
     }
 
+    public string[] ChannelOptions { get; } = OperatingSystem.IsWindows()
+        ? ["正式版", "测试版", "预览版", "其他分支"]
+        : ["正式版", "测试版"];
+
     public int ChannelIndex
     {
         get => _channelIndex;
@@ -86,7 +90,7 @@ public class AdvancedSettingsViewModel : ViewModelBase
         }
     }
 
-    public bool IsCustomChannel => ChannelIndex == 2;
+    public bool IsCustomChannel => ChannelIndex == 3;
 
     public string BranchName
     {
@@ -103,18 +107,20 @@ public class AdvancedSettingsViewModel : ViewModelBase
 
     public string BranchHint => Updates.NormalizeChannel(BranchName) switch
     {
-        "win" or "beta" => "win 和 beta 是保留通道，请直接选择正式版或测试版。",
+        "win" or "beta" or "win-preview" => "这是保留通道，请直接在更新通道中选择。",
         var name when !Updates.IsValidChannel(name) => "请输入分支名，仅支持英文字母、数字、点、下划线和短横线。",
         _ => "找不到该分支时，将临时检查正式版更新。",
     };
 
     private bool CanSave()
     {
+        if (ChannelIndex < 0 || ChannelIndex >= ChannelOptions.Length)
+            return false;
         if (!IsCustomChannel)
-            return ChannelIndex is 0 or 1;
+            return true;
 
         var channel = Updates.NormalizeChannel(BranchName);
-        return channel is not ("win" or "beta") && Updates.IsValidChannel(channel);
+        return channel is not ("win" or "beta" or "win-preview") && Updates.IsValidChannel(channel);
     }
 
     public bool EnableVerboseLog
@@ -139,7 +145,13 @@ public class AdvancedSettingsViewModel : ViewModelBase
             TreatNonZeroExitCodeAsFailure = settings.TreatNonZeroExitCodeAsFailure ?? false;
             ForceNorthAmerica = settings.ForceNorthAmerica ?? false;
             var channel = Updates.NormalizeChannel(settings.UpdateChannel);
-            ChannelIndex = channel switch { "win" => 0, "beta" => 1, _ => 2 };
+            ChannelIndex = channel switch
+            {
+                "beta" => 1,
+                "win-preview" when OperatingSystem.IsWindows() => 2,
+                "win" => 0,
+                _ => OperatingSystem.IsWindows() ? 3 : 0
+            };
             BranchName = IsCustomChannel ? channel : string.Empty;
         }
 
@@ -151,10 +163,16 @@ public class AdvancedSettingsViewModel : ViewModelBase
         var settings = Settings;
         if (settings != null)
         {
-            var channel = IsCustomChannel ? Updates.NormalizeChannel(BranchName)
-                : ChannelIndex == 1 ? "beta" : "win";
             if (!CanSave())
                 return;
+
+            var channel = ChannelIndex switch
+            {
+                0 => "win",
+                1 => "beta",
+                2 => "win-preview",
+                _ => Updates.NormalizeChannel(BranchName)
+            };
 
             settings.UniqueIdCacheEnabled = UniqueIdCacheEnabled;
             settings.ExitLauncherAfterGameExit = ExitLauncherAfterGameExit;
