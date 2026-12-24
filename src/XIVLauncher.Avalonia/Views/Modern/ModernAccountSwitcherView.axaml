@@ -171,7 +171,7 @@
                                                             VerticalAlignment="Center"
                                                             Kind="AccountKeyOutline"
                                                             ToolTip.Tip="已启用自动登录"
-                                                            IsVisible="{Binding Account.AutoLogin, Mode=OneWay}" />
+                                                            IsVisible="{Binding IsAutoLogin, Mode=OneWay}" />
                             </StackPanel>
 
                             <!-- 行内更多操作按钮（复刻“开始游戏”下拉菜单同款毛玻璃 Flyout，行右键亦触发此菜单） -->

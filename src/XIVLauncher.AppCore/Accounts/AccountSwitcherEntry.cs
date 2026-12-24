@@ -35,6 +35,11 @@ namespace XIVLauncher.Accounts
             set => SetProperty(ref _profileImageBytes, value);
         }
 
+        /// <summary>
+        /// 当前账号是否启用自动登录（与 DontSavePassword 联动，供界面绑定实时刷新）。
+        /// </summary>
+        public bool IsAutoLogin => Account != null && Account.AutoLogin;
+
         public bool DontSavePassword
         {
             get => Account != null && !Account.AutoLogin;
@@ -48,6 +53,7 @@ namespace XIVLauncher.Accounts
                     Account.Password = string.Empty;
 
                 OnPropertyChanged();
+                OnPropertyChanged(nameof(IsAutoLogin));
                 _onSaveRequested?.Invoke(this);
             }
         }

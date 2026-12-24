@@ -109,7 +109,7 @@
                                                         HorizontalAlignment="Right"
                                                         VerticalAlignment="Center"
                                                         Kind="AccountKeyOutline"
-                                                        IsVisible="{Binding Account.AutoLogin, Mode=OneWay}" />
+                                                        IsVisible="{Binding IsAutoLogin, Mode=OneWay}" />
                         </StackPanel>
                     </Grid>
                 </DataTemplate>
