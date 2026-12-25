@@ -14,6 +14,7 @@ using XIVLauncher.Common.Game.Exceptions;
 using XIVLauncher.Common.Util;
 using XIVLauncher.Game;
 using XIVLauncher.Services;
+using XIVLauncher.Settings;
 
 namespace XIVLauncher.Windows.ViewModel
 {
@@ -227,15 +228,15 @@ namespace XIVLauncher.Windows.ViewModel
         /// <summary>
         /// 判断已存账号是否具备现代模式可静默自动登录的凭据。
         /// </summary>
-        private bool CanModernSilentAutoSignIn(XivAccount account)
+        public static bool CanModernSilentAutoSignIn(ILauncherSettingsV3 settings, XivAccount account)
         {
-            if (account == null)
+            if (settings == null || account == null)
                 return false;
 
             return account.AccountType switch
             {
                 XivAccountType.WeGame =>
-                    ((_settings.UseWeGameSid ?? false) && !string.IsNullOrEmpty(account.TestSID))
+                    ((settings.UseWeGameSid ?? false) && !string.IsNullOrEmpty(account.TestSID))
                     || !string.IsNullOrEmpty(account.Password),
                 XivAccountType.Sdo =>
                     !string.IsNullOrEmpty(account.KeepLoginKey)
@@ -244,6 +245,8 @@ namespace XIVLauncher.Windows.ViewModel
                 _ => false,
             };
         }
+
+        private bool CanModernSilentAutoSignIn(XivAccount account) => CanModernSilentAutoSignIn(_settings, account);
 
         private static bool IsEnvNoAutoLogin()
         {
@@ -341,16 +344,18 @@ namespace XIVLauncher.Windows.ViewModel
         /// <summary>
         /// 判断本次启动或切换风格后是否应在现代模式下自动登录并直接进入最终大厅阶段。
         /// </summary>
-        private bool ShouldModernAutoSignIn(XivAccount savedAccount)
+        public static bool ShouldModernAutoSignIn(ILauncherSettingsV3 settings, XivAccount savedAccount)
         {
-            if (IsAutoLoginDisabledGlobally())
+            if (settings == null || IsAutoLoginDisabledGlobally())
                 return false;
 
-            if (_settings.ModernAutoSignIn == false)
+            if (settings.ModernAutoSignIn == false)
                 return false;
 
-            return CanModernSilentAutoSignIn(savedAccount);
+            return CanModernSilentAutoSignIn(settings, savedAccount);
         }
+
+        private bool ShouldModernAutoSignIn(XivAccount savedAccount) => ShouldModernAutoSignIn(_settings, savedAccount);
 
         private string BuildModernAccountSummary(Launcher.LoginResult loginResult, XivAccount authenticatedAccount, string fallbackUsername)
         {

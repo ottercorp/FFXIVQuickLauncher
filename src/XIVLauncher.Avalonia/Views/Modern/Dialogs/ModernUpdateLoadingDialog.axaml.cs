@@ -16,6 +16,10 @@ namespace XIVLauncher.Avalonia.Views.Modern.Dialogs
             InitializeComponent();
             ModernWindowTheme.Apply(this);
 
+            // 仅在本次启动确实会触发现代模式自动登录时提示按住 Shift 跳过
+            AutoLoginDisclaimer.IsVisible = !App.InjectMode
+                && MainWindowViewModel.ShouldModernAutoSignIn(App.Settings, App.AccountManager?.CurrentAccount);
+
             DataContext = new UpdateLoadingDialogViewModel();
         }
     }

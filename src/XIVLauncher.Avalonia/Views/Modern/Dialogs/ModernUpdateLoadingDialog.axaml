@@ -56,19 +56,14 @@
                         HorizontalAlignment="Center"
                         Content="跳过本次更新" />
 
-                <StackPanel Spacing="6" Margin="0,2,0,0">
-                    <TextBlock Text="{Binding AutoLoginHintLoc}"
-                               FontSize="12"
-                               Foreground="{DynamicResource ModernTextMutedBrush}"
-                               TextAlignment="Center"
-                               TextWrapping="Wrap" />
-
-                    <TextBlock Text="{Binding ResetUidCacheHintLoc}"
-                               FontSize="12"
-                               Foreground="{DynamicResource ModernTextMutedBrush}"
-                               TextAlignment="Center"
-                               TextWrapping="Wrap" />
-                </StackPanel>
+                <TextBlock x:Name="AutoLoginDisclaimer"
+                           IsVisible="False"
+                           Margin="0,2,0,0"
+                           Text="{Binding AutoLoginHintLoc}"
+                           FontSize="12"
+                           Foreground="{DynamicResource ModernTextMutedBrush}"
+                           TextAlignment="Center"
+                           TextWrapping="Wrap" />
                 </StackPanel>
             </Panel>
         </Border>
