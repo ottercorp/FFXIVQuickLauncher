@@ -10,6 +10,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Chrome;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Media.Transformation;
@@ -19,6 +20,8 @@ using XIVLauncher.Avalonia.Controls;
 using XIVLauncher.Avalonia.Motion;
 using XIVLauncher.Avalonia.Services;
 using XIVLauncher.Avalonia.Views.Modern;
+using XIVLauncher.Avalonia.Views.Modern.Dialogs;
+using XIVLauncher.Services;
 using XIVLauncher.Settings;
 using XIVLauncher.Windows.ViewModel;
 
@@ -85,6 +88,32 @@ namespace XIVLauncher.Avalonia.Views
         private bool _activitiesPinnedByClick;
         private long _activitiesOpenedByHoverTicks;
         private Control? _accountSwitcherAnchor;
+        private readonly List<OverlayDialogEntry> _overlayDialogStack = new();
+
+        private sealed class OverlayDialogEntry
+        {
+            public OverlayDialogEntry(
+                CustomMessageBoxViewModel viewModel,
+                ModernMessageDialogView dialogView,
+                Border cardShell,
+                FrostedGlassPanel glassPanel,
+                TaskCompletionSource<DialogResult> completion)
+            {
+                ViewModel = viewModel;
+                DialogView = dialogView;
+                CardShell = cardShell;
+                GlassPanel = glassPanel;
+                Completion = completion;
+            }
+
+            public CustomMessageBoxViewModel ViewModel { get; }
+            public ModernMessageDialogView DialogView { get; }
+            public Border CardShell { get; }
+            public FrostedGlassPanel GlassPanel { get; }
+            public TaskCompletionSource<DialogResult> Completion { get; }
+            public EventHandler? CloseHandler { get; set; }
+            public bool IsClosed { get; set; }
+        }
 
         internal int ThemeRefreshCount => _themeController.ThemeApplyCount;
         internal int WallpaperRefreshCount { get; private set; }
@@ -114,6 +143,7 @@ namespace XIVLauncher.Avalonia.Views
                 ActivitiesDropdownGlass,
                 LaunchOptionsMenuGlass,
                 AccountSwitcherGlass,
+                ModernLoadingOverlayGlass,
             ];
 
             Resources["ModernGlassBackdropHost"] = BackgroundLayer;
@@ -148,6 +178,7 @@ namespace XIVLauncher.Avalonia.Views
             ActivitiesDropdownGlass.TintBrush = _themeController.NoticeGlassTintBrush;
             LaunchOptionsMenuGlass.TintBrush = _themeController.NoticeGlassTintBrush;
             AccountSwitcherGlass.TintBrush = _themeController.NoticeGlassTintBrush;
+            ModernLoadingOverlayGlass.TintBrush = _themeController.DialogGlassTintBrush;
             SubPageBackdropOverlay.Background = _themeController.SubPageOverlayBrush;
 
             DataContextChanged += OnDataContextChanged;
@@ -198,6 +229,8 @@ namespace XIVLauncher.Avalonia.Views
             WindowDecorationProperties.SetElementRole(ItemShopNavButton, WindowDecorationsElementRole.User);
             WindowDecorationProperties.SetElementRole(RisingStonesNavButton, WindowDecorationsElementRole.User);
             WindowDecorationProperties.SetElementRole(TitleMinimizeButton, WindowDecorationsElementRole.MinimizeButton);
+            WindowDecorationProperties.SetElementRole(ModernLoadingOverlay, WindowDecorationsElementRole.User);
+            WindowDecorationProperties.SetElementRole(ModernDialogOverlayHost, WindowDecorationsElementRole.User);
             WindowDecorationProperties.SetElementRole(TitleMaximizeButton, WindowDecorationsElementRole.MaximizeButton);
             WindowDecorationProperties.SetElementRole(TitleCloseButton, WindowDecorationsElementRole.CloseButton);
         }
@@ -251,6 +284,7 @@ namespace XIVLauncher.Avalonia.Views
 
             CloseActivitiesPopup();
             CloseAccountSwitcherPopup();
+            DismissAllOverlayDialogsImmediate();
             ModernMotion.SetSpinning(RefreshIconPath, isSpinning: false, immediate: true);
             ModernMotion.SetSpinning(ActivitiesRefreshIcon, isSpinning: false, immediate: true);
             ModernMotion.SetPulseOpacity(PlayAuroraGlow, active: false, minOpacity: 0.45, maxOpacity: 0.85, restoreOpacity: 0.55, immediate: true);
@@ -1382,6 +1416,25 @@ namespace XIVLauncher.Avalonia.Views
 
         private void OnRootKeyDownTunnel(object? sender, KeyEventArgs e)
         {
+            if (_overlayDialogStack.Count > 0)
+            {
+                var topDialog = _overlayDialogStack[^1];
+                if (e.Key == Key.Escape)
+                {
+                    CloseOverlayDialog(topDialog);
+                    e.Handled = true;
+                    return;
+                }
+
+                if (topDialog.DialogView.HandleShortcutKey(e))
+                {
+                    e.Handled = true;
+                    return;
+                }
+
+                return;
+            }
+
             if (e.Key == Key.Escape)
             {
                 if (ActivitiesPopup.IsOpen)
@@ -1586,6 +1639,197 @@ namespace XIVLauncher.Avalonia.Views
         private void ModernAccountSwitcher_OnRequestClose(object? sender, EventArgs e)
         {
             CloseAccountSwitcherPopup();
+        }
+
+        /// <summary>
+        /// 在现代主窗口内部以毛玻璃模态浮层呈现消息弹窗（与设置页/登录卡共享壁纸虚化材质），支持多弹窗栈叠。
+        /// </summary>
+        public Task<DialogResult> ShowOverlayDialogAsync(CustomMessageBoxViewModel viewModel)
+        {
+            if (viewModel == null)
+                throw new ArgumentNullException(nameof(viewModel));
+
+            CloseActivitiesPopup();
+            CloseAccountSwitcherPopup();
+
+            var dialogView = new ModernMessageDialogView();
+            dialogView.BindViewModel(viewModel);
+
+            var glassPanel = new FrostedGlassPanel
+            {
+                CornerRadius = new CornerRadius(10),
+                BorderWidth = 1,
+                TopHighlightOpacity = 0.92,
+                BackdropHost = BackgroundLayer,
+                BorderBrush = _themeController.GlassBorderBrush,
+                TintBrush = _themeController.DialogGlassTintBrush,
+                Child = dialogView,
+            };
+            glassPanel[!FrostedGlassPanel.BackdropImageProperty] = new DynamicResourceExtension("ModernGlassBackdropImage");
+            glassPanel[!FrostedGlassPanel.IsDarkThemeProperty] = new DynamicResourceExtension("ModernIsDarkTheme");
+
+            var cardShell = new Border
+            {
+                CornerRadius = new CornerRadius(10),
+                Background = Brushes.Transparent,
+                HorizontalAlignment = global::Avalonia.Layout.HorizontalAlignment.Center,
+                VerticalAlignment = global::Avalonia.Layout.VerticalAlignment.Center,
+                Child = glassPanel,
+            };
+            cardShell[!Border.BoxShadowProperty] = new DynamicResourceExtension("ModernDialogCardShadow");
+
+            var tcs = new TaskCompletionSource<DialogResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var entry = new OverlayDialogEntry(viewModel, dialogView, cardShell, glassPanel, tcs);
+
+            EventHandler onCloseRequested = (_, _) => CloseOverlayDialog(entry);
+            entry.CloseHandler = onCloseRequested;
+            viewModel.RequestClose += onCloseRequested;
+            dialogView.CloseRequested += onCloseRequested;
+
+            // 若已有上层弹窗，柔和降明并暂时屏蔽其交互，确保焦点唯一落在栈顶弹窗
+            if (_overlayDialogStack.Count > 0)
+            {
+                var previousTop = _overlayDialogStack[^1];
+                previousTop.CardShell.IsHitTestVisible = false;
+                ModernMotion.AnimateTo(
+                    previousTop.CardShell,
+                    targetOpacity: 0.55,
+                    targetScale: 0.975,
+                    duration: ModernMotion.MicroDuration,
+                    easing: ModernEasingKind.MicroEase);
+            }
+            else
+            {
+                ModernDialogOverlayHost.IsVisible = true;
+                ModernDialogOverlayHost.IsHitTestVisible = true;
+                ModernMotion.CancelVisualAnimations(ModernDialogScrim);
+                ModernDialogScrim.Opacity = 0.0;
+                ModernMotion.AnimateTo(
+                    ModernDialogScrim,
+                    targetOpacity: 1.0,
+                    duration: ModernMotion.SurfaceEnterDuration,
+                    easing: ModernEasingKind.MicroEase);
+            }
+
+            _overlayDialogStack.Add(entry);
+            ModernDialogStackPanel.Children.Add(cardShell);
+
+            AppServices.Platform.PlaySystemSound(viewModel.Icon);
+
+            ModernMotion.ShowSurface(
+                cardShell,
+                fromTranslateX: 0,
+                fromTranslateY: 12,
+                fromScale: 0.96,
+                duration: ModernMotion.SurfaceEnterDuration);
+
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (!entry.IsClosed)
+                {
+                    glassPanel.InvalidateIfGeometryChanged();
+                    dialogView.FocusDefaultButton();
+                }
+            }, DispatcherPriority.Input);
+
+            return tcs.Task;
+        }
+
+        private void CloseOverlayDialog(OverlayDialogEntry entry)
+        {
+            if (entry.IsClosed)
+                return;
+
+            entry.IsClosed = true;
+            _overlayDialogStack.Remove(entry);
+
+            if (entry.CloseHandler != null)
+            {
+                entry.ViewModel.RequestClose -= entry.CloseHandler;
+                entry.DialogView.CloseRequested -= entry.CloseHandler;
+                entry.CloseHandler = null;
+            }
+
+            var result = entry.ViewModel.Result;
+            entry.DialogView.UnbindViewModel();
+            entry.ViewModel.Dispose();
+
+            ModernMotion.HideSurface(
+                entry.CardShell,
+                toTranslateX: 0,
+                toTranslateY: 8,
+                toScale: 0.975,
+                duration: ModernMotion.SurfaceExitDuration,
+                collapseOnComplete: false,
+                onCompleted: () => ModernDialogStackPanel.Children.Remove(entry.CardShell));
+
+            if (_overlayDialogStack.Count == 0)
+            {
+                ModernDialogOverlayHost.IsHitTestVisible = false;
+                ModernMotion.AnimateTo(
+                    ModernDialogScrim,
+                    targetOpacity: 0.0,
+                    duration: ModernMotion.SurfaceExitDuration,
+                    easing: ModernEasingKind.ExitEase,
+                    onCompleted: () =>
+                    {
+                        if (_overlayDialogStack.Count == 0)
+                            ModernDialogOverlayHost.IsVisible = false;
+                    });
+            }
+            else
+            {
+                var nextTop = _overlayDialogStack[^1];
+                nextTop.CardShell.IsHitTestVisible = true;
+                ModernMotion.AnimateTo(
+                    nextTop.CardShell,
+                    targetOpacity: 1.0,
+                    targetScale: 1.0,
+                    duration: ModernMotion.MicroDuration,
+                    easing: ModernEasingKind.AppleStandard);
+                Dispatcher.UIThread.Post(() =>
+                {
+                    if (!nextTop.IsClosed)
+                        nextTop.DialogView.FocusDefaultButton();
+                }, DispatcherPriority.Input);
+            }
+
+            entry.Completion.TrySetResult(result);
+        }
+
+        private void DismissAllOverlayDialogsImmediate()
+        {
+            if (_overlayDialogStack.Count == 0)
+                return;
+
+            var snapshot = _overlayDialogStack.ToArray();
+            _overlayDialogStack.Clear();
+
+            foreach (var entry in snapshot)
+            {
+                if (entry.IsClosed)
+                    continue;
+
+                entry.IsClosed = true;
+                if (entry.CloseHandler != null)
+                {
+                    entry.ViewModel.RequestClose -= entry.CloseHandler;
+                    entry.DialogView.CloseRequested -= entry.CloseHandler;
+                    entry.CloseHandler = null;
+                }
+
+                var result = entry.ViewModel.Result;
+                entry.DialogView.UnbindViewModel();
+                entry.ViewModel.Dispose();
+                ModernMotion.CancelVisualAnimations(entry.CardShell);
+                ModernDialogStackPanel.Children.Remove(entry.CardShell);
+                entry.Completion.TrySetResult(result);
+            }
+
+            ModernMotion.CancelVisualAnimations(ModernDialogScrim);
+            ModernDialogScrim.Opacity = 0.0;
+            ModernDialogOverlayHost.IsVisible = false;
+            ModernDialogOverlayHost.IsHitTestVisible = false;
         }
     }
 }

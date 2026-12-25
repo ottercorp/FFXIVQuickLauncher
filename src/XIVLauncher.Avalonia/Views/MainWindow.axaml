@@ -18,8 +18,13 @@
         d:DataContext="{d:DesignInstance Type=viewModel:MainWindowViewModel}">
 
     <dialogHost:DialogHost Identifier="MaintenanceQueueDialogHost"
-                           IsOpen="{Binding IsLoadingDialogOpen}"
                            CloseOnClickAway="False">
+        <dialogHost:DialogHost.IsOpen>
+            <MultiBinding Converter="{x:Static BoolConverters.And}">
+                <Binding Path="IsLoadingDialogOpen" />
+                <Binding Path="IsClassicUi" />
+            </MultiBinding>
+        </dialogHost:DialogHost.IsOpen>
         <dialogHost:DialogHost.DialogContent>
             <StackPanel Margin="20"
                         Spacing="12"

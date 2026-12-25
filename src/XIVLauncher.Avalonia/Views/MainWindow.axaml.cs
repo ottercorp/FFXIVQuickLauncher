@@ -1,6 +1,7 @@
 #nullable enable
 
 using System;
+using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -40,6 +41,26 @@ namespace XIVLauncher.Avalonia.Views
         private ModernLauncherView? _modernView;
 
         public MainWindowViewModel? Model => DataContext as MainWindowViewModel;
+
+        /// <summary>
+        /// 当前主窗口是否处于可见的现代模式，可直接承载内嵌毛玻璃模态消息弹窗。
+        /// </summary>
+        public bool CanHostModernOverlayDialog =>
+            _modernView != null
+            && IsVisible
+            && WindowState != WindowState.Minimized
+            && ModernWindowTheme.IsModernActive();
+
+        /// <summary>
+        /// 在现代模式主窗口内嵌展示毛玻璃模态消息弹窗。
+        /// </summary>
+        public Task<DialogResult> ShowModernOverlayDialogAsync(CustomMessageBoxViewModel viewModel)
+        {
+            if (_modernView == null)
+                throw new InvalidOperationException("ModernLauncherView is not attached.");
+
+            return _modernView.ShowOverlayDialogAsync(viewModel);
+        }
 
         public MainWindow()
         {

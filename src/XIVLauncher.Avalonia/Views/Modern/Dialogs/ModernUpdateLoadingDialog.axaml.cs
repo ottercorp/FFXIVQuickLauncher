@@ -1,5 +1,6 @@
 #nullable enable
 
+using System;
 using Avalonia.Controls;
 using XIVLauncher.Avalonia.Services;
 using XIVLauncher.Windows.ViewModel;
@@ -21,6 +22,12 @@ namespace XIVLauncher.Avalonia.Views.Modern.Dialogs
                 && MainWindowViewModel.ShouldModernAutoSignIn(App.Settings, App.AccountManager?.CurrentAccount);
 
             DataContext = new UpdateLoadingDialogViewModel();
+        }
+
+        protected override void OnOpened(EventArgs e)
+        {
+            base.OnOpened(e);
+            ModernWindowTheme.PlayEntranceMotion(DialogCardRoot);
         }
     }
 }

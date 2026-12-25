@@ -254,6 +254,55 @@
         <Setter Property="Opacity" Value="0.45" />
     </Style>
 
+    <!-- 5.3.2b 现代弹窗底部弱化辅助链接按钮（默认克制灰调不抢主按钮视觉，悬停柔和提亮） -->
+    <Style Selector="Button.modern-dialog-aux-btn">
+        <Setter Property="Padding" Value="9,0" />
+        <Setter Property="MinWidth" Value="0" />
+        <Setter Property="Height" Value="30" />
+        <Setter Property="MinHeight" Value="30" />
+        <Setter Property="CornerRadius" Value="6" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Foreground" Value="{DynamicResource ModernTextMutedBrush}" />
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="FontWeight" Value="Medium" />
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="RenderTransformOrigin" Value="50%,50%" />
+        <Setter Property="RenderTransform" Value="scale(1)" />
+        <Setter Property="Transitions">
+            <Transitions>
+                <BrushTransition Property="Background" Duration="0:0:0.12" Easing="0.25,0.1,0.25,1" />
+                <BrushTransition Property="Foreground" Duration="0:0:0.12" Easing="0.25,0.1,0.25,1" />
+                <DoubleTransition Property="Opacity" Duration="0:0:0.15" Easing="0.25,0.1,0.25,1" />
+                <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.11" Easing="0.32,0.72,0,1" />
+            </Transitions>
+        </Setter>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Background="{TemplateBinding Background}"
+                        CornerRadius="{TemplateBinding CornerRadius}"
+                        Padding="{TemplateBinding Padding}">
+                    <ContentPresenter Content="{TemplateBinding Content}"
+                                      HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                      VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+                </Border>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="Button.modern-dialog-aux-btn:pointerover">
+        <Setter Property="Foreground" Value="{DynamicResource ModernTextPrimaryBrush}" />
+        <Setter Property="Background" Value="{DynamicResource ModernHoverBgBrush}" />
+    </Style>
+    <Style Selector="Button.modern-dialog-aux-btn:pressed">
+        <Setter Property="Background" Value="{DynamicResource ModernSelectedBgBrush}" />
+        <Setter Property="RenderTransform" Value="scale(0.97)" />
+    </Style>
+    <Style Selector="Button.modern-dialog-aux-btn:disabled">
+        <Setter Property="Opacity" Value="0.45" />
+    </Style>
+
     <!-- 5.3.3 登录侧栏专属输入框与登录主按钮 -->
     <Style Selector=".modern-login-form TextBox:not(.outline):not(.Outline):not(.filled):not(.Filled)">
         <Setter Property="MinHeight" Value="42" />

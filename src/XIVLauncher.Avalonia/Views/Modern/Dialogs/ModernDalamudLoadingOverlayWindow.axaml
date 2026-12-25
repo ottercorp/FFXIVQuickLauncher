@@ -7,7 +7,7 @@
         x:Class="XIVLauncher.Avalonia.Views.Modern.Dialogs.ModernDalamudLoadingOverlayWindow"
         Title="Dalamud 更新"
         Icon="avares://XIVLauncherCN/Resources/dalamud_icon.ico"
-        Width="296"
+        Width="312"
         SizeToContent="Height"
         WindowDecorations="None"
         TransparencyLevelHint="AcrylicBlur, Blur, None"
@@ -23,58 +23,80 @@
     </Window.Styles>
 
     <Border Padding="{DynamicResource ModernDialogOuterPadding}" Background="Transparent">
-        <Border Classes="modern-root modern-settings-root"
+        <Border x:Name="DialogCardRoot"
+                Classes="modern-root modern-settings-root"
                 CornerRadius="{DynamicResource ModernDialogCornerRadius}"
                 Background="{DynamicResource ModernDialogSurfaceBrush}"
                 BorderBrush="{DynamicResource ModernDialogBorderBrush}"
                 BorderThickness="{DynamicResource ModernDialogBorderThickness}"
-                BoxShadow="{DynamicResource ModernDialogShadow}">
+                BoxShadow="{DynamicResource ModernDialogShadow}"
+                ClipToBounds="True">
             <Panel>
-                <Border Background="{DynamicResource ModernDialogSheenBrush}"
+                <Border Height="1"
+                        VerticalAlignment="Top"
+                        Background="{DynamicResource ModernDialogTopHighlightBrush}"
                         IsHitTestVisible="False" />
+
                 <StackPanel Margin="18,16" Spacing="10">
-                <StackPanel Orientation="Horizontal"
-                            Spacing="7"
-                            HorizontalAlignment="Center"
-                            VerticalAlignment="Center"
-                            IsVisible="{Binding OverlayState, Converter={StaticResource DalamudOverlayStateToVisibilityConverter}, ConverterParameter=Invert}">
-                    <materialIcons:MaterialIcon Kind="PuzzleOutline"
-                                                Width="16"
-                                                Height="16"
-                                                Foreground="{DynamicResource ModernAccentBrush}"
-                                                VerticalAlignment="Center" />
-                    <TextBlock Text="{Binding DalamudUpdateLoc}"
-                               FontSize="13.5"
-                               FontWeight="SemiBold"
-                               Foreground="{DynamicResource ModernTextPrimaryBrush}"
-                               VerticalAlignment="Center" />
-                </StackPanel>
+                    <Grid ColumnDefinitions="Auto,*,Auto"
+                          VerticalAlignment="Center">
+                        <Border Grid.Column="0"
+                                Width="28"
+                                Height="28"
+                                CornerRadius="7"
+                                BorderThickness="1"
+                                Margin="0,0,10,0"
+                                VerticalAlignment="Center"
+                                Background="{DynamicResource ModernDialogInfoBgBrush}"
+                                BorderBrush="{DynamicResource ModernDialogInfoBorderBrush}">
+                            <Panel>
+                                <materialIcons:MaterialIcon Kind="PuzzleOutline"
+                                                            Width="15"
+                                                            Height="15"
+                                                            Foreground="{DynamicResource ModernDialogInfoFgBrush}"
+                                                            HorizontalAlignment="Center"
+                                                            VerticalAlignment="Center"
+                                                            IsVisible="{Binding OverlayState, Converter={StaticResource DalamudOverlayStateToVisibilityConverter}, ConverterParameter=Invert}" />
+                                <materialIcons:MaterialIcon Kind="InformationOutline"
+                                                            Width="15"
+                                                            Height="15"
+                                                            Foreground="{DynamicResource ModernDialogInfoFgBrush}"
+                                                            HorizontalAlignment="Center"
+                                                            VerticalAlignment="Center"
+                                                            IsVisible="{Binding OverlayState, Converter={StaticResource DalamudOverlayStateToVisibilityConverter}}" />
+                            </Panel>
+                        </Border>
 
-                <materialIcons:MaterialIcon Kind="InformationOutline"
-                                            Width="26"
-                                            Height="26"
-                                            HorizontalAlignment="Center"
-                                            Foreground="{DynamicResource ModernAccentBrush}"
-                                            IsVisible="{Binding OverlayState, Converter={StaticResource DalamudOverlayStateToVisibilityConverter}}" />
+                        <TextBlock Grid.Column="1"
+                                   Text="{Binding DalamudUpdateLoc}"
+                                   FontSize="13.5"
+                                   FontWeight="SemiBold"
+                                   Foreground="{DynamicResource ModernTextPrimaryBrush}"
+                                   VerticalAlignment="Center"
+                                   TextTrimming="CharacterEllipsis" />
 
-                <ProgressBar Classes="modern-progress"
-                             Minimum="0"
-                             Maximum="100"
-                             Height="5"
-                             Value="{Binding ProgressValue, Mode=OneWay}"
-                             IsIndeterminate="{Binding IsIndeterminate, Mode=OneWay}"
-                             IsVisible="{Binding IsProgressVisible}" />
+                        <TextBlock Grid.Column="2"
+                                   Text="{Binding PercentageText}"
+                                   FontSize="11.5"
+                                   FontWeight="Medium"
+                                   Foreground="{DynamicResource ModernTextMutedBrush}"
+                                   Margin="8,0,0,0"
+                                   VerticalAlignment="Center" />
+                    </Grid>
 
-                <TextBlock Text="{Binding ProgressText}"
-                           FontSize="12.5"
-                           Foreground="{DynamicResource ModernTextSecondaryBrush}"
-                           TextAlignment="Center"
-                           TextWrapping="Wrap" />
+                    <ProgressBar Classes="modern-progress"
+                                 Minimum="0"
+                                 Maximum="100"
+                                 Height="5"
+                                 Value="{Binding ProgressValue, Mode=OneWay}"
+                                 IsIndeterminate="{Binding IsIndeterminate, Mode=OneWay}"
+                                 IsVisible="{Binding IsProgressVisible}" />
 
-                <TextBlock Text="{Binding PercentageText}"
-                           FontSize="11.5"
-                           Foreground="{DynamicResource ModernTextMutedBrush}"
-                           TextAlignment="Center" />
+                    <TextBlock Text="{Binding ProgressText}"
+                               FontSize="12.5"
+                               LineHeight="18"
+                               Foreground="{DynamicResource ModernTextSecondaryBrush}"
+                               TextWrapping="Wrap" />
                 </StackPanel>
             </Panel>
         </Border>

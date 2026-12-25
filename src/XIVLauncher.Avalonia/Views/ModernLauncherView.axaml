@@ -89,6 +89,21 @@
         <SolidColorBrush x:Key="ModernNoticeFollowUpBrush" Color="#FFFFC857" />
         <SolidColorBrush x:Key="ModernNoticeImportantBrush" Color="#FFFF6B70" />
         <SolidColorBrush x:Key="ModernNoticeDateBrush" Color="#FFA8A8B8" />
+        <SolidColorBrush x:Key="ModernDialogGlassTintBrush" Color="#E216161E" />
+        <SolidColorBrush x:Key="ModernDialogScrimBrush" Color="#7806060B" />
+        <SolidColorBrush x:Key="ModernDialogInfoFgBrush" Color="#FF9975F7" />
+        <SolidColorBrush x:Key="ModernDialogInfoBgBrush" Color="#247748F5" />
+        <SolidColorBrush x:Key="ModernDialogInfoBorderBrush" Color="#427748F5" />
+        <SolidColorBrush x:Key="ModernDialogSuccessFgBrush" Color="#FF34D399" />
+        <SolidColorBrush x:Key="ModernDialogSuccessBgBrush" Color="#1F10B981" />
+        <SolidColorBrush x:Key="ModernDialogSuccessBorderBrush" Color="#3B10B981" />
+        <SolidColorBrush x:Key="ModernDialogWarningFgBrush" Color="#FFFFC857" />
+        <SolidColorBrush x:Key="ModernDialogWarningBgBrush" Color="#22FFC857" />
+        <SolidColorBrush x:Key="ModernDialogWarningBorderBrush" Color="#40FFC857" />
+        <SolidColorBrush x:Key="ModernDialogErrorFgBrush" Color="#FFFF6B70" />
+        <SolidColorBrush x:Key="ModernDialogErrorBgBrush" Color="#22FF5B7B" />
+        <SolidColorBrush x:Key="ModernDialogErrorBorderBrush" Color="#40FF5B7B" />
+        <BoxShadows x:Key="ModernDialogCardShadow">0 20 48 0 #8A000000</BoxShadows>
     </UserControl.Resources>
 
     <UserControl.Styles>
@@ -1311,6 +1326,68 @@
                     </Popup>
                 </Panel>
             </Grid>
+
+            <!-- 3. 现代模式加载/排队等待毛玻璃浮层（替代传统 Material DialogHost，如“注入灵魂中...”） -->
+            <Panel x:Name="ModernLoadingOverlay"
+                   IsVisible="{Binding IsLoadingDialogOpen}"
+                   ZIndex="40">
+                <Border Background="{DynamicResource ModernDialogScrimBrush}" />
+                <Border HorizontalAlignment="Center"
+                        VerticalAlignment="Center"
+                        MinWidth="260"
+                        MaxWidth="380"
+                        CornerRadius="10"
+                        BoxShadow="{DynamicResource ModernDialogCardShadow}">
+                    <controls:FrostedGlassPanel x:Name="ModernLoadingOverlayGlass"
+                                                CornerRadius="10"
+                                                BorderWidth="1"
+                                                TopHighlightOpacity="0.92"
+                                                BackdropImage="{DynamicResource ModernGlassBackdropImage}"
+                                                BackdropHost="{DynamicResource ModernGlassBackdropHost}"
+                                                IsDarkTheme="{DynamicResource ModernIsDarkTheme}"
+                                                TintBrush="{DynamicResource ModernDialogGlassTintBrush}">
+                        <StackPanel Classes="modern-settings-root"
+                                    Margin="28,24"
+                                    Spacing="14"
+                                    HorizontalAlignment="Center">
+                            <controls:ModernSpinner IsActive="{Binding IsLoadingDialogOpen}"
+                                                    Width="34"
+                                                    Height="34"
+                                                    StrokeThickness="3"
+                                                    Foreground="{DynamicResource ModernAccentBrush}"
+                                                    HorizontalAlignment="Center" />
+                            <TextBlock Text="{Binding LoadingDialogMessage}"
+                                       FontSize="14"
+                                       FontWeight="SemiBold"
+                                       Foreground="{DynamicResource ModernTextPrimaryBrush}"
+                                       HorizontalAlignment="Center"
+                                       TextAlignment="Center"
+                                       TextWrapping="Wrap" />
+                            <Button Classes="modern-secondary"
+                                    Height="34"
+                                    MinHeight="34"
+                                    MinWidth="88"
+                                    HorizontalAlignment="Center"
+                                    Command="{Binding CancelQueueCommand}"
+                                    Content="取消"
+                                    IsVisible="{Binding IsLoadingDialogCancelVisible}" />
+                        </StackPanel>
+                    </controls:FrostedGlassPanel>
+                </Border>
+            </Panel>
+
+            <!-- 4. 顶层现代毛玻璃模态消息弹窗宿主（支持多弹窗栈叠与进退场动效，视觉与设置/登录浮层同源） -->
+            <Panel x:Name="ModernDialogOverlayHost"
+                   IsVisible="False"
+                   ZIndex="50">
+                <Border x:Name="ModernDialogScrim"
+                        Background="{DynamicResource ModernDialogScrimBrush}"
+                        Opacity="0" />
+                <Panel x:Name="ModernDialogStackPanel"
+                       HorizontalAlignment="Center"
+                       VerticalAlignment="Center"
+                       Margin="24" />
+            </Panel>
         </Panel>
     </Border>
 </UserControl>
