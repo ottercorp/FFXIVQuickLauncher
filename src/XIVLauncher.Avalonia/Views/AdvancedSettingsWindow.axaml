@@ -22,20 +22,13 @@
 
     <Grid RowDefinitions="*,Auto" Margin="14" RowSpacing="12" Background="#FF303030">
         <StackPanel Grid.Row="0" Spacing="8">
-            <StackPanel Orientation="Horizontal" Spacing="8">
-                <CheckBox x:Name="UidCacheCheckBox"
-                          IsChecked="{Binding UniqueIdCacheEnabled, Mode=TwoWay}"
-                          Content="{Binding EnabledUidCacheLoc}" />
-                <Button Classes="flat"
-                        Padding="8,2"
-                        MinHeight="24"
-                        VerticalAlignment="Center"
-                        Foreground="#FF9E9E9E"
-                        FontSize="11.5"
-                        Command="{Binding ResetCacheCommand}"
-                        ToolTip.Tip="{Binding ResetUidCacheTipLoc}"
-                        Content="Reset" />
-            </StackPanel>
+            <Button Classes="flat"
+                    Padding="8,2"
+                    MinHeight="24"
+                    Foreground="#FF9E9E9E"
+                    FontSize="11.5"
+                    Command="{Binding ResetCacheCommand}"
+                    Content="重置 UID 缓存" />
 
             <CheckBox x:Name="ExitLauncherAfterGameExitCheckbox"
                       IsChecked="{Binding ExitLauncherAfterGameExit, Mode=TwoWay}"
@@ -44,10 +37,6 @@
             <CheckBox x:Name="TreatNonZeroExitCodeAsFailureCheckbox"
                       IsChecked="{Binding TreatNonZeroExitCodeAsFailure, Mode=TwoWay}"
                       Content="{Binding TreatNonZeroExitCodeAsFailureLoc}" />
-
-            <CheckBox x:Name="ForceNorthAmericaCheckbox"
-                      IsChecked="{Binding ForceNorthAmerica, Mode=TwoWay}"
-                      Content="{Binding ForceNorthAmericaLoc}" />
 
             <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
                 <TextBlock Text="更新通道" VerticalAlignment="Center" />

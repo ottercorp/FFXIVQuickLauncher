@@ -35,6 +35,7 @@ namespace XIVLauncher.Avalonia.Views.Modern
 
         public event EventHandler<XivAccount>? AccountSwitched;
         public event EventHandler<XivAccount>? AccountRemoved;
+        public event EventHandler<XivAccount>? PasswordPreferenceChanged;
         public event EventHandler? AddAccountRequested;
         public event EventHandler? RequestClose;
 
@@ -144,6 +145,7 @@ namespace XIVLauncher.Avalonia.Views.Modern
             if (sender is Control { DataContext: AccountSwitcherEntry entry })
             {
                 entry.DontSavePassword = !entry.DontSavePassword;
+                PasswordPreferenceChanged?.Invoke(this, entry.Account);
             }
 
             Dispatcher.UIThread.Post(HideActiveRowFlyout, DispatcherPriority.Normal);

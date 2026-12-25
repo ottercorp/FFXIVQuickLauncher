@@ -73,7 +73,14 @@
                 </StackPanel>
 
                 <!-- 竖向分类导航列表（底层滑动胶囊指示器实时跟随选中项） -->
-                <Panel x:Name="NavButtonsHost">
+                <Panel x:Name="NavButtonsHost" Container.Name="SettingsNav" Container.Sizing="Height">
+                    <Panel.Styles>
+                        <ContainerQuery Name="SettingsNav" Query="max-height: 259">
+                            <Style Selector="Button.modern-settings-nav, Border#SidebarActiveIndicator">
+                                <Setter Property="MaxHeight" Value="32" />
+                            </Style>
+                        </ContainerQuery>
+                    </Panel.Styles>
                     <Border x:Name="SidebarActiveIndicator"
                             Height="40"
                             CornerRadius="6"
@@ -767,6 +774,7 @@
                         <Grid ColumnDefinitions="*,200">
                             <TextBlock Grid.Column="0"
                                        Text="{Binding ChoosePatchAcquisitionMethodLoc, Mode=OneWay}"
+                                       TextWrapping="Wrap"
                                        FontSize="13.5"
                                        FontWeight="SemiBold"
                                        Foreground="{DynamicResource ModernTextPrimaryBrush}"
@@ -775,7 +783,7 @@
                                       SelectedIndex="{Binding SelectedPatchAcquisitionMethodIndex, Mode=TwoWay}"
                                       HorizontalAlignment="Stretch">
                                 <ComboBoxItem Content=".NET(HTTP)" />
-                                <ComboBoxItem Content="ARIA(HTTP)" />
+                                <ComboBoxItem Content="ARIA(HTTP)" IsEnabled="{Binding IsAriaAvailable}" />
                             </ComboBox>
                         </Grid>
                     </StackPanel>
@@ -915,25 +923,20 @@
                             <StackPanel Margin="28,20,28,22" Spacing="18">
                                 <Grid ColumnDefinitions="*,Auto">
                                     <TextBlock Grid.Column="0"
-                                               Text="{Binding EnabledUidCacheLoc}"
+                                               Text="UID 缓存"
                                                FontSize="13.5"
                                                FontWeight="SemiBold"
                                                Foreground="{DynamicResource ModernTextPrimaryBrush}"
                                                TextWrapping="Wrap"
                                                Margin="0,0,16,0"
                                                VerticalAlignment="Center" />
-                                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-                                        <Button Classes="modern-secondary"
-                                                Height="30"
-                                                MinHeight="30"
-                                                Padding="12,0"
-                                                FontSize="12"
-                                                Content="重置缓存"
-                                                Command="{Binding ResetCacheCommand}" />
-                                        <CheckBox Classes="modern-toggle"
-                                                  IsChecked="{Binding UniqueIdCacheEnabled, Mode=TwoWay}"
-                                                  VerticalAlignment="Center" />
-                                    </StackPanel>
+                                    <Button Grid.Column="1" Classes="modern-secondary"
+                                            Height="30"
+                                            MinHeight="30"
+                                            Padding="12,0"
+                                            FontSize="12"
+                                            Content="重置缓存"
+                                            Command="{Binding ResetCacheCommand}" />
                                 </Grid>
 
                                 <Border Height="1" Background="{DynamicResource ModernSeparatorBrush}" />
@@ -965,21 +968,6 @@
                                     <CheckBox Grid.Column="1"
                                               Classes="modern-toggle"
                                               IsChecked="{Binding TreatNonZeroExitCodeAsFailure, Mode=TwoWay}"
-                                              VerticalAlignment="Center" />
-                                </Grid>
-
-                                <Grid ColumnDefinitions="*,Auto">
-                                    <TextBlock Grid.Column="0"
-                                               Text="{Binding ForceNorthAmericaLoc}"
-                                               FontSize="13.5"
-                                               FontWeight="SemiBold"
-                                               Foreground="{DynamicResource ModernTextPrimaryBrush}"
-                                               TextWrapping="Wrap"
-                                               Margin="0,0,16,0"
-                                               VerticalAlignment="Center" />
-                                    <CheckBox Grid.Column="1"
-                                              Classes="modern-toggle"
-                                              IsChecked="{Binding ForceNorthAmerica, Mode=TwoWay}"
                                               VerticalAlignment="Center" />
                                 </Grid>
 

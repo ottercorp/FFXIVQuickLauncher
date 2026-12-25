@@ -76,7 +76,7 @@
     "description": "FirstTimeSetup.NextButton_Click"
   },
   "GamePathSafeguardError": {
-    "message": "请不要选择「game」文件夹，请选择它的上层文件夹。",
+    "message": "请选择包含「game」和「boot」的游戏根目录。",
     "description": "FirstTimeSetup.NextButton_Click"
   },
   "GamePathInvalidConfirm": {
@@ -136,7 +136,7 @@
     "description": "<>c__DisplayClass20_1.<RunIntegrityCheck_OnClick>b__4"
   },
   "IntegrityCheckFailed": {
-    "message": "一些游戏文件似乎被修改或损坏。 \n\n如果您使用了 TextTools 模組，这是预期的结果。\n\n如果您没有使用模組，请右键单击 XIVLauncher 开始页面上的「登录」按钮并选择 「修复游戏」。",
+    "message": "一些游戏文件似乎被修改或损坏。 \n\n如果您使用了 TextTools 模組，这是预期的结果。\n\n如果您没有使用模組，请在启动器中选择「修复游戏文件」。",
     "description": "<>c__DisplayClass20_1.<RunIntegrityCheck_OnClick>b__4"
   },
   "IntegrityCheckValid": {
@@ -624,7 +624,7 @@
     "description": "<TryLoginToGame>d__23.MoveNext"
   },
   "LoginInvalidVersionFiles": {
-    "message": "无法从您的游戏文件读取版本信息。\n\n您需要重新安装或修复游戏文件。 右键点击XIVLauncher中的登录按钮，然后选择\"修复游戏\"。",
+    "message": "无法从您的游戏文件读取版本信息。\n\n请在启动器中选择「修复游戏文件」，或重新安装游戏。",
     "description": "<TryLoginToGame>d__23.MoveNext"
   },
   "LoginSteamNullTicket": {
@@ -728,7 +728,7 @@
     "description": "<TryProcessLoginResult>d__24.MoveNext"
   },
   "GameExitedPrematurelyErrorActionable": {
-    "message": "这可能是一个暂时的问题。请尝试重启您的PC。\n您的游戏安装可能无效 - 您可以通过右键点击登录按钮来修复您的游戏安装，并选择\"维修游戏\"。",
+    "message": "这可能是一个暂时的问题。请尝试重启您的PC。\n您的游戏安装可能无效，请在启动器中选择「修复游戏文件」。",
     "description": "<TryProcessLoginResult>d__24.MoveNext"
   },
   "GameExitedPrematurelyErrorAV": {
@@ -1085,6 +1085,10 @@
   },
   "KeepPatches": {
     "message": "保留已下载更新包以用于游戏重装",
+    "description": "SettingsControlViewModel.SetupLoc"
+  },
+  "PatchAcquisitionMethodNoAria": {
+    "message": "请使用 .NET(HTTP)。如需启用 ARIA(HTTP)，请安装 aria2c 并将其加入 PATH。",
     "description": "SettingsControlViewModel.SetupLoc"
   },
   "PatchAcquisitionMethod": {

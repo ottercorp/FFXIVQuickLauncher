@@ -1882,7 +1882,7 @@ namespace XIVLauncher.Windows.ViewModel
                 else if (ex is InvalidVersionFilesException)
                 {
                     msgbox.WithTextFormatted(Loc.Localize("LoginInvalidVersionFiles",
-                        "Version information could not be read from your game files.\n\nYou need to reinstall or repair the game files. Right click the login button in XIVLauncher, and choose \"Repair Game\"."), ex.Message);
+                        "Version information could not be read from your game files.\n\nChoose \"Repair game files\" in XIVLauncher or reinstall the game."), ex.Message);
                 }
                 else if (ex is SteamTicketNullException)
                 {

@@ -16,6 +16,7 @@ using XIVLauncher.Common.Addon.Implementations;
 using XIVLauncher.Common.Dalamud;
 using XIVLauncher.Common.Game;
 using XIVLauncher.Common.Game.Patch.Acquisition;
+using XIVLauncher.Common.Game.Patch.Acquisition.Aria;
 using XIVLauncher.Common.Util;
 using XIVLauncher.Services;
 using XIVLauncher.Settings;
@@ -298,6 +299,8 @@ namespace XIVLauncher.Windows.ViewModel
             get => _selectedModernNoticePositionIndex;
             set => SetProperty(ref _selectedModernNoticePositionIndex, (int)NormalizeModernNoticePosition((ModernNoticePosition)value));
         }
+
+        public bool IsAriaAvailable => AriaHttpPatchAcquisition.IsAvailable();
 
         public int SelectedPatchAcquisitionMethodIndex
         {
@@ -627,6 +630,14 @@ namespace XIVLauncher.Windows.ViewModel
 
         public async Task SaveAsync()
         {
+            var emptyGamePath = string.IsNullOrWhiteSpace(GamePath);
+            if (emptyGamePath || !GameHelpers.LetChoosePath(GamePath))
+            {
+                var message = emptyGamePath ? Loc.Localize("GamePathEmptyError", "Please select a game path.") : GamePathSafeguardLoc;
+                DialogService.Show(message, "XIVLauncherCN", DialogButtons.OK, DialogIcon.Error);
+                return;
+            }
+
             if (GamePath == PatchPath)
             {
                 DialogService.Show(
@@ -1028,7 +1039,7 @@ namespace XIVLauncher.Windows.ViewModel
                 case IntegrityCheck.CompareResult.Invalid:
                     DialogService.Show(
                         Loc.Localize("IntegrityCheckFailed",
-                            "Some game files seem to be modified or corrupted. \n\nIf you use TexTools mods, this is an expected result.\n\nIf you do not use mods, right click the \"Login\" button on the XIVLauncher start page and choose \"Repair game\"."),
+                            "Some game files seem to be modified or corrupted. \n\nIf you use TexTools mods, this is an expected result.\n\nIf you do not use mods, choose \"Repair game files\" in XIVLauncher."),
                         "XIVLauncherCN",
                         DialogButtons.OK,
                         DialogIcon.Warning,
@@ -1275,7 +1286,9 @@ namespace XIVLauncher.Windows.ViewModel
             PatchPathLoc = Loc.Localize("PatchPath", "Patch Download Directory");
             PatchSpeedLimitLoc = Loc.Localize("PatchSpeedLimit", "Download Speed Limit");
             KeepPatchesLoc = Loc.Localize("KeepPatches", "Keep downloaded patches for future reinstalls");
-            ChoosePatchAcquisitionMethodLoc = Loc.Localize("PatchAcquisitionMethod", "Choose the method used to acquire patches. We recommend \"ARIA(HTTP)\".");
+            ChoosePatchAcquisitionMethodLoc = !IsAriaAvailable
+                ? Loc.Localize("PatchAcquisitionMethodNoAria", "Use .NET(HTTP). ARIA(HTTP) requires aria2c on PATH.")
+                : Loc.Localize("PatchAcquisitionMethod", "Choose the method used to acquire patches. We recommend \"ARIA(HTTP)\".");
 
             SettingsAboutLoc = Loc.Localize("SettingsAbout", "About");
             CreditsLoc = Loc.Localize("Credits",

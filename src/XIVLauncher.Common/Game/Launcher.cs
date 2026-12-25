@@ -336,7 +336,7 @@ public partial class Launcher
             throw new InvalidVersionFilesException();
     }
 
-    private static bool IsBadVersionSanity(DirectoryInfo gamePath, Repository repo, bool isBck = false)
+    internal static bool IsBadVersionSanity(DirectoryInfo gamePath, Repository repo, bool isBck = false)
     {
         var text = repo.GetVer(gamePath, isBck);
 
