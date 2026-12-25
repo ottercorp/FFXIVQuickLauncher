@@ -170,6 +170,23 @@ notarize() {
     xcrun stapler validate "$2"
 }
 
+# Retry only Apple's transient timestamp error. Keep --timestamp on every attempt.
+retry_timestamp() {
+    local delay status log="$tmp/signing.log"
+    for delay in 5 15 30 0; do
+        if LC_ALL=C "$@" 2>&1 | tee "$log"; then
+            return 0
+        else
+            status=$?
+        fi
+        if [[ $delay == 0 ]] || ! grep -Fqi 'timestamp service is not available' "$log"; then
+            return "$status"
+        fi
+        echo "::warning::Timestamp service unavailable. Retrying $1 in ${delay}s."
+        sleep "$delay"
+    done
+}
+
 # Ad hoc builds lack a Team ID for hardened runtime library validation.
 case "${1:-}" in
     release) setup_signing; app_signing=("${signing[@]}" --options runtime); suffix="" ;;
@@ -180,12 +197,15 @@ esac
 # Sign Mach-O libraries first. Windows PE files are sealed as bundle resources.
 while IFS= read -r -d '' file; do
     if [[ $(file -b "$file") == *Mach-O* ]]; then
-        codesign --force "${app_signing[@]}" "$file"
+        retry_timestamp codesign --force "${app_signing[@]}" "$file"
     fi
 done < <(find "$app/Contents" -type f ! -path "$app/Contents/MacOS/XIVLauncherCN" -print0)
 # vpk adds UpdateMac and sq.version. Sign that exact bundle for both updates and the DMG.
 if [[ $1 == release ]]; then
     # Native AOT doesn't need the default JIT and library-validation exceptions.
+    vpk_pack() {
+        retry_timestamp dotnet vpk pack "$@"
+    }
     plutil -create xml1 "$tmp/app.entitlements"
     pack_launcher osx-arm64 "$app" --noInst --signDisableDeep --signAppIdentity "$signing_identity" \
         --keychain "$keychain" --signEntitlements "$tmp/app.entitlements"
@@ -231,14 +251,19 @@ fi
 mkdir -p dist
 dmg="XIVLauncherCN-macos-arm64$suffix.dmg"
 ln -s /Applications stage/Applications
-hdiutil create -volname XIVLauncherCN -srcfolder stage -format UDZO "dist/$dmg"
+if (( $(sw_vers -productVersion | cut -d. -f1) >= 26 )); then
+    diskutil image create from --format UDZO --volumeName XIVLauncherCN stage "dist/$dmg"
+else
+    hdiutil create -volname XIVLauncherCN -srcfolder stage -format UDZO "dist/$dmg"
+fi
 cd dist
 if [[ $1 == release ]]; then
-    codesign --force "${signing[@]}" "$dmg"
+    retry_timestamp codesign --force "${signing[@]}" "$dmg"
     codesign --verify --strict "$dmg"
     notarize "$dmg" "$dmg"
     unset notary_auth
     spctl --assess --type open --context context:primary-signature --verbose "$dmg"
 fi
+# diskutil verifyVolume checks a filesystem, not the UDIF image checksum.
 hdiutil verify "$dmg"
 shasum -a 256 "$dmg" > "$dmg.sha256"

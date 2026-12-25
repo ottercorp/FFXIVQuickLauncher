@@ -1,4 +1,10 @@
 #!/bin/bash
+# macOS release builds override this to retry signing inside vpk, without
+# repeating feed downloads or processing a failed pack's manifest.
+vpk_pack() {
+    dotnet vpk pack "$@"
+}
+
 # Sourced by the platform packaging scripts. Only distribution builds publish a feed.
 pack_launcher() {
     local platform=$1 input=$2 exe=XIVLauncherCN
@@ -23,7 +29,7 @@ pack_launcher() {
     if [[ -n ${XL_RELEASE_TAG:-} ]]; then
         dotnet vpk download http --url "$url" --channel "$channel" --allowEmptyChannel -o Releases
     fi
-    dotnet vpk pack -u XIVLauncherCN -v "$version" -r "$platform" -p "$input" -o Releases \
+    vpk_pack -u XIVLauncherCN -v "$version" -r "$platform" -p "$input" -o Releases \
         -e "$exe" --channel "$channel" --packAuthors OtterCorp \
         --releaseNotes src/XIVLauncher.Avalonia/Resources/CHANGELOG.txt "$@"
 
