@@ -482,8 +482,9 @@ namespace XIVLauncher.Windows.ViewModel
                     {
                         SelectLoginType(LoginType.SdoStatic);
 
-                        // Make users happy by not showing their password
-                        Password = PresudoPassword;
+                        // “不保存密码”会将密码清为空字符串，保留密码登录方式但不显示占位符。
+                        if (account.Password.Length > 0)
+                            Password = PresudoPassword;
                     }
                     else
                     {

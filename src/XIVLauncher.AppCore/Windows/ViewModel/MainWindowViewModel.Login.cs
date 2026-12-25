@@ -349,7 +349,7 @@ namespace XIVLauncher.Windows.ViewModel
             if (settings == null || IsAutoLoginDisabledGlobally())
                 return false;
 
-            if (settings.ModernAutoSignIn == false)
+            if (settings.ModernAutoSignIn == false || savedAccount?.AutoLogin != true)
                 return false;
 
             return CanModernSilentAutoSignIn(settings, savedAccount);
@@ -749,8 +749,6 @@ namespace XIVLauncher.Windows.ViewModel
 
             if (Area != null && Area.Areaid != "-1")
                 account.AreaName = Area.AreaName;
-
-            account.AutoLogin = true;
 
             if (account.AccountType == XivAccountType.Sdo)
             {
