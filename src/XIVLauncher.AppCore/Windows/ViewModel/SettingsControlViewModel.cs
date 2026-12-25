@@ -59,8 +59,9 @@ namespace XIVLauncher.Windows.ViewModel
         private int _selectedUiStyleIndex = (int)LauncherUiStyle.Classic;
         private int _selectedModernThemeModeIndex = (int)ModernThemeMode.Dark;
         private string _selectedModernAccentColor = ModernAccentColors.Default;
-        private int _selectedModernWallpaperIndex = 11;
-        private string _modernCustomWallpaperPath;
+        private readonly List<string> _modernCustomWallpaperPaths = new();
+        private readonly List<string> _modernSelectedWallpapers = [ModernWallpapers.BuildBuiltInKey(ModernWallpapers.DefaultBuiltInIndex)];
+        private string _previewModernWallpaperKey = ModernWallpapers.BuildBuiltInKey(ModernWallpapers.DefaultBuiltInIndex);
         private bool _isModernNoticeListExpanded;
         private int _selectedModernNoticePositionIndex = (int)ModernNoticePosition.TopLeft;
 
@@ -269,24 +270,191 @@ namespace XIVLauncher.Windows.ViewModel
             set => SetProperty(ref _selectedModernAccentColor, NormalizeModernAccentColor(value));
         }
 
-        public int SelectedModernWallpaperIndex
-        {
-            get => _selectedModernWallpaperIndex;
-            set => SetProperty(ref _selectedModernWallpaperIndex, NormalizeWallpaperIndex(value));
-        }
+        public IReadOnlyList<string> ModernCustomWallpaperPaths => _modernCustomWallpaperPaths;
 
-        public string ModernCustomWallpaperPath
+        public IReadOnlyList<string> ModernSelectedWallpapers => _modernSelectedWallpapers;
+
+        public string PreviewModernWallpaperKey
         {
-            get => _modernCustomWallpaperPath;
+            get => _previewModernWallpaperKey;
             set
             {
-                var normalized = string.IsNullOrWhiteSpace(value) ? null : value.Trim();
-                if (SetProperty(ref _modernCustomWallpaperPath, normalized))
-                    OnPropertyChanged(nameof(IsCustomWallpaperSelected));
+                if (string.IsNullOrWhiteSpace(value))
+                    return;
+
+                SetProperty(ref _previewModernWallpaperKey, value.Trim());
             }
         }
 
-        public bool IsCustomWallpaperSelected => !string.IsNullOrEmpty(ModernCustomWallpaperPath);
+        public int SelectedModernWallpaperCount => _modernSelectedWallpapers.Count;
+
+        public bool HasMultipleSelectedWallpapers => _modernSelectedWallpapers.Count > 1;
+
+        public int CustomWallpaperCount => _modernCustomWallpaperPaths.Count;
+
+        public bool CanAddCustomWallpaper => _modernCustomWallpaperPaths.Count < ModernWallpapers.MaxCustomWallpapers;
+
+        public int RemainingCustomWallpaperSlots => Math.Max(0, ModernWallpapers.MaxCustomWallpapers - _modernCustomWallpaperPaths.Count);
+
+        public bool IsModernWallpaperSelected(string wallpaperKey) =>
+            !string.IsNullOrWhiteSpace(wallpaperKey)
+            && _modernSelectedWallpapers.Contains(wallpaperKey, ModernWallpapers.KeyComparer);
+
+        /// <summary>
+        /// 切换指定壁纸的选中状态（多选模式，至少保留 1 张壁纸处于选中状态）。
+        /// </summary>
+        public void ToggleModernWallpaperSelection(string wallpaperKey)
+        {
+            if (!TryNormalizeValidWallpaperKey(wallpaperKey, out var canonicalKey))
+                return;
+
+            var existingIndex = _modernSelectedWallpapers.FindIndex(k => ModernWallpapers.KeyComparer.Equals(k, canonicalKey));
+            if (existingIndex >= 0)
+            {
+                // 至少保留 1 张背景壁纸，防止全部取消后无壁纸可显示
+                if (_modernSelectedWallpapers.Count <= 1)
+                {
+                    PreviewModernWallpaperKey = canonicalKey;
+                    return;
+                }
+
+                _modernSelectedWallpapers.RemoveAt(existingIndex);
+                if (ModernWallpapers.KeyComparer.Equals(_previewModernWallpaperKey, canonicalKey))
+                    _previewModernWallpaperKey = _modernSelectedWallpapers[^1];
+            }
+            else
+            {
+                _modernSelectedWallpapers.Add(canonicalKey);
+                _previewModernWallpaperKey = canonicalKey;
+            }
+
+            NotifyModernWallpaperStateChanged();
+        }
+
+        /// <summary>
+        /// 取消多余多选，仅保留当前预览中的壁纸。
+        /// </summary>
+        public void KeepOnlyPreviewedModernWallpaper()
+        {
+            if (_modernSelectedWallpapers.Count <= 1)
+                return;
+
+            var keepKey = IsModernWallpaperSelected(_previewModernWallpaperKey)
+                ? _previewModernWallpaperKey
+                : _modernSelectedWallpapers[0];
+
+            _modernSelectedWallpapers.Clear();
+            _modernSelectedWallpapers.Add(keepKey);
+            _previewModernWallpaperKey = keepKey;
+            NotifyModernWallpaperStateChanged();
+        }
+
+        /// <summary>
+        /// 批量添加自定义壁纸（上限 4 张），新增项自动加入选中集合并切为当前预览。
+        /// </summary>
+        public int AddCustomWallpapers(IEnumerable<string> paths, out int skippedDuplicates, out int skippedOverLimit)
+        {
+            skippedDuplicates = 0;
+            skippedOverLimit = 0;
+            var added = 0;
+
+            if (paths == null)
+                return 0;
+
+            foreach (var rawPath in paths)
+            {
+                var normalized = ModernWallpapers.NormalizePath(rawPath);
+                if (string.IsNullOrEmpty(normalized))
+                    continue;
+
+                if (_modernCustomWallpaperPaths.Contains(normalized, ModernWallpapers.PathComparer))
+                {
+                    skippedDuplicates++;
+                    continue;
+                }
+
+                if (_modernCustomWallpaperPaths.Count >= ModernWallpapers.MaxCustomWallpapers)
+                {
+                    skippedOverLimit++;
+                    continue;
+                }
+
+                _modernCustomWallpaperPaths.Add(normalized);
+                var key = ModernWallpapers.BuildCustomKey(normalized);
+                if (!_modernSelectedWallpapers.Contains(key, ModernWallpapers.KeyComparer))
+                    _modernSelectedWallpapers.Add(key);
+
+                _previewModernWallpaperKey = key;
+                added++;
+            }
+
+            if (added > 0)
+                NotifyModernWallpaperStateChanged();
+
+            return added;
+        }
+
+        /// <summary>
+        /// 移除一张已添加的自定义壁纸；若它是唯一选中项，则自动回退到默认内置壁纸。
+        /// </summary>
+        public bool RemoveCustomWallpaper(string customPath)
+        {
+            var normalized = ModernWallpapers.NormalizePath(customPath);
+            if (string.IsNullOrEmpty(normalized))
+                return false;
+
+            var idx = _modernCustomWallpaperPaths.FindIndex(p => ModernWallpapers.PathComparer.Equals(p, normalized));
+            if (idx < 0)
+                return false;
+
+            var removedPath = _modernCustomWallpaperPaths[idx];
+            var removedKey = ModernWallpapers.BuildCustomKey(removedPath);
+            _modernCustomWallpaperPaths.RemoveAt(idx);
+            _modernSelectedWallpapers.RemoveAll(k => ModernWallpapers.KeyComparer.Equals(k, removedKey));
+
+            if (_modernSelectedWallpapers.Count == 0)
+                _modernSelectedWallpapers.Add(ModernWallpapers.BuildBuiltInKey(ModernWallpapers.DefaultBuiltInIndex));
+
+            if (ModernWallpapers.KeyComparer.Equals(_previewModernWallpaperKey, removedKey))
+                _previewModernWallpaperKey = _modernSelectedWallpapers[^1];
+
+            NotifyModernWallpaperStateChanged();
+            return true;
+        }
+
+        private bool TryNormalizeValidWallpaperKey(string wallpaperKey, out string canonicalKey)
+        {
+            canonicalKey = string.Empty;
+            if (ModernWallpapers.TryParseBuiltInKey(wallpaperKey, out var builtInIndex))
+            {
+                canonicalKey = ModernWallpapers.BuildBuiltInKey(builtInIndex);
+                return true;
+            }
+
+            if (ModernWallpapers.TryParseCustomKey(wallpaperKey, out var customPath))
+            {
+                var matched = _modernCustomWallpaperPaths.FirstOrDefault(p => ModernWallpapers.PathComparer.Equals(p, customPath));
+                if (!string.IsNullOrEmpty(matched))
+                {
+                    canonicalKey = ModernWallpapers.BuildCustomKey(matched);
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private void NotifyModernWallpaperStateChanged()
+        {
+            OnPropertyChanged(nameof(ModernCustomWallpaperPaths));
+            OnPropertyChanged(nameof(ModernSelectedWallpapers));
+            OnPropertyChanged(nameof(PreviewModernWallpaperKey));
+            OnPropertyChanged(nameof(SelectedModernWallpaperCount));
+            OnPropertyChanged(nameof(HasMultipleSelectedWallpapers));
+            OnPropertyChanged(nameof(CustomWallpaperCount));
+            OnPropertyChanged(nameof(CanAddCustomWallpaper));
+            OnPropertyChanged(nameof(RemainingCustomWallpaperSlots));
+        }
 
         public bool IsModernNoticeListExpanded
         {
@@ -539,8 +707,14 @@ namespace XIVLauncher.Windows.ViewModel
                 SelectedUiStyleIndex = (int)settings.UiStyle.GetValueOrDefault(LauncherUiStyle.Classic);
                 SelectedModernThemeModeIndex = (int)settings.ModernThemeMode.GetValueOrDefault(ModernThemeMode.Dark);
                 SelectedModernAccentColor = NormalizeModernAccentColor(settings.ModernAccentColor);
-                SelectedModernWallpaperIndex = NormalizeWallpaperIndex(settings.ModernWallpaperIndex);
-                ModernCustomWallpaperPath = settings.ModernCustomWallpaperPath;
+                var loadedCustomWallpapers = ModernWallpapers.ResolveCustomWallpapers(settings, requireExistingFiles: true);
+                var loadedSelectedWallpapers = ModernWallpapers.ResolveSelectedWallpapers(settings, loadedCustomWallpapers);
+                _modernCustomWallpaperPaths.Clear();
+                _modernCustomWallpaperPaths.AddRange(loadedCustomWallpapers);
+                _modernSelectedWallpapers.Clear();
+                _modernSelectedWallpapers.AddRange(loadedSelectedWallpapers);
+                _previewModernWallpaperKey = _modernSelectedWallpapers[0];
+                NotifyModernWallpaperStateChanged();
                 IsModernNoticeListExpanded = settings.ModernNoticeListExpanded == true;
                 SelectedModernNoticePositionIndex = (int)NormalizeModernNoticePosition(settings.ModernNoticePosition);
 
@@ -579,8 +753,8 @@ namespace XIVLauncher.Windows.ViewModel
             public LauncherUiStyle UiStyle { get; init; }
             public ModernThemeMode ModernThemeMode { get; init; }
             public string ModernAccentColor { get; init; }
-            public int ModernWallpaperIndex { get; init; }
-            public string ModernCustomWallpaperPath { get; init; }
+            public string ModernCustomWallpaperPathsKey { get; init; }
+            public string ModernSelectedWallpapersKey { get; init; }
             public bool ModernNoticeListExpanded { get; init; }
             public ModernNoticePosition ModernNoticePosition { get; init; }
         }
@@ -611,8 +785,8 @@ namespace XIVLauncher.Windows.ViewModel
             UiStyle = SelectedUiStyleIndex == (int)LauncherUiStyle.Modern ? LauncherUiStyle.Modern : LauncherUiStyle.Classic,
             ModernThemeMode = SelectedModernThemeModeIndex == (int)ModernThemeMode.Light ? ModernThemeMode.Light : ModernThemeMode.Dark,
             ModernAccentColor = NormalizeModernAccentColor(SelectedModernAccentColor),
-            ModernWallpaperIndex = NormalizeWallpaperIndex(SelectedModernWallpaperIndex),
-            ModernCustomWallpaperPath = string.IsNullOrWhiteSpace(ModernCustomWallpaperPath) ? string.Empty : ModernCustomWallpaperPath.Trim(),
+            ModernCustomWallpaperPathsKey = string.Join("\n", _modernCustomWallpaperPaths),
+            ModernSelectedWallpapersKey = string.Join("\n", _modernSelectedWallpapers.OrderBy(static k => k, ModernWallpapers.KeyComparer)),
             ModernNoticeListExpanded = IsModernNoticeListExpanded,
             ModernNoticePosition = NormalizeModernNoticePosition((ModernNoticePosition)SelectedModernNoticePositionIndex),
         };
@@ -665,20 +839,42 @@ namespace XIVLauncher.Windows.ViewModel
             var settings = Settings;
             if (settings != null)
             {
-                // 在修改任何持久化设置（尤其是 CredType）之前先校验并复制自定义壁纸，
+                // 在修改任何持久化设置（尤其是 CredType）之前先校验并复制所有自定义壁纸，
                 // 避免壁纸失败提前返回导致配置部分写入或跳过凭据迁移。
-                string persistedCustomWallpaperPath = null;
-                if (!string.IsNullOrWhiteSpace(ModernCustomWallpaperPath))
+                if (!TryPersistCustomWallpapers(
+                    _modernCustomWallpaperPaths,
+                    out var persistedCustomPaths,
+                    out var pathRemap,
+                    out var newlyCreatedFiles,
+                    out var copyError))
                 {
-                    if (!TryPersistCustomWallpaper(ModernCustomWallpaperPath, out persistedCustomWallpaperPath, out var copyError))
+                    CleanupFilesBestEffort(newlyCreatedFiles);
+                    DialogService.Show(
+                        $"保存自定义壁纸失败：{copyError}",
+                        "XIVLauncher Error",
+                        DialogButtons.OK,
+                        DialogIcon.Error);
+                    return;
+                }
+
+                var persistedSelectedKeys = RemapSelectedWallpaperKeys(_modernSelectedWallpapers, pathRemap, persistedCustomPaths);
+                var persistedPreviewKey = RemapSingleWallpaperKey(_previewModernWallpaperKey, pathRemap, persistedSelectedKeys);
+
+                var fallbackBuiltInIndex = ModernWallpapers.DefaultBuiltInIndex;
+                foreach (var key in persistedSelectedKeys)
+                {
+                    if (ModernWallpapers.TryParseBuiltInKey(key, out var builtInIndex))
                     {
-                        DialogService.Show(
-                            $"保存自定义壁纸失败：{copyError}",
-                            "XIVLauncher Error",
-                            DialogButtons.OK,
-                            DialogIcon.Error);
-                        return;
+                        fallbackBuiltInIndex = builtInIndex;
+                        break;
                     }
+                }
+
+                string legacySingleCustomPath = null;
+                if (persistedSelectedKeys.Count == 1
+                    && ModernWallpapers.TryParseCustomKey(persistedSelectedKeys[0], out var singleCustomPath))
+                {
+                    legacySingleCustomPath = singleCustomPath;
                 }
 
                 var previousClientLang = settings.Language;
@@ -737,20 +933,21 @@ namespace XIVLauncher.Windows.ViewModel
                         ? ModernThemeMode.Light
                         : ModernThemeMode.Dark;
                     settings.ModernAccentColor = NormalizeModernAccentColor(SelectedModernAccentColor);
-                    settings.ModernWallpaperIndex = NormalizeWallpaperIndex(SelectedModernWallpaperIndex);
+                    settings.ModernWallpaperIndex = fallbackBuiltInIndex;
+                    settings.ModernCustomWallpaperPath = legacySingleCustomPath;
+                    settings.ModernCustomWallpaperPaths = persistedCustomPaths;
+                    settings.ModernSelectedWallpapers = persistedSelectedKeys;
                     settings.ModernNoticeListExpanded = IsModernNoticeListExpanded;
                     settings.ModernNoticePosition = NormalizeModernNoticePosition((ModernNoticePosition)SelectedModernNoticePositionIndex);
-
-                    if (persistedCustomWallpaperPath == null)
-                    {
-                        settings.ModernCustomWallpaperPath = null;
-                    }
-                    else
-                    {
-                        ModernCustomWallpaperPath = persistedCustomWallpaperPath;
-                        settings.ModernCustomWallpaperPath = persistedCustomWallpaperPath;
-                    }
                 }
+
+                _modernCustomWallpaperPaths.Clear();
+                _modernCustomWallpaperPaths.AddRange(persistedCustomPaths);
+                _modernSelectedWallpapers.Clear();
+                _modernSelectedWallpapers.AddRange(persistedSelectedKeys);
+                _previewModernWallpaperKey = persistedPreviewKey;
+                NotifyModernWallpaperStateChanged();
+                CleanupOrphanedCustomWallpapers(persistedCustomPaths);
 
                 LastSaveChangedHeadlinesSource =
                     previousClientLang != settings.Language
@@ -793,69 +990,176 @@ namespace XIVLauncher.Windows.ViewModel
         private static string NormalizeModernAccentColor(string? accentColor) =>
             ModernAccentColors.Normalize(accentColor);
 
-        private static int NormalizeWallpaperIndex(int? index)
-        {
-            var value = index.GetValueOrDefault(11);
-            return value is >= 1 and <= 12 ? value : 11;
-        }
-
         private static ModernNoticePosition NormalizeModernNoticePosition(ModernNoticePosition? position)
         {
             var value = position.GetValueOrDefault(ModernNoticePosition.TopLeft);
             return Enum.IsDefined(typeof(ModernNoticePosition), value) ? value : ModernNoticePosition.TopLeft;
         }
 
-        private static bool TryPersistCustomWallpaper(string sourcePath, out string persistedPath, out string errorMessage)
+        private static bool TryPersistCustomWallpapers(
+            IReadOnlyList<string> sourcePaths,
+            out List<string> persistedPaths,
+            out Dictionary<string, string> pathRemap,
+            out List<string> newlyCreatedFiles,
+            out string errorMessage)
         {
-            persistedPath = null;
+            persistedPaths = new List<string>(sourcePaths.Count);
+            pathRemap = new Dictionary<string, string>(ModernWallpapers.PathComparer);
+            newlyCreatedFiles = new List<string>();
             errorMessage = null;
+
+            if (sourcePaths.Count == 0)
+                return true;
 
             try
             {
-                var fullSource = Path.GetFullPath(sourcePath.Trim());
-                if (!File.Exists(fullSource))
-                {
-                    errorMessage = "所选图片文件不存在。";
-                    return false;
-                }
-
-                var wallpaperDir = Path.Combine(Paths.RoamingPath, "modern_wallpapers");
+                var wallpaperDir = Path.GetFullPath(Path.Combine(Paths.RoamingPath, "modern_wallpapers"));
                 Directory.CreateDirectory(wallpaperDir);
 
-                var extension = Path.GetExtension(fullSource);
-                if (string.IsNullOrWhiteSpace(extension))
-                    extension = ".png";
-
-                var targetPath = Path.GetFullPath(Path.Combine(wallpaperDir, $"custom_wallpaper{extension.ToLowerInvariant()}"));
-
-                // 若当前已指向托管目录内的同一文件则无需重复拷贝
-                if (!string.Equals(fullSource, targetPath, StringComparison.OrdinalIgnoreCase))
+                foreach (var rawSource in sourcePaths)
                 {
-                    var previousWriteTimeUtc = File.Exists(targetPath)
-                        ? File.GetLastWriteTimeUtc(targetPath)
-                        : (DateTime?)null;
+                    if (persistedPaths.Count >= ModernWallpapers.MaxCustomWallpapers)
+                        break;
 
-                    File.Copy(fullSource, targetPath, overwrite: true);
-
-                    // File.Copy 会保留源文件的修改时间；覆盖同名文件时确保时间戳推进，避免两张图片恰好同时间戳同大小导致缓存键碰撞
-                    if (previousWriteTimeUtc.HasValue && File.GetLastWriteTimeUtc(targetPath) == previousWriteTimeUtc.Value)
+                    var fullSource = ModernWallpapers.NormalizePath(rawSource);
+                    if (string.IsNullOrEmpty(fullSource) || !File.Exists(fullSource))
                     {
-                        var nowUtc = DateTime.UtcNow;
-                        var nextWriteTimeUtc = nowUtc > previousWriteTimeUtc.Value
-                            ? nowUtc
-                            : previousWriteTimeUtc.Value.AddTicks(TimeSpan.TicksPerMillisecond);
-                        File.SetLastWriteTimeUtc(targetPath, nextWriteTimeUtc);
+                        errorMessage = $"所选图片文件不存在：{rawSource}";
+                        return false;
                     }
+
+                    // 已位于托管目录内的自定义壁纸直接复用，避免重复复制导致缓存失效
+                    var sourceDir = Path.GetDirectoryName(fullSource);
+                    if (!string.IsNullOrEmpty(sourceDir)
+                        && ModernWallpapers.PathComparer.Equals(Path.GetFullPath(sourceDir), wallpaperDir))
+                    {
+                        persistedPaths.Add(fullSource);
+                        pathRemap[fullSource] = fullSource;
+                        continue;
+                    }
+
+                    var extension = Path.GetExtension(fullSource);
+                    if (string.IsNullOrWhiteSpace(extension))
+                        extension = ".png";
+
+                    var fileName = $"custom_{Guid.NewGuid().ToString("N")[..12]}{extension.ToLowerInvariant()}";
+                    var targetPath = Path.GetFullPath(Path.Combine(wallpaperDir, fileName));
+                    File.Copy(fullSource, targetPath, overwrite: false);
+                    newlyCreatedFiles.Add(targetPath);
+
+                    persistedPaths.Add(targetPath);
+                    pathRemap[fullSource] = targetPath;
                 }
 
-                persistedPath = targetPath;
                 return true;
             }
             catch (Exception ex)
             {
-                Log.Error(ex, "复制自定义壁纸文件失败: {SourcePath}", sourcePath);
+                Log.Error(ex, "复制自定义壁纸文件失败");
                 errorMessage = ex.Message;
                 return false;
+            }
+        }
+
+        private static List<string> RemapSelectedWallpaperKeys(
+            IReadOnlyList<string> selectedKeys,
+            IReadOnlyDictionary<string, string> pathRemap,
+            IReadOnlyList<string> persistedCustomPaths)
+        {
+            var validCustomSet = new HashSet<string>(persistedCustomPaths, ModernWallpapers.PathComparer);
+            var result = new List<string>(selectedKeys.Count);
+            var seen = new HashSet<string>(ModernWallpapers.KeyComparer);
+
+            foreach (var key in selectedKeys)
+            {
+                if (ModernWallpapers.TryParseBuiltInKey(key, out var builtInIndex))
+                {
+                    var normalized = ModernWallpapers.BuildBuiltInKey(builtInIndex);
+                    if (seen.Add(normalized))
+                        result.Add(normalized);
+                }
+                else if (ModernWallpapers.TryParseCustomKey(key, out var customPath))
+                {
+                    var mapped = pathRemap.TryGetValue(customPath, out var persisted) ? persisted : customPath;
+                    if (validCustomSet.Contains(mapped))
+                    {
+                        var normalized = ModernWallpapers.BuildCustomKey(mapped);
+                        if (seen.Add(normalized))
+                            result.Add(normalized);
+                    }
+                }
+            }
+
+            if (result.Count == 0)
+                result.Add(ModernWallpapers.BuildBuiltInKey(ModernWallpapers.DefaultBuiltInIndex));
+
+            return result;
+        }
+
+        private static string RemapSingleWallpaperKey(
+            string key,
+            IReadOnlyDictionary<string, string> pathRemap,
+            IReadOnlyList<string> fallbackSelectedKeys)
+        {
+            if (ModernWallpapers.TryParseCustomKey(key, out var customPath)
+                && pathRemap.TryGetValue(customPath, out var mapped))
+            {
+                var remappedKey = ModernWallpapers.BuildCustomKey(mapped);
+                if (fallbackSelectedKeys.Contains(remappedKey, ModernWallpapers.KeyComparer))
+                    return remappedKey;
+            }
+            else if (fallbackSelectedKeys.Contains(key, ModernWallpapers.KeyComparer))
+            {
+                return key;
+            }
+
+            return fallbackSelectedKeys[0];
+        }
+
+        private static void CleanupFilesBestEffort(IEnumerable<string> paths)
+        {
+            foreach (var path in paths)
+            {
+                try
+                {
+                    if (File.Exists(path))
+                        File.Delete(path);
+                }
+                catch (Exception ex)
+                {
+                    Log.Debug(ex, "清理临时自定义壁纸文件失败: {FilePath}", path);
+                }
+            }
+        }
+
+        private static void CleanupOrphanedCustomWallpapers(IReadOnlyList<string> activeCustomPaths)
+        {
+            try
+            {
+                var wallpaperDir = Path.GetFullPath(Path.Combine(Paths.RoamingPath, "modern_wallpapers"));
+                if (!Directory.Exists(wallpaperDir))
+                    return;
+
+                var activeSet = new HashSet<string>(activeCustomPaths, ModernWallpapers.PathComparer);
+                foreach (var file in Directory.EnumerateFiles(wallpaperDir, "custom_*"))
+                {
+                    var fullPath = Path.GetFullPath(file);
+                    if (activeSet.Contains(fullPath))
+                        continue;
+
+                    try
+                    {
+                        File.Delete(fullPath);
+                    }
+                    catch (Exception ex)
+                    {
+                        Log.Debug(ex, "清理未引用的旧自定义壁纸失败: {FilePath}", fullPath);
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Log.Debug(ex, "扫描自定义壁纸目录以清理孤立文件失败");
             }
         }
 

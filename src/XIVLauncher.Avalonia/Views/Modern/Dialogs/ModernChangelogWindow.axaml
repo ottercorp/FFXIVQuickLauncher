@@ -7,8 +7,8 @@
         x:Class="XIVLauncher.Avalonia.Views.Modern.Dialogs.ModernChangelogWindow"
         Title="更新日志"
         Icon="avares://XIVLauncherCN/Resources/dalamud_icon.ico"
-        Width="560"
-        Height="440"
+        Width="568"
+        Height="460"
         WindowDecorations="None"
         TransparencyLevelHint="AcrylicBlur, Blur, None"
         Background="Transparent"
@@ -21,7 +21,8 @@
     </Window.Styles>
 
     <Border Padding="{DynamicResource ModernDialogOuterPadding}" Background="Transparent">
-        <Border Classes="modern-root modern-settings-root"
+        <Border x:Name="DialogCardRoot"
+                Classes="modern-root modern-settings-root"
                 CornerRadius="{DynamicResource ModernDialogCornerRadius}"
                 Background="{DynamicResource ModernDialogSurfaceBrush}"
                 BorderBrush="{DynamicResource ModernDialogBorderBrush}"
@@ -29,67 +30,84 @@
                 BoxShadow="{DynamicResource ModernDialogShadow}"
                 ClipToBounds="True">
             <Panel>
-                <Border Background="{DynamicResource ModernDialogSheenBrush}"
+                <Border Height="1"
+                        VerticalAlignment="Top"
+                        Background="{DynamicResource ModernDialogTopHighlightBrush}"
                         IsHitTestVisible="False" />
-                <Grid RowDefinitions="Auto,*,Auto">
-                <!-- 顶部可拖拽标题栏 -->
-                <Border Grid.Row="0"
-                        Padding="20,12,12,12"
-                        Background="{DynamicResource ModernDialogHeaderBgBrush}"
-                        BorderBrush="{DynamicResource ModernSeparatorBrush}"
-                        BorderThickness="0,0,0,1"
-                        behaviors:WindowDragBehavior.EnableDrag="True">
-                    <Grid ColumnDefinitions="Auto,*,Auto">
-                        <materialIcons:MaterialIcon Grid.Column="0"
-                                                    Kind="History"
-                                                    Width="17"
-                                                    Height="17"
-                                                    Margin="0,0,8,0"
-                                                    Foreground="{DynamicResource ModernAccentBrush}"
-                                                    VerticalAlignment="Center" />
-                        <TextBlock Grid.Column="1"
-                                   Text="更新日志"
-                                   FontSize="14"
-                                   FontWeight="SemiBold"
-                                   Foreground="{DynamicResource ModernTextPrimaryBrush}"
-                                   VerticalAlignment="Center" />
-                        <Button Grid.Column="2"
-                                Classes="modern-util-btn"
-                                Width="28"
-                                Height="28"
-                                ToolTip.Tip="关闭"
-                                Command="{Binding CloseCommand}">
-                            <Path Width="10"
-                                  Height="10"
-                                  Stretch="Uniform"
-                                  Fill="{DynamicResource ModernTextSecondaryBrush}"
-                                  Data="M21 11.7148L16.7139 15.999L21 20.2852L20.2861 21L16 16.7139L11.7139 21L11 20.2852L15.2852 15.999L11 11.7148L11.7148 11L16 15.2852L20.2852 11L21 11.7148Z" />
-                        </Button>
+
+                <!-- 顶部可拖拽透明热区 -->
+                <Border Height="56"
+                        VerticalAlignment="Top"
+                        Background="Transparent"
+                        behaviors:WindowDragBehavior.EnableDrag="True" />
+
+                <!-- 右上角轻盈关闭按钮 -->
+                <Button Classes="modern-util-btn"
+                        Width="28"
+                        Height="28"
+                        CornerRadius="6"
+                        HorizontalAlignment="Right"
+                        VerticalAlignment="Top"
+                        Margin="0,16,16,0"
+                        ZIndex="2"
+                        ToolTip.Tip="关闭"
+                        Command="{Binding CloseCommand}">
+                    <Path Width="10"
+                          Height="10"
+                          Stretch="Uniform"
+                          Fill="{DynamicResource ModernTextMutedBrush}"
+                          Data="M21 11.7148L16.7139 15.999L21 20.2852L20.2861 21L16 16.7139L11.7139 21L11 20.2852L15.2852 15.999L11 11.7148L11.7148 11L16 15.2852L20.2852 11L21 11.7148Z" />
+                </Button>
+
+                <Grid Margin="24,22,24,20"
+                      RowDefinitions="Auto,*,Auto,Auto">
+                    <!-- 无边框信息头：强调色圆角徽标 + 标题与可选版本提示 -->
+                    <Grid Grid.Row="0"
+                          ColumnDefinitions="Auto,*"
+                          Margin="0,0,32,16">
+                        <Border Grid.Column="0"
+                                Width="38"
+                                Height="38"
+                                CornerRadius="10"
+                                BorderThickness="1"
+                                Margin="0,1,14,0"
+                                VerticalAlignment="Top"
+                                Background="{DynamicResource ModernDialogInfoBgBrush}"
+                                BorderBrush="{DynamicResource ModernDialogInfoBorderBrush}">
+                            <materialIcons:MaterialIcon Kind="History"
+                                                        Width="19"
+                                                        Height="19"
+                                                        Foreground="{DynamicResource ModernDialogInfoFgBrush}"
+                                                        HorizontalAlignment="Center"
+                                                        VerticalAlignment="Center" />
+                        </Border>
+
+                        <StackPanel Grid.Column="1"
+                                    Spacing="4"
+                                    VerticalAlignment="Center">
+                            <TextBlock Text="更新日志"
+                                       FontSize="16.5"
+                                       FontWeight="SemiBold"
+                                       Foreground="{DynamicResource ModernTextPrimaryBrush}" />
+                            <TextBlock Text="{Binding UpdateNoticeText}"
+                                       IsVisible="{Binding IsUpdateNoticeVisible}"
+                                       TextWrapping="Wrap"
+                                       FontSize="12.5"
+                                       LineHeight="18"
+                                       Foreground="{DynamicResource ModernTextSecondaryBrush}" />
+                        </StackPanel>
                     </Grid>
-                </Border>
 
-                <!-- 中部更新提示 + 日志正文 -->
-                <Grid Grid.Row="1"
-                      Margin="20,16,20,14"
-                      RowDefinitions="Auto,*,Auto"
-                      RowSpacing="12">
-                    <TextBlock Grid.Row="0"
-                               Text="{Binding UpdateNoticeText}"
-                               IsVisible="{Binding IsUpdateNoticeVisible}"
-                               TextWrapping="Wrap"
-                               FontSize="13.5"
-                               FontWeight="SemiBold"
-                               Foreground="{DynamicResource ModernTextPrimaryBrush}" />
-
+                    <!-- 日志正文内嵌玻璃表面 -->
                     <Border Grid.Row="1"
                             Background="{DynamicResource ModernSettingsInputBgBrush}"
                             BorderBrush="{DynamicResource ModernSettingsInputBorderBrush}"
                             BorderThickness="1"
                             CornerRadius="8"
-                            Padding="14,12">
+                            Padding="16,14">
                         <ScrollViewer VerticalScrollBarVisibility="Auto">
-                            <TextBlock FontSize="12.5"
-                                       LineHeight="20"
+                            <TextBlock FontSize="13"
+                                       LineHeight="22"
                                        Foreground="{DynamicResource ModernTextPrimaryBrush}"
                                        Text="{Binding ChangelogText}"
                                        TextWrapping="Wrap" />
@@ -97,54 +115,50 @@
                     </Border>
 
                     <TextBlock Grid.Row="2"
+                               Margin="0,12,0,0"
                                FontSize="12"
                                Foreground="{DynamicResource ModernTextMutedBrush}"
                                Text="{Binding ChangelogThanksLoc}"
                                TextWrapping="Wrap" />
-                </Grid>
 
-                <!-- 底部链接与确认按钮 -->
-                <Border Grid.Row="2"
-                        Padding="18,12,18,14"
-                        BorderBrush="{DynamicResource ModernSeparatorBrush}"
-                        BorderThickness="0,1,0,0">
-                    <Grid ColumnDefinitions="*,Auto">
-                        <StackPanel Grid.Column="0"
-                                    Orientation="Horizontal"
-                                    Spacing="4"
-                                    VerticalAlignment="Center">
-                            <Button Classes="modern-ghost-link"
-                                    Padding="8,4"
-                                    MinHeight="30"
-                                    Command="{Binding OpenEmailCommand}">
-                                <StackPanel Orientation="Horizontal" Spacing="6">
-                                    <materialIcons:MaterialIcon Kind="EmailOutline" Width="15" Height="15" />
-                                    <TextBlock VerticalAlignment="Center" FontSize="12.5" Text="{Binding SendEmailLoc}" />
-                                </StackPanel>
-                            </Button>
+                    <!-- 底部链接与确认按钮 -->
+                    <StackPanel Grid.Row="3" Margin="0,14,0,0" Spacing="14">
+                        <Border Height="1" Background="{DynamicResource ModernSeparatorBrush}" />
 
-                            <Button Classes="modern-ghost-link"
-                                    Padding="8,4"
-                                    MinHeight="30"
-                                    Command="{Binding OpenQQChannelCommand}">
-                                <StackPanel Orientation="Horizontal" Spacing="6">
-                                    <materialIcons:MaterialIcon Kind="Qqchat" Width="15" Height="15" />
-                                    <TextBlock VerticalAlignment="Center" FontSize="12.5" Text="加入 QQ 频道" />
-                                </StackPanel>
-                            </Button>
-                        </StackPanel>
+                        <Grid ColumnDefinitions="*,Auto">
+                            <StackPanel Grid.Column="0"
+                                        Orientation="Horizontal"
+                                        Spacing="4"
+                                        VerticalAlignment="Center">
+                                <Button Classes="modern-dialog-aux-btn"
+                                        Command="{Binding OpenEmailCommand}">
+                                    <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                                        <materialIcons:MaterialIcon Kind="EmailOutline" Width="14" Height="14" />
+                                        <TextBlock VerticalAlignment="Center" Text="{Binding SendEmailLoc}" />
+                                    </StackPanel>
+                                </Button>
 
-                        <Button Grid.Column="1"
-                                Classes="modern-primary"
-                                Content="{Binding OkLoc}"
-                                FontSize="12.5"
-                                Height="34"
-                                MinHeight="34"
-                                MinWidth="88"
-                                Command="{Binding CloseCommand}"
-                                IsDefault="True" />
-                    </Grid>
-                </Border>
+                                <Button Classes="modern-dialog-aux-btn"
+                                        Command="{Binding OpenQQChannelCommand}">
+                                    <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                                        <materialIcons:MaterialIcon Kind="Qqchat" Width="14" Height="14" />
+                                        <TextBlock VerticalAlignment="Center" Text="QQ 频道" />
+                                    </StackPanel>
+                                </Button>
+                            </StackPanel>
+
+                            <Button Grid.Column="1"
+                                    Classes="modern-primary"
+                                    Content="{Binding OkLoc}"
+                                    FontSize="13"
+                                    Height="36"
+                                    MinHeight="36"
+                                    MinWidth="96"
+                                    Padding="18,0"
+                                    Command="{Binding CloseCommand}"
+                                    IsDefault="True" />
+                        </Grid>
+                    </StackPanel>
                 </Grid>
             </Panel>
         </Border>

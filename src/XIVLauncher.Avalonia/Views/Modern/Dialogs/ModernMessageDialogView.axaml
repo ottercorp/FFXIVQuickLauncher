@@ -1,0 +1,239 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
+             xmlns:viewModel="clr-namespace:XIVLauncher.Windows.ViewModel;assembly=XIVLauncher.AppCore"
+             x:DataType="viewModel:CustomMessageBoxViewModel"
+             x:Class="XIVLauncher.Avalonia.Views.Modern.Dialogs.ModernMessageDialogView"
+             Foreground="{DynamicResource ModernTextPrimaryBrush}"
+             FontSize="13">
+
+    <Panel x:Name="DialogSurfaceRoot"
+           Classes="modern-settings-root"
+           MinWidth="400"
+           MaxWidth="540">
+        <!-- 独立窗口承载时的顶部隐形拖拽热区（内嵌弹窗时禁用，避免误拖主窗） -->
+        <Border x:Name="WindowDragStrip"
+                Height="46"
+                VerticalAlignment="Top"
+                Background="Transparent"
+                IsVisible="False" />
+
+        <!-- 右上角轻盈关闭按钮（与标题首行齐平，彻底告别沉重灰条标题栏） -->
+        <Button x:Name="CloseButton"
+                Classes="modern-util-btn"
+                Width="28"
+                Height="28"
+                CornerRadius="6"
+                HorizontalAlignment="Right"
+                VerticalAlignment="Top"
+                Margin="0,14,14,0"
+                ZIndex="2"
+                ToolTip.Tip="关闭"
+                Click="CloseButton_OnClick">
+            <Path Width="10"
+                  Height="10"
+                  Stretch="Uniform"
+                  Fill="{DynamicResource ModernTextMutedBrush}"
+                  Data="M21 11.7148L16.7139 15.999L21 20.2852L20.2861 21L16 16.7139L11.7139 21L11 20.2852L15.2852 15.999L11 11.7148L11.7148 11L16 15.2852L20.2852 11L21 11.7148Z" />
+        </Button>
+
+        <!-- 主体单面排布：柔和状态徽标 + 清晰字阶标题与正文 + 可选详情区 + 克制底栏 -->
+        <StackPanel Margin="24,22,24,20"
+                    Spacing="0">
+            <Grid ColumnDefinitions="Auto,*">
+                <Grid.ContextMenu>
+                    <ContextMenu>
+                        <MenuItem Header="{Binding CopyWithShortcutLoc}"
+                                  Command="{Binding CopyMessageTextCommand}" />
+                    </ContextMenu>
+                </Grid.ContextMenu>
+
+                <!-- 语义着色圆角状态徽标（按深浅主题与强调色自适应，取代刺眼原生红黄蓝） -->
+                <Border x:Name="ToneBadgeBorder"
+                        Grid.Column="0"
+                        Width="40"
+                        Height="40"
+                        CornerRadius="10"
+                        BorderThickness="1"
+                        Margin="0,1,16,0"
+                        VerticalAlignment="Top"
+                        IsVisible="False">
+                    <materialIcons:MaterialIcon x:Name="ToneIcon"
+                                                Width="20"
+                                                Height="20"
+                                                HorizontalAlignment="Center"
+                                                VerticalAlignment="Center" />
+                </Border>
+
+                <!-- 标题与正文层级：16px 半粗主标题 + 13px 舒展正文，右侧预留关闭按钮安全距 -->
+                <StackPanel Grid.Column="1"
+                            Spacing="6"
+                            VerticalAlignment="Center">
+                    <TextBlock x:Name="DialogTitleText"
+                               FontSize="16"
+                               FontWeight="SemiBold"
+                               LineHeight="22"
+                               Foreground="{DynamicResource ModernTextPrimaryBrush}"
+                               TextWrapping="Wrap"
+                               Margin="0,0,30,0" />
+
+                    <TextBlock x:Name="MessageTextBlock"
+                               FontSize="13"
+                               LineHeight="21"
+                               Foreground="{DynamicResource ModernTextSecondaryBrush}"
+                               Text="{Binding MessageText}"
+                               TextWrapping="Wrap" />
+                </StackPanel>
+            </Grid>
+
+            <!-- 可选详细错误信息 / 报告列表区域 -->
+            <Border x:Name="DescriptionContainer"
+                    Margin="0,16,0,0"
+                    CornerRadius="8"
+                    Background="{DynamicResource ModernSettingsInputBgBrush}"
+                    BorderBrush="{DynamicResource ModernSettingsInputBorderBrush}"
+                    BorderThickness="1"
+                    IsVisible="{Binding HasDescription}"
+                    ClipToBounds="True">
+                <TextBox x:Name="DescriptionTextBox"
+                         Height="NaN"
+                         MinHeight="72"
+                         MaxHeight="176"
+                         Padding="12,10"
+                         Background="Transparent"
+                         BorderThickness="0"
+                         CornerRadius="8"
+                         FontFamily="Consolas, Cascadia Mono, monospace"
+                         FontSize="11.5"
+                         Foreground="{DynamicResource ModernTextSecondaryBrush}"
+                         Text="{Binding DescriptionText, Mode=OneWay}"
+                         IsReadOnly="True"
+                         AcceptsReturn="True"
+                         TextWrapping="Wrap"
+                         VerticalContentAlignment="Top"
+                         ScrollViewer.VerticalScrollBarVisibility="Auto" />
+            </Border>
+
+            <!-- 仅在存在排障/帮助辅助入口时显示细分割线，常规确认弹窗保持极简呼吸感 -->
+            <Border x:Name="FooterDivider"
+                    Height="1"
+                    Margin="0,18,0,14"
+                    Background="{DynamicResource ModernSeparatorBrush}"
+                    IsVisible="False" />
+
+            <!-- 底部操作行：左侧弱化辅助链接 + 右侧主次按钮（次要操作居左、确认操作居右，与设置页/注入器一致） -->
+            <Grid x:Name="FooterActionsGrid"
+                  Margin="0,20,0,0"
+                  ColumnDefinitions="*,Auto"
+                  ColumnSpacing="14">
+                <WrapPanel x:Name="AuxiliaryLinksPanel"
+                           Grid.Column="0"
+                           Orientation="Horizontal"
+                           VerticalAlignment="Center"
+                           IsVisible="False">
+                    <Button Classes="modern-dialog-aux-btn"
+                            Margin="0,2,4,2"
+                            IsVisible="{Binding ShowOfficialLauncher}"
+                            Command="{Binding StartOfficialLauncherCommand}">
+                        <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                            <materialIcons:MaterialIcon Kind="Launch" Width="13" Height="13" />
+                            <TextBlock VerticalAlignment="Center" Text="{Binding OfficialLauncherLoc}" />
+                        </StackPanel>
+                    </Button>
+
+                    <Button Classes="modern-dialog-aux-btn"
+                            Margin="0,2,4,2"
+                            IsVisible="{Binding ShowDiscordLink}"
+                            Command="{Binding OpenQQChannelCommand}">
+                        <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                            <materialIcons:MaterialIcon Kind="Qqchat" Width="13" Height="13" />
+                            <TextBlock VerticalAlignment="Center" Text="QQ 频道" />
+                        </StackPanel>
+                    </Button>
+
+                    <Button Classes="modern-dialog-aux-btn"
+                            Margin="0,2,4,2"
+                            IsVisible="{Binding ShowHelpLinks}"
+                            Command="{Binding OpenFaqCommand}">
+                        <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                            <materialIcons:MaterialIcon Kind="HelpCircleOutline" Width="13" Height="13" />
+                            <TextBlock VerticalAlignment="Center" Text="{Binding OpenFaqLoc}" />
+                        </StackPanel>
+                    </Button>
+
+                    <Button Classes="modern-dialog-aux-btn"
+                            Margin="0,2,4,2"
+                            IsVisible="{Binding ShowReportLinks}"
+                            Command="{Binding OpenIntegrityReportCommand}">
+                        <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                            <materialIcons:MaterialIcon Kind="FileDocumentOutline" Width="13" Height="13" />
+                            <TextBlock VerticalAlignment="Center" Text="{Binding OpenIntegrityReportLoc}" />
+                        </StackPanel>
+                    </Button>
+
+                    <Button Classes="modern-dialog-aux-btn"
+                            Margin="0,2,4,2"
+                            IsVisible="{Binding ShowNewGitHubIssue}"
+                            Command="{Binding OpenGitHubIssueCommand}">
+                        <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                            <materialIcons:MaterialIcon Kind="Github" Width="13" Height="13" />
+                            <TextBlock VerticalAlignment="Center" Text="{Binding ReportErrorLoc}" />
+                        </StackPanel>
+                    </Button>
+
+                    <Button x:Name="PackTroubleshootingButton"
+                            Classes="modern-dialog-aux-btn"
+                            Margin="0,2,4,2"
+                            IsVisible="False"
+                            Command="{Binding PackTroubleshootingCommand}">
+                        <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                            <materialIcons:MaterialIcon Kind="BugOutline" Width="13" Height="13" />
+                            <TextBlock VerticalAlignment="Center" Text="打包日志" />
+                        </StackPanel>
+                    </Button>
+                </WrapPanel>
+
+                <StackPanel Grid.Column="1"
+                            Orientation="Horizontal"
+                            HorizontalAlignment="Right"
+                            VerticalAlignment="Center"
+                            Spacing="8">
+                    <Button x:Name="Button3"
+                            Classes.modern-secondary="{Binding !IsButton3Default}"
+                            Classes.modern-primary="{Binding IsButton3Default}"
+                            MinWidth="84"
+                            Height="36"
+                            MinHeight="36"
+                            Padding="16,0"
+                            FontSize="13"
+                            Command="{Binding Button3Command}"
+                            IsVisible="{Binding IsButton3Visible}"
+                            IsDefault="{Binding IsButton3Default}" />
+                    <Button x:Name="Button2"
+                            Classes.modern-secondary="{Binding !IsButton2Default}"
+                            Classes.modern-primary="{Binding IsButton2Default}"
+                            MinWidth="84"
+                            Height="36"
+                            MinHeight="36"
+                            Padding="16,0"
+                            FontSize="13"
+                            Command="{Binding Button2Command}"
+                            IsVisible="{Binding IsButton2Visible}"
+                            IsDefault="{Binding IsButton2Default}" />
+                    <Button x:Name="Button1"
+                            Classes.modern-secondary="{Binding !IsButton1Default}"
+                            Classes.modern-primary="{Binding IsButton1Default}"
+                            MinWidth="92"
+                            Height="36"
+                            MinHeight="36"
+                            Padding="18,0"
+                            FontSize="13"
+                            Command="{Binding Button1Command}"
+                            IsVisible="{Binding IsButton1Visible}"
+                            IsEnabled="{Binding IsButton1Enabled}"
+                            IsDefault="{Binding IsButton1Default}" />
+                </StackPanel>
+            </Grid>
+        </StackPanel>
+    </Panel>
+</UserControl>

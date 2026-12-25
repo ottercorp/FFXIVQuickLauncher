@@ -40,6 +40,7 @@ namespace XIVLauncher.Avalonia.Views.Modern.Dialogs
             base.OnOpened(e);
 
             Position = new PixelPoint(0, 0);
+            ModernWindowTheme.PlayEntranceMotion(DialogCardRoot);
 
             var handle = TryGetPlatformHandle()?.Handle ?? IntPtr.Zero;
             if (handle != IntPtr.Zero)

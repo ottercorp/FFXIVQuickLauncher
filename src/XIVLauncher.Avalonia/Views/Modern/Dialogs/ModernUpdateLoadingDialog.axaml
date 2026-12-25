@@ -7,7 +7,7 @@
         x:Class="XIVLauncher.Avalonia.Views.Modern.Dialogs.ModernUpdateLoadingDialog"
         Title="XIVLauncher 更新检查"
         Icon="avares://XIVLauncherCN/Resources/dalamud_icon.ico"
-        Width="328"
+        Width="344"
         SizeToContent="Height"
         WindowDecorations="None"
         TransparencyLevelHint="AcrylicBlur, Blur, None"
@@ -21,49 +21,65 @@
     </Window.Styles>
 
     <Border Padding="{DynamicResource ModernDialogOuterPadding}" Background="Transparent">
-        <Border Classes="modern-root modern-settings-root"
+        <Border x:Name="DialogCardRoot"
+                Classes="modern-root modern-settings-root"
                 CornerRadius="{DynamicResource ModernDialogCornerRadius}"
                 Background="{DynamicResource ModernDialogSurfaceBrush}"
                 BorderBrush="{DynamicResource ModernDialogBorderBrush}"
                 BorderThickness="{DynamicResource ModernDialogBorderThickness}"
-                BoxShadow="{DynamicResource ModernDialogShadow}">
+                BoxShadow="{DynamicResource ModernDialogShadow}"
+                ClipToBounds="True">
             <Panel>
-                <Border Background="{DynamicResource ModernDialogSheenBrush}"
+                <Border Height="1"
+                        VerticalAlignment="Top"
+                        Background="{DynamicResource ModernDialogTopHighlightBrush}"
                         IsHitTestVisible="False" />
-                <StackPanel Margin="24,22" Spacing="12">
-                <controls:ModernSpinner IsActive="True"
-                                        Width="34"
-                                        Height="34"
-                                        StrokeThickness="3"
-                                        Foreground="{DynamicResource ModernAccentBrush}"
-                                        HorizontalAlignment="Center" />
 
-                <TextBlock Text="{Binding UpdateCheckLoc}"
-                           FontSize="14.5"
-                           FontWeight="SemiBold"
-                           Foreground="{DynamicResource ModernTextPrimaryBrush}"
-                           HorizontalAlignment="Center"
-                           TextWrapping="Wrap"
-                           TextAlignment="Center" />
+                <StackPanel Margin="26,24" Spacing="14">
+                    <Border Width="48"
+                            Height="48"
+                            CornerRadius="12"
+                            BorderThickness="1"
+                            HorizontalAlignment="Center"
+                            Background="{DynamicResource ModernDialogInfoBgBrush}"
+                            BorderBrush="{DynamicResource ModernDialogInfoBorderBrush}">
+                        <controls:ModernSpinner IsActive="True"
+                                                Width="26"
+                                                Height="26"
+                                                StrokeThickness="2.8"
+                                                Foreground="{DynamicResource ModernDialogInfoFgBrush}"
+                                                HorizontalAlignment="Center"
+                                                VerticalAlignment="Center" />
+                    </Border>
 
-                <Button x:Name="SkipUpdateButton"
-                        Classes="modern-secondary"
-                        IsVisible="False"
-                        Height="32"
-                        MinHeight="32"
-                        Padding="14,0"
-                        FontSize="12.5"
-                        HorizontalAlignment="Center"
-                        Content="跳过本次更新" />
+                    <StackPanel Spacing="6">
+                        <TextBlock Text="{Binding UpdateCheckLoc}"
+                                   FontSize="15"
+                                   FontWeight="SemiBold"
+                                   Foreground="{DynamicResource ModernTextPrimaryBrush}"
+                                   HorizontalAlignment="Center"
+                                   TextWrapping="Wrap"
+                                   TextAlignment="Center" />
 
-                <TextBlock x:Name="AutoLoginDisclaimer"
-                           IsVisible="False"
-                           Margin="0,2,0,0"
-                           Text="{Binding AutoLoginHintLoc}"
-                           FontSize="12"
-                           Foreground="{DynamicResource ModernTextMutedBrush}"
-                           TextAlignment="Center"
-                           TextWrapping="Wrap" />
+                        <TextBlock x:Name="AutoLoginDisclaimer"
+                                   IsVisible="False"
+                                   Text="{Binding AutoLoginHintLoc}"
+                                   FontSize="12"
+                                   LineHeight="18"
+                                   Foreground="{DynamicResource ModernTextMutedBrush}"
+                                   TextAlignment="Center"
+                                   TextWrapping="Wrap" />
+                    </StackPanel>
+
+                    <Button x:Name="SkipUpdateButton"
+                            Classes="modern-secondary"
+                            IsVisible="False"
+                            Height="34"
+                            MinHeight="34"
+                            Padding="16,0"
+                            FontSize="12.5"
+                            HorizontalAlignment="Center"
+                            Content="跳过本次更新" />
                 </StackPanel>
             </Panel>
         </Border>

@@ -1,5 +1,6 @@
 #nullable enable
 
+using System;
 using Avalonia;
 using Avalonia.Controls;
 using XIVLauncher.Avalonia.Services;
@@ -27,6 +28,7 @@ namespace XIVLauncher.Avalonia.Views.Modern.Dialogs
         {
             var viewModel = new GameRepairProgressWindowViewModel(verify, AppServices.IsInitialized ? AppServices.Dispatcher : null);
             DataContext = viewModel;
+            CancelButton.Content = ModernWindowTheme.CleanButtonLabel(viewModel.CancelWithShortcutLoc);
 
             PropertyChanged += (_, args) =>
             {
@@ -41,6 +43,12 @@ namespace XIVLauncher.Avalonia.Views.Modern.Dialogs
 
             Closing += OnWindowClosing;
             Closed += (_, _) => viewModel.Dispose();
+        }
+
+        protected override void OnOpened(EventArgs e)
+        {
+            base.OnOpened(e);
+            ModernWindowTheme.PlayEntranceMotion(DialogCardRoot);
         }
 
         private void OnWindowClosing(object? sender, WindowClosingEventArgs e)

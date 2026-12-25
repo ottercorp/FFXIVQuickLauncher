@@ -112,11 +112,21 @@ namespace XIVLauncher.Avalonia.Services
         private async Task<DialogResult> ShowDialogCoreAsync(DialogRequest request)
         {
             var viewModel = new CustomMessageBoxViewModel(request);
+            var owner = _windowProvider();
+
+            // 现代模式且主窗口可见时，直接在主窗口内以毛玻璃模态浮层呈现，彻底融入现代壁纸与动效体系；
+            // 主窗口尚未显示、已最小化或独立启动阶段自动回退为同款设计的独立现代弹窗。
+            if (ModernWindowTheme.IsModernActive()
+                && owner is MainWindow mainWindow
+                && mainWindow.CanHostModernOverlayDialog)
+            {
+                return await mainWindow.ShowModernOverlayDialogAsync(viewModel).ConfigureAwait(true);
+            }
+
             Window window = ModernWindowTheme.IsModernActive()
                 ? new ModernMessageBoxWindow(viewModel)
                 : new CustomMessageBoxWindow(viewModel);
 
-            var owner = _windowProvider();
             var hasVisibleOwner = owner != null && owner.IsVisible;
 
             window.Topmost = request.OverrideTopMostFromParentWindow
