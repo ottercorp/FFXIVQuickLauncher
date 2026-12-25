@@ -32,6 +32,11 @@ namespace XIVLauncher.Avalonia.Services
             return _dispatcher.InvokeAsync(() => PickFileCoreAsync(options));
         }
 
+        public Task<IReadOnlyList<string>> PickFilesAsync(FilePickerOptions? options = null)
+        {
+            return _dispatcher.InvokeAsync(() => PickFilesCoreAsync(options));
+        }
+
         public string? PickFolder(FolderPickerOptions? options = null)
         {
             return AvaloniaDispatcherBridge.RunSyncOnUiThread(() => PickFolderCoreAsync(options));
@@ -44,13 +49,22 @@ namespace XIVLauncher.Avalonia.Services
 
         private async Task<string?> PickFileCoreAsync(FilePickerOptions? options)
         {
+            var files = await PickFilesCoreAsync(options, allowMultiple: false).ConfigureAwait(true);
+            return files.Count > 0 ? files[0] : null;
+        }
+
+        private Task<IReadOnlyList<string>> PickFilesCoreAsync(FilePickerOptions? options) =>
+            PickFilesCoreAsync(options, allowMultiple: true);
+
+        private async Task<IReadOnlyList<string>> PickFilesCoreAsync(FilePickerOptions? options, bool allowMultiple)
+        {
             var storageProvider = ResolveStorageProvider();
             if (storageProvider == null || !storageProvider.CanOpen)
-                return null;
+                return Array.Empty<string>();
 
             var pickerOptions = new FilePickerOpenOptions
             {
-                AllowMultiple = false,
+                AllowMultiple = allowMultiple,
                 Title = options?.Title,
             };
 
@@ -80,7 +94,15 @@ namespace XIVLauncher.Avalonia.Services
             }
 
             var files = await storageProvider.OpenFilePickerAsync(pickerOptions).ConfigureAwait(true);
-            return files.FirstOrDefault()?.TryGetLocalPath();
+            var paths = new List<string>(files.Count);
+            foreach (var file in files)
+            {
+                var localPath = file.TryGetLocalPath();
+                if (!string.IsNullOrWhiteSpace(localPath))
+                    paths.Add(localPath);
+            }
+
+            return paths;
         }
 
         private async Task<string?> PickFolderCoreAsync(FolderPickerOptions? options)

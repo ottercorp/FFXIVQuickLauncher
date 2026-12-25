@@ -251,7 +251,7 @@
 
                         <!-- DPI 缩放感知 -->
                         <StackPanel IsVisible="{Binding IsWindows}" Spacing="8">
-                            <Grid ColumnDefinitions="*,240">
+                            <Grid ColumnDefinitions="*,220">
                                 <StackPanel Grid.Column="0" Spacing="3" VerticalAlignment="Center" Margin="0,0,16,0">
                                     <TextBlock Text="{Binding ChooseDpiAwarenessLoc, Mode=OneWay}"
                                                FontSize="13.5"
