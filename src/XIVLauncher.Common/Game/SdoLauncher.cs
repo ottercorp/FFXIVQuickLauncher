@@ -99,7 +99,8 @@ namespace XIVLauncher.Common.Game
             request.Headers.AddWithoutValidation("X-Hash-Check", "enabled");
             request.Headers.AddWithoutValidation("User-Agent", Constants.PatcherUserAgent);
 
-            EnsureVersionSanity(gamePath, Constants.MaxExpansion);
+            if (!forceBaseVersion)
+                EnsureVersionSanity(gamePath, Constants.MaxExpansion);
             request.Content = new StringContent(GetVersionReport(gamePath, Constants.MaxExpansion, forceBaseVersion));
 
             var resp = await this.client.SendAsync(request);

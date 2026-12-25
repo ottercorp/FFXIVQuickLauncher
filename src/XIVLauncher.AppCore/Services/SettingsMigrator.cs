@@ -5,6 +5,7 @@ using Serilog;
 using XIVLauncher.Common;
 using XIVLauncher.Common.Dalamud;
 using XIVLauncher.Common.Game.Patch.Acquisition;
+using XIVLauncher.Common.Game.Patch.Acquisition.Aria;
 using XIVLauncher.Settings;
 
 namespace XIVLauncher.Services
@@ -21,6 +22,9 @@ namespace XIVLauncher.Services
             // Set the default patch acquisition method
             settings.PatchAcquisitionMethod ??=
                 EnvironmentSettings.IsWine || AppServices.Platform.GameRuntime != null ? AcquisitionMethod.NetDownloader : AcquisitionMethod.Aria;
+
+            if (settings.PatchAcquisitionMethod == AcquisitionMethod.Aria && !AriaHttpPatchAcquisition.IsAvailable())
+                settings.PatchAcquisitionMethod = AcquisitionMethod.NetDownloader;
 
             // Set the default Dalamud injection method
             settings.InGameAddonLoadMethod ??= EnvironmentSettings.IsWine

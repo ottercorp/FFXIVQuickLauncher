@@ -827,6 +827,19 @@ namespace XIVLauncher.Windows.ViewModel
             SwitchCard(LoginCard.MainPage);
         }
 
+        public void OnPasswordPreferenceChanged(XivAccount account)
+        {
+            if (MatchesSuspendedModernAccount(account))
+                _suspendedModernSession = _suspendedModernSession with { IsFastLogin = account.AutoLogin };
+
+            if (!MatchesCurrentFormAccount(account) && !IsCurrentModernLoggedInAccount(account))
+                return;
+
+            IsFastLogin = account.AutoLogin;
+            if (!IsFastLogin && Password == PresudoPassword)
+                Password = string.Empty;
+        }
+
         /// <summary>
         /// 响应账号管理器删除账号事件：
         /// 1. 若删除的是当前现代模式已登录账号，立即清理会话退回登录页；

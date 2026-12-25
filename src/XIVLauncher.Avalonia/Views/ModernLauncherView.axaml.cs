@@ -1570,6 +1570,11 @@ namespace XIVLauncher.Avalonia.Views
             Model?.ApplyAccount(account, saveAsCurrent: true);
         }
 
+        private void ModernAccountSwitcher_OnPasswordPreferenceChanged(object? sender, XIVLauncher.Accounts.XivAccount account)
+        {
+            Model?.OnPasswordPreferenceChanged(account);
+        }
+
         private void ModernAccountSwitcher_OnAccountRemoved(object? sender, XIVLauncher.Accounts.XivAccount removedAccount)
         {
             Model?.OnAccountRemoved(removedAccount);

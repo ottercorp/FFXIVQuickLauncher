@@ -274,6 +274,12 @@ namespace XIVLauncher.Common.Game.Patch
 
         public async Task MoveUnnecessaryFiles(IInstaller installer, string gamePath, HashSet<string> targetRelativePaths)
         {
+            // 国服清单只包含 .ver。将校验失败的 .bck 一起移入回收目录，避免下次检查再次失败。
+            var brokenBackups = Enum.GetValues<Repository>()
+                .Where(repo => repo != Repository.Boot && Launcher.IsBadVersionSanity(_settings.GamePath, repo, isBck: true))
+                .Select(repo => repo.GetVerFile(_settings.GamePath, isBck: true).FullName)
+                .ToHashSet();
+
             this.MovedFileToDir = Path.Combine(gamePath, REPAIR_RECYCLER_DIRECTORY, DateTime.Now.ToString("yyyyMMdd_HHmmss"));
 
             var rootPathInfo = new DirectoryInfo(gamePath);
@@ -337,7 +343,7 @@ namespace XIVLauncher.Common.Game.Patch
                     if (targetRelativePaths.Any(x => x.Replace('\\', '/').ToLowerInvariant() == relativePath.ToLowerInvariant()))
                         continue;
 
-                    if (GameIgnoreUnnecessaryFilePatterns.Any(x => x.IsMatch(relativePath)))
+                    if (!brokenBackups.Contains(file.FullName) && GameIgnoreUnnecessaryFilePatterns.Any(x => x.IsMatch(relativePath)))
                         continue;
 
                     await installer.MoveFile(file.FullName, Path.Combine(this.MovedFileToDir, relativePath));

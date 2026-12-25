@@ -525,7 +525,7 @@
                                   BorderThickness="0,0,0,1"
                                   HorizontalAlignment="Left">
                             <ComboBoxItem Content=".NET(HTTP)" />
-                            <ComboBoxItem Content="ARIA(HTTP)" />
+                            <ComboBoxItem Content="ARIA(HTTP)" IsEnabled="{Binding IsAriaAvailable}" />
                         </ComboBox>
                     </StackPanel>
                 </ScrollViewer>

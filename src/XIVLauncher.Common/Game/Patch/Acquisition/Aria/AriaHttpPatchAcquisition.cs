@@ -18,6 +18,23 @@ namespace XIVLauncher.Common.Game.Patch.Acquisition.Aria
         private static AriaManager manager;
         private static long maxDownloadSpeed;
 
+        public static bool IsAvailable()
+        {
+            if (OperatingSystem.IsWindows())
+                return true;
+
+            const UnixFileMode execute = UnixFileMode.UserExecute | UnixFileMode.GroupExecute | UnixFileMode.OtherExecute;
+            var path = Environment.GetEnvironmentVariable("PATH") ?? string.Empty;
+            foreach (var directory in path.Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries))
+            {
+                var executable = Path.Combine(directory, "aria2c");
+                if (File.Exists(executable) && (File.GetUnixFileMode(executable) & execute) != 0)
+                    return true;
+            }
+
+            return false;
+        }
+
         public static async Task InitializeAsync(long maxDownloadSpeed, FileInfo logFile)
         {
             AriaHttpPatchAcquisition.maxDownloadSpeed = maxDownloadSpeed;
