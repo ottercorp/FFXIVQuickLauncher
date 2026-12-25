@@ -168,7 +168,9 @@ jobs:
 
   publish:
     if: github.event_name == 'workflow_dispatch'
-    needs: [prepare, build-linux, sign-macos, build-windows]
+    needs: [prepare, build-linux, build-windows]
+    outputs:
+      release_id: ${{ steps.release.outputs.release_id }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -186,21 +188,16 @@ jobs:
       - run: dotnet tool restore
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
-          # Keep the unsigned macOS signing input out of release assets.
-          pattern: 'prerelease-{linux,macos,windows}'
+          pattern: 'prerelease-{linux,windows}'
           path: artifacts
-      - name: Publish GitHub pre-release
+      - name: Publish Windows and Linux pre-release
+        id: release
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           TAG: ${{ needs.prepare.outputs.tag }}
         run: |
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            if [[ "$(gh release view "$TAG" --json isPrerelease --jq .isPrerelease)" != "true" ]]; then
-              echo "::error::Release $TAG already exists and is not a pre-release; refusing to overwrite." >&2
-              exit 1
-            fi
-          else
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
             notes=$(mktemp)
             cat > "$notes" <<EOF
           Manual pre-release build from ${GITHUB_REF_NAME} at ${GITHUB_SHA}.
@@ -208,20 +205,82 @@ jobs:
           Assets:
           - Windows portable: extract \`XIVLauncherCN-win-x64.zip\`
           - Linux: make XIVLauncherCN-linux-x64.AppImage executable and run it.
-          - macOS (Apple Silicon): open \`XIVLauncherCN-macos-arm64.dmg\` and drag to Applications. It is signed with a Developer ID certificate and notarized by Apple.
+          - macOS (Apple Silicon), when available: open \`XIVLauncherCN-macos-arm64.dmg\` and drag to Applications. It is signed with a Developer ID certificate and notarized by Apple.
 
           SHA-256 checksums are included alongside each archive/disk image.
           EOF
             gh release create "$TAG" --target "$GITHUB_SHA" --title "XIVLauncherCN $TAG" --prerelease --notes-file "$notes"
             rm -f "$notes"
           fi
-          mapfile -d '' files < <(find artifacts -mindepth 2 -maxdepth 2 -type f -print0)
-          test "${#files[@]}" -gt 0
-          gh release upload "$TAG" "${files[@]}" --clobber
+          if [[ "$(gh api "repos/$GH_REPO/commits/$TAG" --jq .sha)" != "$GITHUB_SHA" ]]; then
+            echo "::error::Tag $TAG does not point to this build." >&2
+            exit 1
+          fi
+          release_id=$(gh api "repos/$GH_REPO/releases/tags/$TAG" --jq 'select(.prerelease and (.draft | not)) | .id')
+          if [[ -z "$release_id" ]]; then
+            echo "::error::Refusing to overwrite a draft or stable release." >&2
+            exit 1
+          fi
+          windows=artifacts/prerelease-windows/XIVLauncherCN-win-x64.zip
+          linux=artifacts/prerelease-linux/XIVLauncherCN-linux-x64.AppImage
+          gh release upload "$TAG" "$windows" "$windows.sha256" "$linux" "$linux.sha256" --clobber
+          echo "release_id=$release_id" >> "$GITHUB_OUTPUT"
       - name: Publish Velopack updates
         env:
           S3AccessKeyID: ${{ secrets.S3ACCESSKEYID }}
           S3AccessKeySecret: ${{ secrets.S3ACCESSKEYSECRET }}
           S3Bucket: ${{ secrets.S3BUCKET }}
           S3Endpoint: ${{ secrets.S3ENDPOINT }}
-        run: bash scripts/upload-updates.sh artifacts/prerelease-{linux,macos,windows}/updates
+        run: bash scripts/upload-updates.sh artifacts/prerelease-{linux,windows}/updates
+
+  # Signing can finish before or after the initial release, including on a retry.
+  publish-macos:
+    if: github.event_name == 'workflow_dispatch'
+    needs: [prepare, publish, sign-macos]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            .config
+            scripts
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet tool restore
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: prerelease-macos
+          path: signed
+      - name: Attach signed macOS assets to the same pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+          RELEASE_ID: ${{ needs.publish.outputs.release_id }}
+        run: |
+          current=$(gh api "repos/$GH_REPO/releases/tags/$TAG" --jq 'select(.prerelease and (.draft | not)) | .id')
+          if [[ -z "$RELEASE_ID" || "$current" != "$RELEASE_ID" ]]; then
+            echo "::error::Pre-release $TAG was removed, replaced or promoted." >&2
+            exit 1
+          fi
+          if [[ "$(gh api "repos/$GH_REPO/commits/$TAG" --jq .sha)" != "$GITHUB_SHA" ]]; then
+            echo "::error::Tag $TAG does not point to this build." >&2
+            exit 1
+          fi
+          dmg=signed/XIVLauncherCN-macos-arm64.dmg
+          gh release upload "$TAG" "$dmg" "$dmg.sha256" --clobber
+      - name: Publish Velopack updates
+        env:
+          S3AccessKeyID: ${{ secrets.S3ACCESSKEYID }}
+          S3AccessKeySecret: ${{ secrets.S3ACCESSKEYSECRET }}
+          S3Bucket: ${{ secrets.S3BUCKET }}
+          S3Endpoint: ${{ secrets.S3ENDPOINT }}
+        run: |
+          manifests=(signed/updates/assets.*.json)
+          [[ ${#manifests[@]} == 1 && ${manifests[0]} == signed/updates/assets.osx-arm64-beta.json ]]
+          bash scripts/upload-updates.sh signed/updates
