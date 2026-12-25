@@ -4,6 +4,7 @@ using System;
 using System.Threading.Tasks;
 using Avalonia.Controls;
 using XIVLauncher.Avalonia.Views;
+using XIVLauncher.Avalonia.Views.Modern.Dialogs;
 using XIVLauncher.Common.Addon.Implementations;
 using XIVLauncher.Common.Game.Patch;
 using XIVLauncher.Services;
@@ -73,7 +74,9 @@ namespace XIVLauncher.Avalonia.Services
 
             return _dispatcher.Invoke(() =>
             {
-                var window = new GameRepairProgressWindow(verify);
+                Window window = ModernWindowTheme.IsModernActive()
+                    ? new ModernGameRepairProgressWindow(verify)
+                    : new GameRepairProgressWindow(verify);
                 return (IProgressWindowHandle)new AvaloniaProgressWindowHandle(window);
             });
         }
@@ -85,7 +88,9 @@ namespace XIVLauncher.Avalonia.Services
 
             return _dispatcher.Invoke(() =>
             {
-                var window = new PatchDownloadDialog(patcher);
+                Window window = ModernWindowTheme.IsModernActive()
+                    ? new ModernPatchDownloadDialog(patcher)
+                    : new PatchDownloadDialog(patcher);
                 return (IProgressWindowHandle)new AvaloniaProgressWindowHandle(window);
             });
         }
@@ -94,6 +99,12 @@ namespace XIVLauncher.Avalonia.Services
         {
             return _dispatcher.Invoke(() =>
             {
+                if (ModernWindowTheme.IsModernActive())
+                {
+                    var modernWindow = new ModernIntegrityCheckProgressWindow();
+                    return (IIntegrityCheckProgressHandle)new AvaloniaIntegrityCheckProgressHandle(modernWindow, modernWindow.UpdateProgress);
+                }
+
                 var window = new IntegrityCheckProgressWindow();
                 return (IIntegrityCheckProgressHandle)new AvaloniaIntegrityCheckProgressHandle(window);
             });

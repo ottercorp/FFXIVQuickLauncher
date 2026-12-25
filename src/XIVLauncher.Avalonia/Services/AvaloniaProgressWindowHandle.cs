@@ -50,17 +50,22 @@ namespace XIVLauncher.Avalonia.Services
 
     public sealed class AvaloniaIntegrityCheckProgressHandle : AvaloniaProgressWindowHandle, IIntegrityCheckProgressHandle
     {
-        private readonly IntegrityCheckProgressWindow _integrityWindow;
+        private readonly Action<IntegrityCheck.IntegrityCheckProgress> _updateProgress;
 
         public AvaloniaIntegrityCheckProgressHandle(IntegrityCheckProgressWindow window)
+            : this(window, window.UpdateProgress)
+        {
+        }
+
+        public AvaloniaIntegrityCheckProgressHandle(Window window, Action<IntegrityCheck.IntegrityCheckProgress> updateProgress)
             : base(window)
         {
-            _integrityWindow = window;
+            _updateProgress = updateProgress ?? throw new ArgumentNullException(nameof(updateProgress));
         }
 
         public void UpdateProgress(IntegrityCheck.IntegrityCheckProgress progress)
         {
-            InvokeOnUiThread(() => _integrityWindow.UpdateProgress(progress));
+            InvokeOnUiThread(() => _updateProgress(progress));
         }
     }
 }

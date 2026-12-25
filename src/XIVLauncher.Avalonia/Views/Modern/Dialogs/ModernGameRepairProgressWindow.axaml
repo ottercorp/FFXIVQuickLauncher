@@ -1,0 +1,104 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
+        xmlns:behaviors="clr-namespace:XIVLauncher.Avalonia.Behaviors"
+        xmlns:viewModel="clr-namespace:XIVLauncher.Windows.ViewModel;assembly=XIVLauncher.AppCore"
+        x:DataType="viewModel:GameRepairProgressWindowViewModel"
+        x:Class="XIVLauncher.Avalonia.Views.Modern.Dialogs.ModernGameRepairProgressWindow"
+        Title="修复游戏文件"
+        Icon="avares://XIVLauncherCN/Resources/dalamud_icon.ico"
+        Width="392"
+        SizeToContent="Height"
+        WindowDecorations="None"
+        TransparencyLevelHint="AcrylicBlur, Blur, None"
+        Background="Transparent"
+        CanResize="False"
+        WindowStartupLocation="CenterScreen"
+        Foreground="{DynamicResource ModernTextPrimaryBrush}"
+        behaviors:WindowDragBehavior.EnableDrag="True">
+    <Window.Styles>
+        <StyleInclude Source="avares://XIVLauncherCN/Styles/ModernTheme.axaml" />
+    </Window.Styles>
+
+    <Border Padding="{DynamicResource ModernDialogOuterPadding}" Background="Transparent">
+        <Border Classes="modern-root modern-settings-root"
+                CornerRadius="{DynamicResource ModernDialogCornerRadius}"
+                Background="{DynamicResource ModernDialogSurfaceBrush}"
+                BorderBrush="{DynamicResource ModernDialogBorderBrush}"
+                BorderThickness="{DynamicResource ModernDialogBorderThickness}"
+                BoxShadow="{DynamicResource ModernDialogShadow}">
+            <Panel>
+                <Border Background="{DynamicResource ModernDialogSheenBrush}"
+                        IsHitTestVisible="False" />
+                <StackPanel Margin="22,20" Spacing="12">
+                <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <materialIcons:MaterialIcon Kind="WrenchOutline"
+                                                Width="18"
+                                                Height="18"
+                                                Foreground="{DynamicResource ModernAccentBrush}"
+                                                VerticalAlignment="Center" />
+                    <TextBlock Text="{Binding CurrentStepText}"
+                               FontSize="14.5"
+                               FontWeight="SemiBold"
+                               Foreground="{DynamicResource ModernTextPrimaryBrush}"
+                               TextAlignment="Center"
+                               VerticalAlignment="Center" />
+                </StackPanel>
+
+                <ItemsControl ItemsSource="{Binding ProgressSlots}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="viewModel:RepairProgressSlotViewModel">
+                            <StackPanel Spacing="5" Margin="0,0,0,8">
+                                <ProgressBar Classes="modern-progress"
+                                             Minimum="0"
+                                             Maximum="100"
+                                             Value="{Binding ProgressValue, Mode=OneWay}"
+                                             IsIndeterminate="{Binding IsIndeterminate, Mode=OneWay}"
+                                             Height="6" />
+                                <TextBlock Text="{Binding InfoText}"
+                                           FontSize="12"
+                                           Foreground="{DynamicResource ModernTextSecondaryBrush}"
+                                           HorizontalAlignment="Center"
+                                           TextTrimming="CharacterEllipsis" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
+                <Border Height="1" Background="{DynamicResource ModernSeparatorBrush}" />
+
+                <StackPanel Spacing="4">
+                    <TextBlock Text="{Binding StatusText}"
+                               FontSize="12.5"
+                               FontWeight="Medium"
+                               Foreground="{DynamicResource ModernTextPrimaryBrush}"
+                               HorizontalAlignment="Center"
+                               TextAlignment="Center" />
+                    <Grid ColumnDefinitions="*,*" Margin="0,2,0,0">
+                        <TextBlock Grid.Column="0"
+                                   Text="{Binding SpeedText}"
+                                   FontSize="12"
+                                   Foreground="{DynamicResource ModernTextMutedBrush}"
+                                   HorizontalAlignment="Left" />
+                        <TextBlock Grid.Column="1"
+                                   Text="{Binding EstimatedTimeText}"
+                                   FontSize="12"
+                                   Foreground="{DynamicResource ModernTextMutedBrush}"
+                                   HorizontalAlignment="Right" />
+                    </Grid>
+                </StackPanel>
+
+                <Button Classes="modern-secondary"
+                        Content="{Binding CancelWithShortcutLoc}"
+                        Command="{Binding CancelCommand}"
+                        IsEnabled="{Binding IsCancelEnabled}"
+                        HorizontalAlignment="Center"
+                        MinWidth="104"
+                        Height="34"
+                        MinHeight="34"
+                        Margin="0,4,0,0" />
+                </StackPanel>
+            </Panel>
+        </Border>
+    </Border>
+</Window>

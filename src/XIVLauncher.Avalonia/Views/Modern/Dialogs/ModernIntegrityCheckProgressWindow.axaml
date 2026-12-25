@@ -1,0 +1,59 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:behaviors="clr-namespace:XIVLauncher.Avalonia.Behaviors"
+        xmlns:controls="clr-namespace:XIVLauncher.Avalonia.Controls"
+        xmlns:viewModel="clr-namespace:XIVLauncher.Windows.ViewModel;assembly=XIVLauncher.AppCore"
+        x:DataType="viewModel:IntegrityCheckProgressWindowViewModel"
+        x:Class="XIVLauncher.Avalonia.Views.Modern.Dialogs.ModernIntegrityCheckProgressWindow"
+        Title="校验文件完整性"
+        Icon="avares://XIVLauncherCN/Resources/dalamud_icon.ico"
+        Width="344"
+        SizeToContent="Height"
+        WindowDecorations="None"
+        TransparencyLevelHint="AcrylicBlur, Blur, None"
+        Background="Transparent"
+        CanResize="False"
+        WindowStartupLocation="CenterScreen"
+        Foreground="{DynamicResource ModernTextPrimaryBrush}"
+        behaviors:WindowDragBehavior.EnableDrag="True">
+    <Window.Styles>
+        <StyleInclude Source="avares://XIVLauncherCN/Styles/ModernTheme.axaml" />
+    </Window.Styles>
+
+    <Border Padding="{DynamicResource ModernDialogOuterPadding}" Background="Transparent">
+        <Border Classes="modern-root modern-settings-root"
+                CornerRadius="{DynamicResource ModernDialogCornerRadius}"
+                Background="{DynamicResource ModernDialogSurfaceBrush}"
+                BorderBrush="{DynamicResource ModernDialogBorderBrush}"
+                BorderThickness="{DynamicResource ModernDialogBorderThickness}"
+                BoxShadow="{DynamicResource ModernDialogShadow}">
+            <Panel>
+                <Border Background="{DynamicResource ModernDialogSheenBrush}"
+                        IsHitTestVisible="False" />
+                <StackPanel Margin="24,22" Spacing="14" HorizontalAlignment="Stretch">
+                <controls:ModernSpinner IsActive="True"
+                                        Width="36"
+                                        Height="36"
+                                        StrokeThickness="3"
+                                        Foreground="{DynamicResource ModernAccentBrush}"
+                                        HorizontalAlignment="Center" />
+
+                <TextBlock Text="{Binding IntegrityCheckRunningLoc}"
+                           FontSize="14.5"
+                           FontWeight="SemiBold"
+                           Foreground="{DynamicResource ModernTextPrimaryBrush}"
+                           HorizontalAlignment="Center"
+                           TextAlignment="Center"
+                           TextWrapping="Wrap" />
+
+                <TextBlock Text="{Binding InfoText}"
+                           FontSize="12.5"
+                           Foreground="{DynamicResource ModernTextMutedBrush}"
+                           HorizontalAlignment="Center"
+                           TextAlignment="Center"
+                           TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+            </Panel>
+        </Border>
+    </Border>
+</Window>

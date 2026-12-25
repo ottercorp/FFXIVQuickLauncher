@@ -1,0 +1,129 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:behaviors="clr-namespace:XIVLauncher.Avalonia.Behaviors"
+             xmlns:controls="clr-namespace:XIVLauncher.Avalonia.Controls"
+             xmlns:views="clr-namespace:XIVLauncher.Avalonia.Views"
+             xmlns:viewModel="clr-namespace:XIVLauncher.Windows.ViewModel;assembly=XIVLauncher.AppCore"
+             mc:Ignorable="d"
+             x:Class="XIVLauncher.Avalonia.Views.Modern.ModernBannerCarouselView"
+             x:DataType="viewModel:MainWindowViewModel">
+
+    <Border x:Name="HomeBannerCardShell"
+            Classes="modern-banner-card"
+            Width="270"
+            Height="140"
+            CornerRadius="6"
+            Background="#FF181820"
+            BoxShadow="0 10 24 0 #50000000"
+            behaviors:HoverCommandBehavior.PointerEnteredCommand="{Binding News.PauseRotationCommand}"
+            behaviors:HoverCommandBehavior.PointerExitedCommand="{Binding News.ResumeRotationCommand}">
+        <Panel>
+            <!-- 整页左右滑动视口：图片与文字绑定为同一整页同步平移 -->
+            <controls:RoundedClipPanel x:Name="BannerSlideViewport"
+                                       CornerRadius="6"
+                                       Cursor="Hand"
+                                       ClipToBounds="True"
+                                       ToolTip.Tip="{Binding News.CurrentBannerTitle}"
+                                       PointerPressed="BannerImage_OnPointerPressed">
+                <Image Source="{x:Static views:ModernSharedAssets.PlaceholderNews}"
+                       Stretch="UniformToFill" />
+
+                <!-- 离开的整页（封面 + 渐变遮罩 + 标题一起水平滑出） -->
+                <Panel x:Name="BannerOutgoingPage"
+                       IsVisible="False"
+                       IsHitTestVisible="False">
+                    <Image Source="{x:Static views:ModernSharedAssets.PlaceholderNews}"
+                           Stretch="UniformToFill" />
+                    <Image x:Name="BannerOutgoingImage"
+                           Stretch="UniformToFill"
+                           RenderOptions.BitmapInterpolationMode="MediumQuality" />
+                    <Border VerticalAlignment="Bottom"
+                            Height="68"
+                            IsHitTestVisible="False">
+                        <Border.Background>
+                            <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
+                                <GradientStop Color="#00000000" Offset="0.0" />
+                                <GradientStop Color="#99000000" Offset="0.55" />
+                                <GradientStop Color="#E0000000" Offset="1.0" />
+                            </LinearGradientBrush>
+                        </Border.Background>
+                    </Border>
+                    <TextBlock x:Name="BannerOutgoingTitle"
+                               Margin="10,0,64,8"
+                               FontSize="11.5"
+                               LineHeight="15.5"
+                               FontWeight="SemiBold"
+                               Foreground="#F5FFFFFF"
+                               VerticalAlignment="Bottom"
+                               TextWrapping="Wrap"
+                               MaxLines="2"
+                               TextTrimming="CharacterEllipsis"
+                               IsHitTestVisible="False" />
+                </Panel>
+
+                <!-- 当前的整页（封面 + 渐变遮罩 + 标题一起水平滑入） -->
+                <Panel x:Name="BannerCurrentPage">
+                    <Image Source="{x:Static views:ModernSharedAssets.PlaceholderNews}"
+                           Stretch="UniformToFill" />
+                    <Image x:Name="BannerCurrentImage"
+                           Stretch="UniformToFill"
+                           RenderOptions.BitmapInterpolationMode="MediumQuality" />
+                    <Border VerticalAlignment="Bottom"
+                            Height="68"
+                            IsHitTestVisible="False">
+                        <Border.Background>
+                            <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
+                                <GradientStop Color="#00000000" Offset="0.0" />
+                                <GradientStop Color="#99000000" Offset="0.55" />
+                                <GradientStop Color="#E0000000" Offset="1.0" />
+                            </LinearGradientBrush>
+                        </Border.Background>
+                    </Border>
+                    <TextBlock x:Name="BannerCurrentTitle"
+                               Margin="10,0,64,8"
+                               FontSize="11.5"
+                               LineHeight="15.5"
+                               FontWeight="SemiBold"
+                               Foreground="#F5FFFFFF"
+                               VerticalAlignment="Bottom"
+                               TextWrapping="Wrap"
+                               MaxLines="2"
+                               TextTrimming="CharacterEllipsis"
+                               IsHitTestVisible="False" />
+                </Panel>
+            </controls:RoundedClipPanel>
+
+            <!-- 固定在右下角的左右切换按钮 -->
+            <StackPanel HorizontalAlignment="Right"
+                        VerticalAlignment="Bottom"
+                        Margin="0,0,8,8"
+                        Orientation="Horizontal"
+                        Spacing="4">
+                <Button Classes="modern-mini-icon-btn"
+                        Width="22"
+                        Height="22"
+                        Background="#88000000"
+                        Command="{Binding News.PrevBannerCommand}">
+                    <Path Width="6"
+                          Height="10"
+                          Stretch="Uniform"
+                          Fill="#FFFFFFFF"
+                          Data="M1.97969 6.92882L7.91967 12.8688L6.92944 13.859L0 6.92951L6.92944 0L7.91898 0.989535L1.97969 6.92882Z" />
+                </Button>
+                <Button Classes="modern-mini-icon-btn"
+                        Width="22"
+                        Height="22"
+                        Background="#88000000"
+                        Command="{Binding News.NextBannerCommand}">
+                    <Path Width="6"
+                          Height="10"
+                          Stretch="Uniform"
+                          Fill="#FFFFFFFF"
+                          Data="M6.02031 6.92882L0.08033 12.8688L1.07056 13.859L8 6.92951L1.07056 0L0.08102 0.989535L6.02031 6.92882Z" />
+                </Button>
+            </StackPanel>
+        </Panel>
+    </Border>
+</UserControl>

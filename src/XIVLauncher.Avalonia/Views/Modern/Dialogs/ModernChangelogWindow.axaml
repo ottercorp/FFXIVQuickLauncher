@@ -1,0 +1,152 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
+        xmlns:behaviors="clr-namespace:XIVLauncher.Avalonia.Behaviors"
+        xmlns:viewModel="clr-namespace:XIVLauncher.Windows.ViewModel;assembly=XIVLauncher.AppCore"
+        x:DataType="viewModel:ChangeLogWindowViewModel"
+        x:Class="XIVLauncher.Avalonia.Views.Modern.Dialogs.ModernChangelogWindow"
+        Title="更新日志"
+        Icon="avares://XIVLauncherCN/Resources/dalamud_icon.ico"
+        Width="560"
+        Height="440"
+        WindowDecorations="None"
+        TransparencyLevelHint="AcrylicBlur, Blur, None"
+        Background="Transparent"
+        CanResize="False"
+        WindowStartupLocation="CenterScreen"
+        Foreground="{DynamicResource ModernTextPrimaryBrush}"
+        FontSize="13">
+    <Window.Styles>
+        <StyleInclude Source="avares://XIVLauncherCN/Styles/ModernTheme.axaml" />
+    </Window.Styles>
+
+    <Border Padding="{DynamicResource ModernDialogOuterPadding}" Background="Transparent">
+        <Border Classes="modern-root modern-settings-root"
+                CornerRadius="{DynamicResource ModernDialogCornerRadius}"
+                Background="{DynamicResource ModernDialogSurfaceBrush}"
+                BorderBrush="{DynamicResource ModernDialogBorderBrush}"
+                BorderThickness="{DynamicResource ModernDialogBorderThickness}"
+                BoxShadow="{DynamicResource ModernDialogShadow}"
+                ClipToBounds="True">
+            <Panel>
+                <Border Background="{DynamicResource ModernDialogSheenBrush}"
+                        IsHitTestVisible="False" />
+                <Grid RowDefinitions="Auto,*,Auto">
+                <!-- 顶部可拖拽标题栏 -->
+                <Border Grid.Row="0"
+                        Padding="20,12,12,12"
+                        Background="{DynamicResource ModernDialogHeaderBgBrush}"
+                        BorderBrush="{DynamicResource ModernSeparatorBrush}"
+                        BorderThickness="0,0,0,1"
+                        behaviors:WindowDragBehavior.EnableDrag="True">
+                    <Grid ColumnDefinitions="Auto,*,Auto">
+                        <materialIcons:MaterialIcon Grid.Column="0"
+                                                    Kind="History"
+                                                    Width="17"
+                                                    Height="17"
+                                                    Margin="0,0,8,0"
+                                                    Foreground="{DynamicResource ModernAccentBrush}"
+                                                    VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="1"
+                                   Text="更新日志"
+                                   FontSize="14"
+                                   FontWeight="SemiBold"
+                                   Foreground="{DynamicResource ModernTextPrimaryBrush}"
+                                   VerticalAlignment="Center" />
+                        <Button Grid.Column="2"
+                                Classes="modern-util-btn"
+                                Width="28"
+                                Height="28"
+                                ToolTip.Tip="关闭"
+                                Command="{Binding CloseCommand}">
+                            <Path Width="10"
+                                  Height="10"
+                                  Stretch="Uniform"
+                                  Fill="{DynamicResource ModernTextSecondaryBrush}"
+                                  Data="M21 11.7148L16.7139 15.999L21 20.2852L20.2861 21L16 16.7139L11.7139 21L11 20.2852L15.2852 15.999L11 11.7148L11.7148 11L16 15.2852L20.2852 11L21 11.7148Z" />
+                        </Button>
+                    </Grid>
+                </Border>
+
+                <!-- 中部更新提示 + 日志正文 -->
+                <Grid Grid.Row="1"
+                      Margin="20,16,20,14"
+                      RowDefinitions="Auto,*,Auto"
+                      RowSpacing="12">
+                    <TextBlock Grid.Row="0"
+                               Text="{Binding UpdateNoticeText}"
+                               IsVisible="{Binding IsUpdateNoticeVisible}"
+                               TextWrapping="Wrap"
+                               FontSize="13.5"
+                               FontWeight="SemiBold"
+                               Foreground="{DynamicResource ModernTextPrimaryBrush}" />
+
+                    <Border Grid.Row="1"
+                            Background="{DynamicResource ModernSettingsInputBgBrush}"
+                            BorderBrush="{DynamicResource ModernSettingsInputBorderBrush}"
+                            BorderThickness="1"
+                            CornerRadius="8"
+                            Padding="14,12">
+                        <ScrollViewer VerticalScrollBarVisibility="Auto">
+                            <TextBlock FontSize="12.5"
+                                       LineHeight="20"
+                                       Foreground="{DynamicResource ModernTextPrimaryBrush}"
+                                       Text="{Binding ChangelogText}"
+                                       TextWrapping="Wrap" />
+                        </ScrollViewer>
+                    </Border>
+
+                    <TextBlock Grid.Row="2"
+                               FontSize="12"
+                               Foreground="{DynamicResource ModernTextMutedBrush}"
+                               Text="{Binding ChangelogThanksLoc}"
+                               TextWrapping="Wrap" />
+                </Grid>
+
+                <!-- 底部链接与确认按钮 -->
+                <Border Grid.Row="2"
+                        Padding="18,12,18,14"
+                        BorderBrush="{DynamicResource ModernSeparatorBrush}"
+                        BorderThickness="0,1,0,0">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <StackPanel Grid.Column="0"
+                                    Orientation="Horizontal"
+                                    Spacing="4"
+                                    VerticalAlignment="Center">
+                            <Button Classes="modern-ghost-link"
+                                    Padding="8,4"
+                                    MinHeight="30"
+                                    Command="{Binding OpenEmailCommand}">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <materialIcons:MaterialIcon Kind="EmailOutline" Width="15" Height="15" />
+                                    <TextBlock VerticalAlignment="Center" FontSize="12.5" Text="{Binding SendEmailLoc}" />
+                                </StackPanel>
+                            </Button>
+
+                            <Button Classes="modern-ghost-link"
+                                    Padding="8,4"
+                                    MinHeight="30"
+                                    Command="{Binding OpenQQChannelCommand}">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <materialIcons:MaterialIcon Kind="Qqchat" Width="15" Height="15" />
+                                    <TextBlock VerticalAlignment="Center" FontSize="12.5" Text="加入 QQ 频道" />
+                                </StackPanel>
+                            </Button>
+                        </StackPanel>
+
+                        <Button Grid.Column="1"
+                                Classes="modern-primary"
+                                Content="{Binding OkLoc}"
+                                FontSize="12.5"
+                                Height="34"
+                                MinHeight="34"
+                                MinWidth="88"
+                                Command="{Binding CloseCommand}"
+                                IsDefault="True" />
+                    </Grid>
+                </Border>
+                </Grid>
+            </Panel>
+        </Border>
+    </Border>
+</Window>

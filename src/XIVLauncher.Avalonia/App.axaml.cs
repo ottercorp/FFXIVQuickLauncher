@@ -21,6 +21,7 @@ using Velopack.Locators;
 using XIVLauncher.Accounts;
 using XIVLauncher.Avalonia.Services;
 using XIVLauncher.Avalonia.Views;
+using XIVLauncher.Avalonia.Views.Modern.Dialogs;
 using XIVLauncher.Common;
 using XIVLauncher.Common.Dalamud;
 using XIVLauncher.Common.Game;
@@ -216,12 +217,12 @@ namespace XIVLauncher.Avalonia
         }
 
 #if !XL_NOAUTOUPDATE
-        private UpdateLoadingDialog? _updateWindow;
+        private Window? _updateWindow;
 #endif
         private IClassicDesktopStyleApplicationLifetime? _desktopLifetime;
         private FileInfo? _dalamudRunnerOverride;
         private MainWindow? _mainWindow;
-        private DalamudLoadingOverlayWindow? _dalamudOverlay;
+        private Window? _dalamudOverlay;
         private bool _useFullExceptionHandler;
 
         public App()
@@ -439,12 +440,29 @@ namespace XIVLauncher.Avalonia
             using var cancellation = new CancellationTokenSource();
             try
             {
-                _updateWindow = new UpdateLoadingDialog();
+                Button? skipUpdateButton;
+                if (ModernWindowTheme.IsModernActive())
+                {
+                    var modernWindow = new ModernUpdateLoadingDialog();
+                    _updateWindow = modernWindow;
+                    skipUpdateButton = modernWindow.SkipUpdateButton;
+                }
+                else
+                {
+                    var classicWindow = new UpdateLoadingDialog();
+                    _updateWindow = classicWindow;
+                    skipUpdateButton = classicWindow.SkipUpdateButton;
+                }
+
                 if (!OperatingSystem.IsWindows())
                 {
                     cancellation.CancelAfter(TimeSpan.FromMinutes(10));
-                    _updateWindow.SkipUpdateButton.IsVisible = true;
-                    _updateWindow.SkipUpdateButton.Click += (_, _) => cancellation.Cancel();
+                    if (skipUpdateButton != null)
+                    {
+                        skipUpdateButton.IsVisible = true;
+                        skipUpdateButton.Click += (_, _) => cancellation.Cancel();
+                    }
+
                     _updateWindow.Closed += (_, _) => cancellation.Cancel();
                 }
 
@@ -475,42 +493,45 @@ namespace XIVLauncher.Avalonia
         {
             Settings = new JsonLauncherSettingsV3(GetConfigPath("launcher"));
 
-            if (Settings.EnableVerboseLog.GetValueOrDefault(false))
+            using (Settings.BeginBatchUpdate())
             {
-                LogInit.LevelSwitch.MinimumLevel = LogEventLevel.Verbose;
-            }
-
-            Settings.EnableVerboseLog = false;
-            Log.Information("Current log level is {Level}", LogInit.LevelSwitch.MinimumLevel);
-
-            if (string.IsNullOrEmpty(Settings.AcceptLanguage))
-            {
-                Settings.AcceptLanguage = ApiHelpers.GenerateAcceptLanguage();
-            }
-
-            UniqueIdCache = new CommonUniqueIdCache(new FileInfo(Path.Combine(Paths.RoamingPath, "uidCache.json")));
-
-            try
-            {
-                if (!string.IsNullOrEmpty(CommandLine.AccountName))
+                if (Settings.EnableVerboseLog.GetValueOrDefault(false))
                 {
-                    Settings.CurrentAccountId = CommandLine.AccountName;
-                    Log.Verbose("Account override: '{0}'", CommandLine.AccountName);
+                    LogInit.LevelSwitch.MinimumLevel = LogEventLevel.Verbose;
                 }
 
-                if (!string.IsNullOrEmpty(CommandLine.SteamTicket))
+                Settings.EnableVerboseLog = false;
+                Log.Information("Current log level is {Level}", LogInit.LevelSwitch.MinimumLevel);
+
+                if (string.IsNullOrEmpty(Settings.AcceptLanguage))
                 {
-                    GlobalSteamTicket = Convert.FromBase64String(CommandLine.SteamTicket);
+                    Settings.AcceptLanguage = ApiHelpers.GenerateAcceptLanguage();
                 }
 
-                if (CommandLine.ClientLanguage != null)
+                UniqueIdCache = new CommonUniqueIdCache(new FileInfo(Path.Combine(Paths.RoamingPath, "uidCache.json")));
+
+                try
                 {
-                    Settings.Language = CommandLine.ClientLanguage;
+                    if (!string.IsNullOrEmpty(CommandLine.AccountName))
+                    {
+                        Settings.CurrentAccountId = CommandLine.AccountName;
+                        Log.Verbose("Account override: '{0}'", CommandLine.AccountName);
+                    }
+
+                    if (!string.IsNullOrEmpty(CommandLine.SteamTicket))
+                    {
+                        GlobalSteamTicket = Convert.FromBase64String(CommandLine.SteamTicket);
+                    }
+
+                    if (CommandLine.ClientLanguage != null)
+                    {
+                        Settings.Language = CommandLine.ClientLanguage;
+                    }
                 }
-            }
-            catch (Exception ex)
-            {
-                Log.Error(ex, "Could not apply settings overrides from command line");
+                catch (Exception ex)
+                {
+                    Log.Error(ex, "Could not apply settings overrides from command line");
+                }
             }
         }
 
@@ -568,9 +589,20 @@ namespace XIVLauncher.Avalonia
                         Settings.DalamudRolloutBucket = DalamudUpdater.RolloutBucket;
                     }
 
-                    _dalamudOverlay = new DalamudLoadingOverlayWindow();
-                    _dalamudOverlay.Hide();
-                    DalamudUpdater.Overlay = _dalamudOverlay;
+                    if (ModernWindowTheme.IsModernActive())
+                    {
+                        var modernOverlay = new ModernDalamudLoadingOverlayWindow();
+                        _dalamudOverlay = modernOverlay;
+                        modernOverlay.Hide();
+                        DalamudUpdater.Overlay = modernOverlay;
+                    }
+                    else
+                    {
+                        var classicOverlay = new DalamudLoadingOverlayWindow();
+                        _dalamudOverlay = classicOverlay;
+                        classicOverlay.Hide();
+                        DalamudUpdater.Overlay = classicOverlay;
+                    }
 
                     DalamudUpdater.Run(Updates.HaveFeatureFlag(Updates.LeaseFeatureFlags.ForceProxyDalamudAndAssets));
                 }
@@ -586,7 +618,14 @@ namespace XIVLauncher.Avalonia
             var overlay = _dalamudOverlay;
             _dalamudOverlay = null;
 
-            if (overlay != null && !overlay.IsClosed)
+            var isClosed = overlay switch
+            {
+                DalamudLoadingOverlayWindow classic => classic.IsClosed,
+                ModernDalamudLoadingOverlayWindow modern => modern.IsClosed,
+                _ => true,
+            };
+
+            if (overlay != null && !isClosed)
             {
                 overlay.Close();
             }

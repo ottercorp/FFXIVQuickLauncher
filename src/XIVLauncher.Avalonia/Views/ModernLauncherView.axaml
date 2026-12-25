@@ -8,6 +8,7 @@
              xmlns:converters="clr-namespace:XIVLauncher.Avalonia.Converters"
              xmlns:motion="clr-namespace:XIVLauncher.Avalonia.Motion"
              xmlns:views="clr-namespace:XIVLauncher.Avalonia.Views"
+             xmlns:modern="clr-namespace:XIVLauncher.Avalonia.Views.Modern"
              xmlns:viewModel="clr-namespace:XIVLauncher.Windows.ViewModel;assembly=XIVLauncher.AppCore"
              xmlns:game="clr-namespace:XIVLauncher.Common.Game;assembly=XIVLauncher.Common"
              mc:Ignorable="d"
@@ -20,6 +21,7 @@
     <!-- 现代模式独立主题色语义表（通过逻辑树向下穿透，确保 Popup/ComboBox/MenuFlyout 同步响应深浅色） -->
     <UserControl.Resources>
         <converters:CachedRawByteArrayToBitmapConverter x:Key="ModernCachedBitmapConverter" />
+        <x:Boolean x:Key="ModernIsDarkTheme">True</x:Boolean>
         <SolidColorBrush x:Key="ModernTextPrimaryBrush" Color="#FFFFFFFF" />
         <SolidColorBrush x:Key="ModernTextSecondaryBrush" Color="#FFD2D2DC" />
         <SolidColorBrush x:Key="ModernTextMutedBrush" Color="#FF9090A0" />
@@ -28,6 +30,12 @@
         <SolidColorBrush x:Key="ModernInputFocusBgBrush" Color="#E014141C" />
         <SolidColorBrush x:Key="ModernInputBorderBrush" Color="#33FFFFFF" />
         <SolidColorBrush x:Key="ModernInputHoverBorderBrush" Color="#59FFFFFF" />
+        <SolidColorBrush x:Key="ModernSettingsInputBgBrush" Color="#14FFFFFF" />
+        <SolidColorBrush x:Key="ModernSettingsInputHoverBgBrush" Color="#20FFFFFF" />
+        <SolidColorBrush x:Key="ModernSettingsInputFocusBgBrush" Color="#26FFFFFF" />
+        <SolidColorBrush x:Key="ModernSettingsInputBorderBrush" Color="#16FFFFFF" />
+        <SolidColorBrush x:Key="ModernSettingsInputHoverBorderBrush" Color="#30FFFFFF" />
+        <SolidColorBrush x:Key="ModernSettingsPopupGlassTintBrush" Color="#BD12121A" />
         <SolidColorBrush x:Key="ModernPopupBgBrush" Color="#FF181820" />
         <SolidColorBrush x:Key="ModernPopupBorderBrush" Color="#FF383846" />
         <SolidColorBrush x:Key="ModernSidebarBgBrush" Color="#BA121218" />
@@ -72,12 +80,15 @@
         <SolidColorBrush x:Key="ModernSecondaryBtnHoverBgBrush" Color="#30FFFFFF" />
         <SolidColorBrush x:Key="ModernSeparatorBrush" Color="#20FFFFFF" />
         <SolidColorBrush x:Key="ModernScrollThumbBrush" Color="#4DFFFFFF" />
-        <SolidColorBrush x:Key="ModernToggleOffBrush" Color="#FF2D2D36" />
-        <SolidColorBrush x:Key="ModernToggleKnobOffBrush" Color="#FF9E9EA8" />
+        <SolidColorBrush x:Key="ModernToggleOffBrush" Color="#29FFFFFF" />
+        <SolidColorBrush x:Key="ModernToggleKnobOffBrush" Color="#FFE0E0E8" />
         <SolidColorBrush x:Key="ModernActivityUrgentBrush" Color="#FFFF9D5C" />
         <SolidColorBrush x:Key="ModernActivityUrgentBgBrush" Color="#26FF8A4C" />
         <SolidColorBrush x:Key="ModernActivityUpcomingBrush" Color="#FFB197FF" />
         <SolidColorBrush x:Key="ModernActivityUpcomingBgBrush" Color="#247C4BFF" />
+        <SolidColorBrush x:Key="ModernNoticeFollowUpBrush" Color="#FFFFC857" />
+        <SolidColorBrush x:Key="ModernNoticeImportantBrush" Color="#FFFF6B70" />
+        <SolidColorBrush x:Key="ModernNoticeDateBrush" Color="#FFA8A8B8" />
     </UserControl.Resources>
 
     <UserControl.Styles>
@@ -100,12 +111,12 @@
                     <Panel x:Name="WallpaperZoomLayer">
                         <Image x:Name="WallpaperImage"
                                Stretch="UniformToFill"
-                               RenderOptions.BitmapInterpolationMode="HighQuality" />
+                               RenderOptions.BitmapInterpolationMode="MediumQuality" />
                         <Image x:Name="WallpaperOutgoingImage"
                                IsVisible="False"
                                Opacity="0"
                                Stretch="UniformToFill"
-                               RenderOptions.BitmapInterpolationMode="HighQuality" />
+                               RenderOptions.BitmapInterpolationMode="MediumQuality" />
                     </Panel>
                 </Panel>
 
@@ -145,7 +156,7 @@
                        IsVisible="False"
                        Opacity="0"
                        Stretch="UniformToFill"
-                       RenderOptions.BitmapInterpolationMode="HighQuality" />
+                       RenderOptions.BitmapInterpolationMode="MediumQuality" />
                 <Border x:Name="SubPageBackdropOverlay"
                         IsVisible="False"
                         Opacity="0"
@@ -329,382 +340,11 @@
                 <!-- 2.2 下方内容宿主：按登录状态平滑切换登录页与大厅页，设置弹窗叠加于其上 -->
                 <Panel Grid.Row="1">
                     <!-- =====================================================================
-                         阶段一 & 二：登录前 / 登录中界面
+                         阶段一 & 二：登录前 / 登录中界面（独立模块 ModernLoginStageView）
                          ===================================================================== -->
-                    <Grid x:Name="LoginStageRoot"
-                          IsVisible="True">
-                        <Grid x:Name="LoginContentPanel">
-                            <!-- 左下角官方 Logo -->
-                            <Border x:Name="LoginLogoHost"
-                                    HorizontalAlignment="Left"
-                                    VerticalAlignment="Bottom"
-                                    Margin="15,0,0,14"
-                                    Padding="8,6"
-                                    CornerRadius="8"
-                                    IsHitTestVisible="False">
-                                <Border.Background>
-                                    <RadialGradientBrush Center="30%,70%" GradientOrigin="30%,70%" RadiusX="70%" RadiusY="75%">
-                                        <GradientStop Color="#66000000" Offset="0.0" />
-                                        <GradientStop Color="#00000000" Offset="1.0" />
-                                    </RadialGradientBrush>
-                                </Border.Background>
-                                <Image Source="avares://XIVLauncherCN/Resources/Modern/ffxiv_logo.png"
-                                       Width="248"
-                                       Stretch="Uniform"
-                                       HorizontalAlignment="Left"
-                                       RenderOptions.BitmapInterpolationMode="HighQuality" />
-                            </Border>
-
-                            <!-- 右侧整列毛玻璃登录容器 -->
-                            <Border x:Name="LoginSidebarHost"
-                                    HorizontalAlignment="Right"
-                                    VerticalAlignment="Stretch"
-                                    Width="368"
-                                    Margin="0,6,28,24"
-                                    CornerRadius="10"
-                                    BoxShadow="0 20 52 0 #80000000">
-                                <controls:FrostedGlassPanel x:Name="LoginSidebarGlass"
-                                                            CornerRadius="10"
-                                                            TopHighlightOpacity="1.0">
-                                    <Grid RowDefinitions="Auto,*"
-                                          Margin="28,32,28,24">
-                                        <!-- 侧栏顶部居中 FFXIV Logo -->
-                                        <Image Grid.Row="0"
-                                               Source="avares://XIVLauncherCN/Resources/Modern/ffxiv_logo.png"
-                                               Width="196"
-                                               Margin="0,4,0,22"
-                                               Stretch="Uniform"
-                                               HorizontalAlignment="Center"
-                                               RenderOptions.BitmapInterpolationMode="HighQuality" />
-
-                                        <!-- 登录状态切换区：语义方向滑入/滑出 + 透明柔化 -->
-                                        <Carousel Grid.Row="1"
-                                                  x:Name="ModernLoginCardCarousel"
-                                                  SelectedIndex="1"
-                                                  Focusable="False">
-                                            <Carousel.PageTransition>
-                                                <motion:ModernDirectionalTransition TravelDistance="16" />
-                                            </Carousel.PageTransition>
-
-                                            <!-- Slide 0: 登录中状态 -->
-                                            <DockPanel LastChildFill="True">
-                                                <Button DockPanel.Dock="Bottom"
-                                                        Classes="modern-secondary"
-                                                        Content="取消登录"
-                                                        Command="{Binding LoginCancelCommand}"
-                                                        HorizontalAlignment="Stretch"
-                                                        Height="40"
-                                                        Margin="0,16,0,0" />
-
-                                                <StackPanel VerticalAlignment="Center"
-                                                            HorizontalAlignment="Center"
-                                                            Spacing="16">
-                                                    <controls:ModernSpinner x:Name="LoginProgressSpinner"
-                                                                            Width="44"
-                                                                            Height="44"
-                                                                            StrokeThickness="3.5"
-                                                                            Foreground="{DynamicResource ModernAccentBrush}"
-                                                                            HorizontalAlignment="Center" />
-                                                    <TextBlock Text="{Binding IsLoggingInLoc}"
-                                                               HorizontalAlignment="Center"
-                                                               FontSize="16"
-                                                               FontWeight="SemiBold"
-                                                               Foreground="{DynamicResource ModernTextPrimaryBrush}" />
-                                                    <TextBlock Text="{Binding LoginMessage}"
-                                                               IsVisible="{Binding LoginMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-                                                               HorizontalAlignment="Center"
-                                                               TextAlignment="Center"
-                                                               TextWrapping="Wrap"
-                                                               MaxWidth="288"
-                                                               FontSize="13"
-                                                               Foreground="{DynamicResource ModernTextSecondaryBrush}" />
-                                                </StackPanel>
-                                            </DockPanel>
-
-                                            <!-- Slide 1: 账号信息填写与登录表单 -->
-                                            <DockPanel Classes="modern-login-form"
-                                                       LastChildFill="True">
-                                                <DockPanel.KeyBindings>
-                                                    <KeyBinding Gesture="Enter"
-                                                                Command="{Binding ModernSignInCommand}" />
-                                                </DockPanel.KeyBindings>
-
-                                                <!-- 底部极简文字功能链接 -->
-                                                <StackPanel DockPanel.Dock="Bottom"
-                                                            Orientation="Horizontal"
-                                                            HorizontalAlignment="Center"
-                                                            VerticalAlignment="Center"
-                                                            Spacing="8"
-                                                            Margin="0,14,0,0">
-                                                    <Button x:Name="LoginAccountSwitcherButton"
-                                                            Classes="modern-footer-link"
-                                                            Content="切换已存账号"
-                                                            IsEnabled="{Binding CanSwitchAccount}"
-                                                            ToolTip.Tip="{Binding OpenAccountSwitcherLoc}"
-                                                            Click="AccountSwitcherButton_OnClick" />
-                                                    <Border Width="1"
-                                                            IsVisible="{Binding SupportsManualInjection}"
-                                                            Height="12"
-                                                            VerticalAlignment="Center"
-                                                            Background="{DynamicResource ModernSeparatorBrush}" />
-                                                    <Button Classes="modern-footer-link"
-                                                            Content="注入器模式"
-                                                            IsVisible="{Binding SupportsManualInjection}"
-                                                            ToolTip.Tip="切换到 Dalamud 进程注入模式"
-                                                            Command="{Binding InjectModeSwitchCommand}" />
-                                                </StackPanel>
-
-                                                <ScrollViewer VerticalScrollBarVisibility="Auto"
-                                                              HorizontalScrollBarVisibility="Disabled">
-                                                    <StackPanel VerticalAlignment="Center"
-                                                                Spacing="0">
-                                                        <!-- 登录方式选择 -->
-                                                        <ComboBox HorizontalAlignment="Stretch"
-                                                                  Margin="0,0,0,12"
-                                                                  ItemsSource="{Binding LoginTypes}"
-                                                                  SelectedItem="{Binding SelectedLoginType}"
-                                                                  PlaceholderText="选择登录方式"
-                                                                  ToolTip.Tip="登录方式">
-                                                            <ComboBox.ItemTemplate>
-                                                                <DataTemplate DataType="game:GuiLoginType"
-                                                                              x:DataType="game:GuiLoginType">
-                                                                    <TextBlock Text="{Binding DisplayName}"
-                                                                               TextTrimming="CharacterEllipsis" />
-                                                                </DataTemplate>
-                                                            </ComboBox.ItemTemplate>
-                                                        </ComboBox>
-
-                                                        <!-- 服务器大区选择 -->
-                                                        <ComboBox HorizontalAlignment="Stretch"
-                                                                  Margin="0,0,0,12"
-                                                                  ItemsSource="{Binding SdoAreas}"
-                                                                  SelectedItem="{Binding Area}"
-                                                                  PlaceholderText="选择服务器大区"
-                                                                  ToolTip.Tip="服务器大区">
-                                                            <ComboBox.ItemTemplate>
-                                                                <DataTemplate DataType="game:SdoArea"
-                                                                              x:DataType="game:SdoArea">
-                                                                    <TextBlock Text="{Binding AreaName}"
-                                                                               TextTrimming="CharacterEllipsis" />
-                                                                </DataTemplate>
-                                                            </ComboBox.ItemTemplate>
-                                                        </ComboBox>
-
-                                                        <!-- 账号输入（切换登录方式时平滑展开/收起，不引发跳变） -->
-                                                        <controls:SmoothReveal IsRevealed="{Binding IsUsernameVisible}">
-                                                            <TextBox HorizontalAlignment="Stretch"
-                                                                     Margin="0,0,0,12"
-                                                                     Text="{Binding Username}"
-                                                                     PlaceholderText="{Binding UsernameHint}">
-                                                                <TextBox.InnerLeftContent>
-                                                                    <materialIcons:MaterialIcon Kind="AccountOutline"
-                                                                                                Width="16"
-                                                                                                Height="16"
-                                                                                                Margin="0,0,8,0"
-                                                                                                Foreground="{DynamicResource ModernTextMutedBrush}" />
-                                                                </TextBox.InnerLeftContent>
-                                                            </TextBox>
-                                                        </controls:SmoothReveal>
-
-                                                        <!-- 密码输入（切换登录方式时平滑展开/收起） -->
-                                                        <controls:SmoothReveal IsRevealed="{Binding IsPasswordVisible}">
-                                                            <TextBox HorizontalAlignment="Stretch"
-                                                                     Margin="0,0,0,12"
-                                                                     PasswordChar="●"
-                                                                     RevealPassword="False"
-                                                                     Text="{Binding Password}"
-                                                                     PlaceholderText="{Binding PasswordHint}">
-                                                                <TextBox.InnerLeftContent>
-                                                                    <materialIcons:MaterialIcon Kind="LockOutline"
-                                                                                                Width="16"
-                                                                                                Height="16"
-                                                                                                Margin="0,0,8,0"
-                                                                                                Foreground="{DynamicResource ModernTextMutedBrush}" />
-                                                                </TextBox.InnerLeftContent>
-                                                            </TextBox>
-                                                        </controls:SmoothReveal>
-
-                                                        <!-- 主登录按钮 -->
-                                                        <Button Classes="modern-login-submit"
-                                                                HorizontalAlignment="Stretch"
-                                                                Margin="0,8,0,0"
-                                                                Command="{Binding ModernSignInCommand}"
-                                                                ToolTip.Tip="{Binding LoginTooltipLoc}"
-                                                                Content="{Binding LoginLoc}" />
-
-                                                        <!-- 快捷选项 -->
-                                                        <WrapPanel Orientation="Horizontal"
-                                                                   HorizontalAlignment="Center"
-                                                                   Margin="0,14,0,0">
-                                                            <CheckBox Content="{Binding FastLoginLabel}"
-                                                                      Margin="0,0,14,0"
-                                                                      IsChecked="{Binding IsFastLogin}"
-                                                                      IsVisible="{Binding IsFastLoginVisible}"
-                                                                      ToolTip.Tip="缓存登录信息，类 PC 叨鱼快速登录" />
-                                                            <controls:SmoothReveal IsRevealed="{Binding IsUseSidVisible}"
-                                                                                   SlideOffset="4">
-                                                                <CheckBox Content="使用SID"
-                                                                          IsChecked="{Binding IsUseSid}"
-                                                                          ToolTip.Tip="勾选后抓包换票登录并保存/复用换出的 SID（需勾选保存密码）。" />
-                                                            </controls:SmoothReveal>
-                                                        </WrapPanel>
-                                                    </StackPanel>
-                                                </ScrollViewer>
-                                            </DockPanel>
-
-                                            <!-- Slide 2: 叨鱼扫码登录 -->
-                                            <DockPanel LastChildFill="True">
-                                                <TextBlock DockPanel.Dock="Top"
-                                                           Text="请使用叨鱼扫描二维码登录"
-                                                           HorizontalAlignment="Center"
-                                                           FontSize="14"
-                                                           FontWeight="SemiBold"
-                                                           Foreground="{DynamicResource ModernTextPrimaryBrush}"
-                                                           Margin="0,0,0,14" />
-
-                                                <Button DockPanel.Dock="Bottom"
-                                                        Classes="modern-secondary"
-                                                        HorizontalAlignment="Stretch"
-                                                        Height="40"
-                                                        Margin="0,14,0,0"
-                                                        Command="{Binding BackToLoginCommand}"
-                                                        Content="返回登录" />
-
-                                                <Border Background="White"
-                                                        CornerRadius="8"
-                                                        Padding="10"
-                                                        HorizontalAlignment="Center"
-                                                        VerticalAlignment="Center"
-                                                        BoxShadow="0 10 28 0 #44000000">
-                                                    <Image Width="180"
-                                                           Height="180"
-                                                           Stretch="Uniform"
-                                                           behaviors:ModernMotionBehaviors.FadeInOnImageLoad="True"
-                                                           Source="{Binding QrCodeBytes, Converter={StaticResource ModernCachedBitmapConverter}}" />
-                                                </Border>
-                                            </DockPanel>
-
-                                            <!-- Slide 3: 登录前注入器模式 -->
-                                            <DockPanel LastChildFill="True">
-                                                <Grid DockPanel.Dock="Top"
-                                                      ColumnDefinitions="*,Auto"
-                                                      Margin="0,0,0,10">
-                                                    <TextBlock Grid.Column="0"
-                                                               Text="选择要注入的游戏进程"
-                                                               FontSize="14.5"
-                                                               FontWeight="Bold"
-                                                               Foreground="{DynamicResource ModernTextPrimaryBrush}"
-                                                               VerticalAlignment="Center" />
-                                                    <Button Grid.Column="1"
-                                                            Classes="modern-ghost-link"
-                                                            Padding="8,4"
-                                                            MinHeight="26"
-                                                            Command="{Binding BackToLoginCommand}"
-                                                            Content="返回登录" />
-                                                </Grid>
-
-                                                <Grid DockPanel.Dock="Bottom"
-                                                      ColumnDefinitions="*,10,*"
-                                                      Margin="0,12,0,0">
-                                                    <Button Grid.Column="0"
-                                                            Classes="modern-secondary"
-                                                            Content="带到前台"
-                                                            Command="{Binding BringToFrontCommand}"
-                                                            HorizontalAlignment="Stretch"
-                                                            Height="38" />
-                                                    <Button Grid.Column="2"
-                                                            Classes="modern-primary"
-                                                            Content="注入 Dalamud"
-                                                            Command="{Binding InjectGameCommand}"
-                                                            HorizontalAlignment="Stretch"
-                                                            Height="38" />
-                                                </Grid>
-
-                                                <Border BorderBrush="{DynamicResource ModernInputBorderBrush}"
-                                                        BorderThickness="1"
-                                                        CornerRadius="6"
-                                                        Background="{DynamicResource ModernInputBgBrush}"
-                                                        Padding="4"
-                                                        ClipToBounds="True">
-                                                    <ListBox ItemsSource="{Binding FfxivProcessCollection}"
-                                                             SelectedItem="{Binding SelectedProcess}"
-                                                             Background="Transparent"
-                                                             BorderThickness="0">
-                                                        <ListBox.ItemTemplate>
-                                                            <DataTemplate DataType="viewModel:MainWindowViewModel+FfxivProcess"
-                                                                          x:DataType="viewModel:MainWindowViewModel+FfxivProcess">
-                                                                <Grid ColumnDefinitions="*,Auto" VerticalAlignment="Center">
-                                                                    <TextBlock Grid.Column="0"
-                                                                               Text="{Binding DisplayName}"
-                                                                               FontSize="12.5"
-                                                                               Foreground="{DynamicResource ModernTextPrimaryBrush}"
-                                                                               VerticalAlignment="Center"
-                                                                               TextTrimming="CharacterEllipsis" />
-                                                                    <Border Grid.Column="1"
-                                                                            Background="#33FF5B7B"
-                                                                            CornerRadius="3"
-                                                                            Padding="6,2"
-                                                                            Margin="6,0,0,0"
-                                                                            behaviors:ModernMotionBehaviors.AnimateBadgeReveal="True"
-                                                                            IsVisible="{Binding HasInjected}">
-                                                                        <TextBlock Text="已注入"
-                                                                                   FontSize="10.5"
-                                                                                   FontWeight="SemiBold"
-                                                                                   Foreground="#FFFF5B7B" />
-                                                                    </Border>
-                                                                </Grid>
-                                                            </DataTemplate>
-                                                        </ListBox.ItemTemplate>
-                                                    </ListBox>
-                                                </Border>
-                                            </DockPanel>
-
-                                            <!-- Slide 4: 静态登录验证码 -->
-                                            <StackPanel Spacing="14"
-                                                        VerticalAlignment="Center">
-                                                <TextBlock Text="请输入验证码后点击提交"
-                                                           HorizontalAlignment="Center"
-                                                           FontSize="14.5"
-                                                           FontWeight="SemiBold"
-                                                           Foreground="{DynamicResource ModernTextPrimaryBrush}" />
-
-                                                <Border Background="White"
-                                                        CornerRadius="6"
-                                                        Padding="8"
-                                                        HorizontalAlignment="Center">
-                                                    <Image Width="188"
-                                                           Height="66"
-                                                           Stretch="Uniform"
-                                                           behaviors:ModernMotionBehaviors.FadeInOnImageLoad="True"
-                                                           Source="{Binding QrCodeBytes, Converter={StaticResource ModernCachedBitmapConverter}}" />
-                                                </Border>
-
-                                                <TextBox HorizontalAlignment="Stretch"
-                                                         Height="40"
-                                                         PlaceholderText="输入验证码"
-                                                         Text="{Binding CaptchaCode}" />
-
-                                                <Grid ColumnDefinitions="*,10,*">
-                                                    <Button Grid.Column="0"
-                                                            Classes="modern-primary"
-                                                            Content="提交"
-                                                            Command="{Binding SubmitCaptchaCommand}"
-                                                            HorizontalAlignment="Stretch"
-                                                            Height="40" />
-                                                    <Button Grid.Column="2"
-                                                            Classes="modern-secondary"
-                                                            Content="取消"
-                                                            Command="{Binding BackToLoginCommand}"
-                                                            HorizontalAlignment="Stretch"
-                                                            Height="40" />
-                                                </Grid>
-                                            </StackPanel>
-                                        </Carousel>
-                                    </Grid>
-                                </controls:FrostedGlassPanel>
-                            </Border>
-                        </Grid>
-                    </Grid>
+                    <modern:ModernLoginStageView x:Name="LoginStageRoot"
+                                                 IsVisible="True"
+                                                 AccountSwitcherRequested="LoginStage_OnAccountSwitcherRequested" />
 
                     <!-- =====================================================================
                          阶段三：登录成功后的大厅主界面
@@ -801,14 +441,15 @@
                                                                 Orientation="Horizontal"
                                                                 Spacing="6"
                                                                 VerticalAlignment="Center">
-                                                        <Ellipse Width="6"
-                                                                 Height="6"
-                                                                 Fill="#FF05D460"
-                                                                 VerticalAlignment="Center" />
-                                                        <TextBlock Text="正在进行"
+                                                        <materialIcons:MaterialIcon Kind="CalendarStarOutline"
+                                                                                    Width="14"
+                                                                                    Height="14"
+                                                                                    Foreground="{DynamicResource ModernTextSecondaryBrush}"
+                                                                                    VerticalAlignment="Center" />
+                                                        <TextBlock Text="当前活动"
                                                                    FontSize="12.5"
                                                                    FontWeight="SemiBold"
-                                                                   Foreground="{DynamicResource ModernTextSecondaryBrush}"
+                                                                   Foreground="{DynamicResource ModernTextPrimaryBrush}"
                                                                    VerticalAlignment="Center" />
                                                     </StackPanel>
                                                     <Button Grid.Column="1"
@@ -915,179 +556,214 @@
                                                                    HorizontalAlignment="Center" />
                                                     </StackPanel>
 
-                                                    <!-- 状态 5：分组活动列表（正在进行 -> 即将结束 -> 即将开始；正在进行标题已移至面板顶部） -->
+                                                    <!-- 状态 5：分组活动列表（正在进行 -> 即将结束 -> 即将开始；统一分组标题 + 缩进引导线，一目了然） -->
                                                     <ScrollViewer IsVisible="{Binding Activities.HasAnyEvents}"
                                                                   VerticalScrollBarVisibility="Auto"
                                                                   HorizontalScrollBarVisibility="Disabled"
                                                                   MaxHeight="376">
-                                                        <StackPanel Spacing="2">
-                                                            <!-- 分组 1：正在进行（标题已移至面板顶部，不再重复分组标题） -->
+                                                        <StackPanel Spacing="10"
+                                                                    Margin="0,2,0,2">
+                                                            <!-- 分组 1：正在进行 -->
                                                             <StackPanel IsVisible="{Binding Activities.HasOngoingEvents}"
-                                                                        Spacing="2">
-                                                                <ItemsControl ItemsSource="{Binding Activities.OngoingEvents}">
-                                                                    <ItemsControl.ItemTemplate>
-                                                                        <DataTemplate DataType="game:ClassifiedActivityEvent"
-                                                                                      x:DataType="game:ClassifiedActivityEvent">
-                                                                            <Button Classes="modern-activity-item"
-                                                                                    Command="{Binding #ModernRootControl.((viewModel:MainWindowViewModel)DataContext).Activities.OpenEventCommand}"
-                                                                                    CommandParameter="{Binding}"
-                                                                                    ToolTip.Tip="{Binding DateRangeText}"
-                                                                                    Click="ActivityItem_OnClick">
-                                                                                <Grid ColumnDefinitions="*,Auto,Auto">
-                                                                                    <TextBlock Grid.Column="0"
-                                                                                               Text="{Binding Title}"
-                                                                                               FontSize="13"
-                                                                                               FontWeight="Medium"
-                                                                                               Foreground="{DynamicResource ModernTextPrimaryBrush}"
-                                                                                               VerticalAlignment="Center"
-                                                                                               TextTrimming="CharacterEllipsis"
-                                                                                               Margin="0,0,10,0" />
-                                                                                    <TextBlock Grid.Column="1"
-                                                                                               Text="{Binding TimeHintText}"
-                                                                                               FontSize="11.5"
-                                                                                               Foreground="{DynamicResource ModernTextMutedBrush}"
-                                                                                               VerticalAlignment="Center" />
-                                                                                    <materialIcons:MaterialIcon Grid.Column="2"
-                                                                                                                Classes="modern-ext-icon"
-                                                                                                                Kind="OpenInNew"
-                                                                                                                Width="12"
-                                                                                                                Height="12"
-                                                                                                                Margin="7,0,0,0"
-                                                                                                                Foreground="{DynamicResource ModernTextMutedBrush}"
-                                                                                                                VerticalAlignment="Center" />
-                                                                                </Grid>
-                                                                            </Button>
-                                                                        </DataTemplate>
-                                                                    </ItemsControl.ItemTemplate>
-                                                                </ItemsControl>
+                                                                        Spacing="4">
+                                                                <StackPanel Orientation="Horizontal"
+                                                                            Spacing="7"
+                                                                            Margin="6,0,6,0">
+                                                                    <Ellipse Width="6"
+                                                                             Height="6"
+                                                                             Fill="#FF05D460"
+                                                                             VerticalAlignment="Center" />
+                                                                    <TextBlock Text="正在进行"
+                                                                               FontSize="12"
+                                                                               FontWeight="SemiBold"
+                                                                               Foreground="{DynamicResource ModernTextSecondaryBrush}"
+                                                                               VerticalAlignment="Center" />
+                                                                </StackPanel>
+                                                                <Border Margin="8.5,0,0,0"
+                                                                        Padding="10,1,0,1"
+                                                                        BorderThickness="1.5,0,0,0"
+                                                                        BorderBrush="{DynamicResource ModernSeparatorBrush}">
+                                                                    <ItemsControl ItemsSource="{Binding Activities.OngoingEvents}">
+                                                                        <ItemsControl.ItemTemplate>
+                                                                            <DataTemplate DataType="game:ClassifiedActivityEvent"
+                                                                                          x:DataType="game:ClassifiedActivityEvent">
+                                                                                <Button Classes="modern-activity-item"
+                                                                                        Command="{Binding #ModernRootControl.((viewModel:MainWindowViewModel)DataContext).Activities.OpenEventCommand}"
+                                                                                        CommandParameter="{Binding}"
+                                                                                        ToolTip.Tip="{Binding DateRangeText}"
+                                                                                        ToolTip.Placement="Right"
+                                                                                        ToolTip.HorizontalOffset="8"
+                                                                                        Click="ActivityItem_OnClick">
+                                                                                    <Grid ColumnDefinitions="*,Auto,Auto">
+                                                                                        <TextBlock Grid.Column="0"
+                                                                                                   Text="{Binding Title}"
+                                                                                                   FontSize="12.5"
+                                                                                                   FontWeight="Normal"
+                                                                                                   Foreground="{DynamicResource ModernTextPrimaryBrush}"
+                                                                                                   VerticalAlignment="Center"
+                                                                                                   TextTrimming="CharacterEllipsis"
+                                                                                                   Margin="0,0,10,0" />
+                                                                                        <TextBlock Grid.Column="1"
+                                                                                                   Text="{Binding TimeHintText}"
+                                                                                                   FontSize="11"
+                                                                                                   Foreground="{DynamicResource ModernTextMutedBrush}"
+                                                                                                   VerticalAlignment="Center" />
+                                                                                        <materialIcons:MaterialIcon Grid.Column="2"
+                                                                                                                    Classes="modern-ext-icon"
+                                                                                                                    Kind="OpenInNew"
+                                                                                                                    Width="11"
+                                                                                                                    Height="11"
+                                                                                                                    Margin="6,0,0,0"
+                                                                                                                    Foreground="{DynamicResource ModernTextMutedBrush}"
+                                                                                                                    VerticalAlignment="Center" />
+                                                                                    </Grid>
+                                                                                </Button>
+                                                                            </DataTemplate>
+                                                                        </ItemsControl.ItemTemplate>
+                                                                    </ItemsControl>
+                                                                </Border>
                                                             </StackPanel>
 
                                                             <Border Height="1"
-                                                                    Margin="8,6"
+                                                                    Margin="6,0"
                                                                     Background="{DynamicResource ModernSeparatorBrush}"
                                                                     IsVisible="{Binding Activities.ShowOngoingSeparator}" />
 
                                                             <!-- 分组 2：即将结束 -->
                                                             <StackPanel IsVisible="{Binding Activities.HasEndingSoonEvents}"
-                                                                        Spacing="2">
+                                                                        Spacing="4">
                                                                 <StackPanel Orientation="Horizontal"
-                                                                            Spacing="6"
-                                                                            Margin="10,4,10,4">
+                                                                            Spacing="7"
+                                                                            Margin="6,0,6,0">
                                                                     <Ellipse Width="6"
                                                                              Height="6"
                                                                              Fill="{DynamicResource ModernActivityUrgentBrush}"
                                                                              VerticalAlignment="Center" />
                                                                     <TextBlock Text="即将结束"
-                                                                               FontSize="11.5"
+                                                                               FontSize="12"
                                                                                FontWeight="SemiBold"
                                                                                Foreground="{DynamicResource ModernActivityUrgentBrush}"
                                                                                VerticalAlignment="Center" />
                                                                 </StackPanel>
-                                                                <ItemsControl ItemsSource="{Binding Activities.EndingSoonEvents}">
-                                                                    <ItemsControl.ItemTemplate>
-                                                                        <DataTemplate DataType="game:ClassifiedActivityEvent"
-                                                                                      x:DataType="game:ClassifiedActivityEvent">
-                                                                            <Button Classes="modern-activity-item"
-                                                                                    Command="{Binding #ModernRootControl.((viewModel:MainWindowViewModel)DataContext).Activities.OpenEventCommand}"
-                                                                                    CommandParameter="{Binding}"
-                                                                                    ToolTip.Tip="{Binding DateRangeText}"
-                                                                                    Click="ActivityItem_OnClick">
-                                                                                <Grid ColumnDefinitions="*,Auto,Auto">
-                                                                                    <TextBlock Grid.Column="0"
-                                                                                               Text="{Binding Title}"
-                                                                                               FontSize="13"
-                                                                                               FontWeight="Medium"
-                                                                                               Foreground="{DynamicResource ModernTextPrimaryBrush}"
-                                                                                               VerticalAlignment="Center"
-                                                                                               TextTrimming="CharacterEllipsis"
-                                                                                               Margin="0,0,10,0" />
-                                                                                    <Border Grid.Column="1"
-                                                                                            CornerRadius="4"
-                                                                                            Padding="6,2"
-                                                                                            Background="{DynamicResource ModernActivityUrgentBgBrush}"
-                                                                                            VerticalAlignment="Center">
-                                                                                        <TextBlock Text="{Binding TimeHintText}"
-                                                                                                   FontSize="11"
-                                                                                                   FontWeight="SemiBold"
-                                                                                                   Foreground="{DynamicResource ModernActivityUrgentBrush}" />
-                                                                                    </Border>
-                                                                                    <materialIcons:MaterialIcon Grid.Column="2"
-                                                                                                                Classes="modern-ext-icon"
-                                                                                                                Kind="OpenInNew"
-                                                                                                                Width="12"
-                                                                                                                Height="12"
-                                                                                                                Margin="7,0,0,0"
-                                                                                                                Foreground="{DynamicResource ModernTextMutedBrush}"
-                                                                                                                VerticalAlignment="Center" />
-                                                                                </Grid>
-                                                                            </Button>
-                                                                        </DataTemplate>
-                                                                    </ItemsControl.ItemTemplate>
-                                                                </ItemsControl>
+                                                                <Border Margin="8.5,0,0,0"
+                                                                        Padding="10,1,0,1"
+                                                                        BorderThickness="1.5,0,0,0"
+                                                                        BorderBrush="{DynamicResource ModernActivityUrgentBgBrush}">
+                                                                    <ItemsControl ItemsSource="{Binding Activities.EndingSoonEvents}">
+                                                                        <ItemsControl.ItemTemplate>
+                                                                            <DataTemplate DataType="game:ClassifiedActivityEvent"
+                                                                                          x:DataType="game:ClassifiedActivityEvent">
+                                                                                <Button Classes="modern-activity-item"
+                                                                                        Command="{Binding #ModernRootControl.((viewModel:MainWindowViewModel)DataContext).Activities.OpenEventCommand}"
+                                                                                        CommandParameter="{Binding}"
+                                                                                        ToolTip.Tip="{Binding DateRangeText}"
+                                                                                        ToolTip.Placement="Right"
+                                                                                        ToolTip.HorizontalOffset="8"
+                                                                                        Click="ActivityItem_OnClick">
+                                                                                    <Grid ColumnDefinitions="*,Auto,Auto">
+                                                                                        <TextBlock Grid.Column="0"
+                                                                                                   Text="{Binding Title}"
+                                                                                                   FontSize="12.5"
+                                                                                                   FontWeight="Normal"
+                                                                                                   Foreground="{DynamicResource ModernTextPrimaryBrush}"
+                                                                                                   VerticalAlignment="Center"
+                                                                                                   TextTrimming="CharacterEllipsis"
+                                                                                                   Margin="0,0,10,0" />
+                                                                                        <Border Grid.Column="1"
+                                                                                                CornerRadius="4"
+                                                                                                Padding="6,1.5"
+                                                                                                Background="{DynamicResource ModernActivityUrgentBgBrush}"
+                                                                                                VerticalAlignment="Center">
+                                                                                            <TextBlock Text="{Binding TimeHintText}"
+                                                                                                       FontSize="11"
+                                                                                                       FontWeight="SemiBold"
+                                                                                                       Foreground="{DynamicResource ModernActivityUrgentBrush}" />
+                                                                                        </Border>
+                                                                                        <materialIcons:MaterialIcon Grid.Column="2"
+                                                                                                                    Classes="modern-ext-icon"
+                                                                                                                    Kind="OpenInNew"
+                                                                                                                    Width="11"
+                                                                                                                    Height="11"
+                                                                                                                    Margin="6,0,0,0"
+                                                                                                                    Foreground="{DynamicResource ModernTextMutedBrush}"
+                                                                                                                    VerticalAlignment="Center" />
+                                                                                    </Grid>
+                                                                                </Button>
+                                                                            </DataTemplate>
+                                                                        </ItemsControl.ItemTemplate>
+                                                                    </ItemsControl>
+                                                                </Border>
                                                             </StackPanel>
 
                                                             <Border Height="1"
-                                                                    Margin="8,6"
+                                                                    Margin="6,0"
                                                                     Background="{DynamicResource ModernSeparatorBrush}"
                                                                     IsVisible="{Binding Activities.ShowEndingSoonSeparator}" />
 
                                                             <!-- 分组 3：即将开始 -->
                                                             <StackPanel IsVisible="{Binding Activities.HasUpcomingEvents}"
-                                                                        Spacing="2">
+                                                                        Spacing="4">
                                                                 <StackPanel Orientation="Horizontal"
-                                                                            Spacing="6"
-                                                                            Margin="10,4,10,4">
+                                                                            Spacing="7"
+                                                                            Margin="6,0,6,0">
                                                                     <Ellipse Width="6"
                                                                              Height="6"
                                                                              Fill="{DynamicResource ModernActivityUpcomingBrush}"
                                                                              VerticalAlignment="Center" />
                                                                     <TextBlock Text="即将开始"
-                                                                               FontSize="11.5"
+                                                                               FontSize="12"
                                                                                FontWeight="SemiBold"
-                                                                               Foreground="{DynamicResource ModernTextMutedBrush}"
+                                                                               Foreground="{DynamicResource ModernActivityUpcomingBrush}"
                                                                                VerticalAlignment="Center" />
                                                                 </StackPanel>
-                                                                <ItemsControl ItemsSource="{Binding Activities.UpcomingEvents}">
-                                                                    <ItemsControl.ItemTemplate>
-                                                                        <DataTemplate DataType="game:ClassifiedActivityEvent"
-                                                                                      x:DataType="game:ClassifiedActivityEvent">
-                                                                            <Button Classes="modern-activity-item"
-                                                                                    Command="{Binding #ModernRootControl.((viewModel:MainWindowViewModel)DataContext).Activities.OpenEventCommand}"
-                                                                                    CommandParameter="{Binding}"
-                                                                                    ToolTip.Tip="{Binding DateRangeText}"
-                                                                                    Click="ActivityItem_OnClick">
-                                                                                <Grid ColumnDefinitions="*,Auto,Auto">
-                                                                                    <TextBlock Grid.Column="0"
-                                                                                               Text="{Binding Title}"
-                                                                                               FontSize="13"
-                                                                                               FontWeight="Medium"
-                                                                                               Foreground="{DynamicResource ModernTextPrimaryBrush}"
-                                                                                               VerticalAlignment="Center"
-                                                                                               TextTrimming="CharacterEllipsis"
-                                                                                               Margin="0,0,10,0" />
-                                                                                    <Border Grid.Column="1"
-                                                                                            CornerRadius="4"
-                                                                                            Padding="6,2"
-                                                                                            Background="{DynamicResource ModernActivityUpcomingBgBrush}"
-                                                                                            VerticalAlignment="Center">
-                                                                                        <TextBlock Text="{Binding TimeHintText}"
-                                                                                                   FontSize="11"
-                                                                                                   FontWeight="Medium"
-                                                                                                   Foreground="{DynamicResource ModernActivityUpcomingBrush}" />
-                                                                                    </Border>
-                                                                                    <materialIcons:MaterialIcon Grid.Column="2"
-                                                                                                                Classes="modern-ext-icon"
-                                                                                                                Kind="OpenInNew"
-                                                                                                                Width="12"
-                                                                                                                Height="12"
-                                                                                                                Margin="7,0,0,0"
-                                                                                                                Foreground="{DynamicResource ModernTextMutedBrush}"
-                                                                                                                VerticalAlignment="Center" />
-                                                                                </Grid>
-                                                                            </Button>
-                                                                        </DataTemplate>
-                                                                    </ItemsControl.ItemTemplate>
-                                                                </ItemsControl>
+                                                                <Border Margin="8.5,0,0,0"
+                                                                        Padding="10,1,0,1"
+                                                                        BorderThickness="1.5,0,0,0"
+                                                                        BorderBrush="{DynamicResource ModernActivityUpcomingBgBrush}">
+                                                                    <ItemsControl ItemsSource="{Binding Activities.UpcomingEvents}">
+                                                                        <ItemsControl.ItemTemplate>
+                                                                            <DataTemplate DataType="game:ClassifiedActivityEvent"
+                                                                                          x:DataType="game:ClassifiedActivityEvent">
+                                                                                <Button Classes="modern-activity-item"
+                                                                                        Command="{Binding #ModernRootControl.((viewModel:MainWindowViewModel)DataContext).Activities.OpenEventCommand}"
+                                                                                        CommandParameter="{Binding}"
+                                                                                        ToolTip.Tip="{Binding DateRangeText}"
+                                                                                        ToolTip.Placement="Right"
+                                                                                        ToolTip.HorizontalOffset="8"
+                                                                                        Click="ActivityItem_OnClick">
+                                                                                    <Grid ColumnDefinitions="*,Auto,Auto">
+                                                                                        <TextBlock Grid.Column="0"
+                                                                                                   Text="{Binding Title}"
+                                                                                                   FontSize="12.5"
+                                                                                                   FontWeight="Normal"
+                                                                                                   Foreground="{DynamicResource ModernTextPrimaryBrush}"
+                                                                                                   VerticalAlignment="Center"
+                                                                                                   TextTrimming="CharacterEllipsis"
+                                                                                                   Margin="0,0,10,0" />
+                                                                                        <Border Grid.Column="1"
+                                                                                                CornerRadius="4"
+                                                                                                Padding="6,1.5"
+                                                                                                Background="{DynamicResource ModernActivityUpcomingBgBrush}"
+                                                                                                VerticalAlignment="Center">
+                                                                                            <TextBlock Text="{Binding TimeHintText}"
+                                                                                                       FontSize="11"
+                                                                                                       FontWeight="Medium"
+                                                                                                       Foreground="{DynamicResource ModernActivityUpcomingBrush}" />
+                                                                                        </Border>
+                                                                                        <materialIcons:MaterialIcon Grid.Column="2"
+                                                                                                                    Classes="modern-ext-icon"
+                                                                                                                    Kind="OpenInNew"
+                                                                                                                    Width="11"
+                                                                                                                    Height="11"
+                                                                                                                    Margin="6,0,0,0"
+                                                                                                                    Foreground="{DynamicResource ModernTextMutedBrush}"
+                                                                                                                    VerticalAlignment="Center" />
+                                                                                    </Grid>
+                                                                                </Button>
+                                                                            </DataTemplate>
+                                                                        </ItemsControl.ItemTemplate>
+                                                                    </ItemsControl>
+                                                                </Border>
                                                             </StackPanel>
                                                         </StackPanel>
                                                     </ScrollViewer>
@@ -1173,19 +849,22 @@
                                 </Button>
                             </StackPanel>
 
-                            <!-- 最右侧：标志性紫色极光启动大按钮 + 下拉选项（启动态平滑过渡与柔光呼吸） -->
-                            <Border x:Name="PlayButtonShell"
-                                    Classes="modern-play-shell"
-                                    Grid.Column="3"
-                                    Width="272"
-                                    Height="52"
-                                    Margin="18,0,0,0"
-                                    CornerRadius="8"
-                                    BorderThickness="1"
-                                    BoxShadow="{DynamicResource ModernAccentPlayShadow}"
-                                    ClipToBounds="True"
-                                    VerticalAlignment="Center">
-                                <controls:RoundedClipPanel CornerRadius="7">
+                            <!-- 最右侧：标志性紫色极光启动大按钮 + 下拉选项（外阴影独立静态层，避免流光动画每帧触发高斯阴影重算） -->
+                            <Panel Grid.Column="3"
+                                   Width="272"
+                                   Height="52"
+                                   Margin="18,0,0,0"
+                                   VerticalAlignment="Center">
+                                <Border CornerRadius="8"
+                                        Background="Transparent"
+                                        BoxShadow="{DynamicResource ModernAccentPlayShadow}"
+                                        IsHitTestVisible="False" />
+                                <Border x:Name="PlayButtonShell"
+                                        Classes="modern-play-shell"
+                                        CornerRadius="8"
+                                        BorderThickness="0"
+                                        ClipToBounds="True">
+                                <controls:RoundedClipPanel CornerRadius="8">
                                     <Border Background="{DynamicResource ModernAccentGradientBrush}" />
                                     <Border x:Name="PlayAuroraGlow"
                                             IsHitTestVisible="False"
@@ -1303,7 +982,7 @@
                                                                         Foreground="{DynamicResource ModernAccentOnColorBrush}" />
                                             <Button.Flyout>
                                                 <Flyout Placement="BottomEdgeAlignedRight"
-                                                        HorizontalOffset="17"
+                                                        HorizontalOffset="16"
                                                         VerticalOffset="-2"
                                                         ShowMode="Transient"
                                                         Opened="LaunchOptionsFlyout_OnOpened"
@@ -1506,297 +1185,17 @@
                                         </Button>
                                     </Grid>
                                 </controls:RoundedClipPanel>
-                            </Border>
+                                </Border>
+                            </Panel>
                         </Grid>
 
                         <!-- 3.2 大厅内容与二级视图容器 -->
                         <Panel Grid.Row="1">
                             <!-- 页面 A：极简开阔主页 -->
                             <Grid x:Name="HomePagePanel" IsVisible="True">
-                                <!-- 左上角：物理毛玻璃公告轮播条（整页左右滑动；hover 时右侧显现分离的毛玻璃方形按钮，点击在公告条与 5 条可滚动新闻列表间切换） -->
-                                <StackPanel x:Name="NoticeBarHost"
-                                            Classes="modern-notice-host"
-                                            Background="Transparent"
-                                            HorizontalAlignment="Left"
-                                            VerticalAlignment="Top"
-                                            Margin="32,12,0,0"
-                                            Orientation="Horizontal"
-                                            Spacing="6"
-                                            behaviors:HoverCommandBehavior.PointerEnteredCommand="{Binding News.PauseNoticeRotationCommand}"
-                                            behaviors:HoverCommandBehavior.PointerExitedCommand="{Binding News.ResumeNoticeRotationCommand}">
-                                    <Panel Width="420"
-                                           VerticalAlignment="Top">
-                                    <Border x:Name="NoticeBarCard"
-                                            VerticalAlignment="Top"
-                                            CornerRadius="4">
-                                        <controls:FrostedGlassPanel x:Name="NoticeBarGlass"
-                                                                    Width="420"
-                                                                    Height="38"
-                                                                    CornerRadius="4"
-                                                                    BorderWidth="0"
-                                                                    TopHighlightOpacity="0">
-                                            <Grid ColumnDefinitions="*,Auto" Margin="8,0,8,0">
-                                            <Button Grid.Column="0"
-                                                    Classes="modern-mini-icon-btn modern-notice-trigger"
-                                                    Height="24"
-                                                    Padding="6,0,6,0"
-                                                    HorizontalAlignment="Stretch"
-                                                    HorizontalContentAlignment="Stretch"
-                                                    VerticalAlignment="Center"
-                                                    ClipToBounds="True"
-                                                    Command="{Binding News.OpenCurrentNoticeCommand}"
-                                                    ToolTip.Tip="{Binding News.CurrentNoticeTitle}">
-                                                <Panel x:Name="NoticeSlideViewport"
-                                                       ClipToBounds="True">
-                                                    <Grid x:Name="NoticeOutgoingPage"
-                                                          ColumnDefinitions="Auto,*"
-                                                          IsVisible="False"
-                                                          IsHitTestVisible="False">
-                                                        <Path Grid.Column="0"
-                                                              Width="13"
-                                                              Height="13"
-                                                              Stretch="Uniform"
-                                                              Fill="{DynamicResource ModernAccentBrush}"
-                                                              Margin="0,0,7,0"
-                                                              VerticalAlignment="Center"
-                                                              Data="M13.2133 1.66663L7.14665 4.65329H2.78665C2.50665 4.65329 2.27332 4.87996 2.27332 5.16663V10.8466C2.27332 11.1266 2.49998 11.36 2.78665 11.36H7.14665L13.2133 14.3466C13.4933 14.3466 13.7266 14.12 13.7266 13.8333V2.17996C13.7266 1.89996 13.5 1.66663 13.2133 1.66663Z" />
-                                                        <TextBlock x:Name="NoticeOutgoingText"
-                                                                   Grid.Column="1"
-                                                                   FontSize="12.5"
-                                                                   FontWeight="Medium"
-                                                                   Foreground="{DynamicResource ModernTextPrimaryBrush}"
-                                                                   Opacity="0.9"
-                                                                   HorizontalAlignment="Stretch"
-                                                                   VerticalAlignment="Center"
-                                                                   TextAlignment="Left"
-                                                                   TextWrapping="NoWrap"
-                                                                   TextTrimming="CharacterEllipsis" />
-                                                    </Grid>
-                                                    <Grid x:Name="NoticeCurrentPage"
-                                                          ColumnDefinitions="Auto,*">
-                                                        <Path Grid.Column="0"
-                                                              Width="13"
-                                                              Height="13"
-                                                              Stretch="Uniform"
-                                                              Fill="{DynamicResource ModernAccentBrush}"
-                                                              Margin="0,0,7,0"
-                                                              VerticalAlignment="Center"
-                                                              Data="M13.2133 1.66663L7.14665 4.65329H2.78665C2.50665 4.65329 2.27332 4.87996 2.27332 5.16663V10.8466C2.27332 11.1266 2.49998 11.36 2.78665 11.36H7.14665L13.2133 14.3466C13.4933 14.3466 13.7266 14.12 13.7266 13.8333V2.17996C13.7266 1.89996 13.5 1.66663 13.2133 1.66663Z" />
-                                                        <TextBlock x:Name="NoticeCurrentText"
-                                                                   Grid.Column="1"
-                                                                   FontSize="12.5"
-                                                                   FontWeight="Medium"
-                                                                   Foreground="{DynamicResource ModernTextPrimaryBrush}"
-                                                                   Opacity="0.9"
-                                                                   HorizontalAlignment="Stretch"
-                                                                   VerticalAlignment="Center"
-                                                                   TextAlignment="Left"
-                                                                   TextWrapping="NoWrap"
-                                                                   TextTrimming="CharacterEllipsis" />
-                                                    </Grid>
-                                                </Panel>
-                                            </Button>
-
-                                            <StackPanel Grid.Column="1"
-                                                        Orientation="Horizontal"
-                                                        Spacing="2"
-                                                        Margin="6,0,0,0"
-                                                        VerticalAlignment="Center">
-                                                <Button Classes="modern-mini-icon-btn"
-                                                        Width="24"
-                                                        Height="24"
-                                                        Command="{Binding News.PrevNoticeCommand}">
-                                                    <Path Width="6"
-                                                          Height="10"
-                                                          Stretch="Uniform"
-                                                          Fill="{DynamicResource ModernTextSecondaryBrush}"
-                                                          Data="M1.97969 6.92882L7.91967 12.8688L6.92944 13.859L0 6.92951L6.92944 0L7.91898 0.989535L1.97969 6.92882Z" />
-                                                </Button>
-                                                <Button Classes="modern-mini-icon-btn"
-                                                        Width="24"
-                                                        Height="24"
-                                                        Command="{Binding News.NextNoticeCommand}">
-                                                    <Path Width="6"
-                                                          Height="10"
-                                                          Stretch="Uniform"
-                                                          Fill="{DynamicResource ModernTextSecondaryBrush}"
-                                                          Data="M6.02031 6.92882L0.08033 12.8688L1.07056 13.859L8 6.92951L1.07056 0L0.08102 0.989535L6.02031 6.92882Z" />
-                                                </Button>
-                                            </StackPanel>
-                                            </Grid>
-                                        </controls:FrostedGlassPanel>
-                                    </Border>
-
-                                    <!-- 同位置/同宽度/同毛玻璃材质的新闻列表视图：视口容纳 5 条（5×32px），超出可滚动 -->
-                                    <Border x:Name="NoticeListCard"
-                                            IsVisible="False"
-                                            IsHitTestVisible="False"
-                                            VerticalAlignment="Top"
-                                            CornerRadius="4">
-                                        <controls:FrostedGlassPanel x:Name="NoticeListGlass"
-                                                                    Width="420"
-                                                                    CornerRadius="4"
-                                                                    BorderWidth="0"
-                                                                    TopHighlightOpacity="0">
-                                            <ScrollViewer x:Name="NoticeListScrollViewer"
-                                                          MaxHeight="160"
-                                                          Margin="4,3"
-                                                          HorizontalScrollBarVisibility="Disabled"
-                                                          VerticalScrollBarVisibility="Auto">
-                                                <ItemsControl ItemsSource="{Binding News.NewsItems}">
-                                                    <ItemsControl.ItemTemplate>
-                                                        <DataTemplate DataType="game:News"
-                                                                      x:DataType="game:News">
-                                                            <Button Classes="modern-notice-list-item"
-                                                                    Command="{Binding #ModernRootControl.((viewModel:MainWindowViewModel)DataContext).News.OpenNewsCommand}"
-                                                                    CommandParameter="{Binding}"
-                                                                    ToolTip.Tip="{Binding Title}"
-                                                                    Click="NoticeListItem_OnClick">
-                                                                <Grid ColumnDefinitions="Auto,*" VerticalAlignment="Center" Opacity="0.9">
-                                                                    <TextBlock Grid.Column="0"
-                                                                               Classes="modern-notice-date"
-                                                                               Classes.followup="{Binding IsFollowUpNotice}"
-                                                                               Classes.important="{Binding IsImportantNotice}"
-                                                                               Text="{Binding ShortDateText}"
-                                                                               Margin="2,0,8,0"
-                                                                               VerticalAlignment="Center" />
-                                                                    <TextBlock Grid.Column="1"
-                                                                               Text="{Binding Title}"
-                                                                               FontSize="12.5"
-                                                                               TextWrapping="NoWrap"
-                                                                               TextTrimming="CharacterEllipsis"
-                                                                               VerticalAlignment="Center" />
-                                                                </Grid>
-                                                            </Button>
-                                                        </DataTemplate>
-                                                    </ItemsControl.ItemTemplate>
-                                                </ItemsControl>
-                                            </ScrollViewer>
-                                        </controls:FrostedGlassPanel>
-                                    </Border>
-                                    </Panel>
-
-                                    <!-- 与公告条分离的毛玻璃选项按钮（hover 时显现，点击打开多行显示与停靠位置菜单） -->
-                                    <Border x:Name="NoticeExpandButtonHost"
-                                            Classes="modern-notice-expand-host"
-                                            Width="38"
-                                            Height="38"
-                                            VerticalAlignment="Top"
-                                            CornerRadius="4">
-                                        <controls:FrostedGlassPanel x:Name="NoticeExpandGlass"
-                                                                    Width="38"
-                                                                    Height="38"
-                                                                    CornerRadius="4"
-                                                                    BorderWidth="0"
-                                                                    TopHighlightOpacity="0">
-                                            <Button x:Name="NoticeExpandButton"
-                                                    Classes="modern-mini-icon-btn modern-notice-expand-btn"
-                                                    Width="38"
-                                                    Height="38"
-                                                    ToolTip.Tip="通知列表选项">
-                                                <StackPanel Orientation="Horizontal"
-                                                            Spacing="3"
-                                                            HorizontalAlignment="Center"
-                                                            VerticalAlignment="Center"
-                                                            IsHitTestVisible="False">
-                                                    <Ellipse Width="3" Height="3" Fill="{DynamicResource ModernTextSecondaryBrush}" />
-                                                    <Ellipse Width="3" Height="3" Fill="{DynamicResource ModernTextSecondaryBrush}" />
-                                                    <Ellipse Width="3" Height="3" Fill="{DynamicResource ModernTextSecondaryBrush}" />
-                                                </StackPanel>
-                                                <Button.Flyout>
-                                                    <Flyout Placement="BottomEdgeAlignedRight"
-                                                            HorizontalOffset="16"
-                                                            VerticalOffset="-2"
-                                                            ShowMode="Transient"
-                                                            Opened="NoticeMenuFlyout_OnOpened"
-                                                            Closed="NoticeMenuFlyout_OnClosed">
-                                                        <Border x:Name="NoticeMenuCard"
-                                                                Padding="16,8,16,24"
-                                                                Background="Transparent">
-                                                            <Border Width="264"
-                                                                    behaviors:ModernMotionBehaviors.AnimatePopup="True"
-                                                                    Background="Transparent"
-                                                                    CornerRadius="8"
-                                                                    BoxShadow="{DynamicResource ModernPopupShadow}"
-                                                                    TextElement.Foreground="{DynamicResource ModernTextPrimaryBrush}">
-                                                            <controls:FrostedGlassPanel x:Name="NoticeMenuGlass"
-                                                                                        CornerRadius="8"
-                                                                                        Padding="10,8"
-                                                                                        BorderWidth="0"
-                                                                                        TopHighlightOpacity="0">
-                                                            <StackPanel Spacing="12">
-                                                                <Grid ColumnDefinitions="*,Auto">
-                                                                    <Grid Grid.Column="0"
-                                                                          ColumnDefinitions="Auto,*"
-                                                                          VerticalAlignment="Center"
-                                                                          Margin="0,0,16,0">
-                                                                        <materialIcons:MaterialIcon Grid.Column="0"
-                                                                                                    Kind="FormatListBulleted"
-                                                                                                    Width="15"
-                                                                                                    Height="15"
-                                                                                                    Margin="0,0,10,0"
-                                                                                                    Foreground="{DynamicResource ModernTextSecondaryBrush}"
-                                                                                                    VerticalAlignment="Center" />
-                                                                        <TextBlock Grid.Column="1"
-                                                                                   Text="多行显示"
-                                                                                   FontSize="13"
-                                                                                   FontWeight="Normal"
-                                                                                   Foreground="{DynamicResource ModernTextPrimaryBrush}"
-                                                                                   VerticalAlignment="Center" />
-                                                                    </Grid>
-                                                                    <CheckBox x:Name="NoticeMultiLineToggle"
-                                                                              Grid.Column="1"
-                                                                              Classes="modern-toggle"
-                                                                              IsChecked="False"
-                                                                              VerticalAlignment="Center"
-                                                                              Click="NoticeMultiLineToggle_OnClick" />
-                                                                </Grid>
-
-                                                                <Grid ColumnDefinitions="*,Auto">
-                                                                    <Grid Grid.Column="0"
-                                                                          ColumnDefinitions="Auto,*"
-                                                                          VerticalAlignment="Center"
-                                                                          Margin="0,0,16,0">
-                                                                        <materialIcons:MaterialIcon Grid.Column="0"
-                                                                                                    Kind="CropFree"
-                                                                                                    Width="15"
-                                                                                                    Height="15"
-                                                                                                    Margin="0,0,10,0"
-                                                                                                    Foreground="{DynamicResource ModernTextSecondaryBrush}"
-                                                                                                    VerticalAlignment="Center" />
-                                                                        <TextBlock Grid.Column="1"
-                                                                                   Text="显示位置"
-                                                                                   FontSize="13"
-                                                                                   FontWeight="Normal"
-                                                                                   Foreground="{DynamicResource ModernTextPrimaryBrush}"
-                                                                                   VerticalAlignment="Center" />
-                                                                    </Grid>
-                                                                    <ComboBox x:Name="NoticePositionComboBox"
-                                                                              Grid.Column="1"
-                                                                              Width="104"
-                                                                              MinHeight="28"
-                                                                              Height="28"
-                                                                              Padding="8,0,8,0"
-                                                                              FontSize="12.5"
-                                                                              HorizontalAlignment="Right"
-                                                                              VerticalAlignment="Center"
-                                                                              SelectionChanged="NoticePositionComboBox_OnSelectionChanged">
-                                                                        <ComboBoxItem Content="左上角" />
-                                                                        <ComboBoxItem Content="右上角" />
-                                                                        <ComboBoxItem Content="左下角" />
-                                                                        <ComboBoxItem Content="右下角" />
-                                                                    </ComboBox>
-                                                                </Grid>
-                                                            </StackPanel>
-                                                            </controls:FrostedGlassPanel>
-                                                            </Border>
-                                                        </Border>
-                                                    </Flyout>
-                                                </Button.Flyout>
-                                            </Button>
-                                        </controls:FrostedGlassPanel>
-                                    </Border>
-                                </StackPanel>
+                                <!-- 可 4 角停靠的毛玻璃公告组件（独立模块 ModernNoticeWidgetView） -->
+                                <modern:ModernNoticeWidgetView x:Name="NoticeWidget"
+                                                               OptionsRequested="NoticeWidget_OnOptionsRequested" />
 
                                 <!-- 左下角官方 Logo -->
                                 <Border HorizontalAlignment="Left"
@@ -1811,352 +1210,36 @@
                                             <GradientStop Color="#00000000" Offset="1.0" />
                                         </RadialGradientBrush>
                                     </Border.Background>
-                                    <Image Source="avares://XIVLauncherCN/Resources/Modern/ffxiv_logo.png"
+                                    <Image Source="{x:Static views:ModernSharedAssets.FfxivLogo}"
                                            Width="248"
                                            Stretch="Uniform"
                                            HorizontalAlignment="Left"
-                                           RenderOptions.BitmapInterpolationMode="HighQuality" />
+                                           RenderOptions.BitmapInterpolationMode="MediumQuality" />
                                 </Border>
 
-                                <!-- 右下角：独立紧凑活动横幅轮播卡片（封面+遮罩+标题整页一体化左右滑动） -->
-                                <Border x:Name="HomeBannerCardShell"
-                                        Classes="modern-banner-card"
-                                        HorizontalAlignment="Right"
-                                        VerticalAlignment="Bottom"
-                                        Width="270"
-                                        Height="140"
-                                        Margin="0,0,32,22"
-                                        CornerRadius="6"
-                                        Background="#FF181820"
-                                        BoxShadow="0 10 28 0 #55000000"
-                                        behaviors:HoverCommandBehavior.PointerEnteredCommand="{Binding News.PauseRotationCommand}"
-                                        behaviors:HoverCommandBehavior.PointerExitedCommand="{Binding News.ResumeRotationCommand}">
-                                    <Panel>
-                                        <!-- 整页左右滑动视口：图片与文字绑定为同一整页同步平移；
-                                             外框与内部裁剪统一使用 6px 圆角，防止图片直角溢出 -->
-                                        <controls:RoundedClipPanel x:Name="BannerSlideViewport"
-                                                                   CornerRadius="6"
-                                                                   Cursor="Hand"
-                                                                   ClipToBounds="True"
-                                                                   ToolTip.Tip="{Binding News.CurrentBannerTitle}"
-                                                                   PointerPressed="BannerImage_OnPointerPressed">
-                                            <Image Source="avares://XIVLauncherCN/Resources/placeholder-news.png"
-                                                   Stretch="UniformToFill" />
-
-                                            <!-- 离开的整页（封面 + 渐变遮罩 + 标题一起水平滑出） -->
-                                            <Panel x:Name="BannerOutgoingPage"
-                                                   IsVisible="False"
-                                                   IsHitTestVisible="False">
-                                                <Image Source="avares://XIVLauncherCN/Resources/placeholder-news.png"
-                                                       Stretch="UniformToFill" />
-                                                <Image x:Name="BannerOutgoingImage"
-                                                       Stretch="UniformToFill"
-                                                       RenderOptions.BitmapInterpolationMode="HighQuality" />
-                                                <Border VerticalAlignment="Bottom"
-                                                        Height="68"
-                                                        IsHitTestVisible="False">
-                                                    <Border.Background>
-                                                        <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
-                                                            <GradientStop Color="#00000000" Offset="0.0" />
-                                                            <GradientStop Color="#99000000" Offset="0.55" />
-                                                            <GradientStop Color="#E0000000" Offset="1.0" />
-                                                        </LinearGradientBrush>
-                                                    </Border.Background>
-                                                </Border>
-                                                <TextBlock x:Name="BannerOutgoingTitle"
-                                                           Margin="10,0,64,8"
-                                                           FontSize="11.5"
-                                                           LineHeight="15.5"
-                                                           FontWeight="SemiBold"
-                                                           Foreground="#F5FFFFFF"
-                                                           VerticalAlignment="Bottom"
-                                                           TextWrapping="Wrap"
-                                                           MaxLines="2"
-                                                           TextTrimming="CharacterEllipsis"
-                                                           IsHitTestVisible="False" />
-                                            </Panel>
-
-                                            <!-- 当前的整页（封面 + 渐变遮罩 + 标题一起水平滑入） -->
-                                            <Panel x:Name="BannerCurrentPage">
-                                                <Image Source="avares://XIVLauncherCN/Resources/placeholder-news.png"
-                                                       Stretch="UniformToFill" />
-                                                <Image x:Name="BannerCurrentImage"
-                                                       Stretch="UniformToFill"
-                                                       RenderOptions.BitmapInterpolationMode="HighQuality" />
-                                                <Border VerticalAlignment="Bottom"
-                                                        Height="68"
-                                                        IsHitTestVisible="False">
-                                                    <Border.Background>
-                                                        <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
-                                                            <GradientStop Color="#00000000" Offset="0.0" />
-                                                            <GradientStop Color="#99000000" Offset="0.55" />
-                                                            <GradientStop Color="#E0000000" Offset="1.0" />
-                                                        </LinearGradientBrush>
-                                                    </Border.Background>
-                                                </Border>
-                                                <TextBlock x:Name="BannerCurrentTitle"
-                                                           Margin="10,0,64,8"
-                                                           FontSize="11.5"
-                                                           LineHeight="15.5"
-                                                           FontWeight="SemiBold"
-                                                           Foreground="#F5FFFFFF"
-                                                           VerticalAlignment="Bottom"
-                                                           TextWrapping="Wrap"
-                                                           MaxLines="2"
-                                                           TextTrimming="CharacterEllipsis"
-                                                           IsHitTestVisible="False" />
-                                            </Panel>
-                                        </controls:RoundedClipPanel>
-
-                                        <!-- 固定在右下角的左右切换按钮（不显示 tooltip） -->
-                                        <StackPanel HorizontalAlignment="Right"
-                                                    VerticalAlignment="Bottom"
-                                                    Margin="0,0,8,8"
-                                                    Orientation="Horizontal"
-                                                    Spacing="4">
-                                            <Button Classes="modern-mini-icon-btn"
-                                                    Width="22"
-                                                    Height="22"
-                                                    Background="#88000000"
-                                                    Command="{Binding News.PrevBannerCommand}">
-                                                <Path Width="6"
-                                                      Height="10"
-                                                      Stretch="Uniform"
-                                                      Fill="#FFFFFFFF"
-                                                      Data="M1.97969 6.92882L7.91967 12.8688L6.92944 13.859L0 6.92951L6.92944 0L7.91898 0.989535L1.97969 6.92882Z" />
-                                            </Button>
-                                            <Button Classes="modern-mini-icon-btn"
-                                                    Width="22"
-                                                    Height="22"
-                                                    Background="#88000000"
-                                                    Command="{Binding News.NextBannerCommand}">
-                                                <Path Width="6"
-                                                      Height="10"
-                                                      Stretch="Uniform"
-                                                      Fill="#FFFFFFFF"
-                                                      Data="M6.02031 6.92882L0.08033 12.8688L1.07056 13.859L8 6.92951L1.07056 0L0.08102 0.989535L6.02031 6.92882Z" />
-                                            </Button>
-                                        </StackPanel>
-                                    </Panel>
-                                </Border>
+                                <!-- 右下角活动横幅轮播组件（独立模块 ModernBannerCarouselView） -->
+                                <modern:ModernBannerCarouselView x:Name="BannerCarousel"
+                                                                 HorizontalAlignment="Right"
+                                                                 VerticalAlignment="Bottom"
+                                                                 Margin="0,0,32,22" />
                             </Grid>
 
-                            <!-- 页面 B：公告动态全览毛玻璃视图 -->
+                            <!-- 页面 B：公告动态全览毛玻璃视图（首次点击时懒加载虚拟化视图） -->
                             <Border x:Name="NewsPagePanel"
                                     IsVisible="False"
                                     Opacity="0"
                                     MaxWidth="1060"
                                     Margin="32,8,32,24"
                                     CornerRadius="8"
-                                    BoxShadow="0 20 52 0 #80000000">
+                                    BoxShadow="0 14 32 0 #70000000">
                                 <controls:FrostedGlassPanel x:Name="NewsPageGlass"
                                                             CornerRadius="8"
                                                             TopHighlightOpacity="0.9">
-                                    <ScrollViewer VerticalScrollBarVisibility="Auto"
-                                                  HorizontalScrollBarVisibility="Disabled">
-                                        <StackPanel Margin="26,24,26,24"
-                                                    Spacing="0">
-                                            <!-- 顶部：精选活动不规则网格 -->
-                                            <Grid ColumnDefinitions="*,14,*,14,*,14,*"
-                                                  RowDefinitions="154,14,154">
-                                                <!-- 第 1 行左：宽卡 (Banner 0) -->
-                                                <Button Grid.Row="0"
-                                                        Grid.Column="0"
-                                                        Grid.ColumnSpan="3"
-                                                        Classes="modern-bento-card"
-                                                        IsVisible="{Binding News.FeaturedBanner0, Converter={x:Static ObjectConverters.IsNotNull}}"
-                                                        ToolTip.Tip="{Binding News.FeaturedBanner0.Title}"
-                                                        Command="{Binding News.OpenBannerItemCommand}"
-                                                        CommandParameter="{Binding News.FeaturedBanner0}">
-                                                    <Panel>
-                                                        <Image Source="avares://XIVLauncherCN/Resources/placeholder-news.png"
-                                                               Stretch="UniformToFill" />
-                                                        <Image behaviors:ModernMotionBehaviors.FadeInOnImageLoad="True"
-                                                               Source="{Binding News.FeaturedBanner0.ImageBytes, Converter={StaticResource ModernCachedBitmapConverter}}"
-                                                               Stretch="UniformToFill"
-                                                               RenderOptions.BitmapInterpolationMode="HighQuality" />
-                                                    </Panel>
-                                                </Button>
-
-                                                <!-- 第 1 行中：标准卡 (Banner 1) -->
-                                                <Button Grid.Row="0"
-                                                        Grid.Column="4"
-                                                        Classes="modern-bento-card"
-                                                        IsVisible="{Binding News.FeaturedBanner1, Converter={x:Static ObjectConverters.IsNotNull}}"
-                                                        ToolTip.Tip="{Binding News.FeaturedBanner1.Title}"
-                                                        Command="{Binding News.OpenBannerItemCommand}"
-                                                        CommandParameter="{Binding News.FeaturedBanner1}">
-                                                    <Panel>
-                                                        <Image Source="avares://XIVLauncherCN/Resources/placeholder-news.png"
-                                                               Stretch="UniformToFill" />
-                                                        <Image behaviors:ModernMotionBehaviors.FadeInOnImageLoad="True"
-                                                               Source="{Binding News.FeaturedBanner1.ImageBytes, Converter={StaticResource ModernCachedBitmapConverter}}"
-                                                               Stretch="UniformToFill"
-                                                               RenderOptions.BitmapInterpolationMode="HighQuality" />
-                                                    </Panel>
-                                                </Button>
-
-                                                <!-- 第 1 行右：标准卡 (Banner 2) -->
-                                                <Button Grid.Row="0"
-                                                        Grid.Column="6"
-                                                        Classes="modern-bento-card"
-                                                        IsVisible="{Binding News.FeaturedBanner2, Converter={x:Static ObjectConverters.IsNotNull}}"
-                                                        ToolTip.Tip="{Binding News.FeaturedBanner2.Title}"
-                                                        Command="{Binding News.OpenBannerItemCommand}"
-                                                        CommandParameter="{Binding News.FeaturedBanner2}">
-                                                    <Panel>
-                                                        <Image Source="avares://XIVLauncherCN/Resources/placeholder-news.png"
-                                                               Stretch="UniformToFill" />
-                                                        <Image behaviors:ModernMotionBehaviors.FadeInOnImageLoad="True"
-                                                               Source="{Binding News.FeaturedBanner2.ImageBytes, Converter={StaticResource ModernCachedBitmapConverter}}"
-                                                               Stretch="UniformToFill"
-                                                               RenderOptions.BitmapInterpolationMode="HighQuality" />
-                                                    </Panel>
-                                                </Button>
-
-                                                <!-- 第 2 行左：标准卡 (Banner 3) -->
-                                                <Button Grid.Row="2"
-                                                        Grid.Column="0"
-                                                        Classes="modern-bento-card"
-                                                        IsVisible="{Binding News.FeaturedBanner3, Converter={x:Static ObjectConverters.IsNotNull}}"
-                                                        ToolTip.Tip="{Binding News.FeaturedBanner3.Title}"
-                                                        Command="{Binding News.OpenBannerItemCommand}"
-                                                        CommandParameter="{Binding News.FeaturedBanner3}">
-                                                    <Panel>
-                                                        <Image Source="avares://XIVLauncherCN/Resources/placeholder-news.png"
-                                                               Stretch="UniformToFill" />
-                                                        <Image behaviors:ModernMotionBehaviors.FadeInOnImageLoad="True"
-                                                               Source="{Binding News.FeaturedBanner3.ImageBytes, Converter={StaticResource ModernCachedBitmapConverter}}"
-                                                               Stretch="UniformToFill"
-                                                               RenderOptions.BitmapInterpolationMode="HighQuality" />
-                                                    </Panel>
-                                                </Button>
-
-                                                <!-- 第 2 行中：标准卡 (Banner 4) -->
-                                                <Button Grid.Row="2"
-                                                        Grid.Column="2"
-                                                        Classes="modern-bento-card"
-                                                        IsVisible="{Binding News.FeaturedBanner4, Converter={x:Static ObjectConverters.IsNotNull}}"
-                                                        ToolTip.Tip="{Binding News.FeaturedBanner4.Title}"
-                                                        Command="{Binding News.OpenBannerItemCommand}"
-                                                        CommandParameter="{Binding News.FeaturedBanner4}">
-                                                    <Panel>
-                                                        <Image Source="avares://XIVLauncherCN/Resources/placeholder-news.png"
-                                                               Stretch="UniformToFill" />
-                                                        <Image behaviors:ModernMotionBehaviors.FadeInOnImageLoad="True"
-                                                               Source="{Binding News.FeaturedBanner4.ImageBytes, Converter={StaticResource ModernCachedBitmapConverter}}"
-                                                               Stretch="UniformToFill"
-                                                               RenderOptions.BitmapInterpolationMode="HighQuality" />
-                                                    </Panel>
-                                                </Button>
-
-                                                <!-- 第 2 行右：宽卡 (Banner 5) -->
-                                                <Button Grid.Row="2"
-                                                        Grid.Column="4"
-                                                        Grid.ColumnSpan="3"
-                                                        Classes="modern-bento-card"
-                                                        IsVisible="{Binding News.FeaturedBanner5, Converter={x:Static ObjectConverters.IsNotNull}}"
-                                                        ToolTip.Tip="{Binding News.FeaturedBanner5.Title}"
-                                                        Command="{Binding News.OpenBannerItemCommand}"
-                                                        CommandParameter="{Binding News.FeaturedBanner5}">
-                                                    <Panel>
-                                                        <Image Source="avares://XIVLauncherCN/Resources/placeholder-news.png"
-                                                               Stretch="UniformToFill" />
-                                                        <Image behaviors:ModernMotionBehaviors.FadeInOnImageLoad="True"
-                                                               Source="{Binding News.FeaturedBanner5.ImageBytes, Converter={StaticResource ModernCachedBitmapConverter}}"
-                                                               Stretch="UniformToFill"
-                                                               RenderOptions.BitmapInterpolationMode="HighQuality" />
-                                                    </Panel>
-                                                </Button>
-                                            </Grid>
-
-                                            <!-- 分隔线 -->
-                                            <Border Height="1"
-                                                    Margin="0,22,0,8"
-                                                    Background="{DynamicResource ModernSeparatorBrush}" />
-
-                                            <!-- 下方：公告动态列表（封面异步加载柔和淡入 + 悬停箭头轻探） -->
-                                            <ItemsControl ItemsSource="{Binding News.ModernNewsItems}">
-                                                <ItemsControl.ItemTemplate>
-                                                    <DataTemplate DataType="viewModel:ModernNewsItemViewModel"
-                                                                  x:DataType="viewModel:ModernNewsItemViewModel">
-                                                        <StackPanel Spacing="0">
-                                                            <Button Classes="modern-news-row"
-                                                                    Command="{Binding #ModernRootControl.((viewModel:MainWindowViewModel)DataContext).News.OpenNewsCommand}"
-                                                                    CommandParameter="{Binding Model}">
-                                                                <Grid ColumnDefinitions="152,*,Auto">
-                                                                    <Border Grid.Column="0"
-                                                                            Width="152"
-                                                                            Height="86"
-                                                                            CornerRadius="4"
-                                                                            BorderThickness="1"
-                                                                            BorderBrush="{DynamicResource ModernInputBorderBrush}"
-                                                                            Background="#FF16161C"
-                                                                            ClipToBounds="True">
-                                                                        <controls:RoundedClipPanel CornerRadius="3">
-                                                                            <Image Source="avares://XIVLauncherCN/Resources/placeholder-news.png"
-                                                                                   Stretch="UniformToFill"
-                                                                                   Opacity="0.45" />
-                                                                            <Image behaviors:ModernMotionBehaviors.FadeInOnImageLoad="True"
-                                                                                   Source="{Binding CoverImageBytes, Converter={StaticResource ModernCachedBitmapConverter}}"
-                                                                                   Stretch="UniformToFill"
-                                                                                   RenderOptions.BitmapInterpolationMode="HighQuality" />
-                                                                        </controls:RoundedClipPanel>
-                                                                    </Border>
-
-                                                                    <Grid Grid.Column="1"
-                                                                          Margin="18,2,18,2"
-                                                                          RowDefinitions="Auto,*,Auto">
-                                                                        <TextBlock Grid.Row="0"
-                                                                                   Text="{Binding Title}"
-                                                                                   FontSize="15"
-                                                                                   FontWeight="Bold"
-                                                                                   Foreground="{DynamicResource ModernTextPrimaryBrush}"
-                                                                                   TextTrimming="CharacterEllipsis"
-                                                                                   TextWrapping="NoWrap" />
-                                                                        <TextBlock Grid.Row="1"
-                                                                                   Text="{Binding Summary}"
-                                                                                   Margin="0,6,0,6"
-                                                                                   FontSize="12.5"
-                                                                                   Foreground="{DynamicResource ModernTextMutedBrush}"
-                                                                                   TextTrimming="CharacterEllipsis"
-                                                                                   TextWrapping="Wrap"
-                                                                                   MaxLines="2"
-                                                                                   VerticalAlignment="Top" />
-                                                                        <TextBlock Grid.Row="2"
-                                                                                   Text="{Binding FormattedDate}"
-                                                                                   FontSize="11.5"
-                                                                                   Foreground="{DynamicResource ModernTextMutedBrush}"
-                                                                                   VerticalAlignment="Bottom" />
-                                                                    </Grid>
-
-                                                                    <Path Classes="modern-news-arrow"
-                                                                          Grid.Column="2"
-                                                                          Width="18"
-                                                                          Height="8"
-                                                                          Margin="0,0,10,4"
-                                                                          VerticalAlignment="Bottom"
-                                                                          Stretch="Uniform"
-                                                                          Stroke="{DynamicResource ModernTextMutedBrush}"
-                                                                          StrokeThickness="1.2"
-                                                                          Data="M0 7H17L12 1" />
-                                                                </Grid>
-                                                            </Button>
-
-                                                            <Border Height="1"
-                                                                    Margin="4,0"
-                                                                    Background="{DynamicResource ModernSeparatorBrush}"
-                                                                    Opacity="0.7" />
-                                                        </StackPanel>
-                                                    </DataTemplate>
-                                                </ItemsControl.ItemTemplate>
-                                            </ItemsControl>
-                                        </StackPanel>
-                                    </ScrollViewer>
+                                    <ContentControl x:Name="NewsPageHost" />
                                 </controls:FrostedGlassPanel>
                             </Border>
 
-                            <!-- 页面 C：登录后大厅的独立毛玻璃注入器视图 -->
+                            <!-- 页面 C：登录后大厅的独立毛玻璃注入器视图（首次点击时懒加载） -->
                             <Border x:Name="InjectPagePanel"
                                     IsVisible="False"
                                     Opacity="0"
@@ -2164,85 +1247,18 @@
                                     MaxHeight="460"
                                     Margin="36,12,36,28"
                                     CornerRadius="8"
-                                    BoxShadow="0 20 52 0 #80000000">
+                                    BoxShadow="0 14 32 0 #70000000">
                                 <controls:FrostedGlassPanel x:Name="InjectPageGlass"
                                                             CornerRadius="8"
                                                             TopHighlightOpacity="0.9">
-                                    <DockPanel Margin="26,22" LastChildFill="True">
-                                        <StackPanel DockPanel.Dock="Top"
-                                                    Spacing="4"
-                                                    Margin="0,0,0,14">
-                                            <TextBlock Text="注入器模式"
-                                                       FontSize="18"
-                                                       FontWeight="Bold"
-                                                       Foreground="{DynamicResource ModernTextPrimaryBrush}" />
-                                            <TextBlock Text="选择正在运行的游戏进程以注入 Dalamud"
-                                                       FontSize="12.5"
-                                                       Foreground="{DynamicResource ModernTextMutedBrush}" />
-                                        </StackPanel>
-
-                                        <Grid DockPanel.Dock="Bottom"
-                                              ColumnDefinitions="*,12,*"
-                                              Margin="0,14,0,0">
-                                            <Button Grid.Column="0"
-                                                    Classes="modern-secondary"
-                                                    Content="带到前台"
-                                                    Command="{Binding BringToFrontCommand}"
-                                                    HorizontalAlignment="Stretch"
-                                                    Height="40" />
-                                            <Button Grid.Column="2"
-                                                    Classes="modern-primary"
-                                                    Content="注入 Dalamud"
-                                                    Command="{Binding InjectGameCommand}"
-                                                    HorizontalAlignment="Stretch"
-                                                    Height="40" />
-                                        </Grid>
-
-                                        <Border BorderBrush="{DynamicResource ModernInputBorderBrush}"
-                                                BorderThickness="1"
-                                                CornerRadius="6"
-                                                Background="{DynamicResource ModernInputBgBrush}"
-                                                Padding="6"
-                                                ClipToBounds="True">
-                                            <ListBox ItemsSource="{Binding FfxivProcessCollection}"
-                                                     SelectedItem="{Binding SelectedProcess}"
-                                                     Background="Transparent"
-                                                     BorderThickness="0">
-                                                <ListBox.ItemTemplate>
-                                                    <DataTemplate DataType="viewModel:MainWindowViewModel+FfxivProcess"
-                                                                  x:DataType="viewModel:MainWindowViewModel+FfxivProcess">
-                                                        <Grid ColumnDefinitions="*,Auto" VerticalAlignment="Center">
-                                                            <TextBlock Grid.Column="0"
-                                                                       Text="{Binding DisplayName}"
-                                                                       FontSize="13"
-                                                                       Foreground="{DynamicResource ModernTextPrimaryBrush}"
-                                                                       VerticalAlignment="Center"
-                                                                       TextTrimming="CharacterEllipsis" />
-                                                            <Border Grid.Column="1"
-                                                                    Background="#33FF5B7B"
-                                                                    CornerRadius="3"
-                                                                    Padding="6,2"
-                                                                    Margin="6,0,0,0"
-                                                                    behaviors:ModernMotionBehaviors.AnimateBadgeReveal="True"
-                                                                    IsVisible="{Binding HasInjected}">
-                                                                <TextBlock Text="已注入"
-                                                                           FontSize="10.5"
-                                                                           FontWeight="SemiBold"
-                                                                           Foreground="#FFFF5B7B" />
-                                                            </Border>
-                                                        </Grid>
-                                                    </DataTemplate>
-                                                </ListBox.ItemTemplate>
-                                            </ListBox>
-                                        </Border>
-                                    </DockPanel>
+                                    <ContentControl x:Name="InjectPageHost" />
                                 </controls:FrostedGlassPanel>
                             </Border>
                         </Panel>
                     </Grid>
 
                     <!-- =====================================================================
-                         公共浮层：独立现代风设置大弹窗
+                         公共浮层：独立现代风设置大弹窗（首次打开设置时才构建 1,100 行设置树与 VM）
                          ===================================================================== -->
                     <Border x:Name="SettingsModalPanel"
                             IsVisible="False"
@@ -2251,16 +1267,48 @@
                             MaxHeight="600"
                             Margin="36,12,36,24"
                             CornerRadius="8"
-                            BoxShadow="0 24 60 0 #99000000">
+                            BoxShadow="0 16 36 0 #80000000">
                         <controls:FrostedGlassPanel x:Name="SettingsModalGlass"
                                                     CornerRadius="8"
                                                     TopHighlightOpacity="0.9">
-                            <views:ModernSettingsView x:Name="ModernSettings"
-                                                      SettingsDismissed="ModernSettings_OnSettingsDismissed"
-                                                      CloseRequested="ModernSettings_OnCloseRequested"
-                                                      CloseMainWindowGracefully="ModernSettings_OnCloseMainWindowGracefully" />
+                            <ContentControl x:Name="SettingsModalHost" />
                         </controls:FrostedGlassPanel>
                     </Border>
+                    <!-- =====================================================================
+                         公共浮层：现代毛玻璃账号切换菜单（复用启动选项下拉菜单视觉蓝本，独立于传统弹窗）
+                         ===================================================================== -->
+                    <Popup x:Name="AccountSwitcherPopup"
+                           Placement="BottomEdgeAlignedRight"
+                           HorizontalOffset="16"
+                           VerticalOffset="-2"
+                           IsLightDismissEnabled="False"
+                           WindowManagerAddShadowHint="False"
+                           Opened="AccountSwitcherPopup_OnOpened"
+                           Closed="AccountSwitcherPopup_OnClosed">
+                        <Border x:Name="AccountSwitcherCard"
+                                Padding="16,8,16,24"
+                                Background="Transparent">
+                            <Border Width="288"
+                                    MaxHeight="420"
+                                    behaviors:ModernMotionBehaviors.AnimatePopup="True"
+                                    Background="Transparent"
+                                    CornerRadius="8"
+                                    BoxShadow="{DynamicResource ModernPopupShadow}"
+                                    TextElement.Foreground="{DynamicResource ModernTextPrimaryBrush}">
+                                <controls:FrostedGlassPanel x:Name="AccountSwitcherGlass"
+                                                            CornerRadius="8"
+                                                            Padding="6"
+                                                            BorderWidth="0"
+                                                            TopHighlightOpacity="0">
+                                    <modern:ModernAccountSwitcherView x:Name="AccountSwitcherContent"
+                                                                      AccountSwitched="ModernAccountSwitcher_OnAccountSwitched"
+                                                                      AccountRemoved="ModernAccountSwitcher_OnAccountRemoved"
+                                                                      AddAccountRequested="ModernAccountSwitcher_OnAddAccountRequested"
+                                                                      RequestClose="ModernAccountSwitcher_OnRequestClose" />
+                                </controls:FrostedGlassPanel>
+                            </Border>
+                        </Border>
+                    </Popup>
                 </Panel>
             </Grid>
         </Panel>

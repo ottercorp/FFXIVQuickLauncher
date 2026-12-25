@@ -6,15 +6,18 @@ using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 
 namespace XIVLauncher.Avalonia.Controls
 {
     /// <summary>
-    /// 现代主题专用物理磨砂玻璃容器。
-    /// 将全屏模糊壁纸按与主背景完全一致的 UniformToFill 几何矩阵实时对齐裁剪绘制到当前卡片区域，
-    /// 并叠加半透明玻璃着色层、顶部物理折射高光与内外双边框，在 Avalonia 中复刻 Chromium 的 backdrop-filter 毛玻璃质感。
-    /// 已针对长内容滚动、窗口实时缩放及 GPU 合成动效做脏区判定与笔刷/裁切缓存优化，静止或纯滚动时零多余重绘。
+    /// 现代主题专用高性能物理磨砂玻璃容器：
+    /// 1. 移除了 TopLevel.LayoutUpdated 与 BackdropHost.LayoutUpdated 的全窗口布局风暴监听，
+    ///    改为仅响应宿主 SizeChanged、自身 ArrangeOverride 与 EffectiveViewportChanged；
+    /// 2. 几何脏检查阶段预计算并缓存相对宿主偏移，Render() 阶段零视觉树遍历、零 GetTopLevel 调用；
+    /// 3. 按卡片视口反推模糊底图精确源矩形 DrawImage(sourceSubRect, localRect)，减少超界像素光栅化；
+    /// 4. 合并 Visual.Clip 与 DrawingContext 裁切避免双重圆角裁切，且在 TopHighlightOpacity == 1 时跳过冗余 PushOpacity 离屏合成层。
     /// </summary>
     public sealed class FrostedGlassPanel : Decorator
     {
@@ -46,17 +49,20 @@ namespace XIVLauncher.Avalonia.Controls
             AvaloniaProperty.Register<FrostedGlassPanel, bool>(nameof(ApplyAtmosphereOverlay), defaultValue: true);
 
         private Visual? _subscribedHost;
-        private TopLevel? _subscribedRoot;
+        private TopLevel? _cachedPanelRoot;
+        private TopLevel? _cachedHostRoot;
+        private WindowBase? _subscribedPopupWindow;
 
-        // 几何脏检查缓存：仅当宿主尺寸、自身尺寸或相对宿主的布局坐标实际变化时才触发重绘，
-        // 避免滚动长列表或按钮悬停引发的 LayoutUpdated 触发无意义全卡重绘。
+        // 几何脏检查与 Render 复用缓存：避免 Render() 内部重复遍历视觉树
         private Size _lastLocalSize;
         private Size _lastHostSize;
         private Point _lastLayoutOffsetInHost = new(double.NaN, double.NaN);
+        private bool _hasValidGeometry;
 
-        // 圆角裁切与描边画笔缓存：窗口缩放拖拽期间减少对象分配
+        // 圆角裁切与描边画笔缓存
         private Size _lastClipSize;
         private CornerRadius _lastClipRadius;
+        private bool _hasRoundedVisualClip;
         private Pen? _cachedOuterPen;
         private IBrush? _cachedOuterPenBrush;
         private double _cachedOuterPenWidth;
@@ -80,7 +86,6 @@ namespace XIVLauncher.Avalonia.Controls
         public FrostedGlassPanel()
         {
             ClipToBounds = true;
-            LayoutUpdated += OnPanelLayoutUpdated;
             EffectiveViewportChanged += OnEffectiveViewportChanged;
         }
 
@@ -153,6 +158,7 @@ namespace XIVLauncher.Avalonia.Controls
             else if (change.Property == IsVisibleProperty && change.GetNewValue<bool>())
             {
                 ResetGeometryCache();
+                InvalidateIfGeometryChanged();
             }
         }
 
@@ -160,6 +166,7 @@ namespace XIVLauncher.Avalonia.Controls
         {
             var arranged = base.ArrangeOverride(finalSize);
             UpdateRoundedClip(arranged);
+            InvalidateIfGeometryChanged(arranged);
             return arranged;
         }
 
@@ -178,57 +185,89 @@ namespace XIVLauncher.Avalonia.Controls
             if (size.Width <= 0 || size.Height <= 0 || radius <= 0)
             {
                 Clip = null;
+                _hasRoundedVisualClip = false;
                 return;
             }
 
-            // 对齐圆角裁剪区域，防止内部子面板（如设置侧栏）的直角背景溢出遮盖玻璃圆角
+            // Visual.Clip 同时裁切本面板绘制与子控件内容，因此 Render() 中无需再做第二次重复圆角 PushClip
             Clip = new RectangleGeometry
             {
                 Rect = new Rect(size),
                 RadiusX = radius,
                 RadiusY = radius,
             };
+            _hasRoundedVisualClip = true;
         }
 
         protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
         {
             base.OnAttachedToVisualTree(e);
-            SubscribeRoot();
+            _cachedPanelRoot = TopLevel.GetTopLevel(this);
+            _cachedHostRoot = _subscribedHost != null ? TopLevel.GetTopLevel(_subscribedHost) : null;
+            UpdatePopupWindowSubscription();
             ResetGeometryCache();
+
+            // Popup/Flyout 首帧可能在布局后才落到最终屏幕坐标，渲染阶段补一次对齐检查
+            if (_cachedPanelRoot != null && _cachedHostRoot != null && !ReferenceEquals(_cachedPanelRoot, _cachedHostRoot))
+            {
+                Dispatcher.UIThread.Post(() => InvalidateIfGeometryChanged(), DispatcherPriority.Render);
+            }
         }
 
         protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
         {
             base.OnDetachedFromVisualTree(e);
+            UnsubscribePopupWindow();
             ResubscribeHost(null);
-            SubscribeRoot(null);
+            _cachedPanelRoot = null;
+            _cachedHostRoot = null;
             ResetGeometryCache();
-        }
-
-        private void SubscribeRoot(TopLevel? root = null)
-        {
-            root ??= TopLevel.GetTopLevel(this);
-            if (ReferenceEquals(root, _subscribedRoot))
-                return;
-
-            if (_subscribedRoot != null)
-                _subscribedRoot.LayoutUpdated -= OnPanelLayoutUpdated;
-
-            _subscribedRoot = root;
-
-            if (_subscribedRoot != null)
-                _subscribedRoot.LayoutUpdated += OnPanelLayoutUpdated;
         }
 
         private void ResubscribeHost(Visual? newHost)
         {
-            if (_subscribedHost is Layoutable oldLayoutable)
-                oldLayoutable.LayoutUpdated -= OnPanelLayoutUpdated;
+            if (_subscribedHost is Control oldControl)
+                oldControl.SizeChanged -= OnHostSizeChanged;
 
             _subscribedHost = newHost;
+            _cachedHostRoot = newHost != null ? TopLevel.GetTopLevel(newHost) : null;
 
-            if (_subscribedHost is Layoutable newLayoutable)
-                newLayoutable.LayoutUpdated += OnPanelLayoutUpdated;
+            if (_subscribedHost is Control newControl)
+                newControl.SizeChanged += OnHostSizeChanged;
+
+            if (_cachedPanelRoot != null)
+                UpdatePopupWindowSubscription();
+        }
+
+        private void UpdatePopupWindowSubscription()
+        {
+            var nextPopupWindow = _cachedPanelRoot is WindowBase window
+                && _cachedHostRoot != null
+                && !ReferenceEquals(_cachedPanelRoot, _cachedHostRoot)
+                ? window
+                : null;
+
+            if (ReferenceEquals(_subscribedPopupWindow, nextPopupWindow))
+                return;
+
+            UnsubscribePopupWindow();
+            _subscribedPopupWindow = nextPopupWindow;
+            if (_subscribedPopupWindow != null)
+                _subscribedPopupWindow.PositionChanged += OnPopupPositionChanged;
+        }
+
+        private void UnsubscribePopupWindow()
+        {
+            if (_subscribedPopupWindow != null)
+            {
+                _subscribedPopupWindow.PositionChanged -= OnPopupPositionChanged;
+                _subscribedPopupWindow = null;
+            }
+        }
+
+        private void OnPopupPositionChanged(object? sender, PixelPointEventArgs e)
+        {
+            InvalidateIfGeometryChanged();
         }
 
         private void ResetGeometryCache()
@@ -236,6 +275,7 @@ namespace XIVLauncher.Avalonia.Controls
             _lastLocalSize = default;
             _lastHostSize = default;
             _lastLayoutOffsetInHost = new Point(double.NaN, double.NaN);
+            _hasValidGeometry = false;
         }
 
         private void OnEffectiveViewportChanged(object? sender, EffectiveViewportChangedEventArgs e)
@@ -243,7 +283,7 @@ namespace XIVLauncher.Avalonia.Controls
             InvalidateIfGeometryChanged();
         }
 
-        private void OnPanelLayoutUpdated(object? sender, EventArgs e)
+        private void OnHostSizeChanged(object? sender, SizeChangedEventArgs e)
         {
             InvalidateIfGeometryChanged();
         }
@@ -251,12 +291,13 @@ namespace XIVLauncher.Avalonia.Controls
         /// <summary>
         /// 仅在自身尺寸、背景宿主尺寸或相对宿主的布局位置发生变化时触发视觉重绘。
         /// </summary>
-        public bool InvalidateIfGeometryChanged()
+        public bool InvalidateIfGeometryChanged() => InvalidateIfGeometryChanged(Bounds.Size);
+
+        private bool InvalidateIfGeometryChanged(Size localSize)
         {
             if (!IsVisible)
                 return false;
 
-            var localSize = Bounds.Size;
             if (localSize.Width <= 0 || localSize.Height <= 0)
                 return false;
 
@@ -264,7 +305,8 @@ namespace XIVLauncher.Avalonia.Controls
             var hostSize = host?.Bounds.Size ?? localSize;
             var offset = ComputeLayoutOffsetInHost(host);
 
-            if (NearlyEqual(localSize.Width, _lastLocalSize.Width)
+            if (_hasValidGeometry
+                && NearlyEqual(localSize.Width, _lastLocalSize.Width)
                 && NearlyEqual(localSize.Height, _lastLocalSize.Height)
                 && NearlyEqual(hostSize.Width, _lastHostSize.Width)
                 && NearlyEqual(hostSize.Height, _lastHostSize.Height)
@@ -277,6 +319,7 @@ namespace XIVLauncher.Avalonia.Controls
             _lastLocalSize = localSize;
             _lastHostSize = hostSize;
             _lastLayoutOffsetInHost = offset;
+            _hasValidGeometry = true;
             GeometryInvalidationCount++;
             InvalidateVisual();
             return true;
@@ -288,13 +331,11 @@ namespace XIVLauncher.Avalonia.Controls
                 return default;
 
             // Popup/Flyout 渲染在独立 TopLevel 中，与主窗口视觉树不相连；用屏幕坐标还原面板相对背景宿主的偏移。
-            // 只累加到 PopupRoot 的静态布局 Bounds，忽略弹层内部展开动画的 RenderTransform，避免模糊底图跟动画抖动。
-            var panelRoot = TopLevel.GetTopLevel(this);
-            var hostRoot = TopLevel.GetTopLevel(host);
+            var panelRoot = _cachedPanelRoot ?? (_cachedPanelRoot = TopLevel.GetTopLevel(this));
+            var hostRoot = _cachedHostRoot ?? (_cachedHostRoot = TopLevel.GetTopLevel(host));
             if (panelRoot != null && hostRoot != null && !ReferenceEquals(panelRoot, hostRoot))
             {
-                // 屏幕坐标使用“桌面缩放”（macOS 恒为 1、Windows 为 DPI 缩放），不能使用渲染倍率 RenderScaling，
-                // 否则 Retina 屏幕上会把弹层相对主窗口的偏移缩小一半，导致采样到错误的壁纸区域。
+                // 屏幕坐标使用“桌面缩放”（macOS 恒为 1、Windows 为 DPI 缩放），不能使用渲染倍率 RenderScaling
                 var scaling = hostRoot is WindowBase hostWindow && hostWindow.DesktopScaling > 0
                     ? hostWindow.DesktopScaling
                     : hostRoot.RenderScaling;
@@ -309,9 +350,7 @@ namespace XIVLauncher.Avalonia.Controls
                     (panelOrigin.Y - hostOrigin.Y) / scaling + offsetInPanelRoot.Y);
             }
 
-            // 沿视觉树向上累加静态布局 Bounds.Position，忽略父容器临时 RenderTransform（如缩放/淡入动效），
-            // 确保弹窗动画期间完全由 GPU 合成而不引发每帧重绘与纹理抖动，同时在窗口拖拽缩放时像素级精准对齐。
-            // 注意 BackdropHost 可能是同级背景层，因此同时兼容“host 为祖先”和“host.Parent 为共同祖先”两种结构。
+            // 沿视觉树向上累加静态布局 Bounds.Position，忽略父容器临时 RenderTransform（如缩放/淡入动效）
             var hostParent = host.GetVisualParent();
             double x = 0;
             double y = 0;
@@ -359,14 +398,31 @@ namespace XIVLauncher.Avalonia.Controls
             if (rect.Width <= 0 || rect.Height <= 0)
                 return;
 
-            var roundedRect = new RoundedRect(rect, CornerRadius);
-            using (context.PushClip(roundedRect))
+            // 仅在首次未计算缓存时兜底算一次；常规重绘直接复用缓存坐标，零视觉树遍历
+            if (!_hasValidGeometry)
+            {
+                var host = BackdropHost;
+                _lastLocalSize = rect.Size;
+                _lastHostSize = host?.Bounds.Size ?? rect.Size;
+                _lastLayoutOffsetInHost = ComputeLayoutOffsetInHost(host);
+                _hasValidGeometry = true;
+            }
+
+            if (_hasRoundedVisualClip)
             {
                 DrawAlignedBlurredBackdrop(context, rect);
                 DrawGlassTintAndRefraction(context, rect);
             }
+            else
+            {
+                var roundedRect = new RoundedRect(rect, CornerRadius);
+                using (context.PushClip(roundedRect))
+                {
+                    DrawAlignedBlurredBackdrop(context, rect);
+                    DrawGlassTintAndRefraction(context, rect);
+                }
+            }
 
-            // 外描边 + 顶部 1px 内折射高光边（复刻原版 1px 玻璃切面）
             DrawGlassBorders(context, rect);
         }
 
@@ -376,32 +432,43 @@ namespace XIVLauncher.Avalonia.Controls
             if (bitmap == null)
                 return;
 
-            var host = BackdropHost;
-            var hostSize = host?.Bounds.Size ?? localRect.Size;
+            var hostSize = _lastHostSize;
             if (hostSize.Width <= 0 || hostSize.Height <= 0)
                 return;
 
-            var topLeftInHost = ComputeLayoutOffsetInHost(host);
-
-            // 复刻 Image Stretch="UniformToFill" 在宿主画布上的实际绘制区域
+            var topLeftInHost = _lastLayoutOffsetInHost;
             var bmpW = bitmap.Size.Width;
             var bmpH = bitmap.Size.Height;
             if (bmpW <= 0 || bmpH <= 0)
                 return;
 
+            // 复刻 Image Stretch="UniformToFill" 在宿主画布上的实际绘制矩阵，并反推出卡片区域对应的精确源矩形
             var scale = Math.Max(hostSize.Width / bmpW, hostSize.Height / bmpH);
             var scaledW = bmpW * scale;
             var scaledH = bmpH * scale;
             var offsetX = (hostSize.Width - scaledW) * 0.5;
             var offsetY = (hostSize.Height - scaledH) * 0.5;
 
-            var destInLocal = new Rect(
-                offsetX - topLeftInHost.X,
-                offsetY - topLeftInHost.Y,
-                scaledW,
-                scaledH);
+            var invScale = 1.0 / scale;
+            var srcX = (topLeftInHost.X - offsetX) * invScale;
+            var srcY = (topLeftInHost.Y - offsetY) * invScale;
+            var srcW = localRect.Width * invScale;
+            var srcH = localRect.Height * invScale;
 
-            context.DrawImage(bitmap, new Rect(0, 0, bmpW, bmpH), destInLocal);
+            // 若卡片全部落在源图范围内，使用精确子矩形采样避免提交全屏超界图像
+            if (srcX >= 0 && srcY >= 0 && srcX + srcW <= bmpW && srcY + srcH <= bmpH)
+            {
+                context.DrawImage(bitmap, new Rect(srcX, srcY, srcW, srcH), localRect);
+            }
+            else
+            {
+                var destInLocal = new Rect(
+                    offsetX - topLeftInHost.X,
+                    offsetY - topLeftInHost.Y,
+                    scaledW,
+                    scaledH);
+                context.DrawImage(bitmap, new Rect(0, 0, bmpW, bmpH), destInLocal);
+            }
 
             // 同步绘制与底层一致的氛围渐变，保证玻璃下方明暗过渡与外部壁纸完全连续
             if (ApplyAtmosphereOverlay)
@@ -417,13 +484,21 @@ namespace XIVLauncher.Avalonia.Controls
             var tint = TintBrush ?? (IsDarkTheme ? DefaultDarkTintBrush : DefaultLightTintBrush);
             context.FillRectangle(tint, rect);
 
-            if (TopHighlightOpacity <= 0)
+            var highlightOpacity = TopHighlightOpacity;
+            if (highlightOpacity <= 0.001)
                 return;
 
-            using (context.PushOpacity(TopHighlightOpacity))
+            var sheenBrush = IsDarkTheme ? DarkSheenBrush : LightSheenBrush;
+            if (highlightOpacity >= 0.999)
             {
-                var sheenBrush = IsDarkTheme ? DarkSheenBrush : LightSheenBrush;
                 context.FillRectangle(sheenBrush, rect);
+            }
+            else
+            {
+                using (context.PushOpacity(highlightOpacity))
+                {
+                    context.FillRectangle(sheenBrush, rect);
+                }
             }
         }
 
@@ -453,19 +528,25 @@ namespace XIVLauncher.Avalonia.Controls
                 }
             }
 
-            // 顶部 1px 玻璃边缘折射高光线（与最外层描边重合，不再向内偏移）
-            if (TopHighlightOpacity > 0 && rect.Width > 8)
+            // 顶部 1px 玻璃边缘折射高光线（TopHighlightOpacity == 1 时直接绘制，零离屏 SaveLayer）
+            var highlightOpacity = TopHighlightOpacity;
+            if (highlightOpacity > 0.001 && rect.Width > 8)
             {
                 var innerTopPen = IsDarkTheme ? DarkInnerEdgePen : LightInnerEdgePen;
                 var highlightRect = rect.Deflate(bw > 0 ? bw * 0.5 : 0.5);
                 if (highlightRect.Width > 0 && highlightRect.Height > 0)
                 {
-                    using (context.PushOpacity(TopHighlightOpacity))
+                    var roundedHighlight = new RoundedRect(highlightRect, CornerRadius);
+                    if (highlightOpacity >= 0.999)
                     {
-                        context.DrawRectangle(
-                            null,
-                            innerTopPen,
-                            new RoundedRect(highlightRect, CornerRadius));
+                        context.DrawRectangle(null, innerTopPen, roundedHighlight);
+                    }
+                    else
+                    {
+                        using (context.PushOpacity(highlightOpacity))
+                        {
+                            context.DrawRectangle(null, innerTopPen, roundedHighlight);
+                        }
                     }
                 }
             }

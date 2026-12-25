@@ -4,6 +4,7 @@ using System;
 using System.Threading.Tasks;
 using Avalonia.Controls;
 using XIVLauncher.Avalonia.Views;
+using XIVLauncher.Avalonia.Views.Modern.Dialogs;
 using XIVLauncher.Common;
 using XIVLauncher.Common.Util;
 using XIVLauncher.Services;
@@ -82,8 +83,21 @@ namespace XIVLauncher.Avalonia.Services
             });
         }
 
-        private static ChangelogWindow CreateChangelogWindow(string version, string? changelogText, bool isUpdateNotice)
+        private static Window CreateChangelogWindow(string version, string? changelogText, bool isUpdateNotice)
         {
+            if (ModernWindowTheme.IsModernActive())
+            {
+                var modernWindow = new ModernChangelogWindow(EnvironmentSettings.IsPreRelease);
+                modernWindow.ViewModel.UpdateVersion(version);
+
+                if (changelogText != null)
+                    modernWindow.ViewModel.SetChangelog(changelogText, isUpdateNotice);
+                else
+                    modernWindow.ViewModel.IsUpdateNoticeVisible = isUpdateNotice;
+
+                return modernWindow;
+            }
+
             var window = new ChangelogWindow(EnvironmentSettings.IsPreRelease);
             window.ViewModel.UpdateVersion(version);
 

@@ -1,11 +1,13 @@
 #nullable enable
 
 using System;
+using System.Collections.Generic;
 using System.ComponentModel;
+using System.Threading;
+using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Chrome;
-using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
@@ -14,16 +16,18 @@ using Avalonia.Media.Transformation;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using XIVLauncher.Avalonia.Controls;
-using XIVLauncher.Avalonia.Converters;
 using XIVLauncher.Avalonia.Motion;
+using XIVLauncher.Avalonia.Services;
+using XIVLauncher.Avalonia.Views.Modern;
 using XIVLauncher.Settings;
 using XIVLauncher.Windows.ViewModel;
 
 namespace XIVLauncher.Avalonia.Views
 {
     /// <summary>
-    /// 现代主题启动器视图（分阶段设计：登录前右侧整列毛玻璃登录 -> 登录中原位转圈提示 -> 登录后大面积展示背景与边缘功能控件）。
-    /// 全视图状态变化统一接入 ModernMotion：方向明确、全程可打断、尊重系统“减少动态效果”。
+    /// 现代主题启动器主壳视图：
+    /// 协调标题栏、双层背景壁纸、登录阶段（ModernLoginStageView）、大厅主页（NoticeWidget + BannerCarousel + PlayButton + Activities）、
+    /// 以及按需懒加载的公告动态 / 注入器 / 设置子视图；主题与画刷统一交由 ModernThemeController 管理。
     /// </summary>
     public partial class ModernLauncherView : UserControl
     {
@@ -44,6 +48,12 @@ namespace XIVLauncher.Avalonia.Views
         private static readonly TimeSpan WallpaperIntroFadeDuration = TimeSpan.FromSeconds(1);
         private static readonly TimeSpan WallpaperIntroDuration = TimeSpan.FromSeconds(10);
 
+        private static readonly StreamGeometry MaximizedIconGeometry = StreamGeometry.Parse(
+            "M21.5 19.4375H19.4375V21.5H10.5V12.5625H12.5625V10.5H21.5V19.4375ZM11.4629 20.5371H18.4746V13.5254H11.4629V20.5371ZM13.5254 12.5625H19.4375V18.4746H20.5371V11.4629H13.5254V12.5625Z");
+        private static readonly StreamGeometry NormalWindowIconGeometry = StreamGeometry.Parse(
+            "M21 21H11V11H21V21ZM12 20H20V12H12V20Z");
+
+        private readonly ModernThemeController _themeController = new();
         private readonly FrostedGlassPanel[] _glassPanels;
         private ModernSubPage _currentPage = ModernSubPage.Home;
         private MainWindowViewModel? _boundViewModel;
@@ -51,26 +61,38 @@ namespace XIVLauncher.Avalonia.Views
         private ModernActivitiesViewModel? _boundActivitiesViewModel;
         private Window? _hookedWindow;
 
+        // 懒加载二级视图：启动时不构建，首次进入时才实例化
+        private ModernNewsPageView? _newsPageView;
+        private ModernInjectPageView? _injectPageView;
+        private ModernSettingsView? _modernSettingsView;
+
         private bool _hasAppliedInitialStage;
         private bool _hasAppliedInitialWallpaper;
+        private bool? _appliedWallpaperDark;
+        private int? _appliedWallpaperIndex;
+        private string? _appliedCustomWallpaperKey;
+        private int _wallpaperLoadGeneration;
+        private CancellationTokenSource? _wallpaperLoadCts;
+        private Bitmap? _pinnedCurrentWallpaper;
+        private Bitmap? _pinnedOutgoingWallpaper;
+        private Bitmap? _pinnedBlurredWallpaper;
         private bool _isWallpaperIntroPending = true;
         private bool _isWallpaperIntroRunning;
         private bool? _lastMaximizedState;
-        private string _lastNoticeTitle = string.Empty;
-        private bool _isNoticeListExpanded;
-        private bool _isUpdatingNoticeMenuState;
-        private ModernNoticePosition _noticePosition = ModernNoticePosition.TopLeft;
-        private string _lastBannerTitle = string.Empty;
-        private Bitmap? _currentBannerBitmap;
         private readonly DispatcherTimer _activitiesCloseTimer;
+        private readonly HashSet<Control> _openActivitiesToolTips = new();
+        private IDisposable? _toolTipOpenSubscription;
         private bool _activitiesPinnedByClick;
         private long _activitiesOpenedByHoverTicks;
+        private Control? _accountSwitcherAnchor;
+
+        internal int ThemeRefreshCount => _themeController.ThemeApplyCount;
+        internal int WallpaperRefreshCount { get; private set; }
 
         public event EventHandler<PointerPressedEventArgs>? WindowDragRequested;
         public event EventHandler? MinimizeRequested;
         public event EventHandler? MaximizeToggleRequested;
         public event EventHandler? CloseRequested;
-        public event EventHandler<Control>? AccountSwitcherRequested;
         public event EventHandler? SettingsDismissed;
         public event EventHandler? CloseMainWindowGracefully;
 
@@ -82,22 +104,51 @@ namespace XIVLauncher.Avalonia.Views
 
             _glassPanels =
             [
-                LoginSidebarGlass,
-                NoticeBarGlass,
-                NoticeListGlass,
-                NoticeExpandGlass,
+                LoginStageRoot.SidebarGlass,
+                NoticeWidget.BarGlass,
+                NoticeWidget.ListGlass,
+                NoticeWidget.ExpandGlass,
                 NewsPageGlass,
                 InjectPageGlass,
                 SettingsModalGlass,
                 ActivitiesDropdownGlass,
                 LaunchOptionsMenuGlass,
-                NoticeMenuGlass,
+                AccountSwitcherGlass,
             ];
+
+            Resources["ModernGlassBackdropHost"] = BackgroundLayer;
+            Resources["ModernGlassBackdropImage"] = null;
 
             foreach (var glass in _glassPanels)
             {
                 glass.BackdropHost = BackgroundLayer;
+                glass.BorderBrush = _themeController.GlassBorderBrush;
             }
+
+            ModernRootBorder.Background = _themeController.RootBackgroundBrush;
+            TitleBarRegion.Background = _themeController.TitleBarBackgroundBrush;
+            BackIconPath.Fill = _themeController.UtilIconBrush;
+            RefreshIconPath.Fill = _themeController.UtilIconBrush;
+            InjectTitleIcon.Foreground = _themeController.UtilIconBrush;
+            WorldStatusTitleIcon.Foreground = _themeController.UtilIconBrush;
+            SettingsTitleIconPath.Fill = _themeController.UtilIconBrush;
+            MiniIconBar.Background = _themeController.UtilIconBrush;
+            MaxIconPath.Fill = _themeController.UtilIconBrush;
+
+            LoginStageRoot.SidebarGlass.TintBrush = _themeController.LoginSidebarTintBrush;
+            NoticeWidget.BarGlass.BorderBrush = Brushes.Transparent;
+            NoticeWidget.BarGlass.TintBrush = _themeController.NoticeGlassTintBrush;
+            NoticeWidget.ListGlass.BorderBrush = Brushes.Transparent;
+            NoticeWidget.ListGlass.TintBrush = _themeController.NoticeGlassTintBrush;
+            NoticeWidget.ExpandGlass.BorderBrush = Brushes.Transparent;
+            NoticeWidget.ExpandGlass.TintBrush = _themeController.NoticeGlassTintBrush;
+            NewsPageGlass.TintBrush = _themeController.SubPageGlassTintBrush;
+            InjectPageGlass.TintBrush = _themeController.SubPageGlassTintBrush;
+            SettingsModalGlass.TintBrush = _themeController.SettingsGlassTintBrush;
+            ActivitiesDropdownGlass.TintBrush = _themeController.NoticeGlassTintBrush;
+            LaunchOptionsMenuGlass.TintBrush = _themeController.NoticeGlassTintBrush;
+            AccountSwitcherGlass.TintBrush = _themeController.NoticeGlassTintBrush;
+            SubPageBackdropOverlay.Background = _themeController.SubPageOverlayBrush;
 
             DataContextChanged += OnDataContextChanged;
             AttachedToVisualTree += OnAttachedToVisualTree;
@@ -118,13 +169,13 @@ namespace XIVLauncher.Avalonia.Views
 
         private MainWindowViewModel? Model => DataContext as MainWindowViewModel;
 
+        public bool LastSettingsSaveChangedHeadlinesSource => _modernSettingsView?.LastSaveChangedHeadlinesSource == true;
+
         private void ApplyPlatformChrome()
         {
             if (!OperatingSystem.IsMacOS())
                 return;
 
-            // macOS 使用左上角原生红黄绿交通灯；隐藏自绘的 Windows 风格窗口按钮并为其预留位置
-            // 保持原来的 42px 顶栏高度与 5/12 边距；交通灯由原生布局移到 (12, 14)，右侧留 12px 间隔
             WindowCaptionButtons.IsVisible = false;
             TitleBarRegion.Padding = new Thickness(84, 5, 12, 5);
         }
@@ -155,6 +206,8 @@ namespace XIVLauncher.Avalonia.Views
         {
             ModernMotion.ReducedMotionChanged += OnReducedMotionChanged;
             SyncReducedMotionClass(ModernMotion.RefreshSystemReducedMotion());
+            _toolTipOpenSubscription?.Dispose();
+            _toolTipOpenSubscription = ToolTip.IsOpenProperty.Changed.Subscribe(new ToolTipOpenObserver(this));
 
             if (TopLevel.GetTopLevel(this) is Window window && !ReferenceEquals(_hookedWindow, window))
             {
@@ -174,7 +227,6 @@ namespace XIVLauncher.Avalonia.Views
             }
 
             SyncContinuousAnimations();
-            // 子控件在 AttachedToVisualTree 当下可能尚未挂入可视树，延后到渲染调度再校验并启动
             Dispatcher.UIThread.Post(() =>
             {
                 SyncContinuousAnimations();
@@ -185,6 +237,9 @@ namespace XIVLauncher.Avalonia.Views
         private void OnDetachedFromVisualTree(object? sender, VisualTreeAttachmentEventArgs e)
         {
             ModernMotion.ReducedMotionChanged -= OnReducedMotionChanged;
+            _toolTipOpenSubscription?.Dispose();
+            _toolTipOpenSubscription = null;
+            _openActivitiesToolTips.Clear();
             if (_hookedWindow != null)
             {
                 _hookedWindow.Activated -= OnHostWindowActivated;
@@ -195,10 +250,11 @@ namespace XIVLauncher.Avalonia.Views
             }
 
             CloseActivitiesPopup();
+            CloseAccountSwitcherPopup();
             ModernMotion.SetSpinning(RefreshIconPath, isSpinning: false, immediate: true);
             ModernMotion.SetSpinning(ActivitiesRefreshIcon, isSpinning: false, immediate: true);
             ModernMotion.SetPulseOpacity(PlayAuroraGlow, active: false, minOpacity: 0.45, maxOpacity: 0.85, restoreOpacity: 0.55, immediate: true);
-            LoginProgressSpinner.IsActive = false;
+            LoginStageRoot.SetLoginSpinnerActive(false);
             LaunchProgressSpinner.IsActive = false;
             ModernMotion.SetLoopingFlow(PlayFlowUpperLayer, active: false, PlayFlowCycleWidth, PlayFlowUpperPeriodSeconds);
             ModernMotion.SetLoopingFlow(
@@ -215,36 +271,40 @@ namespace XIVLauncher.Avalonia.Views
         {
             base.OnPropertyChanged(change);
 
-            // 切回传统模式或视图显隐变化时同步暂停/恢复持续性后台动效
             if (change.Property == IsVisibleProperty)
             {
                 var isVisible = change.GetNewValue<bool>();
                 if (!isVisible)
+                {
                     CloseActivitiesPopup();
+                    CloseAccountSwitcherPopup();
+                }
                 SyncContinuousAnimations(immediateStop: !isVisible);
             }
         }
 
         private void OnHostWindowActivated(object? sender, EventArgs e)
         {
-            // 用户在系统设置中切换“视觉效果 -> 动画效果”并切回窗口时即时生效
             SyncReducedMotionClass(ModernMotion.RefreshSystemReducedMotion());
         }
 
         private void OnHostWindowDeactivated(object? sender, EventArgs e)
         {
             CloseActivitiesPopup();
+            CloseAccountSwitcherPopup();
         }
 
         private void OnHostWindowPositionChanged(object? sender, PixelPointEventArgs e)
         {
-            foreach (var glass in _glassPanels)
-                glass.InvalidateIfGeometryChanged();
+            // 仅跨 TopLevel 弹层需要响应主窗口屏幕坐标平移，常规内嵌面板跳过
+            if (ActivitiesPopup.IsOpen)
+                ActivitiesDropdownGlass.InvalidateIfGeometryChanged();
+            if (AccountSwitcherPopup.IsOpen)
+                AccountSwitcherGlass.InvalidateIfGeometryChanged();
         }
 
         private void OnHostWindowPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
         {
-            // 启动游戏后主窗口 Hide() 不会触发 DetachedFromVisualTree，需随窗口显隐/最小化及时暂停或恢复循环动效
             if (e.Property == Window.IsVisibleProperty || e.Property == Window.WindowStateProperty)
             {
                 SyncContinuousAnimations(immediateStop: !CanRunContinuousAnimations());
@@ -276,7 +336,7 @@ namespace XIVLauncher.Avalonia.Views
         }
 
         /// <summary>
-        /// 按宿主窗口可见性与当前业务状态统一同步所有持续循环动效，避免窗口隐藏或最小化期间空跑帧回调。
+        /// 按宿主窗口可见性与当前活跃子页统一同步持续循环动效；流光与光晕由 Compositor 合成线程运行，UI 线程 0 唤醒。
         /// </summary>
         private void SyncContinuousAnimations(bool immediateStop = false)
         {
@@ -314,12 +374,15 @@ namespace XIVLauncher.Avalonia.Views
                 degreesPerSecond: 380.0,
                 immediate: immediateStop || !canAnimate || !ActivitiesPopup.IsOpen);
 
-            LoginProgressSpinner.IsActive = shouldSpinLogin;
+            LoginStageRoot.SetLoginSpinnerActive(shouldSpinLogin);
             LaunchProgressSpinner.IsActive = shouldSpinLaunch;
 
             var shouldFlow = canAnimate
-                && ModernMotion.IsVisualHostVisible(PlayFlowUpperLayer)
-                && ModernMotion.IsVisualHostVisible(PlayFlowLowerLayer);
+                && !immediateStop
+                && Model?.IsModernLoggedIn == true
+                && _currentPage == ModernSubPage.Home
+                && ModernMotion.IsVisualEffectivelyActive(PlayFlowUpperLayer)
+                && ModernMotion.IsVisualEffectivelyActive(PlayFlowLowerLayer);
             ModernMotion.SetLoopingFlow(
                 PlayFlowUpperLayer,
                 active: shouldFlow,
@@ -335,33 +398,22 @@ namespace XIVLauncher.Avalonia.Views
             PlayFlowLowerLayer.Opacity = shouldFlow ? 1.0 : 0.0;
         }
 
-        /// <summary>
-        /// 重新加载现代设置界面中的配置项。
-        /// </summary>
         public void ReloadSettings()
         {
-            ModernSettings.ReloadSettings();
+            _modernSettingsView?.ReloadSettings();
         }
 
-        /// <summary>
-        /// 返回现代主题主页。
-        /// </summary>
         public void ShowHomePage()
         {
             ApplyActivePage(ModernSubPage.Home, animate: true);
         }
 
-        /// <summary>
-        /// 同步当前窗口最大化状态对应的按钮图标，并辅以轻柔微缩脉冲交代图标变化。
-        /// </summary>
         public void UpdateMaximizeIcon(bool isMaximized)
         {
             var changed = _lastMaximizedState.HasValue && _lastMaximizedState.Value != isMaximized;
             _lastMaximizedState = isMaximized;
 
-            MaxIconPath.Data = StreamGeometry.Parse(isMaximized
-                ? "M21.5 19.4375H19.4375V21.5H10.5V12.5625H12.5625V10.5H21.5V19.4375ZM11.4629 20.5371H18.4746V13.5254H11.4629V20.5371ZM13.5254 12.5625H19.4375V18.4746H20.5371V11.4629H13.5254V12.5625Z"
-                : "M21 21H11V11H21V21ZM12 20H20V12H12V20Z");
+            MaxIconPath.Data = isMaximized ? MaximizedIconGeometry : NormalWindowIconGeometry;
 
             if (changed)
             {
@@ -369,14 +421,15 @@ namespace XIVLauncher.Avalonia.Views
             }
         }
 
-        /// <summary>
-        /// 释放当前绑定的现代壁纸图像并清理缓存（切回传统模式或窗口关闭时调用）。
-        /// </summary>
         public void ReleaseWallpaperVisuals()
         {
+            CancelPendingWallpaperLoad();
             ModernMotion.CancelVisualAnimations(WallpaperOutgoingImage);
             WallpaperImage.Source = null;
             WallpaperOutgoingImage.Source = null;
+            ReplacePinnedBitmap(ref _pinnedCurrentWallpaper, null);
+            ReplacePinnedBitmap(ref _pinnedOutgoingWallpaper, null);
+            ReplacePinnedBitmap(ref _pinnedBlurredWallpaper, null);
             ModernMotion.ResetVisualState(WallpaperFadeLayer, opacity: 1.0);
             ModernMotion.ResetVisualState(WallpaperZoomLayer, opacity: 1.0);
             _isWallpaperIntroPending = true;
@@ -384,114 +437,234 @@ namespace XIVLauncher.Avalonia.Views
             WallpaperOutgoingImage.IsVisible = false;
             SubPageBlurredWallpaper.Source = null;
             _hasAppliedInitialWallpaper = false;
+            _appliedWallpaperDark = null;
+            _appliedWallpaperIndex = null;
+            _appliedCustomWallpaperKey = null;
+            _themeController.ResetAppliedState();
 
             foreach (var glass in _glassPanels)
             {
                 glass.BackdropImage = null;
             }
+            Resources["ModernGlassBackdropImage"] = null;
 
-            ModernSettings.ReleaseWallpaperVisuals();
+            _modernSettingsView?.ReleaseWallpaperVisuals();
             ModernWallpaperItem.ClearCaches();
         }
 
         /// <summary>
-        /// 根据当前深浅色和壁纸配置同步高清壁纸（双层柔和交叉淡变）、高斯模糊底层、语义化色彩资源与毛玻璃面板材质。
+        /// 按变更粒度增量同步壁纸、明暗语义画刷与强调色画刷：
+        /// 重复调用自动去重；仅修改强调色时不触碰壁纸与毛玻璃面板。
         /// </summary>
         public void RefreshThemeVisuals()
         {
-            // 传统模式下不解码现代壁纸与高斯模糊底层，避免启动时额外 CPU/内存开销
             if (Model?.IsModernUi != true)
                 return;
 
             var isDark = Model.IsModernDarkTheme;
+            var accentColor = Model.ModernAccentColor;
             var wallpaperIndex = Model.ModernWallpaperIndex;
             var customWallpaperPath = Model.ModernCustomWallpaperPath;
+            var customWallpaperKey = ModernWallpaperItem.GetCustomWallpaperCacheKey(customWallpaperPath);
 
-            var fullWallpaper = ModernWallpaperItem.LoadFullWallpaper(wallpaperIndex, isDark, customWallpaperPath);
-            var blurredWallpaper = ModernWallpaperItem.LoadBlurredWallpaper(wallpaperIndex, isDark, customWallpaperPath);
+            var (themeChanged, _) = _themeController.Apply(Resources, isDark, accentColor);
+            var wallpaperChanged = _appliedWallpaperDark != isDark
+                || _appliedWallpaperIndex != wallpaperIndex
+                || !string.Equals(_appliedCustomWallpaperKey, customWallpaperKey, StringComparison.Ordinal);
 
-            var previousWallpaper = WallpaperImage.Source as Bitmap;
+            if (!themeChanged && !wallpaperChanged)
+                return;
+
             var animateTheme = _hasAppliedInitialWallpaper && ModernMotion.IsVisualHostVisible(this);
+
+            if (wallpaperChanged)
+            {
+                WallpaperRefreshCount++;
+                _appliedWallpaperDark = isDark;
+                _appliedWallpaperIndex = wallpaperIndex;
+                _appliedCustomWallpaperKey = customWallpaperKey;
+
+                if (ModernWallpaperItem.TryGetCachedWallpaperPair(wallpaperIndex, isDark, customWallpaperPath, out var cachedFull, out var cachedBlur))
+                {
+                    CancelPendingWallpaperLoad();
+                    Interlocked.Increment(ref _wallpaperLoadGeneration);
+                    ApplyLoadedWallpaperPair(cachedFull, cachedBlur, animateTheme);
+                }
+                else
+                {
+                    StartAsyncWallpaperLoad(wallpaperIndex, isDark, customWallpaperPath, animateTheme);
+                }
+            }
+
+            if (themeChanged)
+            {
+                ApplyAtmosphereOverlay(isDark, animateTheme);
+                foreach (var glass in _glassPanels)
+                {
+                    glass.IsDarkTheme = isDark;
+                }
+
+                UpdateSubPageBackdrop(animate: false);
+            }
+
+            TryStartWallpaperIntro();
+        }
+
+        private ModernNewsPageView EnsureNewsPageView()
+        {
+            if (_newsPageView != null)
+                return _newsPageView;
+
+            _newsPageView = new ModernNewsPageView();
+            NewsPageHost.Content = _newsPageView;
+            return _newsPageView;
+        }
+
+        private ModernInjectPageView EnsureInjectPageView()
+        {
+            if (_injectPageView != null)
+                return _injectPageView;
+
+            _injectPageView = new ModernInjectPageView();
+            InjectPageHost.Content = _injectPageView;
+            return _injectPageView;
+        }
+
+        private ModernSettingsView EnsureModernSettingsView()
+        {
+            if (_modernSettingsView != null)
+                return _modernSettingsView;
+
+            var settings = new ModernSettingsView();
+            settings.SettingsDismissed += ModernSettings_OnSettingsDismissed;
+            settings.CloseRequested += ModernSettings_OnCloseRequested;
+            settings.CloseMainWindowGracefully += ModernSettings_OnCloseMainWindowGracefully;
+            _modernSettingsView = settings;
+            SettingsModalHost.Content = settings;
+            return settings;
+        }
+
+        private void CancelPendingWallpaperLoad()
+        {
+            var cts = Interlocked.Exchange(ref _wallpaperLoadCts, null);
+            if (cts != null)
+            {
+                try
+                {
+                    cts.Cancel();
+                }
+                catch (ObjectDisposedException)
+                {
+                }
+                finally
+                {
+                    cts.Dispose();
+                }
+            }
+        }
+
+        private static void ReplacePinnedBitmap(ref Bitmap? slot, Bitmap? next)
+        {
+            if (ReferenceEquals(slot, next))
+                return;
+
+            var previous = slot;
+            if (next != null)
+                ModernWallpaperItem.PinActiveBitmap(next);
+            slot = next;
+            if (previous != null)
+                ModernWallpaperItem.UnpinActiveBitmap(previous);
+        }
+
+        private void StartAsyncWallpaperLoad(int wallpaperIndex, bool isDark, string? customWallpaperPath, bool animateTheme)
+        {
+            CancelPendingWallpaperLoad();
+            var generation = Interlocked.Increment(ref _wallpaperLoadGeneration);
+            var cts = new CancellationTokenSource();
+            _wallpaperLoadCts = cts;
+
+            _ = LoadWallpaperPairCoreAsync(wallpaperIndex, isDark, customWallpaperPath, animateTheme, generation, cts.Token);
+        }
+
+        private async Task LoadWallpaperPairCoreAsync(
+            int wallpaperIndex,
+            bool isDark,
+            string? customWallpaperPath,
+            bool animateTheme,
+            int generation,
+            CancellationToken cancellationToken)
+        {
+            try
+            {
+                var (fullWallpaper, blurredWallpaper) = await ModernWallpaperItem
+                    .LoadWallpaperPairAsync(wallpaperIndex, isDark, customWallpaperPath, cancellationToken)
+                    .ConfigureAwait(false);
+
+                if (cancellationToken.IsCancellationRequested || Volatile.Read(ref _wallpaperLoadGeneration) != generation)
+                    return;
+
+                await Dispatcher.UIThread.InvokeAsync(() =>
+                {
+                    if (cancellationToken.IsCancellationRequested
+                        || Volatile.Read(ref _wallpaperLoadGeneration) != generation
+                        || Model?.IsModernUi != true)
+                    {
+                        return;
+                    }
+
+                    ApplyLoadedWallpaperPair(fullWallpaper, blurredWallpaper, animateTheme);
+                    TryStartWallpaperIntro();
+                });
+            }
+            catch (OperationCanceledException)
+            {
+                // 快速切换壁纸取消过期任务
+            }
+            catch (Exception ex)
+            {
+                Serilog.Log.Warning(ex, "异步加载现代主题壁纸失败");
+                Dispatcher.UIThread.Post(() =>
+                {
+                    if (Volatile.Read(ref _wallpaperLoadGeneration) == generation)
+                    {
+                        _appliedWallpaperDark = null;
+                        _appliedWallpaperIndex = null;
+                        _appliedCustomWallpaperKey = null;
+                    }
+                });
+            }
+        }
+
+        private void ApplyLoadedWallpaperPair(Bitmap? fullWallpaper, Bitmap? blurredWallpaper, bool animateTheme)
+        {
+            var previousWallpaper = WallpaperImage.Source as Bitmap;
             var replayWallpaperIntro = animateTheme
                 && previousWallpaper != null
                 && fullWallpaper != null
                 && !ReferenceEquals(previousWallpaper, fullWallpaper);
+
+            ReplacePinnedBitmap(ref _pinnedBlurredWallpaper, blurredWallpaper);
             ApplyWallpaperWithCrossfade(fullWallpaper, animateTheme);
-            ApplyAtmosphereOverlay(isDark, animateTheme);
             SubPageBlurredWallpaper.Source = blurredWallpaper;
             _hasAppliedInitialWallpaper = true;
 
-            ApplyModernPaletteResources(isDark, Model.ModernAccentColor);
-
-            ModernRootBorder.Background = new SolidColorBrush(isDark ? Color.Parse("#FF0E0E0E") : Color.Parse("#FFFFFFFF"));
-            // 顶部标题栏采用自上而下柔和渐变，与底层壁纸自然衔接，避免纯色生硬分界
-            TitleBarRegion.Background = new LinearGradientBrush
-            {
-                StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative),
-                EndPoint = new RelativePoint(0, 1, RelativeUnit.Relative),
-                GradientStops = isDark
-                    ?
-                    [
-                        new GradientStop(Color.Parse("#8008080C"), 0.0),
-                        new GradientStop(Color.Parse("#2E08080C"), 0.6),
-                        new GradientStop(Color.Parse("#0008080C"), 1.0),
-                    ]
-                    :
-                    [
-                        new GradientStop(Color.Parse("#88FFFFFF"), 0.0),
-                        new GradientStop(Color.Parse("#36FFFFFF"), 0.6),
-                        new GradientStop(Color.Parse("#00FFFFFF"), 1.0),
-                    ]
-            };
-
-            var utilIconBrush = new SolidColorBrush(isDark ? Color.Parse("#FFB4B4BE") : Color.Parse("#FF52525E"));
-            BackIconPath.Fill = utilIconBrush;
-            RefreshIconPath.Fill = utilIconBrush;
-            InjectTitleIcon.Foreground = utilIconBrush;
-            WorldStatusTitleIcon.Foreground = utilIconBrush;
-            SettingsTitleIconPath.Fill = utilIconBrush;
-            MiniIconBar.Background = utilIconBrush;
-            MaxIconPath.Fill = utilIconBrush;
-
-            // 为每个毛玻璃面板注入像素对齐的高斯模糊底图及对应浓度的玻璃着色层
             foreach (var glass in _glassPanels)
             {
                 glass.BackdropImage = blurredWallpaper;
-                glass.IsDarkTheme = isDark;
-                glass.BorderBrush = new SolidColorBrush(isDark ? Color.Parse("#30FFFFFF") : Color.Parse("#24000000"));
             }
+            Resources["ModernGlassBackdropImage"] = blurredWallpaper;
 
-            LoginSidebarGlass.TintBrush = new SolidColorBrush(isDark ? Color.Parse("#B80A0A10") : Color.Parse("#CCF2F3F7"));
-            var noticeGlassTint = new SolidColorBrush(isDark ? Color.Parse("#780C0C12") : Color.Parse("#9CEEEFF4"));
-            NoticeBarGlass.BorderBrush = Brushes.Transparent;
-            NoticeBarGlass.TintBrush = noticeGlassTint;
-            NoticeListGlass.BorderBrush = Brushes.Transparent;
-            NoticeListGlass.TintBrush = noticeGlassTint;
-            NoticeExpandGlass.BorderBrush = Brushes.Transparent;
-            NoticeExpandGlass.TintBrush = noticeGlassTint;
-            NewsPageGlass.TintBrush = new SolidColorBrush(isDark ? Color.Parse("#D616161C") : Color.Parse("#E0F4F5F8"));
-            InjectPageGlass.TintBrush = new SolidColorBrush(isDark ? Color.Parse("#D616161C") : Color.Parse("#E0F4F5F8"));
-            SettingsModalGlass.TintBrush = new SolidColorBrush(isDark ? Color.Parse("#DE18181F") : Color.Parse("#E6F4F5F8"));
-            ActivitiesDropdownGlass.TintBrush = noticeGlassTint;
-            LaunchOptionsMenuGlass.TintBrush = noticeGlassTint;
-            NoticeMenuGlass.TintBrush = noticeGlassTint;
-
-            SubPageBackdropOverlay.Background = new SolidColorBrush(isDark ? Color.Parse("#A808080C") : Color.Parse("#B8F4F5F8"));
-            UpdateSubPageBackdrop(animate: false);
             if (replayWallpaperIntro)
             {
                 _isWallpaperIntroRunning = false;
                 _isWallpaperIntroPending = true;
             }
-
-            TryStartWallpaperIntro();
         }
 
         private void TryStartWallpaperIntro()
         {
             if (!_isWallpaperIntroPending || Model?.IsModernUi != true || WallpaperImage.Source == null)
                 return;
-            // 等待壁纸子图层真正挂入可视树，否则宿主将不可见并导致动画瞬间落位
             if (!ModernMotion.IsVisualHostVisible(WallpaperZoomLayer))
                 return;
 
@@ -525,18 +698,20 @@ namespace XIVLauncher.Avalonia.Views
             if (ReferenceEquals(previousBitmap, nextBitmap))
                 return;
 
+            ReplacePinnedBitmap(ref _pinnedCurrentWallpaper, nextBitmap);
             WallpaperImage.Source = nextBitmap;
 
             if (!animate || previousBitmap == null)
             {
                 ModernMotion.CancelVisualAnimations(WallpaperOutgoingImage);
                 WallpaperOutgoingImage.Source = null;
+                ReplacePinnedBitmap(ref _pinnedOutgoingWallpaper, null);
                 WallpaperOutgoingImage.IsVisible = false;
                 WallpaperOutgoingImage.Opacity = 0.0;
                 return;
             }
 
-            // 将旧壁纸置于顶层并柔和淡出，显露底层新壁纸，全程无黑屏闪帧且可中途打断
+            ReplacePinnedBitmap(ref _pinnedOutgoingWallpaper, previousBitmap);
             WallpaperOutgoingImage.Source = previousBitmap;
             WallpaperOutgoingImage.IsVisible = true;
             WallpaperOutgoingImage.Opacity = 1.0;
@@ -550,6 +725,7 @@ namespace XIVLauncher.Avalonia.Views
                 {
                     WallpaperOutgoingImage.IsVisible = false;
                     WallpaperOutgoingImage.Source = null;
+                    ReplacePinnedBitmap(ref _pinnedOutgoingWallpaper, null);
                 });
         }
 
@@ -582,206 +758,31 @@ namespace XIVLauncher.Avalonia.Views
             }
         }
 
-        private void ApplyModernPaletteResources(bool isDark, string accentColor)
-        {
-            if (isDark)
-            {
-                SetResourceBrush("ModernTextPrimaryBrush", "#FFFFFFFF");
-                SetResourceBrush("ModernTextSecondaryBrush", "#FFD2D2DC");
-                SetResourceBrush("ModernTextMutedBrush", "#FF9090A0");
-                SetResourceBrush("ModernInputBgBrush", "#AD111117");
-                SetResourceBrush("ModernInputHoverBgBrush", "#C9181821");
-                SetResourceBrush("ModernInputFocusBgBrush", "#E014141C");
-                SetResourceBrush("ModernInputBorderBrush", "#33FFFFFF");
-                SetResourceBrush("ModernInputHoverBorderBrush", "#59FFFFFF");
-                SetResourceBrush("ModernPopupBgBrush", "#FF181820");
-                SetResourceBrush("ModernPopupBorderBrush", "#FF383846");
-                SetResourceBrush("ModernSidebarBgBrush", "#BA121218");
-                SetResourceBrush("ModernHoverBgBrush", "#1CFFFFFF");
-                SetResourceBrush("ModernSecondaryBtnBgBrush", "#1FFFFFFF");
-                SetResourceBrush("ModernSecondaryBtnHoverBgBrush", "#30FFFFFF");
-                SetResourceBrush("ModernSeparatorBrush", "#20FFFFFF");
-                SetResourceBrush("ModernScrollThumbBrush", "#4DFFFFFF");
-                SetResourceBrush("ModernToggleOffBrush", "#FF2D2D36");
-                SetResourceBrush("ModernToggleKnobOffBrush", "#FF9E9EA8");
-                SetResourceBrush("ModernActivityUrgentBrush", "#FFFF9D5C");
-                SetResourceBrush("ModernActivityUrgentBgBrush", "#26FF8A4C");
-                SetResourceBrush("ModernActivityUpcomingBrush", "#FFB197FF");
-                SetResourceBrush("ModernActivityUpcomingBgBrush", "#247C4BFF");
-                SetResourceBrush("ModernNoticeFollowUpBrush", "#FFFFC857");
-                SetResourceBrush("ModernNoticeImportantBrush", "#FFFF6B70");
-                SetResourceBrush("ModernNoticeDateBrush", "#FFA8A8B8");
-            }
-            else
-            {
-                SetResourceBrush("ModernTextPrimaryBrush", "#FF141418");
-                SetResourceBrush("ModernTextSecondaryBrush", "#FF464652");
-                SetResourceBrush("ModernTextMutedBrush", "#FF6E6E7C");
-                SetResourceBrush("ModernInputBgBrush", "#D6FFFFFF");
-                SetResourceBrush("ModernInputHoverBgBrush", "#EBFFFFFF");
-                SetResourceBrush("ModernInputFocusBgBrush", "#FFFFFFFF");
-                SetResourceBrush("ModernInputBorderBrush", "#29000000");
-                SetResourceBrush("ModernInputHoverBorderBrush", "#4D000000");
-                SetResourceBrush("ModernPopupBgBrush", "#FFFFFFFF");
-                SetResourceBrush("ModernPopupBorderBrush", "#FFD2D2DC");
-                SetResourceBrush("ModernSidebarBgBrush", "#CCFFFFFF");
-                SetResourceBrush("ModernHoverBgBrush", "#1A000000");
-                SetResourceBrush("ModernSecondaryBtnBgBrush", "#14000000");
-                SetResourceBrush("ModernSecondaryBtnHoverBgBrush", "#22000000");
-                SetResourceBrush("ModernSeparatorBrush", "#1C000000");
-                SetResourceBrush("ModernScrollThumbBrush", "#40000000");
-                SetResourceBrush("ModernToggleOffBrush", "#FFD0D0DA");
-                SetResourceBrush("ModernToggleKnobOffBrush", "#FFFFFFFF");
-                SetResourceBrush("ModernActivityUrgentBrush", "#FFD45B12");
-                SetResourceBrush("ModernActivityUrgentBgBrush", "#1EE06E28");
-                SetResourceBrush("ModernActivityUpcomingBrush", "#FF6232E6");
-                SetResourceBrush("ModernActivityUpcomingBgBrush", "#1A7C4BFF");
-                SetResourceBrush("ModernNoticeFollowUpBrush", "#FFB26A00");
-                SetResourceBrush("ModernNoticeImportantBrush", "#FFD92D35");
-                SetResourceBrush("ModernNoticeDateBrush", "#FF4A4A58");
-            }
-
-            ApplyModernAccentResources(isDark, ModernAccentPalette.CreateScheme(accentColor));
-        }
-
-        private void ApplyModernAccentResources(bool isDark, ModernAccentScheme accent)
-        {
-            SetResourceBrush("ModernSelectedBgBrush", accent.SelectedBackground(isDark));
-            SetResourceBrush("ModernAccentBrush", accent.Base);
-            SetResourceBrush("ModernAccentOnColorBrush", accent.OnColor);
-            SetResourceBrush("ModernLoginSubmitOnColorBrush", ModernAccentPalette.GetContrastColor(Color.Parse("#FF03C75A")));
-            SetResourceBrush("ModernAccentLinkBrush", isDark ? accent.Bright : accent.Link);
-            SetResourceBrush("ModernAccentFocusBrush", accent.Focus);
-            SetResourceBrush("ModernAccentActiveBgBrush", accent.ActiveBackground);
-            SetResourceBrush("ModernAccentActiveHoverBgBrush", accent.ActiveBackgroundHover);
-            SetResourceBrush("ModernAccentPlayBorderBrush", accent.PlayBorder);
-            SetResourceBrush("ModernAccentPlayHoverBorderBrush", accent.PlayBorderHover);
-
-            SetResourceGradientBrush("ModernAccentGradientBrush", accent.GradientStart, accent.GradientMid, accent.GradientEnd);
-            SetResourceFlowBrushes(accent);
-            SetResourceRadialBrush("ModernAccentAuroraPrimaryBrush", accent.AuroraPrimary, WithAlpha(accent.AuroraPrimary, 0));
-            SetResourceRadialBrush("ModernAccentAuroraSecondaryBrush", accent.AuroraSecondary, WithAlpha(accent.AuroraSecondary, 0));
-
-            Resources["ModernAccentButtonShadow"] = BoxShadows.Parse($"0 4 14 0 {ToHex(accent.ButtonShadowColor)}");
-            Resources["ModernAccentPlayShadow"] = BoxShadows.Parse($"0 6 22 0 {ToHex(accent.PlayShadowColor)}");
-        }
-
-        private static Color WithAlpha(Color color, byte alpha) =>
-            Color.FromArgb(alpha, color.R, color.G, color.B);
-
-        private static string ToHex(Color color) =>
-            $"#{color.A:X2}{color.R:X2}{color.G:X2}{color.B:X2}";
-
-        private void SetResourceBrush(string key, string hexColor)
-        {
-            SetResourceBrush(key, Color.Parse(hexColor));
-        }
-
-        private void SetResourceBrush(string key, Color color)
-        {
-            if (Resources.TryGetValue(key, out var existing) && existing is SolidColorBrush mutableBrush)
-            {
-                mutableBrush.Color = color;
-            }
-            else
-            {
-                Resources[key] = new SolidColorBrush(color);
-            }
-        }
-
-        private void SetResourceGradientBrush(string key, Color start, Color middle, Color end)
-        {
-            if (Resources.TryGetValue(key, out var existing)
-                && existing is LinearGradientBrush gradient
-                && gradient.GradientStops.Count >= 3)
-            {
-                gradient.GradientStops[0].Color = start;
-                gradient.GradientStops[1].Color = middle;
-                gradient.GradientStops[2].Color = end;
-                return;
-            }
-
-            var fallback = new LinearGradientBrush
-            {
-                StartPoint = new RelativePoint(0, 0.5, RelativeUnit.Relative),
-                EndPoint = new RelativePoint(1, 0.5, RelativeUnit.Relative),
-            };
-            fallback.GradientStops.Add(new GradientStop(start, 0.0));
-            fallback.GradientStops.Add(new GradientStop(middle, 0.45));
-            fallback.GradientStops.Add(new GradientStop(end, 1.0));
-            Resources[key] = fallback;
-        }
-
-        private void SetResourceFlowBrushes(ModernAccentScheme accent)
-        {
-            SetResourceFlowRadialBrush("ModernAccentPlayFlowUpperBrush", accent.PlayFlowLight, 0xD9, 0x52);
-            SetResourceFlowRadialBrush("ModernAccentPlayFlowLowerBrush", accent.PlayFlowDark, 0xCC, 0x4D);
-        }
-
-        private void SetResourceFlowRadialBrush(string key, Color color, byte centerAlpha, byte midAlpha)
-        {
-            if (Resources.TryGetValue(key, out var existing)
-                && existing is RadialGradientBrush gradient
-                && gradient.GradientStops.Count >= 3)
-            {
-                gradient.GradientStops[0].Color = WithAlpha(color, centerAlpha);
-                gradient.GradientStops[1].Color = WithAlpha(color, midAlpha);
-                gradient.GradientStops[2].Color = WithAlpha(color, 0);
-            }
-        }
-
-        private void SetResourceRadialBrush(string key, Color centerColor, Color edgeColor)
-        {
-            if (Resources.TryGetValue(key, out var existing)
-                && existing is RadialGradientBrush gradient
-                && gradient.GradientStops.Count >= 2)
-            {
-                gradient.GradientStops[0].Color = centerColor;
-                gradient.GradientStops[1].Color = edgeColor;
-            }
-        }
-
         private void OnDataContextChanged(object? sender, EventArgs e)
         {
             if (_boundViewModel != null)
-            {
                 _boundViewModel.PropertyChanged -= OnViewModelPropertyChanged;
-            }
-
             if (_boundNewsViewModel != null)
-            {
                 _boundNewsViewModel.PropertyChanged -= OnNewsViewModelPropertyChanged;
-            }
-
             if (_boundActivitiesViewModel != null)
-            {
                 _boundActivitiesViewModel.PropertyChanged -= OnActivitiesViewModelPropertyChanged;
-            }
 
             _boundViewModel = DataContext as MainWindowViewModel;
             _boundNewsViewModel = _boundViewModel?.News;
             _boundActivitiesViewModel = _boundViewModel?.Activities;
 
             if (_boundViewModel != null)
-            {
                 _boundViewModel.PropertyChanged += OnViewModelPropertyChanged;
-            }
-
             if (_boundNewsViewModel != null)
-            {
                 _boundNewsViewModel.PropertyChanged += OnNewsViewModelPropertyChanged;
-            }
-
             if (_boundActivitiesViewModel != null)
-            {
                 _boundActivitiesViewModel.PropertyChanged += OnActivitiesViewModelPropertyChanged;
-            }
 
             RefreshThemeVisuals();
 
             if (_boundViewModel != null)
             {
-                SyncLoginCardIndex(_boundViewModel.LoginCardTransitionerIndex, animate: false);
+                LoginStageRoot.SyncLoginCardIndex(_boundViewModel.LoginCardTransitionerIndex, animate: false);
                 SyncLoginStage(_boundViewModel.IsModernLoggedIn, animate: false);
                 SyncLaunchingVisualState(_boundViewModel.IsLaunchingGame, animate: false);
                 SyncRefreshingVisualState(_boundViewModel.IsRefreshingContent);
@@ -790,18 +791,14 @@ namespace XIVLauncher.Avalonia.Views
 
             if (_boundNewsViewModel != null)
             {
-                _lastNoticeTitle = _boundNewsViewModel.CurrentNoticeTitle;
-                NoticeCurrentText.Text = _lastNoticeTitle;
-                _lastBannerTitle = _boundNewsViewModel.CurrentBannerTitle;
-                BannerCurrentTitle.Text = _lastBannerTitle;
-                _currentBannerBitmap = CachedRawByteArrayToBitmapConverter.DecodeCached(_boundNewsViewModel.CurrentBannerImageBytes);
-                BannerCurrentImage.Source = _currentBannerBitmap;
+                NoticeWidget.SetInitialNoticeTitle(_boundNewsViewModel.CurrentNoticeTitle);
+                BannerCarousel.SetInitialBanner(_boundNewsViewModel.CurrentBannerImageBytes, _boundNewsViewModel.CurrentBannerTitle);
             }
 
             UpdateNavIndicators();
             var restoreNoticeListExpanded = _boundViewModel?.GetModernNoticeListExpanded() == true;
-            SetNoticeListExpanded(restoreNoticeListExpanded, animate: false, persist: false);
-            ApplyNoticePosition(_boundViewModel?.GetModernNoticePosition() ?? ModernNoticePosition.TopLeft);
+            NoticeWidget.SetNoticeListExpanded(restoreNoticeListExpanded, animate: false, persist: false);
+            NoticeWidget.ApplyNoticePosition(_boundViewModel?.GetModernNoticePosition() ?? ModernNoticePosition.TopLeft);
         }
 
         private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -824,9 +821,17 @@ namespace XIVLauncher.Avalonia.Views
             {
                 RefreshThemeVisuals();
             }
+            else if (e.PropertyName == nameof(MainWindowViewModel.ModernNoticeListExpanded))
+            {
+                if (_currentPage == ModernSubPage.Home)
+                    NoticeWidget.SetNoticeListExpanded(Model.ModernNoticeListExpanded, animate: true, persist: false);
+            }
+            else if (e.PropertyName == nameof(MainWindowViewModel.ModernNoticePosition))
+            {
+                NoticeWidget.ApplyNoticePosition(Model.ModernNoticePosition);
+            }
             else if (e.PropertyName == nameof(MainWindowViewModel.IsModernLoggedIn))
             {
-                // 登录成功或切换账号返回登录页时，平滑衔接双阶段并重置二级视图
                 ApplyActivePage(ModernSubPage.Home, animate: false);
                 SyncLoginStage(Model.IsModernLoggedIn, animate: _hasAppliedInitialStage);
                 InvalidateAllGlassPanels();
@@ -837,7 +842,8 @@ namespace XIVLauncher.Avalonia.Views
             }
             else if (e.PropertyName == nameof(MainWindowViewModel.LoginCardTransitionerIndex))
             {
-                SyncLoginCardIndex(Model.LoginCardTransitionerIndex, animate: true);
+                LoginStageRoot.SyncLoginCardIndex(Model.LoginCardTransitionerIndex, animate: true);
+                SyncContinuousAnimations();
             }
             else if (e.PropertyName == nameof(MainWindowViewModel.IsLaunchingGame))
             {
@@ -856,51 +862,21 @@ namespace XIVLauncher.Avalonia.Views
 
             if (e.PropertyName == nameof(NewsViewModel.CurrentNoticeTitle))
             {
-                TransitionNoticePage(_boundNewsViewModel.CurrentNoticeTitle, _boundNewsViewModel.LastNoticeDirection);
+                NoticeWidget.TransitionNoticePage(
+                    _boundNewsViewModel.CurrentNoticeTitle,
+                    _boundNewsViewModel.LastNoticeDirection,
+                    HomePagePanel.IsVisible);
             }
             else if (e.PropertyName == nameof(NewsViewModel.BannerRevision))
             {
-                TransitionBannerPage(
+                BannerCarousel.TransitionBannerPage(
                     _boundNewsViewModel.CurrentBannerImageBytes,
                     _boundNewsViewModel.CurrentBannerTitle,
-                    _boundNewsViewModel.LastBannerDirection);
+                    _boundNewsViewModel.LastBannerDirection,
+                    HomePagePanel.IsVisible);
             }
         }
 
-        /// <summary>
-        /// 按语义方向切换登录侧栏内部卡片（主表单 -> 登录中/扫码/注入/验证码 属于前进，回到主表单属于返回）。
-        /// </summary>
-        private void SyncLoginCardIndex(int targetIndex, bool animate)
-        {
-            var currentIndex = ModernLoginCardCarousel.SelectedIndex;
-            if (currentIndex == targetIndex)
-                return;
-
-            if (ModernLoginCardCarousel.PageTransition is ModernDirectionalTransition transition)
-            {
-                if (animate)
-                {
-                    const int mainPageIndex = (int)MainWindowViewModel.LoginCard.MainPage;
-                    if (currentIndex == mainPageIndex && targetIndex != mainPageIndex)
-                        transition.NextForwardOverride = true;
-                    else if (currentIndex != mainPageIndex && targetIndex == mainPageIndex)
-                        transition.NextForwardOverride = false;
-                    else
-                        transition.NextForwardOverride = targetIndex > currentIndex;
-                }
-                else
-                {
-                    transition.NextForwardOverride = null;
-                }
-            }
-
-            ModernLoginCardCarousel.SelectedIndex = targetIndex;
-            SyncContinuousAnimations();
-        }
-
-        /// <summary>
-        /// 登录前阶段与登录后大厅阶段之间的空间衔接过渡（支持中途打断，无生硬瞬切）。
-        /// </summary>
         private void SyncLoginStage(bool isLoggedIn, bool animate)
         {
             if (!isLoggedIn)
@@ -909,7 +885,7 @@ namespace XIVLauncher.Avalonia.Views
             if (!animate || !ModernMotion.IsVisualHostVisible(this))
             {
                 ModernMotion.ResetVisualState(LoginStageRoot, opacity: isLoggedIn ? 0.0 : 1.0);
-                ModernMotion.ResetVisualState(LoginSidebarHost, opacity: 1.0);
+                ModernMotion.ResetVisualState(LoginStageRoot.SidebarHost, opacity: 1.0);
                 ModernMotion.ResetVisualState(LobbyStageRoot, opacity: isLoggedIn ? 1.0 : 0.0);
                 ModernMotion.ResetVisualState(LobbyHeaderBar, opacity: 1.0);
                 ModernMotion.ResetVisualState(LobbyTitleLeftGroup, opacity: isLoggedIn ? 1.0 : 0.0);
@@ -927,9 +903,8 @@ namespace XIVLauncher.Avalonia.Views
 
             if (isLoggedIn)
             {
-                // 登录成功 -> 侧栏轻柔右移淡出，大厅顶栏与主页边缘元素由自然锚点顺滑显现
                 ModernMotion.AnimateTo(
-                    LoginSidebarHost,
+                    LoginStageRoot.SidebarHost,
                     targetOpacity: 0.0,
                     targetTranslateX: 22.0,
                     duration: ModernMotion.SurfaceExitDuration,
@@ -940,79 +915,30 @@ namespace XIVLauncher.Avalonia.Views
                     toTranslateY: 0.0,
                     toScale: 1.0,
                     duration: ModernMotion.SurfaceExitDuration,
-                    onCompleted: () => ModernMotion.ResetVisualState(LoginSidebarHost, opacity: 1.0));
+                    onCompleted: () => ModernMotion.ResetVisualState(LoginStageRoot.SidebarHost, opacity: 1.0));
 
                 LobbyStageRoot.IsVisible = false;
-                ModernMotion.ShowSurface(
-                    LobbyStageRoot,
-                    fromTranslateX: 0.0,
-                    fromTranslateY: 0.0,
-                    fromScale: 0.99,
-                    duration: ModernMotion.StageDuration);
+                ModernMotion.ShowSurface(LobbyStageRoot, fromTranslateX: 0.0, fromTranslateY: 0.0, fromScale: 0.99, duration: ModernMotion.StageDuration);
                 LobbyHeaderBar.Opacity = 0.0;
-                ModernMotion.ShowSurface(
-                    LobbyHeaderBar,
-                    fromTranslateX: 0.0,
-                    fromTranslateY: -8.0,
-                    fromScale: 1.0,
-                    duration: ModernMotion.StageDuration);
-                ModernMotion.ShowSurface(
-                    LobbyTitleLeftGroup,
-                    fromTranslateX: -6.0,
-                    fromTranslateY: 0.0,
-                    fromScale: 1.0,
-                    duration: ModernMotion.ContentSwapDuration);
-                ModernMotion.ShowSurface(
-                    TitleBarLabel,
-                    fromTranslateX: 0.0,
-                    fromTranslateY: -4.0,
-                    fromScale: 1.0,
-                    duration: ModernMotion.ContentSwapDuration);
+                ModernMotion.ShowSurface(LobbyHeaderBar, fromTranslateX: 0.0, fromTranslateY: -8.0, fromScale: 1.0, duration: ModernMotion.StageDuration);
+                ModernMotion.ShowSurface(LobbyTitleLeftGroup, fromTranslateX: -6.0, fromTranslateY: 0.0, fromScale: 1.0, duration: ModernMotion.ContentSwapDuration);
+                ModernMotion.ShowSurface(TitleBarLabel, fromTranslateX: 0.0, fromTranslateY: -4.0, fromScale: 1.0, duration: ModernMotion.ContentSwapDuration);
             }
             else
             {
-                // 退出/切换账号 -> 大厅轻退，右侧登录毛玻璃栏优雅滑入
-                ModernMotion.HideSurface(
-                    LobbyStageRoot,
-                    toTranslateX: 0.0,
-                    toTranslateY: 0.0,
-                    toScale: 0.99,
-                    duration: ModernMotion.SurfaceExitDuration);
-                ModernMotion.HideSurface(
-                    LobbyTitleLeftGroup,
-                    toTranslateX: -6.0,
-                    toTranslateY: 0.0,
-                    toScale: 1.0,
-                    duration: ModernMotion.MicroDuration);
-                ModernMotion.HideSurface(
-                    TitleBarLabel,
-                    toTranslateX: 0.0,
-                    toTranslateY: -4.0,
-                    toScale: 1.0,
-                    duration: ModernMotion.MicroDuration);
+                ModernMotion.HideSurface(LobbyStageRoot, toTranslateX: 0.0, toTranslateY: 0.0, toScale: 0.99, duration: ModernMotion.SurfaceExitDuration);
+                ModernMotion.HideSurface(LobbyTitleLeftGroup, toTranslateX: -6.0, toTranslateY: 0.0, toScale: 1.0, duration: ModernMotion.MicroDuration);
+                ModernMotion.HideSurface(TitleBarLabel, toTranslateX: 0.0, toTranslateY: -4.0, toScale: 1.0, duration: ModernMotion.MicroDuration);
 
                 LoginStageRoot.IsVisible = false;
-                ModernMotion.ShowSurface(
-                    LoginStageRoot,
-                    fromTranslateX: 0.0,
-                    fromTranslateY: 0.0,
-                    fromScale: 1.0,
-                    duration: ModernMotion.SurfaceEnterDuration);
-                LoginSidebarHost.Opacity = 0.0;
-                ModernMotion.ShowSurface(
-                    LoginSidebarHost,
-                    fromTranslateX: 20.0,
-                    fromTranslateY: 0.0,
-                    fromScale: 1.0,
-                    duration: ModernMotion.StageDuration);
+                ModernMotion.ShowSurface(LoginStageRoot, fromTranslateX: 0.0, fromTranslateY: 0.0, fromScale: 1.0, duration: ModernMotion.SurfaceEnterDuration);
+                LoginStageRoot.SidebarHost.Opacity = 0.0;
+                ModernMotion.ShowSurface(LoginStageRoot.SidebarHost, fromTranslateX: 20.0, fromTranslateY: 0.0, fromScale: 1.0, duration: ModernMotion.StageDuration);
             }
 
             SyncContinuousAnimations();
         }
 
-        /// <summary>
-        /// 切换启动大按钮在“开始游戏”与“正在启动...”之间的柔和过渡与极光呼吸提示。
-        /// </summary>
         private void SyncLaunchingVisualState(bool isLaunching, bool animate)
         {
             var canAnimate = CanRunContinuousAnimations();
@@ -1047,373 +973,34 @@ namespace XIVLauncher.Avalonia.Views
             }
         }
 
-        /// <summary>
-        /// 刷新按钮在后台加载公告/大区期间平滑旋转，加载完毕自然滑行归零。
-        /// </summary>
         private void SyncRefreshingVisualState(bool isRefreshing)
         {
             var canAnimate = CanRunContinuousAnimations();
             ModernMotion.SetSpinning(RefreshIconPath, isRefreshing && canAnimate, degreesPerSecond: 380.0, immediate: !canAnimate);
         }
 
-        /// <summary>
-        /// 左上角公告轮播条整页水平左右滑动切换（喇叭图标与标题作为同一整页平移，支持连点打断）。
-        /// </summary>
-        private void TransitionNoticePage(string nextTitle, int direction)
-        {
-            var previous = _lastNoticeTitle;
-            _lastNoticeTitle = nextTitle;
-
-            if (string.Equals(previous, nextTitle, StringComparison.Ordinal)
-                || !HomePagePanel.IsVisible
-                || !ModernMotion.IsVisualHostVisible(this)
-                || string.IsNullOrEmpty(previous))
-            {
-                NoticeCurrentText.Text = nextTitle;
-                ModernMotion.ResetVisualState(NoticeCurrentPage, opacity: 1.0);
-                NoticeOutgoingPage.IsVisible = false;
-                return;
-            }
-
-            var pageWidth = NoticeSlideViewport.Bounds.Width > 1.0 ? NoticeSlideViewport.Bounds.Width : 340.0;
-            var slideFromX = direction >= 0 ? pageWidth : -pageWidth;
-
-            if (ModernMotion.IsReducedMotion)
-            {
-                NoticeOutgoingText.Text = previous;
-                NoticeOutgoingPage.IsVisible = true;
-                ModernMotion.ResetVisualState(NoticeOutgoingPage, opacity: 1.0);
-                ModernMotion.AnimateTo(
-                    NoticeOutgoingPage,
-                    targetOpacity: 0.0,
-                    duration: ModernMotion.ReducedFadeDuration,
-                    easing: ModernEasingKind.MicroEase,
-                    onCompleted: () => NoticeOutgoingPage.IsVisible = false);
-
-                NoticeCurrentText.Text = nextTitle;
-                ModernMotion.ResetVisualState(NoticeCurrentPage, opacity: 0.0);
-                ModernMotion.AnimateTo(
-                    NoticeCurrentPage,
-                    targetOpacity: 1.0,
-                    duration: ModernMotion.ReducedFadeDuration,
-                    easing: ModernEasingKind.MicroEase);
-                return;
-            }
-
-            // 整页首尾相接左右滑移：旧页向左(或右)滑出，新页紧贴同方向滑入
-            NoticeOutgoingText.Text = previous;
-            NoticeOutgoingPage.IsVisible = true;
-            var outSlot = ModernMotion.EnsureTransformSlot(NoticeOutgoingPage);
-            ModernMotion.CancelVisualAnimations(NoticeOutgoingPage);
-            outSlot.Translate.X = 0.0;
-            outSlot.Translate.Y = 0.0;
-            NoticeOutgoingPage.Opacity = 1.0;
-
-            ModernMotion.AnimateTo(
-                NoticeOutgoingPage,
-                targetOpacity: 1.0,
-                targetTranslateX: -slideFromX,
-                duration: ModernMotion.StageDuration,
-                easing: ModernEasingKind.AppleStandard,
-                onCompleted: () =>
-                {
-                    NoticeOutgoingPage.IsVisible = false;
-                    outSlot.Translate.X = 0.0;
-                });
-
-            NoticeCurrentText.Text = nextTitle;
-            var inSlot = ModernMotion.EnsureTransformSlot(NoticeCurrentPage);
-            ModernMotion.CancelVisualAnimations(NoticeCurrentPage);
-            inSlot.Translate.X = slideFromX;
-            inSlot.Translate.Y = 0.0;
-            NoticeCurrentPage.Opacity = 1.0;
-
-            ModernMotion.AnimateTo(
-                NoticeCurrentPage,
-                targetOpacity: 1.0,
-                targetTranslateX: 0.0,
-                duration: ModernMotion.StageDuration,
-                easing: ModernEasingKind.AppleStandard);
-        }
-
-        private void NoticeMenuFlyout_OnOpened(object? sender, EventArgs e)
-        {
-            if (!ReferenceEquals(NoticeMenuCard.DataContext, DataContext))
-                NoticeMenuCard.DataContext = DataContext;
-
-            UpdateNoticeMenuFlyoutPlacement();
-            UpdateNoticeMenuState();
-            NoticeExpandButtonHost.Classes.Set("modern-notice-menu-open", true);
-            Dispatcher.UIThread.Post(() => NoticeMenuGlass.InvalidateIfGeometryChanged(), DispatcherPriority.Render);
-        }
-
-        private void NoticeMenuFlyout_OnClosed(object? sender, EventArgs e)
-        {
-            NoticeExpandButtonHost.Classes.Set("modern-notice-menu-open", false);
-        }
-
-        private void NoticeMultiLineToggle_OnClick(object? sender, RoutedEventArgs e)
-        {
-            if (_isUpdatingNoticeMenuState)
-                return;
-
-            SetNoticeListExpanded(NoticeMultiLineToggle.IsChecked == true, animate: true, persist: true);
-        }
-
-        private void NoticePositionComboBox_OnSelectionChanged(object? sender, SelectionChangedEventArgs e)
-        {
-            if (_isUpdatingNoticeMenuState || NoticePositionComboBox.SelectedIndex < 0)
-                return;
-
-            var position = (ModernNoticePosition)NoticePositionComboBox.SelectedIndex;
-            ApplyNoticePosition(position);
-            _boundViewModel?.SaveModernNoticePosition(position);
-        }
-
-        private void UpdateNoticeMenuState()
-        {
-            _isUpdatingNoticeMenuState = true;
-            try
-            {
-                NoticeMultiLineToggle.IsChecked = _isNoticeListExpanded;
-                NoticePositionComboBox.SelectedIndex = (int)_noticePosition;
-            }
-            finally
-            {
-                _isUpdatingNoticeMenuState = false;
-            }
-        }
-
-        private void UpdateNoticeMenuFlyoutPlacement()
-        {
-            if (NoticeExpandButton.Flyout is not Flyout flyout)
-                return;
-
-            var rightSide = _noticePosition is ModernNoticePosition.TopRight or ModernNoticePosition.BottomRight;
-            var bottomSide = _noticePosition is ModernNoticePosition.BottomLeft or ModernNoticePosition.BottomRight;
-            flyout.Placement = (rightSide, bottomSide) switch
-            {
-                (false, false) => PlacementMode.BottomEdgeAlignedRight,
-                (true, false) => PlacementMode.BottomEdgeAlignedLeft,
-                (false, true) => PlacementMode.TopEdgeAlignedRight,
-                (true, true) => PlacementMode.TopEdgeAlignedLeft,
-            };
-        }
-
-        private void ApplyNoticePosition(ModernNoticePosition position)
-        {
-            if (!Enum.IsDefined(position))
-                position = ModernNoticePosition.TopLeft;
-
-            _noticePosition = position;
-            var rightSide = position is ModernNoticePosition.TopRight or ModernNoticePosition.BottomRight;
-            var bottomSide = position is ModernNoticePosition.BottomLeft or ModernNoticePosition.BottomRight;
-
-            // 左侧停靠时菜单按钮在右侧；右侧停靠时菜单按钮必须换到左侧。
-            var currentIndex = NoticeBarHost.Children.IndexOf(NoticeExpandButtonHost);
-            var targetIndex = rightSide ? 0 : NoticeBarHost.Children.Count - 1;
-            if (currentIndex != targetIndex)
-            {
-                NoticeBarHost.Children.Remove(NoticeExpandButtonHost);
-                if (rightSide)
-                    NoticeBarHost.Children.Insert(0, NoticeExpandButtonHost);
-                else
-                    NoticeBarHost.Children.Add(NoticeExpandButtonHost);
-            }
-
-            NoticeBarHost.HorizontalAlignment = rightSide ? global::Avalonia.Layout.HorizontalAlignment.Right : global::Avalonia.Layout.HorizontalAlignment.Left;
-            NoticeBarHost.VerticalAlignment = bottomSide ? global::Avalonia.Layout.VerticalAlignment.Bottom : global::Avalonia.Layout.VerticalAlignment.Top;
-            NoticeBarHost.Margin = position switch
-            {
-                ModernNoticePosition.TopLeft => new Thickness(32, 12, 0, 0),
-                ModernNoticePosition.TopRight => new Thickness(0, 12, 32, 0),
-                ModernNoticePosition.BottomLeft => new Thickness(32, 0, 0, 124),
-                ModernNoticePosition.BottomRight => new Thickness(0, 0, 32, 174),
-                _ => new Thickness(32, 0, 0, 124),
-            };
-
-            UpdateNoticeMenuFlyoutPlacement();
-            UpdateNoticeMenuState();
-        }
-
-        private void NoticeListItem_OnClick(object? sender, RoutedEventArgs e)
-        {
-            // 先让按钮命令打开文章，再收起新闻列表，避免隐藏面板打断命令派发
-            Dispatcher.UIThread.Post(() => SetNoticeListExpanded(false, animate: true, persist: true), DispatcherPriority.Normal);
-        }
-
-        private void SetNoticeListExpanded(bool expanded, bool animate, bool persist = false)
-        {
-            if (_isNoticeListExpanded == expanded)
-                return;
-
-            _isNoticeListExpanded = expanded;
-            if (persist)
-                _boundViewModel?.SaveModernNoticeListExpanded(expanded);
-
-            UpdateNoticeMenuState();
-
-            if (!animate || !ModernMotion.IsVisualHostVisible(this))
-            {
-                SnapPanelVisibility(NoticeBarCard, !expanded);
-                SnapPanelVisibility(NoticeListCard, expanded);
-            }
-            else if (expanded)
-            {
-                ModernMotion.HideSurface(
-                    NoticeBarCard,
-                    toTranslateX: 0,
-                    toTranslateY: 0,
-                    toScale: 1.0,
-                    duration: ModernMotion.SurfaceExitDuration);
-                ModernMotion.ShowSurface(
-                    NoticeListCard,
-                    fromTranslateX: 0,
-                    fromTranslateY: -4,
-                    fromScale: 1.0,
-                    duration: ModernMotion.SurfaceEnterDuration);
-            }
-            else
-            {
-                ModernMotion.HideSurface(
-                    NoticeListCard,
-                    toTranslateX: 0,
-                    toTranslateY: -4,
-                    toScale: 1.0,
-                    duration: ModernMotion.SurfaceExitDuration);
-                ModernMotion.ShowSurface(
-                    NoticeBarCard,
-                    fromTranslateX: 0,
-                    fromTranslateY: 0,
-                    fromScale: 1.0,
-                    duration: ModernMotion.SurfaceEnterDuration);
-            }
-
-            if (expanded)
-                NoticeListScrollViewer.Offset = default;
-        }
-
-        /// <summary>
-        /// 右下角活动横幅整页左右滑动切换（封面图、渐变遮罩与标题作为同一整体同步平移，命中缓存零重复解码）。
-        /// </summary>
-        private void TransitionBannerPage(byte[]? nextImageBytes, string nextTitle, int direction)
-        {
-            var nextBitmap = CachedRawByteArrayToBitmapConverter.DecodeCached(nextImageBytes);
-            var previousBitmap = _currentBannerBitmap;
-            var previousTitle = _lastBannerTitle;
-
-            var sameContent = ReferenceEquals(previousBitmap, nextBitmap)
-                && string.Equals(previousTitle, nextTitle, StringComparison.Ordinal);
-
-            _currentBannerBitmap = nextBitmap;
-            _lastBannerTitle = nextTitle;
-
-            BannerCurrentImage.Source = nextBitmap;
-            BannerCurrentTitle.Text = nextTitle;
-
-            if (sameContent
-                || (previousBitmap == null && string.IsNullOrEmpty(previousTitle))
-                || !HomePagePanel.IsVisible
-                || !ModernMotion.IsVisualHostVisible(this))
-            {
-                BannerOutgoingPage.IsVisible = false;
-                BannerOutgoingImage.Source = null;
-                ModernMotion.ResetVisualState(BannerCurrentPage, opacity: 1.0);
-                return;
-            }
-
-            var pageWidth = BannerSlideViewport.Bounds.Width > 1.0 ? BannerSlideViewport.Bounds.Width : 270.0;
-            var slideFromX = direction >= 0 ? pageWidth : -pageWidth;
-
-            if (ModernMotion.IsReducedMotion)
-            {
-                BannerOutgoingImage.Source = previousBitmap;
-                BannerOutgoingTitle.Text = previousTitle;
-                BannerOutgoingPage.IsVisible = true;
-                ModernMotion.ResetVisualState(BannerOutgoingPage, opacity: 1.0);
-                ModernMotion.AnimateTo(
-                    BannerOutgoingPage,
-                    targetOpacity: 0.0,
-                    duration: ModernMotion.ReducedFadeDuration,
-                    easing: ModernEasingKind.MicroEase,
-                    onCompleted: () =>
-                    {
-                        BannerOutgoingPage.IsVisible = false;
-                        BannerOutgoingImage.Source = null;
-                    });
-
-                ModernMotion.ResetVisualState(BannerCurrentPage, opacity: 0.0);
-                ModernMotion.AnimateTo(
-                    BannerCurrentPage,
-                    targetOpacity: 1.0,
-                    duration: ModernMotion.ReducedFadeDuration,
-                    easing: ModernEasingKind.MicroEase);
-                return;
-            }
-
-            // 整页一体化左右滑移：图与字作为一个完整卡片页面紧贴推进，彻底消除分家割裂感
-            BannerOutgoingImage.Source = previousBitmap;
-            BannerOutgoingTitle.Text = previousTitle;
-            BannerOutgoingPage.IsVisible = true;
-            var outSlot = ModernMotion.EnsureTransformSlot(BannerOutgoingPage);
-            ModernMotion.CancelVisualAnimations(BannerOutgoingPage);
-            outSlot.Translate.X = 0.0;
-            outSlot.Translate.Y = 0.0;
-            BannerOutgoingPage.Opacity = 1.0;
-
-            ModernMotion.AnimateTo(
-                BannerOutgoingPage,
-                targetOpacity: 1.0,
-                targetTranslateX: -slideFromX,
-                duration: ModernMotion.StageDuration,
-                easing: ModernEasingKind.AppleStandard,
-                onCompleted: () =>
-                {
-                    BannerOutgoingPage.IsVisible = false;
-                    BannerOutgoingImage.Source = null;
-                    outSlot.Translate.X = 0.0;
-                });
-
-            var inSlot = ModernMotion.EnsureTransformSlot(BannerCurrentPage);
-            ModernMotion.CancelVisualAnimations(BannerCurrentPage);
-            inSlot.Translate.X = slideFromX;
-            inSlot.Translate.Y = 0.0;
-            BannerCurrentPage.Opacity = 1.0;
-
-            ModernMotion.AnimateTo(
-                BannerCurrentPage,
-                targetOpacity: 1.0,
-                targetTranslateX: 0.0,
-                duration: ModernMotion.StageDuration,
-                easing: ModernEasingKind.AppleStandard);
-        }
-
         private void InvalidateAllGlassPanels()
         {
             foreach (var glass in _glassPanels)
-            {
                 glass.InvalidateIfGeometryChanged();
-            }
         }
 
-        /// <summary>
-        /// 统一编排主页 / 公告动态 / 注入器 / 设置弹窗之间的层级切换动效（全程可打断）。
-        /// </summary>
         private void ApplyActivePage(ModernSubPage page, bool animate = true)
         {
             CloseActivitiesPopup();
+            CloseAccountSwitcherPopup();
 
-            // 离开登录后大厅的注入器页面时，停止后台游戏进程轮询
             if (_currentPage == ModernSubPage.Inject && page != ModernSubPage.Inject && Model?.IsInjectMode == true)
-            {
                 Model.SwitchCard(MainWindowViewModel.LoginCard.MainPage);
-            }
 
             var wasHome = _currentPage == ModernSubPage.Home;
             if (page != ModernSubPage.Home)
-                SetNoticeListExpanded(false, animate: false, persist: false);
+                NoticeWidget.SetNoticeListExpanded(false, animate: false, persist: false);
             else if (!wasHome)
-                SetNoticeListExpanded(_boundViewModel?.GetModernNoticeListExpanded() == true, animate: false, persist: false);
+            {
+                NoticeWidget.SetNoticeListExpanded(_boundViewModel?.GetModernNoticeListExpanded() == true, animate: false, persist: false);
+                NoticeWidget.ApplyNoticePosition(_boundViewModel?.GetModernNoticePosition() ?? ModernNoticePosition.TopLeft);
+            }
 
             var shouldAnimate = animate && _currentPage != page && ModernMotion.IsVisualHostVisible(this);
             _currentPage = page;
@@ -1425,9 +1012,23 @@ namespace XIVLauncher.Avalonia.Views
             var showInject = page == ModernSubPage.Inject;
             var showSettings = page == ModernSubPage.Settings;
 
+            if (showNews)
+            {
+                EnsureNewsPageView();
+                _boundNewsViewModel?.EnsureNewsCoversLoaded();
+            }
+            else if (showInject)
+            {
+                EnsureInjectPageView();
+            }
+            else if (showSettings)
+            {
+                EnsureModernSettingsView();
+            }
+
             if (!shouldAnimate)
             {
-                SnapPanelVisibility(LoginContentPanel, showLoginContent);
+                SnapPanelVisibility(LoginStageRoot.ContentPanel, showLoginContent);
                 SnapPanelVisibility(LobbyHeaderBar, showLobbyHeader);
                 SnapPanelVisibility(HomePagePanel, showHome);
                 SnapPanelVisibility(NewsPagePanel, showNews);
@@ -1436,36 +1037,31 @@ namespace XIVLauncher.Avalonia.Views
             }
             else
             {
-                // 登录层与大厅顶栏随设置弹窗开关柔化退隐/回归
                 if (showLoginContent)
-                    ModernMotion.ShowSurface(LoginContentPanel, fromTranslateX: 0, fromTranslateY: 0, fromScale: 0.99, duration: ModernMotion.ContentSwapDuration);
+                    ModernMotion.ShowSurface(LoginStageRoot.ContentPanel, fromTranslateX: 0, fromTranslateY: 0, fromScale: 0.99, duration: ModernMotion.ContentSwapDuration);
                 else
-                    ModernMotion.HideSurface(LoginContentPanel, toTranslateX: 0, toTranslateY: 0, toScale: 0.99, duration: ModernMotion.SurfaceExitDuration);
+                    ModernMotion.HideSurface(LoginStageRoot.ContentPanel, toTranslateX: 0, toTranslateY: 0, toScale: 0.99, duration: ModernMotion.SurfaceExitDuration);
 
                 if (showLobbyHeader)
                     ModernMotion.ShowSurface(LobbyHeaderBar, fromTranslateX: 0, fromTranslateY: -6, fromScale: 1.0, duration: ModernMotion.ContentSwapDuration);
                 else
                     ModernMotion.HideSurface(LobbyHeaderBar, toTranslateX: 0, toTranslateY: -6, toScale: 1.0, duration: ModernMotion.SurfaceExitDuration);
 
-                // 主页：退居二级视图后方时微缩淡出，返回主页时轻盈回归
                 if (showHome)
                     ModernMotion.ShowSurface(HomePagePanel, fromTranslateX: 0, fromTranslateY: 0, fromScale: 0.985, duration: ModernMotion.ContentSwapDuration);
                 else
                     ModernMotion.HideSurface(HomePagePanel, toTranslateX: 0, toTranslateY: 0, toScale: 0.985, duration: ModernMotion.SurfaceExitDuration);
 
-                // 公告动态页：自微下方平滑上浮呈现
                 if (showNews)
                     ModernMotion.ShowSurface(NewsPagePanel, fromTranslateX: 0, fromTranslateY: 14, fromScale: 0.988, duration: ModernMotion.SurfaceEnterDuration);
                 else
                     ModernMotion.HideSurface(NewsPagePanel, toTranslateX: 0, toTranslateY: 10, toScale: 0.988, duration: ModernMotion.SurfaceExitDuration);
 
-                // 注入器浮层：居中轻盈缩放浮现
                 if (showInject)
                     ModernMotion.ShowSurface(InjectPagePanel, fromTranslateX: 0, fromTranslateY: 10, fromScale: 0.968, duration: ModernMotion.SurfaceEnterDuration);
                 else
                     ModernMotion.HideSurface(InjectPagePanel, toTranslateX: 0, toTranslateY: 8, toScale: 0.975, duration: ModernMotion.SurfaceExitDuration);
 
-                // 设置大弹窗：居中优雅浮现，关闭时干脆退场
                 if (showSettings)
                     ModernMotion.ShowSurface(SettingsModalPanel, fromTranslateX: 0, fromTranslateY: 10, fromScale: 0.968, duration: ModernMotion.SurfaceEnterDuration);
                 else
@@ -1474,6 +1070,7 @@ namespace XIVLauncher.Avalonia.Views
 
             UpdateSubPageBackdrop(animate: shouldAnimate);
             UpdateNavIndicators();
+            SyncContinuousAnimations();
         }
 
         private static void SnapPanelVisibility(Visual visual, bool visible)
@@ -1525,7 +1122,6 @@ namespace XIVLauncher.Avalonia.Views
                 || (Model?.IsModernLoggedIn != true && Model?.IsInjectMode == true && _currentPage != ModernSubPage.Settings);
             TitleInjectButton.Classes.Set("active", isInjectActive);
 
-            // 设置按钮高亮 + 齿轮轻微转动 60° 明确指示设置浮层处于打开态
             var isSettingsOpen = _currentPage == ModernSubPage.Settings;
             TitleSettingsButton.Classes.Set("active", isSettingsOpen);
             ModernMotion.AnimateTo(
@@ -1578,8 +1174,6 @@ namespace XIVLauncher.Avalonia.Views
 
         private void LaunchMenuItem_OnClick(object? sender, RoutedEventArgs e)
         {
-            // Button.Click 早于 Button.Command 执行：若此处同步 Hide()，Popup 卸载会清空 DataContext 导致 Command 失效，
-            // 因此延后到本轮点击派发完成后再收起菜单，保证菜单内全部命令正常触发。
             Dispatcher.UIThread.Post(() => LaunchOptionsButton.Flyout?.Hide(), DispatcherPriority.Normal);
         }
 
@@ -1604,15 +1198,9 @@ namespace XIVLauncher.Avalonia.Views
                 ApplyActivePage(ModernSubPage.Home);
         }
 
-        private void HomeNavButton_OnClick(object? sender, RoutedEventArgs e)
-        {
-            ApplyActivePage(ModernSubPage.Home);
-        }
+        private void HomeNavButton_OnClick(object? sender, RoutedEventArgs e) => ApplyActivePage(ModernSubPage.Home);
 
-        private void NewsNavButton_OnClick(object? sender, RoutedEventArgs e)
-        {
-            ApplyActivePage(ModernSubPage.News);
-        }
+        private void NewsNavButton_OnClick(object? sender, RoutedEventArgs e) => ApplyActivePage(ModernSubPage.News);
 
         private void ActivitiesTrigger_OnPointerEntered(object? sender, PointerEventArgs e)
         {
@@ -1659,7 +1247,6 @@ namespace XIVLauncher.Avalonia.Views
                 return;
             }
 
-            // 刚因悬停展开瞬间随即点击按钮时，升级为固定展开态，避免误判为“立即收起”
             if (!_activitiesPinnedByClick && (Environment.TickCount64 - _activitiesOpenedByHoverTicks) < 350)
             {
                 _activitiesPinnedByClick = true;
@@ -1672,9 +1259,7 @@ namespace XIVLauncher.Avalonia.Views
         private void OnActivitiesViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
         {
             if (e.PropertyName == nameof(ModernActivitiesViewModel.IsLoading))
-            {
                 SyncContinuousAnimations();
-            }
         }
 
         private void ActivitiesPopup_OnOpened(object? sender, EventArgs e)
@@ -1698,6 +1283,7 @@ namespace XIVLauncher.Avalonia.Views
         {
             _activitiesPinnedByClick = false;
             _activitiesCloseTimer.Stop();
+            _openActivitiesToolTips.Clear();
             ActivitiesNavButton.Classes.Set("active", false);
             ModernMotion.SetSpinning(ActivitiesRefreshIcon, isSpinning: false, immediate: true);
 
@@ -1711,38 +1297,113 @@ namespace XIVLauncher.Avalonia.Views
         private void ActivitiesCloseTimer_OnTick(object? sender, EventArgs e)
         {
             _activitiesCloseTimer.Stop();
-            if (!_activitiesPinnedByClick && !ActivitiesNavHost.IsPointerOver && !ActivitiesDropdownCard.IsPointerOver)
+            if (!_activitiesPinnedByClick
+                && !ActivitiesNavHost.IsPointerOver
+                && !ActivitiesDropdownCard.IsPointerOver
+                && !HasOpenActivitiesToolTip())
             {
                 ActivitiesPopup.IsOpen = false;
             }
         }
 
+        private bool HasOpenActivitiesToolTip()
+        {
+            _openActivitiesToolTips.RemoveWhere(control => !ToolTip.GetIsOpen(control));
+            return _openActivitiesToolTips.Count > 0;
+        }
+
+        private void OnAnyToolTipIsOpenChanged(AvaloniaPropertyChangedEventArgs<bool> change)
+        {
+            if (change.Sender is not Control owner)
+                return;
+
+            var isOpen = change.NewValue.GetValueOrDefault();
+            if (isOpen)
+            {
+                if (ActivitiesPopup.IsOpen && IsDescendantOf(owner, ActivitiesDropdownCard))
+                {
+                    _openActivitiesToolTips.Add(owner);
+                    _activitiesCloseTimer.Stop();
+                }
+            }
+            else if (_openActivitiesToolTips.Remove(owner))
+            {
+                // 光标离开活动项 Tooltip 导致 Tooltip 关闭后，若已不在面板或触发按钮上则按原延迟关闭面板
+                if (!_activitiesPinnedByClick
+                    && ActivitiesPopup.IsOpen
+                    && !ActivitiesNavHost.IsPointerOver
+                    && !ActivitiesDropdownCard.IsPointerOver
+                    && !HasOpenActivitiesToolTip())
+                {
+                    _activitiesCloseTimer.Stop();
+                    _activitiesCloseTimer.Start();
+                }
+            }
+        }
+
+        private sealed class ToolTipOpenObserver : IObserver<AvaloniaPropertyChangedEventArgs<bool>>
+        {
+            private readonly ModernLauncherView _owner;
+
+            public ToolTipOpenObserver(ModernLauncherView owner)
+            {
+                _owner = owner;
+            }
+
+            public void OnNext(AvaloniaPropertyChangedEventArgs<bool> value) => _owner.OnAnyToolTipIsOpenChanged(value);
+            public void OnError(Exception error) { }
+            public void OnCompleted() { }
+        }
+
         private void ActivityItem_OnClick(object? sender, RoutedEventArgs e)
         {
-            // 延后到 Button.Command 派发完成后收起面板，防止 Popup 卸载提前清空 DataContext
             Dispatcher.UIThread.Post(CloseActivitiesPopup, DispatcherPriority.Normal);
         }
 
         private void OnRootPointerPressedTunnel(object? sender, PointerPressedEventArgs e)
         {
-            if (!ActivitiesPopup.IsOpen)
-                return;
+            var sourceVisual = e.Source as Visual;
 
-            if (e.Source is Visual sourceVisual
-                && (IsDescendantOf(sourceVisual, ActivitiesNavHost) || IsDescendantOf(sourceVisual, ActivitiesDropdownCard)))
+            if (ActivitiesPopup.IsOpen
+                && (sourceVisual == null
+                    || (!IsDescendantOf(sourceVisual, ActivitiesNavHost) && !IsDescendantOf(sourceVisual, ActivitiesDropdownCard))))
             {
-                return;
+                CloseActivitiesPopup();
             }
 
-            CloseActivitiesPopup();
+            if (AccountSwitcherPopup.IsOpen
+                && (sourceVisual == null
+                    || (!IsDescendantOf(sourceVisual, AccountSwitcherCard)
+                        && (_accountSwitcherAnchor == null || !IsDescendantOf(sourceVisual, _accountSwitcherAnchor)))))
+            {
+                CloseAccountSwitcherPopup();
+            }
         }
 
         private void OnRootKeyDownTunnel(object? sender, KeyEventArgs e)
         {
-            if (e.Key == Key.Escape && ActivitiesPopup.IsOpen)
+            if (e.Key == Key.Escape)
             {
-                CloseActivitiesPopup();
-                e.Handled = true;
+                if (ActivitiesPopup.IsOpen)
+                {
+                    CloseActivitiesPopup();
+                    e.Handled = true;
+                }
+
+                if (AccountSwitcherPopup.IsOpen)
+                {
+                    CloseAccountSwitcherPopup();
+                    e.Handled = true;
+                }
+                else if (!e.Handled
+                         && _currentPage == ModernSubPage.Home
+                         && Model?.IsModernAddingAccount == true
+                         && Model.LoginCardTransitionerIndex == (int)MainWindowViewModel.LoginCard.MainPage
+                         && Model.CancelModernAddAccountCommand.CanExecute(null))
+                {
+                    Model.CancelModernAddAccountCommand.Execute(null);
+                    e.Handled = true;
+                }
             }
         }
 
@@ -1750,6 +1411,7 @@ namespace XIVLauncher.Avalonia.Views
         {
             _activitiesCloseTimer.Stop();
             _activitiesPinnedByClick = false;
+            _openActivitiesToolTips.Clear();
             if (ActivitiesPopup.IsOpen)
                 ActivitiesPopup.IsOpen = false;
         }
@@ -1769,11 +1431,9 @@ namespace XIVLauncher.Avalonia.Views
 
         private void TitleInjectButton_OnClick(object? sender, RoutedEventArgs e)
         {
-            // 登录/扫码进行中禁止切入注入器，避免误取消登录并被登录收尾逻辑切回登录页
             if (Model == null || Model.IsLoggingIn)
                 return;
 
-            // 未登录阶段点击标题栏注入器按钮：关闭设置浮层并在登录侧栏内切换注入器卡片
             if (!Model.IsModernLoggedIn)
             {
                 if (_currentPage == ModernSubPage.Settings)
@@ -1809,8 +1469,16 @@ namespace XIVLauncher.Avalonia.Views
                 return;
             }
 
-            ModernSettings.ReloadSettings();
+            EnsureModernSettingsView().ReloadSettings();
             ApplyActivePage(ModernSubPage.Settings);
+        }
+
+        private void NoticeWidget_OnOptionsRequested(object? sender, EventArgs e)
+        {
+            var settings = EnsureModernSettingsView();
+            settings.ReloadSettings();
+            ApplyActivePage(ModernSubPage.Settings);
+            settings.NavigateToNoticeSettings();
         }
 
         private void ModernSettings_OnSettingsDismissed(object? sender, EventArgs e)
@@ -1819,51 +1487,105 @@ namespace XIVLauncher.Avalonia.Views
             SettingsDismissed?.Invoke(this, EventArgs.Empty);
         }
 
-        private void ModernSettings_OnCloseRequested(object? sender, EventArgs e)
-        {
-            ApplyActivePage(ModernSubPage.Home);
-        }
+        private void ModernSettings_OnCloseRequested(object? sender, EventArgs e) => ApplyActivePage(ModernSubPage.Home);
 
-        private void ModernSettings_OnCloseMainWindowGracefully(object? sender, EventArgs e)
-        {
-            CloseMainWindowGracefully?.Invoke(this, EventArgs.Empty);
-        }
+        private void ModernSettings_OnCloseMainWindowGracefully(object? sender, EventArgs e) => CloseMainWindowGracefully?.Invoke(this, EventArgs.Empty);
 
-        private void MinimizeButton_OnClick(object? sender, RoutedEventArgs e)
-        {
-            MinimizeRequested?.Invoke(this, EventArgs.Empty);
-        }
+        private void MinimizeButton_OnClick(object? sender, RoutedEventArgs e) => MinimizeRequested?.Invoke(this, EventArgs.Empty);
 
-        private void MaximizeButton_OnClick(object? sender, RoutedEventArgs e)
-        {
-            MaximizeToggleRequested?.Invoke(this, EventArgs.Empty);
-        }
+        private void MaximizeButton_OnClick(object? sender, RoutedEventArgs e) => MaximizeToggleRequested?.Invoke(this, EventArgs.Empty);
 
-        private void CloseButton_OnClick(object? sender, RoutedEventArgs e)
+        private void CloseButton_OnClick(object? sender, RoutedEventArgs e) => CloseRequested?.Invoke(this, EventArgs.Empty);
+
+        private void LoginStage_OnAccountSwitcherRequested(object? sender, Control anchor)
         {
-            CloseRequested?.Invoke(this, EventArgs.Empty);
+            ToggleAccountSwitcherPopup(anchor);
         }
 
         private void AccountSwitcherButton_OnClick(object? sender, RoutedEventArgs e)
         {
-            if (Model?.CanSwitchAccount != true)
-                return;
-
             var anchor = sender as Control
-                         ?? (Model.IsModernLoggedIn ? ModernAccountSwitcherButton : LoginAccountSwitcherButton);
-            AccountSwitcherRequested?.Invoke(this, anchor);
+                         ?? (Model?.IsModernLoggedIn == true ? ModernAccountSwitcherButton : LoginStageRoot.AccountSwitcherAnchor);
+            ToggleAccountSwitcherPopup(anchor);
         }
 
-        private void BannerImage_OnPointerPressed(object? sender, PointerPressedEventArgs e)
+        private void ToggleAccountSwitcherPopup(Control anchor)
         {
-            if (!e.GetCurrentPoint(sender as Visual).Properties.IsLeftButtonPressed)
+            if (Model?.AccountManager == null || !Model.CanSwitchAccount)
                 return;
 
-            if (Model?.News.OpenBannerCommand.CanExecute(null) == true)
+            CloseActivitiesPopup();
+
+            if (AccountSwitcherPopup.IsOpen && ReferenceEquals(_accountSwitcherAnchor, anchor))
             {
-                Model.News.OpenBannerCommand.Execute(null);
-                e.Handled = true;
+                CloseAccountSwitcherPopup();
+                return;
             }
+
+            _accountSwitcherAnchor = anchor;
+            AccountSwitcherContent.BindAccountManager(
+                Model.AccountManager,
+                currentLoggedInAccountId: Model.CurrentModernLoggedInAccountId,
+                showAddAccount: Model.IsModernLoggedIn);
+            AccountSwitcherPopup.PlacementTarget = anchor;
+
+            // 大厅右上角头像向下右对齐展开；登录页底部链接向上居中展开
+            if (ReferenceEquals(anchor, ModernAccountSwitcherButton))
+            {
+                AccountSwitcherPopup.Placement = PlacementMode.BottomEdgeAlignedRight;
+                AccountSwitcherPopup.HorizontalOffset = 16;
+                AccountSwitcherPopup.VerticalOffset = -2;
+            }
+            else
+            {
+                AccountSwitcherPopup.Placement = PlacementMode.Top;
+                AccountSwitcherPopup.HorizontalOffset = 0;
+                AccountSwitcherPopup.VerticalOffset = 20;
+            }
+
+            AccountSwitcherPopup.IsOpen = true;
+        }
+
+        private void CloseAccountSwitcherPopup()
+        {
+            AccountSwitcherContent.HideActiveRowFlyout();
+            if (AccountSwitcherPopup.IsOpen)
+                AccountSwitcherPopup.IsOpen = false;
+            _accountSwitcherAnchor = null;
+        }
+
+        private void AccountSwitcherPopup_OnOpened(object? sender, EventArgs e)
+        {
+            Dispatcher.UIThread.Post(() => AccountSwitcherGlass.InvalidateIfGeometryChanged(), DispatcherPriority.Render);
+        }
+
+        private void AccountSwitcherPopup_OnClosed(object? sender, EventArgs e)
+        {
+            _accountSwitcherAnchor = null;
+        }
+
+        private void ModernAccountSwitcher_OnAccountSwitched(object? sender, XIVLauncher.Accounts.XivAccount account)
+        {
+            CloseAccountSwitcherPopup();
+            Model?.ApplyAccount(account, saveAsCurrent: true);
+        }
+
+        private void ModernAccountSwitcher_OnAccountRemoved(object? sender, XIVLauncher.Accounts.XivAccount removedAccount)
+        {
+            Model?.OnAccountRemoved(removedAccount);
+            if (Model?.CanSwitchAccount != true)
+                CloseAccountSwitcherPopup();
+        }
+
+        private void ModernAccountSwitcher_OnAddAccountRequested(object? sender, EventArgs e)
+        {
+            CloseAccountSwitcherPopup();
+            Model?.BeginModernAddAccount();
+        }
+
+        private void ModernAccountSwitcher_OnRequestClose(object? sender, EventArgs e)
+        {
+            CloseAccountSwitcherPopup();
         }
     }
 }

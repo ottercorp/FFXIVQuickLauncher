@@ -1,6 +1,7 @@
 #nullable enable
 
 using System;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Net;
 using System.Net.Http;
@@ -36,6 +37,8 @@ namespace XIVLauncher.Windows.ViewModel
         private readonly Func<string, int?, Task> _openUrlAsync;
 
         private string? _lastRawJson;
+        private List<ActivityEventItem>? _cachedParsedItems;
+        private TimeSpan _cachedEndingSoonWindow = TimeSpan.FromDays(ActivityFeedClassifier.DefaultEndingSoonDays);
         private string? _lastFeedUrl;
         private EntityTagHeaderValue? _lastETag;
         private DateTimeOffset? _lastLoadedAtUtc;
@@ -155,6 +158,7 @@ namespace XIVLauncher.Windows.ViewModel
                         return;
 
                     _lastRawJson = null;
+                    _cachedParsedItems = null;
                     _lastFeedUrl = null;
                     _lastETag = null;
                     _lastLoadedAtUtc = null;
@@ -218,7 +222,8 @@ namespace XIVLauncher.Windows.ViewModel
                     return;
 
                 var nowUtc = DateTimeOffset.UtcNow;
-                var snapshot = ActivityFeedClassifier.ParseAndClassify(rawJson, nowUtc);
+                var (parsedItems, endingSoonWindow) = ActivityFeedClassifier.ParsePayload(rawJson);
+                var snapshot = ActivityFeedClassifier.Classify(parsedItems, nowUtc, endingSoonWindow);
 
                 await RunOnUiThreadAsync(() =>
                 {
@@ -226,6 +231,8 @@ namespace XIVLauncher.Windows.ViewModel
                         return;
 
                     _lastRawJson = rawJson;
+                    _cachedParsedItems = parsedItems;
+                    _cachedEndingSoonWindow = endingSoonWindow;
                     _lastFeedUrl = feedUrl;
                     _lastETag = nextETag;
                     _lastLoadedAtUtc = nowUtc;
@@ -282,16 +289,17 @@ namespace XIVLauncher.Windows.ViewModel
         }
 
         /// <summary>
-        /// 展开下拉面板时按当前系统时间重算已有活动的倒计时与分组，确保剩余时间始终准确。
+        /// 展开下拉面板时基于内存缓存的结构化活动列表重算倒计时与分组，
+        /// 避免重复解析 JSON；仅当结果与当前展示有差异时才更新集合，防止悬停展开反复重建视觉树。
         /// </summary>
         public void RecalculateGroupsIfCached()
         {
-            if (string.IsNullOrWhiteSpace(_lastRawJson))
+            if (_cachedParsedItems == null)
                 return;
 
             try
             {
-                var snapshot = ActivityFeedClassifier.ParseAndClassify(_lastRawJson, DateTimeOffset.UtcNow);
+                var snapshot = ActivityFeedClassifier.Classify(_cachedParsedItems, DateTimeOffset.UtcNow, _cachedEndingSoonWindow);
                 ApplySnapshot(snapshot);
             }
             catch (Exception ex)
@@ -310,20 +318,51 @@ namespace XIVLauncher.Windows.ViewModel
 
         private void ApplySnapshot(ActivityFeedSnapshot snapshot)
         {
-            EndingSoonEvents.Clear();
-            foreach (var item in snapshot.EndingSoon)
-                EndingSoonEvents.Add(item);
+            var changed = false;
+            changed |= SyncGroupCollection(EndingSoonEvents, snapshot.EndingSoon);
+            changed |= SyncGroupCollection(OngoingEvents, snapshot.Ongoing);
+            changed |= SyncGroupCollection(UpcomingEvents, snapshot.Upcoming);
 
-            OngoingEvents.Clear();
-            foreach (var item in snapshot.Ongoing)
-                OngoingEvents.Add(item);
-
-            UpcomingEvents.Clear();
-            foreach (var item in snapshot.Upcoming)
-                UpcomingEvents.Add(item);
-
-            NotifyComputedStatesChanged();
+            if (changed)
+                NotifyComputedStatesChanged();
         }
+
+        private static bool SyncGroupCollection(
+            ObservableCollection<ClassifiedActivityEvent> target,
+            IReadOnlyList<ClassifiedActivityEvent> source)
+        {
+            if (target.Count == source.Count)
+            {
+                var identical = true;
+                for (var i = 0; i < source.Count; i++)
+                {
+                    if (!EventsEqual(target[i], source[i]))
+                    {
+                        identical = false;
+                        break;
+                    }
+                }
+
+                if (identical)
+                    return false;
+            }
+
+            target.Clear();
+            for (var i = 0; i < source.Count; i++)
+                target.Add(source[i]);
+
+            return true;
+        }
+
+        private static bool EventsEqual(ClassifiedActivityEvent a, ClassifiedActivityEvent b) =>
+            a.Group == b.Group
+            && a.AppId == b.AppId
+            && a.StartTimeUtc == b.StartTimeUtc
+            && a.EndTimeUtc == b.EndTimeUtc
+            && string.Equals(a.Title, b.Title, StringComparison.Ordinal)
+            && string.Equals(a.Url, b.Url, StringComparison.Ordinal)
+            && string.Equals(a.TimeHintText, b.TimeHintText, StringComparison.Ordinal)
+            && string.Equals(a.DateRangeText, b.DateRangeText, StringComparison.Ordinal);
 
         private void ClearGroups()
         {

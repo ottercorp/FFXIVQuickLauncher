@@ -1,0 +1,450 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
+             xmlns:behaviors="clr-namespace:XIVLauncher.Avalonia.Behaviors"
+             xmlns:controls="clr-namespace:XIVLauncher.Avalonia.Controls"
+             xmlns:colorPrimitives="clr-namespace:Avalonia.Controls.Primitives;assembly=Avalonia.Controls.ColorPicker"
+             xmlns:views="clr-namespace:XIVLauncher.Avalonia.Views"
+             xmlns:viewModel="clr-namespace:XIVLauncher.Windows.ViewModel;assembly=XIVLauncher.AppCore"
+             mc:Ignorable="d"
+             x:Class="XIVLauncher.Avalonia.Views.Modern.Settings.ModernAppearanceSettingsSection"
+             x:DataType="viewModel:SettingsControlViewModel">
+
+    <ScrollViewer x:Name="AppearanceScrollViewer"
+                  VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="28,22,28,28" Spacing="20">
+            <!-- 界面风格（传统 / 现代） -->
+            <Grid ColumnDefinitions="*,220">
+                <StackPanel Grid.Column="0" Spacing="3" VerticalAlignment="Center" Margin="0,0,16,0">
+                    <TextBlock Text="界面风格"
+                               FontSize="13.5"
+                               FontWeight="SemiBold"
+                               Foreground="{DynamicResource ModernTextPrimaryBrush}" />
+                    <TextBlock Text="在原有传统界面与全新现代界面之间实时切换"
+                               FontSize="12"
+                               Foreground="{DynamicResource ModernTextMutedBrush}"
+                               TextWrapping="Wrap" />
+                </StackPanel>
+                <ComboBox Grid.Column="1"
+                          SelectedIndex="{Binding SelectedUiStyleIndex, Mode=TwoWay}"
+                          HorizontalAlignment="Stretch"
+                          VerticalAlignment="Center">
+                    <ComboBoxItem Content="传统" />
+                    <ComboBoxItem Content="现代" />
+                </ComboBox>
+            </Grid>
+
+            <!-- 现代主题配色、壁纸与通知列表设置（切换现代/传统风格时平滑展开收起） -->
+            <controls:SmoothReveal IsRevealed="{Binding IsModernUiSelected, Mode=OneWay}"
+                                   Margin="-12,0">
+                <StackPanel Margin="12,0,12,10" Spacing="20">
+                    <!-- 现代主题配色（深色 / 浅色） -->
+                    <Grid ColumnDefinitions="*,220">
+                        <StackPanel Grid.Column="0" Spacing="3" VerticalAlignment="Center" Margin="0,0,16,0">
+                            <TextBlock Text="现代主题配色"
+                                       FontSize="13.5"
+                                       FontWeight="SemiBold"
+                                       Foreground="{DynamicResource ModernTextPrimaryBrush}" />
+                            <TextBlock Text="切换深色与浅色主题，同时自动联动对应色系的高清壁纸"
+                                       FontSize="12"
+                                       Foreground="{DynamicResource ModernTextMutedBrush}"
+                                       TextWrapping="Wrap" />
+                        </StackPanel>
+                        <ComboBox Grid.Column="1"
+                                  SelectedIndex="{Binding SelectedModernThemeModeIndex, Mode=TwoWay}"
+                                  HorizontalAlignment="Stretch"
+                                  VerticalAlignment="Center">
+                            <ComboBoxItem Content="深色" />
+                            <ComboBoxItem Content="浅色" />
+                        </ComboBox>
+                    </Grid>
+
+                    <!-- 主题色选择 -->
+                    <StackPanel Spacing="10">
+                        <TextBlock Text="主题色"
+                                   FontSize="13.5"
+                                   FontWeight="SemiBold"
+                                   Foreground="{DynamicResource ModernTextPrimaryBrush}" />
+                        <StackPanel Orientation="Horizontal" Spacing="4">
+                            <ItemsControl x:Name="AccentColorItemsControl">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <StackPanel Orientation="Horizontal" Spacing="4" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="views:ModernAccentColorItem"
+                                                  x:DataType="views:ModernAccentColorItem">
+                                        <Button Classes="modern-accent-swatch"
+                                                Classes.selected="{Binding IsSelected}"
+                                                Background="{Binding Brush}"
+                                                Tag="{Binding Hex}"
+                                                Click="AccentColorButton_OnClick">
+                                            <Path Width="12"
+                                                  Height="9"
+                                                  Stretch="Uniform"
+                                                  HorizontalAlignment="Center"
+                                                  VerticalAlignment="Center"
+                                                  Fill="{Binding CheckBrush}"
+                                                  IsVisible="{Binding IsSelected}"
+                                                  Data="M1.0 4.2L3.8 7.0L9.4 1.4L8.3 0.3L3.8 4.8L2.1 3.1L1.0 4.2Z" />
+                                        </Button>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+
+                            <!-- 自定义颜色入口 -->
+                            <Button x:Name="CustomAccentButton"
+                                    Classes="modern-accent-swatch">
+                                <Button.Background>
+                                    <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
+                                        <GradientStop Color="#FFFF5F6D" Offset="0.0" />
+                                        <GradientStop Color="#FFFFC371" Offset="0.24" />
+                                        <GradientStop Color="#FF47E891" Offset="0.48" />
+                                        <GradientStop Color="#FF34C8FF" Offset="0.70" />
+                                        <GradientStop Color="#FF7748F5" Offset="0.88" />
+                                        <GradientStop Color="#FFF43F5E" Offset="1.0" />
+                                    </LinearGradientBrush>
+                                </Button.Background>
+                                <Path x:Name="CustomAccentCheck"
+                                      Width="12"
+                                      Height="9"
+                                      Stretch="Uniform"
+                                      HorizontalAlignment="Center"
+                                      VerticalAlignment="Center"
+                                      Fill="{DynamicResource ModernAccentOnColorBrush}"
+                                      IsVisible="False"
+                                      Data="M1.0 4.2L3.8 7.0L9.4 1.4L8.3 0.3L3.8 4.8L2.1 3.1L1.0 4.2Z" />
+                                <Button.Flyout>
+                                    <Flyout Placement="RightEdgeAlignedTop"
+                                            HorizontalOffset="-6"
+                                            VerticalOffset="-32"
+                                            ShowMode="Transient"
+                                            Opened="CustomAccentFlyout_OnOpened">
+                                        <Border Padding="16,8,16,24"
+                                                Background="Transparent">
+                                            <Border Width="300"
+                                                    behaviors:ModernMotionBehaviors.AnimatePopup="True"
+                                                    Background="Transparent"
+                                                    CornerRadius="8"
+                                                    BoxShadow="{DynamicResource ModernPopupShadow}"
+                                                    TextElement.Foreground="{DynamicResource ModernTextPrimaryBrush}">
+                                                <controls:FrostedGlassPanel CornerRadius="8"
+                                                                            Padding="14"
+                                                                            BorderWidth="0"
+                                                                            TopHighlightOpacity="0"
+                                                                            BackdropImage="{DynamicResource ModernGlassBackdropImage}"
+                                                                            BackdropHost="{DynamicResource ModernGlassBackdropHost}"
+                                                                            IsDarkTheme="{DynamicResource ModernIsDarkTheme}"
+                                                                            TintBrush="{DynamicResource ModernSettingsPopupGlassTintBrush}">
+                                                    <StackPanel Spacing="10">
+                                                        <Grid ColumnDefinitions="Auto,Auto"
+                                                              ColumnSpacing="14"
+                                                              HorizontalAlignment="Center">
+                                                            <controls:HueValueRingSpectrum x:Name="CustomAccentSpectrum"
+                                                                                           Grid.Column="0"
+                                                                                           Width="230"
+                                                                                           Height="230"
+                                                                                           Shape="Ring"
+                                                                                           Components="HueValue"
+                                                                                           ColorChanged="CustomAccentSpectrum_OnColorChanged" />
+                                                            <colorPrimitives:ColorSlider x:Name="CustomAccentSaturationSlider"
+                                                                                        Grid.Column="1"
+                                                                                        Width="20"
+                                                                                        Height="230"
+                                                                                        Orientation="Vertical"
+                                                                                        ColorModel="Hsva"
+                                                                                        ColorComponent="Component2"
+                                                                                        IsPerceptive="False"
+                                                                                        IsAlphaVisible="False"
+                                                                                        ColorChanged="CustomAccentSaturationSlider_OnColorChanged" />
+                                                        </Grid>
+                                                        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                                                            <TextBox x:Name="CustomAccentHexTextBox"
+                                                                     Grid.Column="0"
+                                                                     Height="32"
+                                                                     MinHeight="32"
+                                                                     Padding="10,0"
+                                                                     CornerRadius="6"
+                                                                     VerticalContentAlignment="Center"
+                                                                     FontFamily="Consolas"
+                                                                     FontSize="12.5"
+                                                                     MaxLength="7"
+                                                                     Text="#7748F5"
+                                                                     TextChanged="CustomAccentHexTextBox_OnTextChanged"
+                                                                     LostFocus="CustomAccentHexTextBox_OnLostFocus"
+                                                                     KeyDown="CustomAccentHexTextBox_OnKeyDown" />
+                                                            <Button Grid.Column="1"
+                                                                    Classes="modern-secondary"
+                                                                    Height="32"
+                                                                    MinHeight="32"
+                                                                    Padding="12,0"
+                                                                    Content="取消"
+                                                                    Click="CustomAccentCancel_OnClick" />
+                                                            <Button x:Name="CustomAccentApplyButton"
+                                                                    Grid.Column="2"
+                                                                    Classes="modern-primary modern-accent-preview"
+                                                                    Height="32"
+                                                                    MinHeight="32"
+                                                                    Padding="12,0"
+                                                                    Content="应用"
+                                                                    Click="CustomAccentApply_OnClick" />
+                                                        </Grid>
+                                                    </StackPanel>
+                                                </controls:FrostedGlassPanel>
+                                            </Border>
+                                        </Border>
+                                    </Flyout>
+                                </Button.Flyout>
+                            </Button>
+                        </StackPanel>
+                    </StackPanel>
+
+                    <!-- 背景壁纸设置 -->
+                    <StackPanel x:Name="WallpaperSettingsPanel"
+                                Spacing="12"
+                                Background="Transparent"
+                                DragDrop.AllowDrop="True">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <StackPanel Grid.Column="0" Spacing="3" VerticalAlignment="Center" Margin="0,0,16,0">
+                                <TextBlock Text="背景壁纸"
+                                           FontSize="13.5"
+                                           FontWeight="SemiBold"
+                                           Foreground="{DynamicResource ModernTextPrimaryBrush}" />
+                                <TextBlock Text="选择内置资料片壁纸，上传或拖入本地图片作为启动器背景"
+                                           FontSize="12"
+                                           Foreground="{DynamicResource ModernTextMutedBrush}"
+                                           TextWrapping="Wrap" />
+                            </StackPanel>
+
+                            <Button Grid.Column="1"
+                                    Classes="modern-secondary"
+                                    Height="34"
+                                    MinHeight="34"
+                                    Padding="12,0"
+                                    VerticalAlignment="Center"
+                                    Click="UploadWallpaperButton_OnClick">
+                                <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                    <materialIcons:MaterialIcon Kind="ImagePlusOutline"
+                                                                Width="15"
+                                                                Height="15"
+                                                                Foreground="{DynamicResource ModernTextPrimaryBrush}"
+                                                                VerticalAlignment="Center" />
+                                    <TextBlock Text="上传图片"
+                                               FontSize="12.5"
+                                               Foreground="{DynamicResource ModernTextPrimaryBrush}"
+                                               VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Button>
+                        </Grid>
+
+                        <!-- 当前壁纸预览条 -->
+                        <Border x:Name="WallpaperPreviewCard"
+                                Classes="modern-wallpaper-preview"
+                                CornerRadius="8"
+                                BorderThickness="1"
+                                Background="{DynamicResource ModernSettingsInputBgBrush}"
+                                Padding="10">
+                            <Grid ColumnDefinitions="112,*,Auto" VerticalAlignment="Center">
+                                <Border Grid.Column="0"
+                                        Width="112"
+                                        Height="63"
+                                        CornerRadius="4"
+                                        BorderThickness="1"
+                                        BorderBrush="{DynamicResource ModernInputBorderBrush}"
+                                        Background="#FF16161C"
+                                        ClipToBounds="True">
+                                    <controls:RoundedClipPanel CornerRadius="3">
+                                        <Image x:Name="CurrentWallpaperPreviewImage"
+                                               Stretch="UniformToFill"
+                                               RenderOptions.BitmapInterpolationMode="MediumQuality" />
+                                        <Image x:Name="CurrentWallpaperPreviewOutgoing"
+                                               IsVisible="False"
+                                               Opacity="0"
+                                               Stretch="UniformToFill"
+                                               RenderOptions.BitmapInterpolationMode="MediumQuality" />
+                                    </controls:RoundedClipPanel>
+                                </Border>
+
+                                <StackPanel Grid.Column="1"
+                                            Margin="14,0,12,0"
+                                            Spacing="4"
+                                            VerticalAlignment="Center">
+                                    <TextBlock x:Name="CurrentWallpaperTitleText"
+                                               FontSize="13"
+                                               FontWeight="SemiBold"
+                                               Foreground="{DynamicResource ModernTextPrimaryBrush}"
+                                               TextTrimming="CharacterEllipsis" />
+                                    <TextBlock x:Name="CurrentWallpaperSubtitleText"
+                                               FontSize="11.5"
+                                               Foreground="{DynamicResource ModernTextMutedBrush}"
+                                               TextTrimming="CharacterEllipsis" />
+                                </StackPanel>
+
+                                <Button x:Name="ClearCustomWallpaperButton"
+                                        Grid.Column="2"
+                                        Classes="modern-secondary"
+                                        Height="32"
+                                        MinHeight="32"
+                                        Padding="10,0"
+                                        VerticalAlignment="Center"
+                                        behaviors:ModernMotionBehaviors.AnimateBadgeReveal="True"
+                                        IsVisible="{Binding IsCustomWallpaperSelected, Mode=OneWay}"
+                                        Content="恢复内置"
+                                        ToolTip.Tip="取消自定义图片，恢复为选中的内置壁纸"
+                                        Click="ClearCustomWallpaperButton_OnClick" />
+
+                                <Border x:Name="WallpaperDropHint"
+                                        Grid.ColumnSpan="3"
+                                        IsVisible="False"
+                                        IsHitTestVisible="False"
+                                        CornerRadius="4"
+                                        Background="{DynamicResource ModernPopupBgBrush}"
+                                        BorderBrush="{DynamicResource ModernAccentBrush}"
+                                        BorderThickness="1"
+                                        Opacity="0.97">
+                                    <StackPanel Orientation="Horizontal"
+                                                Spacing="7"
+                                                HorizontalAlignment="Center"
+                                                VerticalAlignment="Center">
+                                        <materialIcons:MaterialIcon Kind="ImagePlusOutline"
+                                                                    Width="16"
+                                                                    Height="16"
+                                                                    Foreground="{DynamicResource ModernAccentBrush}"
+                                                                    VerticalAlignment="Center" />
+                                        <TextBlock Text="松开以应用为背景壁纸"
+                                                   FontSize="12.5"
+                                                   FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource ModernTextPrimaryBrush}"
+                                                   VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </Border>
+                            </Grid>
+                        </Border>
+
+                        <!-- 内置 12 张资料片壁纸网格 -->
+                        <ItemsControl x:Name="WallpaperGalleryItemsControl">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <UniformGrid Columns="4" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="views:ModernWallpaperItem"
+                                              x:DataType="views:ModernWallpaperItem">
+                                    <Button Classes="modern-wallpaper-tile"
+                                            Classes.selected="{Binding IsSelected}"
+                                            Height="84"
+                                            Margin="4"
+                                            Tag="{Binding Index}"
+                                            Click="WallpaperTileButton_OnClick">
+                                        <Panel>
+                                            <Image Classes="modern-wallpaper-thumb"
+                                                   Source="{Binding ThumbnailBitmap}"
+                                                   Stretch="UniformToFill"
+                                                   RenderOptions.BitmapInterpolationMode="MediumQuality" />
+
+                                            <Border VerticalAlignment="Bottom"
+                                                    Height="32"
+                                                    IsHitTestVisible="False">
+                                                <Border.Background>
+                                                    <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
+                                                        <GradientStop Color="#00000000" Offset="0.0" />
+                                                        <GradientStop Color="#CC000000" Offset="1.0" />
+                                                    </LinearGradientBrush>
+                                                </Border.Background>
+                                            </Border>
+
+                                            <TextBlock Text="{Binding DisplayName}"
+                                                       FontSize="11"
+                                                       FontWeight="Medium"
+                                                       Foreground="#F5FFFFFF"
+                                                       VerticalAlignment="Bottom"
+                                                       HorizontalAlignment="Left"
+                                                       Margin="7,0,7,5"
+                                                       TextTrimming="CharacterEllipsis"
+                                                       IsHitTestVisible="False" />
+
+                                            <Border Classes="modern-wallpaper-check"
+                                                    Width="18"
+                                                    Height="18"
+                                                    CornerRadius="9"
+                                                    Background="{DynamicResource ModernAccentBrush}"
+                                                    HorizontalAlignment="Right"
+                                                    VerticalAlignment="Top"
+                                                    Margin="0,5,5,0"
+                                                    IsHitTestVisible="False">
+                                                <Path Width="10"
+                                                      Height="8"
+                                                      Stretch="Uniform"
+                                                      HorizontalAlignment="Center"
+                                                      VerticalAlignment="Center"
+                                                      Fill="{DynamicResource ModernAccentOnColorBrush}"
+                                                      Data="M1.0 4.2L3.8 7.0L9.4 1.4L8.3 0.3L3.8 4.8L2.1 3.1L1.0 4.2Z" />
+                                            </Border>
+                                        </Panel>
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+
+                    <Border Height="1" Background="{DynamicResource ModernSeparatorBrush}" />
+
+                    <!-- 通知列表选项（与其他设置项保持一致的无卡片样式，跳转定位时仅通过底层高亮提示） -->
+                    <Panel x:Name="NoticeSettingsSection">
+                        <Border x:Name="NoticeSettingsHighlight"
+                                Classes="modern-setting-anchor"
+                                Margin="-10,-8"
+                                CornerRadius="8"
+                                BorderThickness="1"
+                                IsHitTestVisible="False" />
+
+                        <StackPanel Spacing="20">
+                            <Grid ColumnDefinitions="*,Auto">
+                                <StackPanel Grid.Column="0" Spacing="3" VerticalAlignment="Center" Margin="0,0,16,0">
+                                    <TextBlock Text="通知列表多行显示"
+                                               FontSize="13.5"
+                                               FontWeight="SemiBold"
+                                               Foreground="{DynamicResource ModernTextPrimaryBrush}" />
+                                    <TextBlock Text="在主页展开多条公告列表，关闭时以单行轮播展示"
+                                               FontSize="12"
+                                               Foreground="{DynamicResource ModernTextMutedBrush}"
+                                               TextWrapping="Wrap" />
+                                </StackPanel>
+                                <CheckBox Grid.Column="1"
+                                          Classes="modern-toggle"
+                                          IsChecked="{Binding IsModernNoticeListExpanded, Mode=TwoWay}"
+                                          VerticalAlignment="Center" />
+                            </Grid>
+
+                            <Grid ColumnDefinitions="*,220">
+                                <StackPanel Grid.Column="0" Spacing="3" VerticalAlignment="Center" Margin="0,0,16,0">
+                                    <TextBlock Text="通知列表显示位置"
+                                               FontSize="13.5"
+                                               FontWeight="SemiBold"
+                                               Foreground="{DynamicResource ModernTextPrimaryBrush}" />
+                                    <TextBlock Text="设置主页通知列表在窗口四个角落的停靠位置"
+                                               FontSize="12"
+                                               Foreground="{DynamicResource ModernTextMutedBrush}"
+                                               TextWrapping="Wrap" />
+                                </StackPanel>
+                                <ComboBox Grid.Column="1"
+                                          SelectedIndex="{Binding SelectedModernNoticePositionIndex, Mode=TwoWay}"
+                                          HorizontalAlignment="Stretch"
+                                          VerticalAlignment="Center">
+                                    <ComboBoxItem Content="左上角" />
+                                    <ComboBoxItem Content="右上角" />
+                                    <ComboBoxItem Content="左下角" />
+                                    <ComboBoxItem Content="右下角" />
+                                </ComboBox>
+                            </Grid>
+                        </StackPanel>
+                    </Panel>
+                </StackPanel>
+            </controls:SmoothReveal>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

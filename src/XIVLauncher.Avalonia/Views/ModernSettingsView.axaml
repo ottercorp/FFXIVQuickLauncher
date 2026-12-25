@@ -6,7 +6,6 @@
              xmlns:addon="clr-namespace:XIVLauncher.Common.Addon;assembly=XIVLauncher.Common"
              xmlns:behaviors="clr-namespace:XIVLauncher.Avalonia.Behaviors"
              xmlns:controls="clr-namespace:XIVLauncher.Avalonia.Controls"
-             xmlns:colorPrimitives="clr-namespace:Avalonia.Controls.Primitives;assembly=Avalonia.Controls.ColorPicker"
              xmlns:views="clr-namespace:XIVLauncher.Avalonia.Views"
              xmlns:viewModel="clr-namespace:XIVLauncher.Windows.ViewModel;assembly=XIVLauncher.AppCore"
              mc:Ignorable="d"
@@ -18,7 +17,8 @@
              FontSize="13">
 
     <!-- 复刻原版韩服 2026 新启动器设置弹窗（#optionSection > .modal：左 220px 竖向导航 + 右侧分组设置列表） -->
-    <Grid ColumnDefinitions="220,1,*">
+    <Grid Classes="modern-settings-root"
+          ColumnDefinitions="220,1,*">
         <!-- 左侧导航栏（.modal > .area1；内缩 1px 并匹配外框圆角，避免覆盖外层玻璃边框与圆角） -->
         <Border Grid.Column="0"
                 Background="{DynamicResource ModernSidebarBgBrush}"
@@ -63,12 +63,12 @@
                         </StackPanel>
                     </Button>
 
-                    <Button Classes="modern-primary"
+                    <Button x:Name="SaveAndApplyButton"
+                            Classes="modern-primary"
                             HorizontalAlignment="Stretch"
                             Height="40"
                             Command="{Binding AcceptCommand}"
-                            IsEnabled="{Binding HasUnsavedChanges}"
-                            ToolTip.Tip="{Binding SaveSettingsLoc, Mode=OneWay}"
+                            IsEnabled="False"
                             Content="保存并应用" />
                 </StackPanel>
 
@@ -96,8 +96,8 @@
                                 Tag="0"
                                 Click="CategoryNavButton_OnClick">
                             <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-                                <materialIcons:MaterialIcon Kind="GamepadVariantOutline" Width="16" Height="16" />
-                                <TextBlock Text="{Binding SettingsGameLoc, Mode=OneWay}" VerticalAlignment="Center" />
+                                <materialIcons:MaterialIcon Kind="Tune" Width="16" Height="16" />
+                                <TextBlock Text="通用" VerticalAlignment="Center" />
                             </StackPanel>
                         </Button>
 
@@ -107,7 +107,7 @@
                                 Click="CategoryNavButton_OnClick">
                             <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
                                 <materialIcons:MaterialIcon Kind="PaletteOutline" Width="16" Height="16" />
-                                <TextBlock Text="界面与通用" VerticalAlignment="Center" />
+                                <TextBlock Text="外观" VerticalAlignment="Center" />
                             </StackPanel>
                         </Button>
 
@@ -170,7 +170,7 @@
                 <Grid ColumnDefinitions="*,Auto">
                     <TextBlock x:Name="SectionTitleText"
                                Grid.Column="0"
-                               Text="游戏路径与启动参数"
+                               Text="通用"
                                FontSize="15.5"
                                FontWeight="Bold"
                                Foreground="{DynamicResource ModernTextPrimaryBrush}"
@@ -272,380 +272,6 @@
                                 </ComboBox>
                             </Grid>
                         </StackPanel>
-                    </StackPanel>
-                </ScrollViewer>
-
-                <!-- 1. 界面与通用设置 -->
-                <ScrollViewer x:Name="SectionAppearancePanel"
-                              IsVisible="False"
-                              VerticalScrollBarVisibility="Auto">
-                    <StackPanel Margin="28,22,28,28" Spacing="20">
-                        <!-- 界面风格（传统 / 现代） -->
-                        <Grid ColumnDefinitions="*,220">
-                            <StackPanel Grid.Column="0" Spacing="3" VerticalAlignment="Center" Margin="0,0,16,0">
-                                <TextBlock Text="界面风格"
-                                           FontSize="13.5"
-                                           FontWeight="SemiBold"
-                                           Foreground="{DynamicResource ModernTextPrimaryBrush}" />
-                                <TextBlock Text="在原有传统界面与全新现代界面之间实时切换"
-                                           FontSize="12"
-                                           Foreground="{DynamicResource ModernTextMutedBrush}"
-                                           TextWrapping="Wrap" />
-                            </StackPanel>
-                            <ComboBox Grid.Column="1"
-                                      SelectedIndex="{Binding SelectedUiStyleIndex, Mode=TwoWay}"
-                                      HorizontalAlignment="Stretch"
-                                      VerticalAlignment="Center">
-                                <ComboBoxItem Content="传统" />
-                                <ComboBoxItem Content="现代" />
-                            </ComboBox>
-                        </Grid>
-
-                        <!-- 现代主题配色与壁纸设置（切换现代/传统风格时平滑展开收起） -->
-                        <controls:SmoothReveal IsRevealed="{Binding IsModernUiSelected, Mode=OneWay}">
-                            <StackPanel Spacing="20">
-                                <!-- 现代主题配色（深色 / 浅色） -->
-                                <Grid ColumnDefinitions="*,220">
-                                    <StackPanel Grid.Column="0" Spacing="3" VerticalAlignment="Center" Margin="0,0,16,0">
-                                        <TextBlock Text="现代主题配色"
-                                                   FontSize="13.5"
-                                                   FontWeight="SemiBold"
-                                                   Foreground="{DynamicResource ModernTextPrimaryBrush}" />
-                                        <TextBlock Text="切换深色与浅色主题，同时自动联动对应色系的高清壁纸"
-                                                   FontSize="12"
-                                                   Foreground="{DynamicResource ModernTextMutedBrush}"
-                                                   TextWrapping="Wrap" />
-                                    </StackPanel>
-                                    <ComboBox Grid.Column="1"
-                                              SelectedIndex="{Binding SelectedModernThemeModeIndex, Mode=TwoWay}"
-                                              HorizontalAlignment="Stretch"
-                                              VerticalAlignment="Center">
-                                        <ComboBoxItem Content="深色" />
-                                        <ComboBoxItem Content="浅色" />
-                                    </ComboBox>
-                                </Grid>
-
-                                <!-- 主题色选择（强调色及其悬停、渐变、焦点色将统一派生） -->
-                                <StackPanel Spacing="10">
-                                    <TextBlock Text="主题色"
-                                               FontSize="13.5"
-                                               FontWeight="SemiBold"
-                                               Foreground="{DynamicResource ModernTextPrimaryBrush}" />
-                                    <StackPanel Orientation="Horizontal" Spacing="4">
-                                        <ItemsControl x:Name="AccentColorItemsControl">
-                                            <ItemsControl.ItemsPanel>
-                                                <ItemsPanelTemplate>
-                                                    <StackPanel Orientation="Horizontal" Spacing="4" />
-                                                </ItemsPanelTemplate>
-                                            </ItemsControl.ItemsPanel>
-                                            <ItemsControl.ItemTemplate>
-                                                <DataTemplate DataType="views:ModernAccentColorItem"
-                                                              x:DataType="views:ModernAccentColorItem">
-                                                    <Button Classes="modern-accent-swatch"
-                                                            Classes.selected="{Binding IsSelected}"
-                                                            Background="{Binding Brush}"
-                                                            Tag="{Binding Hex}"
-                                                            Click="AccentColorButton_OnClick">
-                                                        <Path Width="12"
-                                                              Height="9"
-                                                              Stretch="Uniform"
-                                                              HorizontalAlignment="Center"
-                                                              VerticalAlignment="Center"
-                                                              Fill="{Binding CheckBrush}"
-                                                              IsVisible="{Binding IsSelected}"
-                                                              Data="M1.0 4.2L3.8 7.0L9.4 1.4L8.3 0.3L3.8 4.8L2.1 3.1L1.0 4.2Z" />
-                                                    </Button>
-                                                </DataTemplate>
-                                            </ItemsControl.ItemTemplate>
-                                        </ItemsControl>
-
-                                        <!-- 自定义颜色：彩色渐变圆形入口，点击打开取色器 -->
-                                        <Button x:Name="CustomAccentButton"
-                                                Classes="modern-accent-swatch">
-                                            <Button.Background>
-                                                <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
-                                                    <GradientStop Color="#FFFF5F6D" Offset="0.0" />
-                                                    <GradientStop Color="#FFFFC371" Offset="0.24" />
-                                                    <GradientStop Color="#FF47E891" Offset="0.48" />
-                                                    <GradientStop Color="#FF34C8FF" Offset="0.70" />
-                                                    <GradientStop Color="#FF7748F5" Offset="0.88" />
-                                                    <GradientStop Color="#FFF43F5E" Offset="1.0" />
-                                                </LinearGradientBrush>
-                                            </Button.Background>
-                                            <Path x:Name="CustomAccentCheck"
-                                                  Width="12"
-                                                  Height="9"
-                                                  Stretch="Uniform"
-                                                  HorizontalAlignment="Center"
-                                                  VerticalAlignment="Center"
-                                                  Fill="{DynamicResource ModernAccentOnColorBrush}"
-                                                  IsVisible="False"
-                                                  Data="M1.0 4.2L3.8 7.0L9.4 1.4L8.3 0.3L3.8 4.8L2.1 3.1L1.0 4.2Z" />
-                                            <Button.Flyout>
-                                                <Flyout Placement="RightEdgeAlignedTop"
-                                                        HorizontalOffset="10"
-                                                        VerticalOffset="-24"
-                                                        ShowMode="Transient"
-                                                        Opened="CustomAccentFlyout_OnOpened">
-                                                    <Border Width="300"
-                                                            behaviors:ModernMotionBehaviors.AnimatePopup="True"
-                                                            Background="{DynamicResource ModernPopupBgBrush}"
-                                                            BorderBrush="{DynamicResource ModernPopupBorderBrush}"
-                                                            BorderThickness="1"
-                                                            CornerRadius="10"
-                                                            Padding="14"
-                                                            TextElement.Foreground="{DynamicResource ModernTextPrimaryBrush}">
-                                                        <StackPanel Spacing="10">
-                                                            <!-- 官方 ColorSpectrum + ColorSlider 基元：圆盘负责色相角度与亮度半径，竖滑杆单独调整饱和度 -->
-                                                            <Grid ColumnDefinitions="Auto,Auto"
-                                                                  ColumnSpacing="14"
-                                                                  HorizontalAlignment="Center">
-                                                                <controls:HueValueRingSpectrum x:Name="CustomAccentSpectrum"
-                                                                                               Grid.Column="0"
-                                                                                               Width="230"
-                                                                                               Height="230"
-                                                                                               Shape="Ring"
-                                                                                               Components="HueValue"
-                                                                                               ColorChanged="CustomAccentSpectrum_OnColorChanged" />
-                                                                <colorPrimitives:ColorSlider x:Name="CustomAccentSaturationSlider"
-                                                                                            Grid.Column="1"
-                                                                                            Width="20"
-                                                                                            Height="230"
-                                                                                            Orientation="Vertical"
-                                                                                            ColorModel="Hsva"
-                                                                                            ColorComponent="Component2"
-                                                                                            IsPerceptive="False"
-                                                                                            IsAlphaVisible="False"
-                                                                                            ColorChanged="CustomAccentSaturationSlider_OnColorChanged" />
-                                                            </Grid>
-                                                            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
-                                                                <TextBox x:Name="CustomAccentHexTextBox"
-                                                                         Grid.Column="0"
-                                                                         Height="32"
-                                                                         MinHeight="32"
-                                                                         Padding="8,0"
-                                                                         VerticalContentAlignment="Center"
-                                                                         FontFamily="Consolas"
-                                                                         FontSize="12.5"
-                                                                         MaxLength="7"
-                                                                         Text="#7748F5"
-                                                                         TextChanged="CustomAccentHexTextBox_OnTextChanged"
-                                                                         LostFocus="CustomAccentHexTextBox_OnLostFocus"
-                                                                         KeyDown="CustomAccentHexTextBox_OnKeyDown" />
-                                                                <Button Grid.Column="1"
-                                                                        Classes="modern-secondary"
-                                                                        Height="32"
-                                                                        MinHeight="32"
-                                                                        Padding="12,0"
-                                                                        Content="取消"
-                                                                        Click="CustomAccentCancel_OnClick" />
-                                                                <Button x:Name="CustomAccentApplyButton"
-                                                                        Grid.Column="2"
-                                                                        Classes="modern-primary modern-accent-preview"
-                                                                        Height="32"
-                                                                        MinHeight="32"
-                                                                        Padding="12,0"
-                                                                        Content="应用"
-                                                                        Click="CustomAccentApply_OnClick" />
-                                                            </Grid>
-                                                        </StackPanel>
-                                                    </Border>
-                                                </Flyout>
-                                            </Button.Flyout>
-                                        </Button>
-                                    </StackPanel>
-                                </StackPanel>
-
-                                <!-- 背景壁纸设置（内置资料片壁纸 + 自定义图片上传/拖拽） -->
-                                <StackPanel x:Name="WallpaperSettingsPanel"
-                                            Spacing="12"
-                                            Background="Transparent"
-                                            DragDrop.AllowDrop="True">
-                                    <Grid ColumnDefinitions="*,Auto">
-                                        <StackPanel Grid.Column="0" Spacing="3" VerticalAlignment="Center" Margin="0,0,16,0">
-                                            <TextBlock Text="背景壁纸"
-                                                       FontSize="13.5"
-                                                       FontWeight="SemiBold"
-                                                       Foreground="{DynamicResource ModernTextPrimaryBrush}" />
-                                            <TextBlock Text="选择内置资料片壁纸，上传或拖入本地图片作为启动器背景"
-                                                       FontSize="12"
-                                                       Foreground="{DynamicResource ModernTextMutedBrush}"
-                                                       TextWrapping="Wrap" />
-                                        </StackPanel>
-
-                                        <Button Grid.Column="1"
-                                                Classes="modern-secondary"
-                                                Height="34"
-                                                MinHeight="34"
-                                                Padding="12,0"
-                                                VerticalAlignment="Center"
-                                                Click="UploadWallpaperButton_OnClick">
-                                            <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                                                <materialIcons:MaterialIcon Kind="ImagePlusOutline"
-                                                                            Width="15"
-                                                                            Height="15"
-                                                                            Foreground="{DynamicResource ModernTextPrimaryBrush}"
-                                                                            VerticalAlignment="Center" />
-                                                <TextBlock Text="上传图片"
-                                                           FontSize="12.5"
-                                                           Foreground="{DynamicResource ModernTextPrimaryBrush}"
-                                                           VerticalAlignment="Center" />
-                                            </StackPanel>
-                                        </Button>
-                                    </Grid>
-
-                                    <!-- 当前壁纸预览条（双层交叉淡变切换缩略图，支持拖入图片时高亮） -->
-                                    <Border x:Name="WallpaperPreviewCard"
-                                            Classes="modern-wallpaper-preview"
-                                            CornerRadius="6"
-                                            BorderThickness="1"
-                                            Background="{DynamicResource ModernInputBgBrush}"
-                                            Padding="10">
-                                        <Grid ColumnDefinitions="112,*,Auto" VerticalAlignment="Center">
-                                            <Border Grid.Column="0"
-                                                    Width="112"
-                                                    Height="63"
-                                                    CornerRadius="4"
-                                                    BorderThickness="1"
-                                                    BorderBrush="{DynamicResource ModernInputBorderBrush}"
-                                                    Background="#FF16161C"
-                                                    ClipToBounds="True">
-                                                <controls:RoundedClipPanel CornerRadius="3">
-                                                    <Image x:Name="CurrentWallpaperPreviewImage"
-                                                           Stretch="UniformToFill"
-                                                           RenderOptions.BitmapInterpolationMode="HighQuality" />
-                                                    <Image x:Name="CurrentWallpaperPreviewOutgoing"
-                                                           IsVisible="False"
-                                                           Opacity="0"
-                                                           Stretch="UniformToFill"
-                                                           RenderOptions.BitmapInterpolationMode="HighQuality" />
-                                                </controls:RoundedClipPanel>
-                                            </Border>
-
-                                            <StackPanel Grid.Column="1"
-                                                        Margin="14,0,12,0"
-                                                        Spacing="4"
-                                                        VerticalAlignment="Center">
-                                                <TextBlock x:Name="CurrentWallpaperTitleText"
-                                                           FontSize="13"
-                                                           FontWeight="SemiBold"
-                                                           Foreground="{DynamicResource ModernTextPrimaryBrush}"
-                                                           TextTrimming="CharacterEllipsis" />
-                                                <TextBlock x:Name="CurrentWallpaperSubtitleText"
-                                                           FontSize="11.5"
-                                                           Foreground="{DynamicResource ModernTextMutedBrush}"
-                                                           TextTrimming="CharacterEllipsis" />
-                                            </StackPanel>
-
-                                            <Button x:Name="ClearCustomWallpaperButton"
-                                                    Grid.Column="2"
-                                                    Classes="modern-secondary"
-                                                    Height="32"
-                                                    MinHeight="32"
-                                                    Padding="10,0"
-                                                    VerticalAlignment="Center"
-                                                    behaviors:ModernMotionBehaviors.AnimateBadgeReveal="True"
-                                                    IsVisible="{Binding IsCustomWallpaperSelected, Mode=OneWay}"
-                                                    Content="恢复内置"
-                                                    ToolTip.Tip="取消自定义图片，恢复为选中的内置壁纸"
-                                                    Click="ClearCustomWallpaperButton_OnClick" />
-
-                                            <Border x:Name="WallpaperDropHint"
-                                                    Grid.ColumnSpan="3"
-                                                    IsVisible="False"
-                                                    IsHitTestVisible="False"
-                                                    CornerRadius="4"
-                                                    Background="{DynamicResource ModernPopupBgBrush}"
-                                                    BorderBrush="{DynamicResource ModernAccentBrush}"
-                                                    BorderThickness="1"
-                                                    Opacity="0.97">
-                                                <StackPanel Orientation="Horizontal"
-                                                            Spacing="7"
-                                                            HorizontalAlignment="Center"
-                                                            VerticalAlignment="Center">
-                                                    <materialIcons:MaterialIcon Kind="ImagePlusOutline"
-                                                                                Width="16"
-                                                                                Height="16"
-                                                                                Foreground="{DynamicResource ModernAccentBrush}"
-                                                                                VerticalAlignment="Center" />
-                                                    <TextBlock Text="松开以应用为背景壁纸"
-                                                               FontSize="12.5"
-                                                               FontWeight="SemiBold"
-                                                               Foreground="{DynamicResource ModernTextPrimaryBrush}"
-                                                               VerticalAlignment="Center" />
-                                                </StackPanel>
-                                            </Border>
-                                        </Grid>
-                                    </Border>
-
-                                    <!-- 内置 12 张资料片壁纸网格 -->
-                                    <ItemsControl x:Name="WallpaperGalleryItemsControl">
-                                        <ItemsControl.ItemsPanel>
-                                            <ItemsPanelTemplate>
-                                                <UniformGrid Columns="4" />
-                                            </ItemsPanelTemplate>
-                                        </ItemsControl.ItemsPanel>
-                                        <ItemsControl.ItemTemplate>
-                                            <DataTemplate DataType="views:ModernWallpaperItem"
-                                                          x:DataType="views:ModernWallpaperItem">
-                                                <Button Classes="modern-wallpaper-tile"
-                                                        Classes.selected="{Binding IsSelected}"
-                                                        Height="84"
-                                                        Margin="4"
-                                                        Tag="{Binding Index}"
-                                                        Click="WallpaperTileButton_OnClick">
-                                                    <Panel>
-                                                        <Image Classes="modern-wallpaper-thumb"
-                                                               Source="{Binding ThumbnailBitmap}"
-                                                               Stretch="UniformToFill"
-                                                               RenderOptions.BitmapInterpolationMode="HighQuality" />
-
-                                                        <Border VerticalAlignment="Bottom"
-                                                                Height="32"
-                                                                IsHitTestVisible="False">
-                                                            <Border.Background>
-                                                                <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
-                                                                    <GradientStop Color="#00000000" Offset="0.0" />
-                                                                    <GradientStop Color="#CC000000" Offset="1.0" />
-                                                                </LinearGradientBrush>
-                                                            </Border.Background>
-                                                        </Border>
-
-                                                        <TextBlock Text="{Binding DisplayName}"
-                                                                   FontSize="11"
-                                                                   FontWeight="Medium"
-                                                                   Foreground="#F5FFFFFF"
-                                                                   VerticalAlignment="Bottom"
-                                                                   HorizontalAlignment="Left"
-                                                                   Margin="7,0,7,5"
-                                                                   TextTrimming="CharacterEllipsis"
-                                                                   IsHitTestVisible="False" />
-
-                                                        <Border Classes="modern-wallpaper-check"
-                                                                Width="18"
-                                                                Height="18"
-                                                                CornerRadius="9"
-                                                                Background="{DynamicResource ModernAccentBrush}"
-                                                                HorizontalAlignment="Right"
-                                                                VerticalAlignment="Top"
-                                                                Margin="0,5,5,0"
-                                                                IsHitTestVisible="False">
-                                                            <Path Width="10"
-                                                                  Height="8"
-                                                                  Stretch="Uniform"
-                                                                  HorizontalAlignment="Center"
-                                                                  VerticalAlignment="Center"
-                                                                  Fill="{DynamicResource ModernAccentOnColorBrush}"
-                                                                  Data="M1.0 4.2L3.8 7.0L9.4 1.4L8.3 0.3L3.8 4.8L2.1 3.1L1.0 4.2Z" />
-                                                        </Border>
-                                                    </Panel>
-                                                </Button>
-                                            </DataTemplate>
-                                        </ItemsControl.ItemTemplate>
-                                    </ItemsControl>
-                                </StackPanel>
-                            </StackPanel>
-                        </controls:SmoothReveal>
 
                         <Border Height="1" Background="{DynamicResource ModernSeparatorBrush}" />
 
@@ -745,74 +371,200 @@
                     </StackPanel>
                 </ScrollViewer>
 
-                <!-- 2. 自动启动（扩展程序） -->
-                <Grid x:Name="SectionAutoLaunchPanel"
-                      IsVisible="False"
-                      Margin="28,22,28,24"
-                      RowDefinitions="Auto,*,Auto">
-                    <TextBlock Grid.Row="0"
-                               Text="{Binding AutoLaunchHintLoc, Mode=OneWay}"
-                               FontSize="12.5"
-                               Foreground="{DynamicResource ModernTextSecondaryBrush}"
-                               TextWrapping="Wrap"
-                               Margin="0,0,0,14" />
+                <!-- 1. 外观设置（首次切换至该分类时懒加载，避免打开设置即构造取色器与 12 格壁纸墙） -->
+                <ContentControl x:Name="SectionAppearancePanel"
+                                IsVisible="False" />
 
-                    <Border Grid.Row="1"
-                            CornerRadius="6"
-                            BorderThickness="1"
-                            BorderBrush="{DynamicResource ModernInputBorderBrush}"
-                            Background="{DynamicResource ModernInputBgBrush}"
-                            Padding="6"
-                            ClipToBounds="True">
-                        <ListBox ItemsSource="{Binding AddonList}"
-                                 SelectedItem="{Binding SelectedAddon, Mode=TwoWay}"
-                                 Background="Transparent"
-                                 BorderThickness="0">
-                            <ListBox.ContextMenu>
-                                <ContextMenu>
-                                    <MenuItem Header="{Binding AddNewLoc, Mode=OneWay}"
-                                              Command="{Binding AddAddonCommand}" />
-                                    <MenuItem Header="编辑"
-                                              Command="{Binding EditAddonCommand}"
-                                              CommandParameter="{Binding SelectedAddon}" />
-                                    <MenuItem Header="{Binding RemoveLoc, Mode=OneWay}"
-                                              Command="{Binding RemoveAddonCommand}" />
-                                </ContextMenu>
-                            </ListBox.ContextMenu>
-                            <ListBox.ItemTemplate>
-                                <DataTemplate DataType="addon:AddonEntry"
-                                              x:DataType="addon:AddonEntry">
-                                    <StackPanel Orientation="Horizontal"
-                                                VerticalAlignment="Center"
-                                                Spacing="10">
-                                        <CheckBox IsChecked="{Binding IsEnabled, Mode=TwoWay}"
-                                                  Click="AddonCheckBox_OnClick" />
-                                        <TextBlock Text="{Binding Addon.Name, Mode=OneWay}"
-                                                   FontSize="13"
-                                                   Foreground="{DynamicResource ModernTextPrimaryBrush}"
-                                                   VerticalAlignment="Center"
-                                                   Cursor="Hand"
-                                                   PointerPressed="AddonName_OnPointerPressed" />
+                <!-- 2. 自动启动（扩展程序：列表视图与内嵌新增/编辑表单一体切换，无独立弹窗） -->
+                <Panel x:Name="SectionAutoLaunchPanel"
+                       IsVisible="False">
+                    <Grid x:Name="AutoLaunchListPanel"
+                          Margin="28,22,28,24"
+                          RowDefinitions="Auto,*,Auto">
+                        <TextBlock Grid.Row="0"
+                                   Text="{Binding AutoLaunchHintLoc, Mode=OneWay}"
+                                   FontSize="12.5"
+                                   Foreground="{DynamicResource ModernTextSecondaryBrush}"
+                                   TextWrapping="Wrap"
+                                   Margin="0,0,0,14" />
+
+                        <Border Grid.Row="1"
+                                CornerRadius="8"
+                                BorderThickness="1"
+                                BorderBrush="{DynamicResource ModernSettingsInputBorderBrush}"
+                                Background="{DynamicResource ModernSettingsInputBgBrush}"
+                                Padding="6"
+                                ClipToBounds="True">
+                            <ListBox ItemsSource="{Binding AddonList}"
+                                     SelectedItem="{Binding SelectedAddon, Mode=TwoWay}"
+                                     Background="Transparent"
+                                     BorderThickness="0">
+                                <ListBox.ContextMenu>
+                                    <ContextMenu>
+                                        <MenuItem Header="{Binding AddNewLoc, Mode=OneWay}"
+                                                  Click="AutoLaunchAddButton_OnClick" />
+                                        <MenuItem Header="编辑"
+                                                  IsEnabled="{Binding SelectedAddon, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                                  Click="AutoLaunchEditButton_OnClick" />
+                                        <MenuItem Header="{Binding RemoveLoc, Mode=OneWay}"
+                                                  Command="{Binding RemoveAddonCommand}" />
+                                    </ContextMenu>
+                                </ListBox.ContextMenu>
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate DataType="addon:AddonEntry"
+                                                  x:DataType="addon:AddonEntry">
+                                        <StackPanel Orientation="Horizontal"
+                                                    VerticalAlignment="Center"
+                                                    Spacing="10">
+                                            <CheckBox IsChecked="{Binding IsEnabled, Mode=TwoWay}"
+                                                      Click="AddonCheckBox_OnClick" />
+                                            <TextBlock Text="{Binding Addon.Name, Mode=OneWay}"
+                                                       FontSize="13"
+                                                       Foreground="{DynamicResource ModernTextPrimaryBrush}"
+                                                       VerticalAlignment="Center"
+                                                       Cursor="Hand"
+                                                       PointerPressed="AddonName_OnPointerPressed" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                        </Border>
+
+                        <StackPanel Grid.Row="2"
+                                    Orientation="Horizontal"
+                                    HorizontalAlignment="Right"
+                                    Spacing="10"
+                                    Margin="0,14,0,0">
+                            <Button Classes="modern-secondary"
+                                    Click="AutoLaunchAddButton_OnClick"
+                                    ToolTip.Tip="{Binding AutoLaunchAddNewToolTipLoc, Mode=OneWay}"
+                                    Content="{Binding AddNewLoc, Mode=OneWay}" />
+                            <Button Classes="modern-secondary"
+                                    Command="{Binding RemoveAddonCommand}"
+                                    Content="{Binding RemoveLoc, Mode=OneWay}" />
+                        </StackPanel>
+                    </Grid>
+
+                    <!-- 内嵌新增 / 编辑自动启动扩展表单 -->
+                    <DockPanel x:Name="AutoLaunchEditorPanel"
+                               x:DataType="viewModel:GenericAddonSetupWindowViewModel"
+                               IsVisible="False"
+                               LastChildFill="True">
+                        <Border DockPanel.Dock="Top"
+                                Padding="22,12,28,12"
+                                BorderBrush="{DynamicResource ModernSeparatorBrush}"
+                                BorderThickness="0,0,0,1">
+                            <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                <Button Classes="modern-ghost-link"
+                                        Padding="8,4"
+                                        MinHeight="28"
+                                        Command="{Binding CancelCommand}">
+                                    <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                                        <materialIcons:MaterialIcon Kind="ArrowLeft" Width="15" Height="15" />
+                                        <TextBlock Text="返回列表" VerticalAlignment="Center" />
                                     </StackPanel>
-                                </DataTemplate>
-                            </ListBox.ItemTemplate>
-                        </ListBox>
-                    </Border>
+                                </Button>
+                                <Border Width="1" Height="14" Background="{DynamicResource ModernSeparatorBrush}" VerticalAlignment="Center" />
+                                <TextBlock x:Name="AutoLaunchEditorTitleText"
+                                           Text="添加自动启动程序"
+                                           FontSize="14"
+                                           FontWeight="SemiBold"
+                                           Foreground="{DynamicResource ModernTextPrimaryBrush}"
+                                           VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Border>
 
-                    <StackPanel Grid.Row="2"
-                                Orientation="Horizontal"
-                                HorizontalAlignment="Right"
-                                Spacing="10"
-                                Margin="0,14,0,0">
-                        <Button Classes="modern-secondary"
-                                Command="{Binding AddAddonCommand}"
-                                ToolTip.Tip="{Binding AutoLaunchAddNewToolTipLoc, Mode=OneWay}"
-                                Content="{Binding AddNewLoc, Mode=OneWay}" />
-                        <Button Classes="modern-secondary"
-                                Command="{Binding RemoveAddonCommand}"
-                                Content="{Binding RemoveLoc, Mode=OneWay}" />
-                    </StackPanel>
-                </Grid>
+                        <Border DockPanel.Dock="Bottom"
+                                Padding="28,14,28,18"
+                                BorderBrush="{DynamicResource ModernSeparatorBrush}"
+                                BorderThickness="0,1,0,0">
+                            <StackPanel Orientation="Horizontal"
+                                        HorizontalAlignment="Right"
+                                        Spacing="10">
+                                <Button Classes="modern-secondary"
+                                        MinWidth="84"
+                                        Content="取消"
+                                        Command="{Binding CancelCommand}" />
+                                <Button Classes="modern-primary"
+                                        MinWidth="96"
+                                        Height="36"
+                                        MinHeight="36"
+                                        Content="{Binding OkLoc}"
+                                        Command="{Binding SaveCommand}" />
+                            </StackPanel>
+                        </Border>
+
+                        <ScrollViewer VerticalScrollBarVisibility="Auto">
+                            <StackPanel Margin="28,20,28,22" Spacing="18">
+                                <TextBlock Text="{Binding GenericAddonSetupDescriptionLoc}"
+                                           FontSize="12.5"
+                                           Foreground="{DynamicResource ModernTextSecondaryBrush}"
+                                           TextWrapping="Wrap" />
+
+                                <StackPanel Spacing="8">
+                                    <TextBlock Text="程序路径"
+                                               FontSize="13.5"
+                                               FontWeight="SemiBold"
+                                               Foreground="{DynamicResource ModernTextPrimaryBrush}" />
+                                    <controls:FileEntry Description="选择要自动启动的程序"
+                                                        Text="{Binding Path, Mode=TwoWay}"
+                                                        Filters="EXE File, *.exe;Powershell Script, *.ps1;Shell Script, *.bat" />
+                                </StackPanel>
+
+                                <StackPanel Spacing="8">
+                                    <TextBlock Text="{Binding CommandLineParametersLoc}"
+                                               FontSize="13.5"
+                                               FontWeight="SemiBold"
+                                               Foreground="{DynamicResource ModernTextPrimaryBrush}" />
+                                    <TextBox Text="{Binding CommandLine, Mode=TwoWay}"
+                                             PlaceholderText="可选：附加的命令行启动参数" />
+                                </StackPanel>
+
+                                <Border Height="1" Background="{DynamicResource ModernSeparatorBrush}" />
+
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <TextBlock Grid.Column="0"
+                                               Text="{Binding RunAsAdminLoc}"
+                                               FontSize="13.5"
+                                               FontWeight="SemiBold"
+                                               Foreground="{DynamicResource ModernTextPrimaryBrush}"
+                                               VerticalAlignment="Center" />
+                                    <CheckBox Grid.Column="1"
+                                              Classes="modern-toggle"
+                                              IsChecked="{Binding RunAsAdmin, Mode=TwoWay}"
+                                              VerticalAlignment="Center" />
+                                </Grid>
+
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <TextBlock Grid.Column="0"
+                                               Text="{Binding RunOnCloseLoc}"
+                                               FontSize="13.5"
+                                               FontWeight="SemiBold"
+                                               Foreground="{DynamicResource ModernTextPrimaryBrush}"
+                                               VerticalAlignment="Center" />
+                                    <CheckBox Grid.Column="1"
+                                              Classes="modern-toggle"
+                                              IsChecked="{Binding RunOnClose, Mode=TwoWay}"
+                                              VerticalAlignment="Center" />
+                                </Grid>
+
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <TextBlock Grid.Column="0"
+                                               Text="{Binding KillAfterCloseLoc}"
+                                               FontSize="13.5"
+                                               FontWeight="SemiBold"
+                                               Foreground="{DynamicResource ModernTextPrimaryBrush}"
+                                               VerticalAlignment="Center" />
+                                    <CheckBox Grid.Column="1"
+                                              Classes="modern-toggle"
+                                              IsChecked="{Binding KillAfterClose, Mode=TwoWay}"
+                                              IsEnabled="{Binding IsKillAfterCloseEnabled}"
+                                              VerticalAlignment="Center" />
+                                </Grid>
+                            </StackPanel>
+                        </ScrollViewer>
+                    </DockPanel>
+                </Panel>
 
                 <!-- 3. 游戏内组件（Dalamud） -->
                 <ScrollViewer x:Name="SectionDalamudPanel"
@@ -847,24 +599,24 @@
                                     Spacing="18"
                                     IsEnabled="{Binding EnableDalamud}">
                             <!-- 更新通道 -->
-                            <StackPanel Spacing="8">
+                            <StackPanel Spacing="10">
                                 <TextBlock Text="{Binding InGameAddonUpdateChannelLoc, Mode=OneWay}"
                                            FontSize="13.5"
                                            FontWeight="SemiBold"
                                            Foreground="{DynamicResource ModernTextPrimaryBrush}" />
                                 <WrapPanel Orientation="Horizontal">
                                     <RadioButton GroupName="modernDalamudChannel"
-                                                 Margin="0,0,20,4"
+                                                 Margin="0,0,8,6"
                                                  IsChecked="{Binding IsDalamudChannelRelease, Mode=TwoWay}"
                                                  Content="{Binding InGameAddonUpdateChannelReleaseLoc, Mode=OneWay}"
                                                  ToolTip.Tip="{Binding InGameAddonUpdateChannelReleaseDescriptionLoc, Mode=OneWay}" />
                                     <RadioButton GroupName="modernDalamudChannel"
-                                                 Margin="0,0,20,4"
+                                                 Margin="0,0,8,6"
                                                  IsChecked="{Binding IsDalamudChannelBeta, Mode=TwoWay}"
                                                  Content="{Binding InGameAddonUpdateChannelBetaLoc, Mode=OneWay}"
                                                  ToolTip.Tip="{Binding InGameAddonUpdateChannelBetaDescriptionLoc, Mode=OneWay}" />
                                     <RadioButton GroupName="modernDalamudChannel"
-                                                 Margin="0,0,20,4"
+                                                 Margin="0,0,8,6"
                                                  IsChecked="{Binding IsDalamudChannelStaging, Mode=TwoWay}"
                                                  Content="{Binding InGameAddonUpdateChannelStagingLoc, Mode=OneWay}"
                                                  ToolTip.Tip="{Binding InGameAddonUpdateChannelStagingDescriptionLoc, Mode=OneWay}" />
@@ -896,36 +648,45 @@
                                            FontWeight="SemiBold"
                                            Foreground="{DynamicResource ModernTextPrimaryBrush}"
                                            VerticalAlignment="Center" />
-                                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                                    <TextBox Width="96"
-                                             Text="{Binding DalamudInjectionDelay, Mode=TwoWay, TargetNullValue=''}"
-                                             behaviors:NumericInputBehavior.Enable="True"
-                                             behaviors:NumericInputBehavior.AllowDecimal="True"
-                                             behaviors:NumericInputBehavior.Minimum="0"
-                                             behaviors:NumericInputBehavior.DefaultValue="0" />
-                                    <TextBlock Text="ms"
-                                               VerticalAlignment="Center"
-                                               Foreground="{DynamicResource ModernTextSecondaryBrush}"
-                                               ToolTip.Tip="{Binding InGameAddonInjectionDelayDescriptionLoc, Mode=OneWay}" />
-                                </StackPanel>
+                                <TextBox Grid.Column="1"
+                                         Width="132"
+                                         TextAlignment="Right"
+                                         Text="{Binding DalamudInjectionDelay, Mode=TwoWay, TargetNullValue=''}"
+                                         ToolTip.Tip="{Binding InGameAddonInjectionDelayDescriptionLoc, Mode=OneWay}"
+                                         behaviors:NumericInputBehavior.Enable="True"
+                                         behaviors:NumericInputBehavior.AllowDecimal="True"
+                                         behaviors:NumericInputBehavior.Minimum="0"
+                                         behaviors:NumericInputBehavior.DefaultValue="0">
+                                    <TextBox.InnerRightContent>
+                                        <TextBlock Text="ms"
+                                                   Margin="8,0,0,0"
+                                                   FontSize="12"
+                                                   Foreground="{DynamicResource ModernTextMutedBrush}"
+                                                   VerticalAlignment="Center" />
+                                    </TextBox.InnerRightContent>
+                                </TextBox>
                             </Grid>
 
                             <Border Height="1" Background="{DynamicResource ModernSeparatorBrush}" />
 
                             <!-- 加载方式 -->
-                            <StackPanel Spacing="8">
+                            <StackPanel Spacing="10">
                                 <TextBlock Text="{Binding InGameAddonLoadMethodLoc, Mode=OneWay}"
                                            FontSize="13.5"
                                            FontWeight="SemiBold"
                                            Foreground="{DynamicResource ModernTextPrimaryBrush}" />
-                                <RadioButton GroupName="modernDalamudLoadMethod"
-                                             IsChecked="{Binding IsDalamudLoadMethodEntryPoint, Mode=TwoWay}"
-                                             Content="{Binding InGameAddonLoadMethodEntryPointLoc, Mode=OneWay}"
-                                             ToolTip.Tip="{Binding InGameAddonLoadMethodEntryPointDescriptionLoc, Mode=OneWay}" />
-                                <RadioButton GroupName="modernDalamudLoadMethod"
-                                             IsChecked="{Binding IsDalamudLoadMethodDllInject, Mode=TwoWay}"
-                                             Content="{Binding InGameAddonLoadMethodDllInjectLoc, Mode=OneWay}"
-                                             ToolTip.Tip="{Binding InGameAddonLoadMethodDllInjectDescriptionLoc, Mode=OneWay}" />
+                                <StackPanel Spacing="6">
+                                    <RadioButton GroupName="modernDalamudLoadMethod"
+                                                 HorizontalAlignment="Stretch"
+                                                 IsChecked="{Binding IsDalamudLoadMethodEntryPoint, Mode=TwoWay}"
+                                                 Content="{Binding InGameAddonLoadMethodEntryPointLoc, Mode=OneWay}"
+                                                 ToolTip.Tip="{Binding InGameAddonLoadMethodEntryPointDescriptionLoc, Mode=OneWay}" />
+                                    <RadioButton GroupName="modernDalamudLoadMethod"
+                                                 HorizontalAlignment="Stretch"
+                                                 IsChecked="{Binding IsDalamudLoadMethodDllInject, Mode=TwoWay}"
+                                                 Content="{Binding InGameAddonLoadMethodDllInjectLoc, Mode=OneWay}"
+                                                 ToolTip.Tip="{Binding InGameAddonLoadMethodDllInjectDescriptionLoc, Mode=OneWay}" />
+                                </StackPanel>
                             </StackPanel>
                         </StackPanel>
                     </StackPanel>
@@ -969,17 +730,22 @@
                                        FontWeight="SemiBold"
                                        Foreground="{DynamicResource ModernTextPrimaryBrush}"
                                        VerticalAlignment="Center" />
-                            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                                <TextBox Width="96"
-                                         Text="{Binding SpeedLimit, Mode=TwoWay, TargetNullValue=''}"
-                                         behaviors:NumericInputBehavior.Enable="True"
-                                         behaviors:NumericInputBehavior.AllowDecimal="True"
-                                         behaviors:NumericInputBehavior.Minimum="0"
-                                         behaviors:NumericInputBehavior.DefaultValue="0" />
-                                <TextBlock Text="MB/s"
-                                           VerticalAlignment="Center"
-                                           Foreground="{DynamicResource ModernTextSecondaryBrush}" />
-                            </StackPanel>
+                            <TextBox Grid.Column="1"
+                                     Width="132"
+                                     TextAlignment="Right"
+                                     Text="{Binding SpeedLimit, Mode=TwoWay, TargetNullValue=''}"
+                                     behaviors:NumericInputBehavior.Enable="True"
+                                     behaviors:NumericInputBehavior.AllowDecimal="True"
+                                     behaviors:NumericInputBehavior.Minimum="0"
+                                     behaviors:NumericInputBehavior.DefaultValue="0">
+                                <TextBox.InnerRightContent>
+                                    <TextBlock Text="MB/s"
+                                               Margin="8,0,0,0"
+                                               FontSize="12"
+                                               Foreground="{DynamicResource ModernTextMutedBrush}"
+                                               VerticalAlignment="Center" />
+                                </TextBox.InnerRightContent>
+                            </TextBox>
                         </Grid>
 
                         <Border Height="1" Background="{DynamicResource ModernSeparatorBrush}" />
@@ -1015,86 +781,259 @@
                     </StackPanel>
                 </ScrollViewer>
 
-                <!-- 5. 关于 -->
-                <ScrollViewer x:Name="SectionAboutPanel"
-                              IsVisible="False"
-                              VerticalScrollBarVisibility="Auto">
-                    <Grid Margin="28,22,28,28" ColumnDefinitions="*,Auto">
-                        <StackPanel Grid.Column="0" Spacing="8">
-                            <TextBlock Text="{Binding VersionText, Mode=OneWay}"
-                                       FontSize="13.5"
-                                       FontWeight="SemiBold"
-                                       Foreground="{DynamicResource ModernTextPrimaryBrush}"
-                                       Cursor="Hand"
-                                       PointerPressed="VersionText_OnPointerPressed" />
-                            <TextBlock Text="{Binding CreditsLoc, Mode=OneWay}"
-                                       FontSize="12.5"
-                                       Foreground="{DynamicResource ModernTextSecondaryBrush}"
-                                       TextWrapping="Wrap" />
-                            <TextBlock Text="{Binding LicenseLoc, Mode=OneWay}"
-                                       FontSize="12.5"
-                                       Foreground="{DynamicResource ModernAccentLinkBrush}"
-                                       TextDecorations="Underline"
-                                       Cursor="Hand"
-                                       PointerPressed="LicenseText_OnPointerPressed" />
+                <!-- 5. 关于（含内嵌高级设置子页，取消传统高级设置弹窗） -->
+                <Panel x:Name="SectionAboutPanel"
+                       IsVisible="False">
+                    <ScrollViewer x:Name="AboutMainPanel"
+                                  VerticalScrollBarVisibility="Auto">
+                        <Grid Margin="28,22,28,28" ColumnDefinitions="*,Auto">
+                            <StackPanel Grid.Column="0" Spacing="8">
+                                <TextBlock Text="{Binding VersionText, Mode=OneWay}"
+                                           FontSize="13.5"
+                                           FontWeight="SemiBold"
+                                           Foreground="{DynamicResource ModernTextPrimaryBrush}"
+                                           Cursor="Hand"
+                                           PointerPressed="VersionText_OnPointerPressed" />
+                                <TextBlock Text="{Binding CreditsLoc, Mode=OneWay}"
+                                           FontSize="12.5"
+                                           Foreground="{DynamicResource ModernTextSecondaryBrush}"
+                                           TextWrapping="Wrap" />
+                                <TextBlock Text="{Binding LicenseLoc, Mode=OneWay}"
+                                           FontSize="12.5"
+                                           Foreground="{DynamicResource ModernAccentLinkBrush}"
+                                           TextDecorations="Underline"
+                                           Cursor="Hand"
+                                           PointerPressed="LicenseText_OnPointerPressed" />
 
-                            <Border Height="1" Margin="0,8" Background="{DynamicResource ModernSeparatorBrush}" />
+                                <Border Height="1" Margin="0,8" Background="{DynamicResource ModernSeparatorBrush}" />
 
-                            <StackPanel Spacing="4">
-                                <Button Classes="modern-ghost-link"
-                                        Command="{Binding OpenQQChannelCommand}">
-                                    <StackPanel Orientation="Horizontal" Spacing="8">
-                                        <materialIcons:MaterialIcon Kind="Qqchat" Width="17" Height="17" />
-                                        <TextBlock Text="加入 QQ 频道" VerticalAlignment="Center" />
+                                <StackPanel Spacing="4">
+                                    <Button Classes="modern-ghost-link"
+                                            Command="{Binding OpenQQChannelCommand}">
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <materialIcons:MaterialIcon Kind="Qqchat" Width="17" Height="17" />
+                                            <TextBlock Text="加入 QQ 频道" VerticalAlignment="Center" />
+                                        </StackPanel>
+                                    </Button>
+
+                                    <Button Classes="modern-ghost-link"
+                                            Command="{Binding OpenGitHubCommand}">
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <materialIcons:MaterialIcon Kind="Github" Width="17" Height="17" />
+                                            <TextBlock Text="GitHub 仓库" VerticalAlignment="Center" />
+                                        </StackPanel>
+                                    </Button>
+
+                                    <Button Classes="modern-ghost-link"
+                                            Command="{Binding OpenFaqCommand}">
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <materialIcons:MaterialIcon Kind="HelpCircleOutline" Width="17" Height="17" />
+                                            <TextBlock Text="{Binding OpenFaqLoc, Mode=OneWay}" VerticalAlignment="Center" />
+                                        </StackPanel>
+                                    </Button>
+
+                                    <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,6,0,0">
+                                        <Button Classes="modern-secondary"
+                                                Height="34"
+                                                MinHeight="34"
+                                                IsVisible="{Binding IsWindows}"
+                                                Command="{Binding StartOriginalLauncherCommand}"
+                                                Content="{Binding StartOriginalLauncherLoc, Mode=OneWay}" />
+
+                                        <Button Classes="modern-secondary"
+                                                Height="34"
+                                                MinHeight="34"
+                                                Click="OpenAdvancedSettingsInline_OnClick"
+                                                ToolTip.Tip="{Binding OpenAdvancedSettingsTipLoc, Mode=OneWay}"
+                                                Content="{Binding OpenAdvancedSettingsLoc, Mode=OneWay}" />
                                     </StackPanel>
-                                </Button>
-
-                                <Button Classes="modern-ghost-link"
-                                        Command="{Binding OpenGitHubCommand}">
-                                    <StackPanel Orientation="Horizontal" Spacing="8">
-                                        <materialIcons:MaterialIcon Kind="Github" Width="17" Height="17" />
-                                        <TextBlock Text="GitHub 仓库" VerticalAlignment="Center" />
-                                    </StackPanel>
-                                </Button>
-
-                                <Button Classes="modern-ghost-link"
-                                        Command="{Binding OpenFaqCommand}">
-                                    <StackPanel Orientation="Horizontal" Spacing="8">
-                                        <materialIcons:MaterialIcon Kind="HelpCircleOutline" Width="17" Height="17" />
-                                        <TextBlock Text="{Binding OpenFaqLoc, Mode=OneWay}" VerticalAlignment="Center" />
-                                    </StackPanel>
-                                </Button>
-
-                                <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,6,0,0">
-                                    <Button Classes="modern-secondary"
-                                            Height="34"
-                                            MinHeight="34"
-                                            IsVisible="{Binding IsWindows}"
-                                            Command="{Binding StartOriginalLauncherCommand}"
-                                            Content="{Binding StartOriginalLauncherLoc, Mode=OneWay}" />
-
-                                    <Button Classes="modern-secondary"
-                                            Height="34"
-                                            MinHeight="34"
-                                            Command="{Binding OpenAdvancedSettingsCommand}"
-                                            ToolTip.Tip="{Binding OpenAdvancedSettingsTipLoc, Mode=OneWay}"
-                                            Content="{Binding OpenAdvancedSettingsLoc, Mode=OneWay}" />
                                 </StackPanel>
                             </StackPanel>
-                        </StackPanel>
 
-                        <Image Grid.Column="1"
-                               Source="avares://XIVLauncherCN/Resources/logo.png"
-                               Width="156"
-                               Height="156"
-                               Margin="18,0,0,0"
-                               VerticalAlignment="Top"
-                               Opacity="0.9"
-                               Cursor="Hand"
-                               RenderOptions.BitmapInterpolationMode="HighQuality"
-                               PointerPressed="LogoImage_OnPointerPressed" />
-                    </Grid>
-                </ScrollViewer>
+                            <Image Grid.Column="1"
+                                   Source="{x:Static views:ModernSharedAssets.AppLogo}"
+                                   Width="156"
+                                   Height="156"
+                                   Margin="18,0,0,0"
+                                   VerticalAlignment="Top"
+                                   Opacity="0.9"
+                                   Cursor="Hand"
+                                   RenderOptions.BitmapInterpolationMode="MediumQuality"
+                                   PointerPressed="LogoImage_OnPointerPressed" />
+                        </Grid>
+                    </ScrollViewer>
+
+                    <!-- 内嵌高级设置子视图 -->
+                    <DockPanel x:Name="AboutAdvancedPanel"
+                               x:DataType="viewModel:AdvancedSettingsViewModel"
+                               IsVisible="False"
+                               LastChildFill="True">
+                        <Border DockPanel.Dock="Top"
+                                Padding="22,12,28,12"
+                                BorderBrush="{DynamicResource ModernSeparatorBrush}"
+                                BorderThickness="0,0,0,1">
+                            <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                <Button Classes="modern-ghost-link"
+                                        Padding="8,4"
+                                        MinHeight="28"
+                                        Command="{Binding CancelCommand}">
+                                    <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                                        <materialIcons:MaterialIcon Kind="ArrowLeft" Width="15" Height="15" />
+                                        <TextBlock Text="返回关于" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </Button>
+                                <Border Width="1" Height="14" Background="{DynamicResource ModernSeparatorBrush}" VerticalAlignment="Center" />
+                                <TextBlock Text="{Binding AdvancedSettingsTitleLoc}"
+                                           FontSize="14"
+                                           FontWeight="SemiBold"
+                                           Foreground="{DynamicResource ModernTextPrimaryBrush}"
+                                           VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Border>
+
+                        <Border DockPanel.Dock="Bottom"
+                                Padding="28,14,28,18"
+                                BorderBrush="{DynamicResource ModernSeparatorBrush}"
+                                BorderThickness="0,1,0,0">
+                            <StackPanel Orientation="Horizontal"
+                                        HorizontalAlignment="Right"
+                                        Spacing="10">
+                                <Button Classes="modern-secondary"
+                                        MinWidth="84"
+                                        Content="取消"
+                                        Command="{Binding CancelCommand}" />
+                                <Button Classes="modern-primary"
+                                        MinWidth="104"
+                                        Height="36"
+                                        MinHeight="36"
+                                        Content="{Binding CloseLoc}"
+                                        Command="{Binding SaveCommand}" />
+                            </StackPanel>
+                        </Border>
+
+                        <ScrollViewer VerticalScrollBarVisibility="Auto">
+                            <StackPanel Margin="28,20,28,22" Spacing="18">
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <TextBlock Grid.Column="0"
+                                               Text="{Binding EnabledUidCacheLoc}"
+                                               FontSize="13.5"
+                                               FontWeight="SemiBold"
+                                               Foreground="{DynamicResource ModernTextPrimaryBrush}"
+                                               TextWrapping="Wrap"
+                                               Margin="0,0,16,0"
+                                               VerticalAlignment="Center" />
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                                        <Button Classes="modern-secondary"
+                                                Height="30"
+                                                MinHeight="30"
+                                                Padding="12,0"
+                                                FontSize="12"
+                                                Content="重置缓存"
+                                                Command="{Binding ResetCacheCommand}" />
+                                        <CheckBox Classes="modern-toggle"
+                                                  IsChecked="{Binding UniqueIdCacheEnabled, Mode=TwoWay}"
+                                                  VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </Grid>
+
+                                <Border Height="1" Background="{DynamicResource ModernSeparatorBrush}" />
+
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <TextBlock Grid.Column="0"
+                                               Text="{Binding ExitLauncherAfterGameExitLoc}"
+                                               FontSize="13.5"
+                                               FontWeight="SemiBold"
+                                               Foreground="{DynamicResource ModernTextPrimaryBrush}"
+                                               TextWrapping="Wrap"
+                                               Margin="0,0,16,0"
+                                               VerticalAlignment="Center" />
+                                    <CheckBox Grid.Column="1"
+                                              Classes="modern-toggle"
+                                              IsChecked="{Binding ExitLauncherAfterGameExit, Mode=TwoWay}"
+                                              VerticalAlignment="Center" />
+                                </Grid>
+
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <TextBlock Grid.Column="0"
+                                               Text="{Binding TreatNonZeroExitCodeAsFailureLoc}"
+                                               FontSize="13.5"
+                                               FontWeight="SemiBold"
+                                               Foreground="{DynamicResource ModernTextPrimaryBrush}"
+                                               TextWrapping="Wrap"
+                                               Margin="0,0,16,0"
+                                               VerticalAlignment="Center" />
+                                    <CheckBox Grid.Column="1"
+                                              Classes="modern-toggle"
+                                              IsChecked="{Binding TreatNonZeroExitCodeAsFailure, Mode=TwoWay}"
+                                              VerticalAlignment="Center" />
+                                </Grid>
+
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <TextBlock Grid.Column="0"
+                                               Text="{Binding ForceNorthAmericaLoc}"
+                                               FontSize="13.5"
+                                               FontWeight="SemiBold"
+                                               Foreground="{DynamicResource ModernTextPrimaryBrush}"
+                                               TextWrapping="Wrap"
+                                               Margin="0,0,16,0"
+                                               VerticalAlignment="Center" />
+                                    <CheckBox Grid.Column="1"
+                                              Classes="modern-toggle"
+                                              IsChecked="{Binding ForceNorthAmerica, Mode=TwoWay}"
+                                              VerticalAlignment="Center" />
+                                </Grid>
+
+                                <Border Height="1" Background="{DynamicResource ModernSeparatorBrush}" />
+
+                                <StackPanel Spacing="10">
+                                    <Grid ColumnDefinitions="*,200">
+                                        <TextBlock Grid.Column="0"
+                                                   Text="启动器更新通道"
+                                                   FontSize="13.5"
+                                                   FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource ModernTextPrimaryBrush}"
+                                                   VerticalAlignment="Center"
+                                                   Margin="0,0,16,0" />
+                                        <ComboBox Grid.Column="1"
+                                                  HorizontalAlignment="Stretch"
+                                                  ItemsSource="{Binding ChannelOptions}"
+                                                  SelectedIndex="{Binding ChannelIndex, Mode=TwoWay}" />
+                                    </Grid>
+
+                                    <controls:SmoothReveal IsRevealed="{Binding IsCustomChannel}" SlideOffset="4">
+                                        <StackPanel Spacing="6">
+                                            <TextBox PlaceholderText="输入分支名"
+                                                     Text="{Binding BranchName, Mode=TwoWay}" />
+                                            <TextBlock Text="{Binding BranchHint}"
+                                                       FontSize="12"
+                                                       Foreground="{DynamicResource ModernTextMutedBrush}"
+                                                       TextWrapping="Wrap" />
+                                        </StackPanel>
+                                    </controls:SmoothReveal>
+                                </StackPanel>
+
+                                <Border Height="1" Background="{DynamicResource ModernSeparatorBrush}" />
+
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <StackPanel Grid.Column="0" Spacing="3" Margin="0,0,16,0" VerticalAlignment="Center">
+                                        <TextBlock Text="将日志等级调整为 Verbose"
+                                                   FontSize="13.5"
+                                                   FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource ModernTextPrimaryBrush}" />
+                                        <TextBlock Text="输出更详细的诊断日志，便于排查启动或更新异常"
+                                                   FontSize="12"
+                                                   Foreground="{DynamicResource ModernTextMutedBrush}"
+                                                   TextWrapping="Wrap" />
+                                    </StackPanel>
+                                    <CheckBox Grid.Column="1"
+                                              Classes="modern-toggle"
+                                              IsChecked="{Binding EnableVerboseLog, Mode=TwoWay}"
+                                              VerticalAlignment="Center" />
+                                </Grid>
+                            </StackPanel>
+                        </ScrollViewer>
+                    </DockPanel>
+                </Panel>
             </Panel>
         </Grid>
     </Grid>

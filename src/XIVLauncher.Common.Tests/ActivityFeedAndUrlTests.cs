@@ -38,10 +38,16 @@ namespace XIVLauncher.Common.Tests
                   ""startTime"": ""2026-01-01 00:00:00""
                 },
                 {
-                  ""title"": ""普通进行中"",
-                  ""url"": ""https://actff1.web.sdo.com/ongoing"",
+                  ""title"": ""普通进行中-较晚"",
+                  ""url"": ""https://actff1.web.sdo.com/ongoing-late"",
                   ""startTime"": ""2026-05-01T00:00:00+08:00"",
                   ""endTime"": ""2026-05-25T23:59:59+08:00""
+                },
+                {
+                  ""title"": ""普通进行中-较早"",
+                  ""url"": ""https://actff1.web.sdo.com/ongoing-early"",
+                  ""startTime"": ""2026-05-02T00:00:00+08:00"",
+                  ""endTime"": ""2026-05-18T12:00:00+08:00""
                 },
                 {
                   ""title"": ""即将开始-较晚"",
@@ -67,22 +73,27 @@ namespace XIVLauncher.Common.Tests
             var nowUtc = new DateTimeOffset(2026, 5, 10, 12, 0, 0, TimeSpan.FromHours(8)).ToUniversalTime();
             var snapshot = ActivityFeedClassifier.ParseAndClassify(json, nowUtc);
 
-            Assert.AreEqual(6, snapshot.TotalCount);
+            Assert.AreEqual(7, snapshot.TotalCount);
 
             Assert.AreEqual(2, snapshot.EndingSoon.Count);
             Assert.AreEqual("即将结束-最急", snapshot.EndingSoon[0].Title);
             Assert.AreEqual("剩余 8 小时", snapshot.EndingSoon[0].TimeHintText);
             Assert.AreEqual("即将结束-较晚", snapshot.EndingSoon[1].Title);
+            Assert.AreEqual("剩余 3 天", snapshot.EndingSoon[1].TimeHintText);
 
-            Assert.AreEqual(2, snapshot.Ongoing.Count);
-            Assert.AreEqual("普通进行中", snapshot.Ongoing[0].Title);
-            Assert.AreEqual("至 05/25", snapshot.Ongoing[0].TimeHintText);
-            Assert.AreEqual("长期进行中", snapshot.Ongoing[1].Title);
-            Assert.AreEqual("长期进行", snapshot.Ongoing[1].TimeHintText);
+            Assert.AreEqual(3, snapshot.Ongoing.Count);
+            Assert.AreEqual("普通进行中-较早", snapshot.Ongoing[0].Title);
+            Assert.AreEqual("剩余 8 天", snapshot.Ongoing[0].TimeHintText);
+            Assert.AreEqual("普通进行中-较晚", snapshot.Ongoing[1].Title);
+            Assert.AreEqual("剩余 16 天", snapshot.Ongoing[1].TimeHintText);
+            Assert.AreEqual("长期进行中", snapshot.Ongoing[2].Title);
+            Assert.AreEqual("长期进行", snapshot.Ongoing[2].TimeHintText);
 
             Assert.AreEqual(2, snapshot.Upcoming.Count);
             Assert.AreEqual("即将开始-较早", snapshot.Upcoming[0].Title);
+            Assert.AreEqual("6 天后", snapshot.Upcoming[0].TimeHintText);
             Assert.AreEqual("即将开始-较晚", snapshot.Upcoming[1].Title);
+            Assert.AreEqual("11 天后", snapshot.Upcoming[1].TimeHintText);
         }
 
         [TestMethod]
@@ -183,6 +194,35 @@ namespace XIVLauncher.Common.Tests
             Assert.AreEqual(SdoWebUrlHelper.RisingStonesAppId, SdoWebUrlHelper.ResolveWebAppId("https://ff14risingstones.web.sdo.com/pc/#/post"));
             Assert.AreEqual(SdoWebUrlHelper.GameAppId, SdoWebUrlHelper.ResolveWebAppId("https://actff1.web.sdo.com/project/141028dgf/index.html"));
             Assert.AreEqual(9999, SdoWebUrlHelper.ResolveWebAppId("https://pay.sdo.com/item/GWPAY-100001900", explicitAppId: 9999));
+        }
+
+        [TestMethod]
+        public void ParsePayload_CachesStructuredItemsForRepeatedClassification()
+        {
+            const string json = @"{
+              ""version"": 1,
+              ""endingSoonDays"": 2,
+              ""events"": [
+                {
+                  ""title"": ""限时活动"",
+                  ""url"": ""https://actff1.web.sdo.com/limited"",
+                  ""startTime"": ""2026-05-01T00:00:00+08:00"",
+                  ""endTime"": ""2026-05-15T12:00:00+08:00""
+                }
+              ]
+            }";
+
+            var (items, window) = ActivityFeedClassifier.ParsePayload(json);
+            Assert.IsNotNull(items);
+            Assert.AreEqual(TimeSpan.FromDays(2), window);
+
+            var early = ActivityFeedClassifier.Classify(items, new DateTimeOffset(2026, 5, 10, 12, 0, 0, TimeSpan.FromHours(8)).ToUniversalTime(), window);
+            Assert.AreEqual(1, early.Ongoing.Count);
+            Assert.AreEqual(0, early.EndingSoon.Count);
+
+            var late = ActivityFeedClassifier.Classify(items, new DateTimeOffset(2026, 5, 14, 12, 0, 0, TimeSpan.FromHours(8)).ToUniversalTime(), window);
+            Assert.AreEqual(0, late.Ongoing.Count);
+            Assert.AreEqual(1, late.EndingSoon.Count);
         }
     }
 }

@@ -1,0 +1,290 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
+             xmlns:accounts="clr-namespace:XIVLauncher.Accounts;assembly=XIVLauncher.AppCore"
+             xmlns:behaviors="clr-namespace:XIVLauncher.Avalonia.Behaviors"
+             xmlns:controls="clr-namespace:XIVLauncher.Avalonia.Controls"
+             xmlns:viewModel="clr-namespace:XIVLauncher.Windows.ViewModel;assembly=XIVLauncher.AppCore"
+             mc:Ignorable="d"
+             x:Class="XIVLauncher.Avalonia.Views.Modern.ModernAccountSwitcherView"
+             x:Name="AccountSwitcherRoot"
+             x:DataType="viewModel:AccountSwitcherViewModel">
+
+    <DockPanel LastChildFill="True">
+        <!-- 顶部标题栏：与启动选项、当前活动面板保持一致的轻盈信息头 -->
+        <Grid DockPanel.Dock="Top"
+              ColumnDefinitions="*,Auto"
+              Margin="10,4,10,6">
+            <StackPanel Grid.Column="0"
+                        Orientation="Horizontal"
+                        Spacing="6"
+                        VerticalAlignment="Center">
+                <materialIcons:MaterialIcon Kind="AccountSwitchOutline"
+                                            Width="14"
+                                            Height="14"
+                                            Foreground="{DynamicResource ModernTextSecondaryBrush}"
+                                            VerticalAlignment="Center" />
+                <TextBlock Text="切换账号"
+                           FontSize="12"
+                           FontWeight="SemiBold"
+                           Foreground="{DynamicResource ModernTextSecondaryBrush}"
+                           VerticalAlignment="Center" />
+            </StackPanel>
+
+            <TextBlock Grid.Column="1"
+                       Text="拖拽可排序"
+                       FontSize="11"
+                       Foreground="{DynamicResource ModernTextMutedBrush}"
+                       VerticalAlignment="Center" />
+        </Grid>
+
+        <Border DockPanel.Dock="Top"
+                Height="1"
+                Margin="6,0,6,6"
+                Background="{DynamicResource ModernSeparatorBrush}" />
+
+        <!-- 底部“添加账号”入口（仅登录后大厅打开切换面板时显示，点击进入可取消的登录页） -->
+        <StackPanel x:Name="AddAccountFooter"
+                    DockPanel.Dock="Bottom"
+                    IsVisible="False"
+                    Spacing="0">
+            <Border Height="1"
+                    Margin="6,6,6,6"
+                    Background="{DynamicResource ModernSeparatorBrush}" />
+            <Button x:Name="AddAccountButton"
+                    Classes="modern-launch-menu-item"
+                    Click="AddAccountButton_OnClick">
+                <Grid ColumnDefinitions="Auto,*">
+                    <materialIcons:MaterialIcon Grid.Column="0"
+                                                Kind="AccountPlusOutline"
+                                                Width="15"
+                                                Height="15"
+                                                Margin="0,0,10,0"
+                                                Foreground="{DynamicResource ModernAccentLinkBrush}"
+                                                VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="1"
+                               Text="添加账号"
+                               FontWeight="Medium"
+                               VerticalAlignment="Center" />
+                </Grid>
+            </Button>
+        </StackPanel>
+
+        <Panel>
+            <!-- 空状态 -->
+            <StackPanel x:Name="EmptyStatePanel"
+                        IsVisible="False"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center"
+                        Spacing="6"
+                        Margin="16,24">
+                <materialIcons:MaterialIcon Kind="AccountOffOutline"
+                                            Width="22"
+                                            Height="22"
+                                            Foreground="{DynamicResource ModernTextMutedBrush}"
+                                            Opacity="0.72"
+                                            HorizontalAlignment="Center" />
+                <TextBlock Text="暂无已保存的账号"
+                           FontSize="12.5"
+                           Foreground="{DynamicResource ModernTextMutedBrush}"
+                           HorizontalAlignment="Center" />
+            </StackPanel>
+
+            <!-- 账号列表（右键与“...”均展开同款毛玻璃 Flyout 菜单，彻底替代 Material 原生右键菜单） -->
+            <ListBox x:Name="AccountListBox"
+                     Background="Transparent"
+                     BorderThickness="0"
+                     Padding="0"
+                     MaxHeight="300"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                     ScrollViewer.VerticalScrollBarVisibility="Auto"
+                     DragDrop.AllowDrop="True"
+                     ItemsSource="{Binding Accounts}"
+                     SelectedItem="{Binding SelectedAccount, Mode=TwoWay}">
+                <ListBox.Styles>
+                    <Style Selector="ListBoxItem">
+                        <Setter Property="Padding" Value="8,6" />
+                        <Setter Property="Margin" Value="0,1" />
+                        <Setter Property="CornerRadius" Value="6" />
+                        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                        <Setter Property="Background" Value="Transparent" />
+                        <Setter Property="Cursor" Value="Hand" />
+                    </Style>
+                    <Style Selector="ListBoxItem:pointerover">
+                        <Setter Property="Background" Value="{DynamicResource ModernHoverBgBrush}" />
+                    </Style>
+                    <Style Selector="ListBoxItem:selected">
+                        <Setter Property="Background" Value="{DynamicResource ModernSelectedBgBrush}" />
+                    </Style>
+                </ListBox.Styles>
+
+                <ListBox.ItemTemplate>
+                    <DataTemplate DataType="accounts:AccountSwitcherEntry"
+                                  x:DataType="accounts:AccountSwitcherEntry">
+                        <Grid ColumnDefinitions="Auto,*,Auto,Auto"
+                              MinHeight="36">
+                            <!-- 圆形头像 -->
+                            <Border Grid.Column="0"
+                                    Width="34"
+                                    Height="34"
+                                    CornerRadius="17"
+                                    BorderThickness="1"
+                                    BorderBrush="{DynamicResource ModernSettingsInputBorderBrush}"
+                                    Background="#FF2A2A34"
+                                    VerticalAlignment="Center"
+                                    ClipToBounds="True">
+                                <controls:RoundedClipPanel CornerRadius="16">
+                                    <Image Stretch="UniformToFill"
+                                           RenderOptions.BitmapInterpolationMode="HighQuality"
+                                           Source="{Binding ProfileImageBytes, Converter={StaticResource ByteArrayToBitmapConverter}}" />
+                                </controls:RoundedClipPanel>
+                            </Border>
+
+                            <!-- 账号名称 -->
+                            <TextBlock Grid.Column="1"
+                                       Text="{Binding Account.DisplayName, Mode=OneWay}"
+                                       FontSize="13"
+                                       FontWeight="Medium"
+                                       Foreground="{DynamicResource ModernTextPrimaryBrush}"
+                                       VerticalAlignment="Center"
+                                       Margin="10,0,8,0"
+                                       TextTrimming="CharacterEllipsis" />
+
+                            <!-- 账号属性小徽标（WeGame / 自动登录） -->
+                            <StackPanel Grid.Column="2"
+                                        Orientation="Horizontal"
+                                        Spacing="4"
+                                        VerticalAlignment="Center"
+                                        Margin="0,0,4,0">
+                                <materialIcons:MaterialIcon Width="14"
+                                                            Height="14"
+                                                            Foreground="{DynamicResource ModernTextMutedBrush}"
+                                                            VerticalAlignment="Center"
+                                                            Kind="Qqchat"
+                                                            ToolTip.Tip="WeGame 账号"
+                                                            IsVisible="{Binding Account.IsWeGame, Mode=OneWay}" />
+                                <materialIcons:MaterialIcon Width="14"
+                                                            Height="14"
+                                                            Foreground="{DynamicResource ModernAccentLinkBrush}"
+                                                            VerticalAlignment="Center"
+                                                            Kind="AccountKeyOutline"
+                                                            ToolTip.Tip="已启用自动登录"
+                                                            IsVisible="{Binding IsAutoLogin, Mode=OneWay}" />
+                            </StackPanel>
+
+                            <!-- 行内更多操作按钮（复刻“开始游戏”下拉菜单同款毛玻璃 Flyout，行右键亦触发此菜单） -->
+                            <Button Grid.Column="3"
+                                    Classes="modern-mini-icon-btn modern-account-more-btn"
+                                    Width="26"
+                                    Height="26"
+                                    VerticalAlignment="Center"
+                                    ToolTip.Tip="账号选项"
+                                    Click="AccountMoreButton_OnClick">
+                                <materialIcons:MaterialIcon Kind="DotsHorizontal"
+                                                            Width="15"
+                                                            Height="15"
+                                                            Foreground="{DynamicResource ModernTextMutedBrush}" />
+                                <Button.Flyout>
+                                    <Flyout Placement="RightEdgeAlignedTop"
+                                            HorizontalOffset="-4"
+                                            VerticalOffset="-10"
+                                            ShowMode="Transient">
+                                        <Border Padding="16,8,16,24"
+                                                Background="Transparent">
+                                            <Border Width="204"
+                                                    behaviors:ModernMotionBehaviors.AnimatePopup="True"
+                                                    Background="Transparent"
+                                                    CornerRadius="8"
+                                                    BoxShadow="{DynamicResource ModernPopupShadow}"
+                                                    TextElement.Foreground="{DynamicResource ModernTextPrimaryBrush}">
+                                                <controls:FrostedGlassPanel CornerRadius="8"
+                                                                            Padding="6"
+                                                                            BorderWidth="0"
+                                                                            TopHighlightOpacity="0"
+                                                                            BackdropImage="{DynamicResource ModernGlassBackdropImage}"
+                                                                            BackdropHost="{DynamicResource ModernGlassBackdropHost}"
+                                                                            IsDarkTheme="{DynamicResource ModernIsDarkTheme}"
+                                                                            TintBrush="{DynamicResource ModernSettingsPopupGlassTintBrush}">
+                                                    <StackPanel Spacing="2">
+                                                        <Button Classes="modern-launch-menu-item"
+                                                                Command="{Binding #AccountSwitcherRoot.((viewModel:AccountSwitcherViewModel)DataContext).CreateDesktopShortcutCommand}"
+                                                                CommandParameter="{Binding}"
+                                                                Click="AccountActionMenuItem_OnClick">
+                                                            <Grid ColumnDefinitions="Auto,*">
+                                                                <materialIcons:MaterialIcon Grid.Column="0"
+                                                                                            Kind="LinkVariantPlus"
+                                                                                            Width="15"
+                                                                                            Height="15"
+                                                                                            Margin="0,0,10,0"
+                                                                                            Foreground="{DynamicResource ModernTextSecondaryBrush}"
+                                                                                            VerticalAlignment="Center" />
+                                                                <TextBlock Grid.Column="1"
+                                                                           Text="{Binding #AccountSwitcherRoot.((viewModel:AccountSwitcherViewModel)DataContext).AccountSwitcherCreateShortcutLoc, Mode=OneWay}"
+                                                                           VerticalAlignment="Center"
+                                                                           TextTrimming="CharacterEllipsis" />
+                                                            </Grid>
+                                                        </Button>
+
+                                                        <Button Classes="modern-launch-menu-item"
+                                                                Click="AccountToggleDontSavePassword_OnClick">
+                                                            <Grid ColumnDefinitions="Auto,*,Auto">
+                                                                <materialIcons:MaterialIcon Grid.Column="0"
+                                                                                            Kind="LockOffOutline"
+                                                                                            Width="15"
+                                                                                            Height="15"
+                                                                                            Margin="0,0,10,0"
+                                                                                            Foreground="{DynamicResource ModernTextSecondaryBrush}"
+                                                                                            VerticalAlignment="Center" />
+                                                                <TextBlock Grid.Column="1"
+                                                                           Text="{Binding #AccountSwitcherRoot.((viewModel:AccountSwitcherViewModel)DataContext).AccountSwitcherDontSavePasswordLoc, Mode=OneWay}"
+                                                                           VerticalAlignment="Center"
+                                                                           TextTrimming="CharacterEllipsis" />
+                                                                <materialIcons:MaterialIcon Grid.Column="2"
+                                                                                            Kind="Check"
+                                                                                            Width="14"
+                                                                                            Height="14"
+                                                                                            Margin="8,0,0,0"
+                                                                                            Foreground="{DynamicResource ModernAccentBrush}"
+                                                                                            IsVisible="{Binding DontSavePassword, Mode=OneWay}"
+                                                                                            VerticalAlignment="Center" />
+                                                            </Grid>
+                                                        </Button>
+
+                                                        <Border Height="1"
+                                                                Margin="8,4"
+                                                                Background="{DynamicResource ModernSeparatorBrush}" />
+
+                                                        <Button Classes="modern-launch-menu-item danger"
+                                                                Command="{Binding #AccountSwitcherRoot.((viewModel:AccountSwitcherViewModel)DataContext).RemoveAccountCommand}"
+                                                                CommandParameter="{Binding}"
+                                                                Click="AccountActionMenuItem_OnClick">
+                                                            <Grid ColumnDefinitions="Auto,*">
+                                                                <materialIcons:MaterialIcon Grid.Column="0"
+                                                                                            Kind="DeleteOutline"
+                                                                                            Width="15"
+                                                                                            Height="15"
+                                                                                            Margin="0,0,10,0"
+                                                                                            Foreground="#FFFF6B7B"
+                                                                                            VerticalAlignment="Center" />
+                                                                <TextBlock Grid.Column="1"
+                                                                           Text="{Binding #AccountSwitcherRoot.((viewModel:AccountSwitcherViewModel)DataContext).RemoveLoc, Mode=OneWay}"
+                                                                           FontWeight="Medium"
+                                                                           VerticalAlignment="Center" />
+                                                            </Grid>
+                                                        </Button>
+                                                    </StackPanel>
+                                                </controls:FrostedGlassPanel>
+                                            </Border>
+                                        </Border>
+                                    </Flyout>
+                                </Button.Flyout>
+                            </Button>
+                        </Grid>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+        </Panel>
+    </DockPanel>
+</UserControl>

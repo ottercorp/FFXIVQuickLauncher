@@ -60,6 +60,8 @@ namespace XIVLauncher.Windows.ViewModel
         private string _selectedModernAccentColor = ModernAccentColors.Default;
         private int _selectedModernWallpaperIndex = 11;
         private string _modernCustomWallpaperPath;
+        private bool _isModernNoticeListExpanded;
+        private int _selectedModernNoticePositionIndex = (int)ModernNoticePosition.TopLeft;
 
         private bool _otpServerEnabled;
         private bool _autoStartSteam;
@@ -86,6 +88,11 @@ namespace XIVLauncher.Windows.ViewModel
         private string _versionText;
         private bool _hasUnsavedChanges;
         private SettingsSnapshot _savedSettingsSnapshot;
+
+        /// <summary>
+        /// 标记最近一次保存是否更改了影响新闻/公告拉取的语言配置，便于宿主按需决定是否重新拉取网络头条。
+        /// </summary>
+        public bool LastSaveChangedHeadlinesSource { get; private set; }
 
         public event EventHandler SettingsDismissedRequested;
         public event EventHandler CloseMainWindowRequested;
@@ -279,6 +286,18 @@ namespace XIVLauncher.Windows.ViewModel
         }
 
         public bool IsCustomWallpaperSelected => !string.IsNullOrEmpty(ModernCustomWallpaperPath);
+
+        public bool IsModernNoticeListExpanded
+        {
+            get => _isModernNoticeListExpanded;
+            set => SetProperty(ref _isModernNoticeListExpanded, value);
+        }
+
+        public int SelectedModernNoticePositionIndex
+        {
+            get => _selectedModernNoticePositionIndex;
+            set => SetProperty(ref _selectedModernNoticePositionIndex, (int)NormalizeModernNoticePosition((ModernNoticePosition)value));
+        }
 
         public int SelectedPatchAcquisitionMethodIndex
         {
@@ -519,6 +538,8 @@ namespace XIVLauncher.Windows.ViewModel
                 SelectedModernAccentColor = NormalizeModernAccentColor(settings.ModernAccentColor);
                 SelectedModernWallpaperIndex = NormalizeWallpaperIndex(settings.ModernWallpaperIndex);
                 ModernCustomWallpaperPath = settings.ModernCustomWallpaperPath;
+                IsModernNoticeListExpanded = settings.ModernNoticeListExpanded == true;
+                SelectedModernNoticePositionIndex = (int)NormalizeModernNoticePosition(settings.ModernNoticePosition);
 
                 UpdateGamePathSafeguard();
             }
@@ -557,6 +578,8 @@ namespace XIVLauncher.Windows.ViewModel
             public string ModernAccentColor { get; init; }
             public int ModernWallpaperIndex { get; init; }
             public string ModernCustomWallpaperPath { get; init; }
+            public bool ModernNoticeListExpanded { get; init; }
+            public ModernNoticePosition ModernNoticePosition { get; init; }
         }
 
         private SettingsSnapshot CreateSettingsSnapshot() => new()
@@ -587,6 +610,8 @@ namespace XIVLauncher.Windows.ViewModel
             ModernAccentColor = NormalizeModernAccentColor(SelectedModernAccentColor),
             ModernWallpaperIndex = NormalizeWallpaperIndex(SelectedModernWallpaperIndex),
             ModernCustomWallpaperPath = string.IsNullOrWhiteSpace(ModernCustomWallpaperPath) ? string.Empty : ModernCustomWallpaperPath.Trim(),
+            ModernNoticeListExpanded = IsModernNoticeListExpanded,
+            ModernNoticePosition = NormalizeModernNoticePosition((ModernNoticePosition)SelectedModernNoticePositionIndex),
         };
 
         private void CaptureSettingsSnapshot()
@@ -625,6 +650,7 @@ namespace XIVLauncher.Windows.ViewModel
                 return;
             }
 
+            LastSaveChangedHeadlinesSource = false;
             var settings = Settings;
             if (settings != null)
             {
@@ -644,67 +670,80 @@ namespace XIVLauncher.Windows.ViewModel
                     }
                 }
 
-                if (HasGameRuntime)
-                    settings.CompatibilityToolPath = CompatibilityToolPath?.Trim() ?? string.Empty;
-                settings.GamePath = !string.IsNullOrEmpty(GamePath) ? new DirectoryInfo(GamePath) : null;
-                settings.PatchPath = !string.IsNullOrEmpty(PatchPath) ? new DirectoryInfo(PatchPath) : null;
+                var previousClientLang = settings.Language;
+                var previousLauncherLang = settings.LauncherLanguage;
 
-                settings.Language = (ClientLanguage)SelectedClientLanguageIndex;
-
-                // Keep the notice visible if LauncherLanguage has changed
-                if (settings.LauncherLanguage == (LauncherLanguage)SelectedLauncherLanguageIndex)
-                    IsLanguageNoticeVisible = false;
-                settings.LauncherLanguage = (LauncherLanguage)SelectedLauncherLanguageIndex;
-
-                settings.AddonList = AddonList.ToList();
-                settings.AskBeforePatchInstall = AskBeforePatching;
-                settings.KeepPatches = KeepPatches;
-                settings.PatchAcquisitionMethod = (AcquisitionMethod)SelectedPatchAcquisitionMethodIndex;
-                settings.AutoStartSteam = AutoStartSteam;
-
-                settings.InGameAddonEnabled = EnableDalamud;
-
-                if (DalamudInjectionDelay.HasValue)
-                    settings.DalamudInjectionDelayMs = DalamudInjectionDelay.Value;
-
-                settings.InGameAddonLoadMethod = IsDalamudLoadMethodDllInject
-                    ? DalamudLoadMethod.DllInject
-                    : DalamudLoadMethod.EntryPoint;
-
-                var currentDalamudSettings = DalamudSettings.GetSettings(new DirectoryInfo(Paths.RoamingPath));
-                var currentDalamudChannel = currentDalamudSettings.DalamudBetaKind;
-                var currentDalamudStagingKey = GetStagingKeyOrNull(currentDalamudSettings.DalamudBetaKey);
-
-                DalamudSettings.SaveUpdateChannel(new DirectoryInfo(Paths.RoamingPath), selectedDalamudChannel, selectedDalamudStagingKey);
-
-                if (currentDalamudChannel != selectedDalamudChannel || currentDalamudStagingKey != selectedDalamudStagingKey)
-                    LauncherAppState.DalamudUpdater?.Run(Updates.HaveFeatureFlag(Updates.LeaseFeatureFlags.ForceProxyDalamudAndAssets));
-
-                settings.OtpServerEnabled = OtpServerEnabled;
-                settings.AdditionalLaunchArgs = AdditionalLaunchArgs;
-                settings.DpiAwareness = (DpiAwareness)SelectedDpiAwarenessIndex;
-                settings.SpeedLimitBytes = (long)((SpeedLimit ?? 0m) * BytesToMb);
-                settings.IsFt = IsFreeTrial;
-                if (IsWindows)
-                    settings.CredType = (CredType)SelectedCredTypeIndex;
-                settings.UiStyle = SelectedUiStyleIndex == (int)LauncherUiStyle.Modern
-                    ? LauncherUiStyle.Modern
-                    : LauncherUiStyle.Classic;
-                settings.ModernThemeMode = SelectedModernThemeModeIndex == (int)ModernThemeMode.Light
-                    ? ModernThemeMode.Light
-                    : ModernThemeMode.Dark;
-                settings.ModernAccentColor = NormalizeModernAccentColor(SelectedModernAccentColor);
-                settings.ModernWallpaperIndex = NormalizeWallpaperIndex(SelectedModernWallpaperIndex);
-
-                if (persistedCustomWallpaperPath == null)
+                // 使用批量更新作用域，把 20+ 项设置变更合并为单次磁盘写入
+                using (settings.BeginBatchUpdate())
                 {
-                    settings.ModernCustomWallpaperPath = null;
+                    if (HasGameRuntime)
+                        settings.CompatibilityToolPath = CompatibilityToolPath?.Trim() ?? string.Empty;
+                    settings.GamePath = !string.IsNullOrEmpty(GamePath) ? new DirectoryInfo(GamePath) : null;
+                    settings.PatchPath = !string.IsNullOrEmpty(PatchPath) ? new DirectoryInfo(PatchPath) : null;
+
+                    settings.Language = (ClientLanguage)SelectedClientLanguageIndex;
+
+                    // Keep the notice visible if LauncherLanguage has changed
+                    if (settings.LauncherLanguage == (LauncherLanguage)SelectedLauncherLanguageIndex)
+                        IsLanguageNoticeVisible = false;
+                    settings.LauncherLanguage = (LauncherLanguage)SelectedLauncherLanguageIndex;
+
+                    settings.AddonList = AddonList.ToList();
+                    settings.AskBeforePatchInstall = AskBeforePatching;
+                    settings.KeepPatches = KeepPatches;
+                    settings.PatchAcquisitionMethod = (AcquisitionMethod)SelectedPatchAcquisitionMethodIndex;
+                    settings.AutoStartSteam = AutoStartSteam;
+
+                    settings.InGameAddonEnabled = EnableDalamud;
+
+                    if (DalamudInjectionDelay.HasValue)
+                        settings.DalamudInjectionDelayMs = DalamudInjectionDelay.Value;
+
+                    settings.InGameAddonLoadMethod = IsDalamudLoadMethodDllInject
+                        ? DalamudLoadMethod.DllInject
+                        : DalamudLoadMethod.EntryPoint;
+
+                    var currentDalamudSettings = DalamudSettings.GetSettings(new DirectoryInfo(Paths.RoamingPath));
+                    var currentDalamudChannel = currentDalamudSettings.DalamudBetaKind;
+                    var currentDalamudStagingKey = GetStagingKeyOrNull(currentDalamudSettings.DalamudBetaKey);
+
+                    DalamudSettings.SaveUpdateChannel(new DirectoryInfo(Paths.RoamingPath), selectedDalamudChannel, selectedDalamudStagingKey);
+
+                    if (currentDalamudChannel != selectedDalamudChannel || currentDalamudStagingKey != selectedDalamudStagingKey)
+                        LauncherAppState.DalamudUpdater?.Run(Updates.HaveFeatureFlag(Updates.LeaseFeatureFlags.ForceProxyDalamudAndAssets));
+
+                    settings.OtpServerEnabled = OtpServerEnabled;
+                    settings.AdditionalLaunchArgs = AdditionalLaunchArgs;
+                    settings.DpiAwareness = (DpiAwareness)SelectedDpiAwarenessIndex;
+                    settings.SpeedLimitBytes = (long)((SpeedLimit ?? 0m) * BytesToMb);
+                    settings.IsFt = IsFreeTrial;
+                    if (IsWindows)
+                        settings.CredType = (CredType)SelectedCredTypeIndex;
+                    settings.UiStyle = SelectedUiStyleIndex == (int)LauncherUiStyle.Modern
+                        ? LauncherUiStyle.Modern
+                        : LauncherUiStyle.Classic;
+                    settings.ModernThemeMode = SelectedModernThemeModeIndex == (int)ModernThemeMode.Light
+                        ? ModernThemeMode.Light
+                        : ModernThemeMode.Dark;
+                    settings.ModernAccentColor = NormalizeModernAccentColor(SelectedModernAccentColor);
+                    settings.ModernWallpaperIndex = NormalizeWallpaperIndex(SelectedModernWallpaperIndex);
+                    settings.ModernNoticeListExpanded = IsModernNoticeListExpanded;
+                    settings.ModernNoticePosition = NormalizeModernNoticePosition((ModernNoticePosition)SelectedModernNoticePositionIndex);
+
+                    if (persistedCustomWallpaperPath == null)
+                    {
+                        settings.ModernCustomWallpaperPath = null;
+                    }
+                    else
+                    {
+                        ModernCustomWallpaperPath = persistedCustomWallpaperPath;
+                        settings.ModernCustomWallpaperPath = persistedCustomWallpaperPath;
+                    }
                 }
-                else
-                {
-                    ModernCustomWallpaperPath = persistedCustomWallpaperPath;
-                    settings.ModernCustomWallpaperPath = persistedCustomWallpaperPath;
-                }
+
+                LastSaveChangedHeadlinesSource =
+                    previousClientLang != settings.Language
+                    || previousLauncherLang != settings.LauncherLanguage;
 
                 if (IsWindows && AccountManager != null)
                 {
@@ -749,6 +788,12 @@ namespace XIVLauncher.Windows.ViewModel
             return value is >= 1 and <= 12 ? value : 11;
         }
 
+        private static ModernNoticePosition NormalizeModernNoticePosition(ModernNoticePosition? position)
+        {
+            var value = position.GetValueOrDefault(ModernNoticePosition.TopLeft);
+            return Enum.IsDefined(typeof(ModernNoticePosition), value) ? value : ModernNoticePosition.TopLeft;
+        }
+
         private static bool TryPersistCustomWallpaper(string sourcePath, out string persistedPath, out string errorMessage)
         {
             persistedPath = null;
@@ -775,7 +820,21 @@ namespace XIVLauncher.Windows.ViewModel
                 // 若当前已指向托管目录内的同一文件则无需重复拷贝
                 if (!string.Equals(fullSource, targetPath, StringComparison.OrdinalIgnoreCase))
                 {
+                    var previousWriteTimeUtc = File.Exists(targetPath)
+                        ? File.GetLastWriteTimeUtc(targetPath)
+                        : (DateTime?)null;
+
                     File.Copy(fullSource, targetPath, overwrite: true);
+
+                    // File.Copy 会保留源文件的修改时间；覆盖同名文件时确保时间戳推进，避免两张图片恰好同时间戳同大小导致缓存键碰撞
+                    if (previousWriteTimeUtc.HasValue && File.GetLastWriteTimeUtc(targetPath) == previousWriteTimeUtc.Value)
+                    {
+                        var nowUtc = DateTime.UtcNow;
+                        var nextWriteTimeUtc = nowUtc > previousWriteTimeUtc.Value
+                            ? nowUtc
+                            : previousWriteTimeUtc.Value.AddTicks(TimeSpan.TicksPerMillisecond);
+                        File.SetLastWriteTimeUtc(targetPath, nextWriteTimeUtc);
+                    }
                 }
 
                 persistedPath = targetPath;
