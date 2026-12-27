@@ -280,6 +280,84 @@
                             </Grid>
                         </StackPanel>
 
+                        <Border IsVisible="{Binding IsMacOS}" Height="1" Background="{DynamicResource ModernSeparatorBrush}" />
+
+                        <!-- 图形渲染（DXMT） -->
+                        <StackPanel IsVisible="{Binding IsMacOS}" Spacing="14">
+                            <TextBlock Text="{Binding MacDxmtSectionTitleLoc, Mode=OneWay}"
+                                       FontSize="13.5"
+                                       FontWeight="SemiBold"
+                                       Foreground="{DynamicResource ModernTextPrimaryBrush}" />
+
+                            <Grid ColumnDefinitions="*,Auto">
+                                <StackPanel Grid.Column="0" Spacing="3" VerticalAlignment="Center" Margin="0,0,16,0">
+                                    <TextBlock Text="{Binding MacMetalFxSpatialEnabledLoc, Mode=OneWay}"
+                                               FontSize="13.5"
+                                               FontWeight="SemiBold"
+                                               Foreground="{DynamicResource ModernTextPrimaryBrush}" />
+                                    <TextBlock Text="{Binding MacMetalFxSpatialEnabledHintLoc, Mode=OneWay}"
+                                               FontSize="12"
+                                               Foreground="{DynamicResource ModernTextMutedBrush}"
+                                               TextWrapping="Wrap" />
+                                </StackPanel>
+
+                                <CheckBox Grid.Column="1"
+                                          Classes="modern-toggle"
+                                          IsChecked="{Binding MacMetalFxSpatialEnabled, Mode=TwoWay}"
+                                          VerticalAlignment="Center" />
+                            </Grid>
+
+                            <controls:SmoothReveal IsRevealed="{Binding MacMetalFxSpatialEnabled, Mode=OneWay}"
+                                                   SlideOffset="4">
+                                <Grid ColumnDefinitions="*,220" Margin="0,2,0,0">
+                                    <StackPanel Grid.Column="0" Spacing="3" VerticalAlignment="Center" Margin="0,0,16,0">
+                                        <TextBlock Text="{Binding MacMetalFxUpscaleFactorLoc, Mode=OneWay}"
+                                                   FontSize="13.5"
+                                                   FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource ModernTextPrimaryBrush}" />
+                                        <TextBlock Text="{Binding MacMetalFxUpscaleFactorHintLoc, Mode=OneWay}"
+                                                   FontSize="12"
+                                                   Foreground="{DynamicResource ModernTextMutedBrush}"
+                                                   TextWrapping="Wrap" />
+                                    </StackPanel>
+
+                                    <ComboBox Grid.Column="1"
+                                              SelectedIndex="{Binding SelectedMacMetalFxUpscaleFactorIndex, Mode=TwoWay}"
+                                              HorizontalAlignment="Stretch"
+                                              VerticalAlignment="Center">
+                                        <ComboBoxItem Content="{Binding MacMetalFxUpscaleFactorRecommendedLoc, Mode=OneWay}" />
+                                        <ComboBoxItem Content="1.5×" />
+                                        <ComboBoxItem Content="1.33×" />
+                                        <ComboBoxItem Content="1.25×" />
+                                    </ComboBox>
+                                </Grid>
+                            </controls:SmoothReveal>
+
+                            <Grid ColumnDefinitions="*,220">
+                                <StackPanel Grid.Column="0" Spacing="3" VerticalAlignment="Center" Margin="0,0,16,0">
+                                    <TextBlock Text="{Binding MacDxmtMaxFrameRateLoc, Mode=OneWay}"
+                                               FontSize="13.5"
+                                               FontWeight="SemiBold"
+                                               Foreground="{DynamicResource ModernTextPrimaryBrush}" />
+                                    <TextBlock Text="{Binding MacDxmtMaxFrameRateHintLoc, Mode=OneWay}"
+                                               FontSize="12"
+                                               Foreground="{DynamicResource ModernTextMutedBrush}"
+                                               TextWrapping="Wrap" />
+                                </StackPanel>
+
+                                <ComboBox Grid.Column="1"
+                                          SelectedIndex="{Binding SelectedMacDxmtMaxFrameRateIndex, Mode=TwoWay}"
+                                          HorizontalAlignment="Stretch"
+                                          VerticalAlignment="Center">
+                                    <ComboBoxItem Content="{Binding MacDxmtMaxFrameRateUnlimitedLoc, Mode=OneWay}" />
+                                    <ComboBoxItem Content="30 FPS" />
+                                    <ComboBoxItem Content="60 FPS" />
+                                    <ComboBoxItem Content="90 FPS" />
+                                    <ComboBoxItem Content="120 FPS" />
+                                </ComboBox>
+                            </Grid>
+                        </StackPanel>
+
                         <Border Height="1" Background="{DynamicResource ModernSeparatorBrush}" />
 
                         <!-- 启动器语言 -->

@@ -871,6 +871,42 @@
     "message": "如果使用 XIVLauncher 时游戏缩放不正常，请尝试切换此设置项。",
     "description": "SettingsControlViewModel.SetupLoc"
   },
+  "MacDxmtSectionTitle": {
+    "message": "图形渲染（DXMT）",
+    "description": "SettingsControlViewModel.SetupLoc"
+  },
+  "MacMetalFxSpatialEnabled": {
+    "message": "启用 MetalFX 空间超分",
+    "description": "SettingsControlViewModel.SetupLoc"
+  },
+  "MacMetalFxSpatialEnabledHint": {
+    "message": "在 Retina 屏幕下将低分辨率画面通过 Apple MetalFX 空间升采样输出，显著提升清晰度（需 Apple Silicon；默认关闭）。",
+    "description": "SettingsControlViewModel.SetupLoc"
+  },
+  "MacMetalFxUpscaleFactor": {
+    "message": "超分倍率",
+    "description": "SettingsControlViewModel.SetupLoc"
+  },
+  "MacMetalFxUpscaleFactorHint": {
+    "message": "游戏内设较低分辨率（如 1440×900）配 2.0× 可匹配 Retina；4K 外接屏建议 1.5× 以控制显存。",
+    "description": "SettingsControlViewModel.SetupLoc"
+  },
+  "MacMetalFxUpscaleFactorRecommended": {
+    "message": "2.0×（推荐）",
+    "description": "SettingsControlViewModel.SetupLoc"
+  },
+  "MacDxmtMaxFrameRate": {
+    "message": "DXMT 帧率上限",
+    "description": "SettingsControlViewModel.SetupLoc"
+  },
+  "MacDxmtMaxFrameRateHint": {
+    "message": "通过 DXMT 控制最大呈现帧率，与 MetalFX 相互独立；选「不限制」则交由游戏内设置控制。",
+    "description": "SettingsControlViewModel.SetupLoc"
+  },
+  "MacDxmtMaxFrameRateUnlimited": {
+    "message": "不限制（跟随游戏）",
+    "description": "SettingsControlViewModel.SetupLoc"
+  },
   "RunIntegrityCheck": {
     "message": "检查游戏完整性",
     "description": "SettingsControlViewModel.SetupLoc"
