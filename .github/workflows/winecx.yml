@@ -1,0 +1,105 @@
+name: macOS WineCX runtime
+
+# Build only when the runtime recipe changes. No launcher signing or release access.
+on:
+  workflow_dispatch:
+  push:
+    branches: [avalonia-migration, 'ci/winecx-*']
+    paths: ['.github/workflows/winecx.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  winecx:
+    runs-on: macos-26
+    timeout-minutes: 240
+    steps:
+      - name: Check out the pinned XIV on Mac builder and DXMT overrides
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          repository: marzent/XIV-on-Mac
+          ref: a784901e1e115badeee8c652253ea97403a5886c
+          persist-credentials: false
+          sparse-checkout: |
+            XIV on Mac/wine-builder
+          path: xom
+
+      - name: Resolve the WineCX gitlink, not the default Wine branch
+        id: source
+        run: |
+          set -euo pipefail
+          builder='XIV on Mac/wine-builder'
+          revision=$(git -C xom rev-parse "HEAD:$builder/source")
+          [[ $revision =~ ^[a-f0-9]{40}$ ]]
+          echo "revision=$revision" >> "$GITHUB_OUTPUT"
+          echo "WineCX source: https://github.com/marzent/winecx/commit/$revision"
+          mkdir runtime
+          cp -R "xom/$builder" runtime/builder
+          /usr/bin/arch -x86_64 /usr/bin/true
+
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          repository: marzent/winecx
+          ref: ${{ steps.source.outputs.revision }}
+          persist-credentials: false
+          path: runtime/builder/source
+
+      - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086 # v31
+        with:
+          extra_nix_config: |
+            extra-platforms = x86_64-darwin
+
+      - name: Build x86_64 WineCX and package its dependencies
+        working-directory: runtime/builder
+        run: |
+          set -euo pipefail
+          cat source/VERSION
+          # Invoke the build directly. The upstream wrapper falls back to an
+          # unrelated 9.12.1 archive if nix-shell or its result is missing.
+          nix-shell --argstr darwinMinVersion 13.5 \
+            --run 'fixupCFlagsForDarwin && ./build-wine.sh'
+          test -L result
+          test -s result/.build-output
+          test -d result/nix/store
+          bash package-runtime.sh
+
+      - name: Validate the relocated runtime and create the test archive
+        run: |
+          set -euo pipefail
+          mkdir dist
+          mv runtime/wine dist/winecx
+          cd dist/winecx
+          test -x bin/wine
+          test -x bin/wineserver
+          test -s lib/wine/x86_64-unix/winemetal.so
+          for dll in winemetal d3d11 dxgi d3d10core; do
+            cmp "lib/wine/x86_64-windows/$dll.dll" "../../runtime/builder/overrides/lib/wine/x86_64-windows/$dll.dll"
+          done
+          # install_name_tool invalidates Mach-O signatures during relocation.
+          find bin lib -type f -print0 | while IFS= read -r -d '' f; do
+            case "$(file -b "$f")" in
+              *Mach-O*) codesign --force --sign - "$f" ;;
+            esac
+          done
+          export WINEDLLPATH="$PWD/lib/wine"
+          export WINEPREFIX="$RUNNER_TEMP/winecx-smoke"
+          export LANG=zh_CN.UTF-8
+          bin/wine --version
+          bin/wine cmd /c "echo WINECX_OK" | grep -F WINECX_OK
+          bin/wineserver -w
+          cp ../../runtime/builder/source/COPYING.LIB .
+          git -C ../../xom rev-parse HEAD > XOM_REVISION
+          git -C ../../runtime/builder/source rev-parse HEAD > WINECX_REVISION
+          cd ..
+          tar -czf winecx-macos-x86_64.tar.gz winecx
+          shasum -a 256 winecx-macos-x86_64.tar.gz > winecx-macos-x86_64.tar.gz.sha256
+          git -C ../runtime/builder/source archive --format=tar.gz --prefix=winecx-source/ HEAD > winecx-source.tar.gz
+
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: winecx-macos-x86_64
+          path: dist/*.tar.gz*
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
