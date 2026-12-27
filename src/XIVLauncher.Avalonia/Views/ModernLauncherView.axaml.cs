@@ -1676,6 +1676,7 @@ namespace XIVLauncher.Avalonia.Views
                 VerticalAlignment = global::Avalonia.Layout.VerticalAlignment.Center,
                 Child = glassPanel,
             };
+            KeyboardNavigation.SetTabNavigation(cardShell, KeyboardNavigationMode.Cycle);
             cardShell[!Border.BoxShadowProperty] = new DynamicResourceExtension("ModernDialogCardShadow");
 
             var tcs = new TaskCompletionSource<DialogResult>(TaskCreationOptions.RunContinuationsAsynchronously);

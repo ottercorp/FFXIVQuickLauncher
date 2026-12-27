@@ -7,6 +7,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml.MarkupExtensions;
+using Avalonia.VisualTree;
 using Material.Icons;
 using Material.Icons.Avalonia;
 using XIVLauncher.Avalonia.Behaviors;
@@ -111,6 +112,16 @@ namespace XIVLauncher.Avalonia.Views.Modern.Dialogs
 
             if (e.Key == Key.Enter && e.KeyModifiers == KeyModifiers.None)
             {
+                // 若当前焦点已落在弹窗内的其他按钮上（例如用户按 Tab 切换到“否/取消”或辅助链接），
+                // 交由该按钮原生处理回车，避免强制触发默认按钮造成误操作
+                if (TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is Button focusedButton
+                    && focusedButton.IsEffectivelyEnabled
+                    && focusedButton.IsEffectivelyVisible
+                    && this.IsVisualAncestorOf(focusedButton))
+                {
+                    return false;
+                }
+
                 if (_boundViewModel.IsButton1Default && _boundViewModel.IsButton1Visible && _boundViewModel.IsButton1Enabled)
                 {
                     _boundViewModel.Button1Command.Execute(null);
