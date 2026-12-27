@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.IO;
 using System.Linq;
@@ -202,12 +203,19 @@ namespace XIVLauncher.Windows.ViewModel
             IsInjectMode = false;
             FfxivProcessCollection = new ObservableCollection<FfxivProcess>();
 
-            // 初始化界面风格、现代模式主题色、壁纸编号、自定义壁纸路径与通知列表偏好
+            // 初始化界面风格、现代模式主题色、壁纸列表（多选时每次启动随机挑选一张）与通知列表偏好
             _uiStyle = _settings.UiStyle.GetValueOrDefault(LauncherUiStyle.Classic);
             _modernThemeMode = _settings.ModernThemeMode.GetValueOrDefault(ModernThemeMode.Dark);
             _modernAccentColor = NormalizeModernAccentColor(_settings.ModernAccentColor);
-            _modernWallpaperIndex = NormalizeWallpaperIndex(_settings.ModernWallpaperIndex);
-            _modernCustomWallpaperPath = NormalizeCustomWallpaperPath(_settings.ModernCustomWallpaperPath);
+            var initialCustomWallpapers = ModernWallpapers.ResolveCustomWallpapers(_settings);
+            var initialSelectedWallpapers = ModernWallpapers.ResolveSelectedWallpapers(_settings, initialCustomWallpapers);
+            _selectedModernWallpaperKeys = initialSelectedWallpapers;
+            _activeModernWallpaperKey = ModernWallpapers.PickRandomOrSingle(initialSelectedWallpapers);
+            var (initialWallpaperIndex, initialCustomPath) = ModernWallpapers.ExtractWallpaperTarget(
+                _activeModernWallpaperKey,
+                ModernWallpapers.NormalizeBuiltInIndex(_settings.ModernWallpaperIndex));
+            _modernWallpaperIndex = initialWallpaperIndex;
+            _modernCustomWallpaperPath = NormalizeCustomWallpaperPath(initialCustomPath);
             _modernCustomWallpaperStamp = BuildCustomWallpaperStamp(_modernCustomWallpaperPath);
             _modernNoticeListExpanded = _settings.ModernNoticeListExpanded == true;
             _modernNoticePosition = GetModernNoticePosition();
@@ -576,8 +584,15 @@ namespace XIVLauncher.Windows.ViewModel
             var newStyle = _settings.UiStyle.GetValueOrDefault(LauncherUiStyle.Classic);
             var newTheme = _settings.ModernThemeMode.GetValueOrDefault(ModernThemeMode.Dark);
             var newAccent = NormalizeModernAccentColor(_settings.ModernAccentColor);
-            var newWallpaper = NormalizeWallpaperIndex(_settings.ModernWallpaperIndex);
-            var newCustomWallpaper = NormalizeCustomWallpaperPath(_settings.ModernCustomWallpaperPath);
+            var newCustomWallpapers = ModernWallpapers.ResolveCustomWallpapers(_settings);
+            var newSelectedWallpapers = ModernWallpapers.ResolveSelectedWallpapers(_settings, newCustomWallpapers);
+            var nextActiveKey = ResolveNextActiveWallpaperKey(_selectedModernWallpaperKeys, newSelectedWallpapers, _activeModernWallpaperKey);
+            _selectedModernWallpaperKeys = newSelectedWallpapers;
+            _activeModernWallpaperKey = nextActiveKey;
+            var (newWallpaper, rawNewCustomWallpaper) = ModernWallpapers.ExtractWallpaperTarget(
+                nextActiveKey,
+                ModernWallpapers.NormalizeBuiltInIndex(_settings.ModernWallpaperIndex));
+            var newCustomWallpaper = NormalizeCustomWallpaperPath(rawNewCustomWallpaper);
             var newCustomWallpaperStamp = BuildCustomWallpaperStamp(newCustomWallpaper);
             var newNoticeListExpanded = GetModernNoticeListExpanded();
             var newNoticePosition = GetModernNoticePosition();
@@ -684,16 +699,31 @@ namespace XIVLauncher.Windows.ViewModel
         }
 
         /// <summary>
-        /// 在现代风格下切换背景壁纸编号（1~12）并立即保存。
+        /// 在现代风格下切换单张内置背景壁纸编号（1~12）并立即保存。
         /// </summary>
         public void SelectModernWallpaper(int index)
         {
-            var normalized = NormalizeWallpaperIndex(index);
-            if (ModernWallpaperIndex == normalized)
+            var normalized = ModernWallpapers.NormalizeBuiltInIndex(index);
+            var key = ModernWallpapers.BuildBuiltInKey(normalized);
+            if (_selectedModernWallpaperKeys.Count == 1
+                && ModernWallpapers.KeyComparer.Equals(_activeModernWallpaperKey, key)
+                && ModernWallpaperIndex == normalized
+                && string.IsNullOrEmpty(ModernCustomWallpaperPath))
                 return;
 
+            _selectedModernWallpaperKeys = [key];
+            _activeModernWallpaperKey = key;
             ModernWallpaperIndex = normalized;
-            _settings.ModernWallpaperIndex = normalized;
+            ModernCustomWallpaperPath = null;
+            _modernCustomWallpaperStamp = null;
+
+            using (_settings.BeginBatchUpdate())
+            {
+                _settings.ModernWallpaperIndex = normalized;
+                _settings.ModernCustomWallpaperPath = null;
+                _settings.ModernSelectedWallpapers = [key];
+            }
+
             UiAppearanceChanged?.Invoke();
         }
 
@@ -720,10 +750,30 @@ namespace XIVLauncher.Windows.ViewModel
         private static string NormalizeModernAccentColor(string? accentColor) =>
             ModernAccentColors.Normalize(accentColor);
 
-        private static int NormalizeWallpaperIndex(int? index)
+        private static string ResolveNextActiveWallpaperKey(
+            IReadOnlyList<string> previousSelected,
+            IReadOnlyList<string> currentSelected,
+            string currentActive)
         {
-            var value = index.GetValueOrDefault(11);
-            return value is >= 1 and <= 12 ? value : 11;
+            var previousSet = new HashSet<string>(previousSelected, ModernWallpapers.KeyComparer);
+            var currentSet = new HashSet<string>(currentSelected, ModernWallpapers.KeyComparer);
+
+            string newlyAdded = null;
+            foreach (var key in currentSelected)
+            {
+                if (!previousSet.Contains(key))
+                    newlyAdded = key;
+            }
+
+            // 当前展示的壁纸已不在新列表中时，优先展示新选中的壁纸，否则从新列表中挑选
+            if (!currentSet.Contains(currentActive))
+                return newlyAdded ?? ModernWallpapers.PickRandomOrSingle(currentSelected);
+
+            // 用户主动新增了壁纸时，立即切换至最新选中的壁纸以提供直观反馈；未改壁纸或仅取消其他壁纸时不重抽
+            if (newlyAdded != null)
+                return newlyAdded;
+
+            return currentActive;
         }
 
         private static string NormalizeCustomWallpaperPath(string path)
@@ -1626,7 +1676,10 @@ namespace XIVLauncher.Windows.ViewModel
             private set => SetProperty(ref _modernAccentColor, value);
         }
 
-        private int _modernWallpaperIndex = 11;
+        private List<string> _selectedModernWallpaperKeys = [ModernWallpapers.BuildBuiltInKey(ModernWallpapers.DefaultBuiltInIndex)];
+        private string _activeModernWallpaperKey = ModernWallpapers.BuildBuiltInKey(ModernWallpapers.DefaultBuiltInIndex);
+
+        private int _modernWallpaperIndex = ModernWallpapers.DefaultBuiltInIndex;
         public int ModernWallpaperIndex
         {
             get => _modernWallpaperIndex;

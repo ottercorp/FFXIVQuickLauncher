@@ -1,5 +1,6 @@
 #nullable enable
 
+using System;
 using Avalonia;
 using Avalonia.Controls;
 using XIVLauncher.Avalonia.Services;
@@ -41,6 +42,12 @@ namespace XIVLauncher.Avalonia.Views.Modern.Dialogs
 
             Closing += OnWindowClosing;
             Closed += (_, _) => viewModel.Dispose();
+        }
+
+        protected override void OnOpened(EventArgs e)
+        {
+            base.OnOpened(e);
+            ModernWindowTheme.PlayEntranceMotion(DialogCardRoot);
         }
 
         private void OnWindowClosing(object? sender, WindowClosingEventArgs e)

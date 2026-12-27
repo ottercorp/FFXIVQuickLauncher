@@ -3,7 +3,6 @@
 using System;
 using Avalonia.Controls;
 using Avalonia.Input;
-using Avalonia.Interactivity;
 using XIVLauncher.Avalonia.Services;
 using XIVLauncher.Services;
 using XIVLauncher.Windows.ViewModel;
@@ -11,7 +10,8 @@ using XIVLauncher.Windows.ViewModel;
 namespace XIVLauncher.Avalonia.Views.Modern.Dialogs
 {
     /// <summary>
-    /// 现代模式专用消息对话框：替代传统 Material 对话框，响应现代深浅主题与强调色。
+    /// 现代模式独立消息对话框（主窗口未显示、已最小化或启动阶段使用）：
+    /// 复用与内嵌毛玻璃模态浮层完全相同的 ModernMessageDialogView 内容视图。
     /// </summary>
     public partial class ModernMessageBoxWindow : Window
     {
@@ -32,9 +32,9 @@ namespace XIVLauncher.Avalonia.Views.Modern.Dialogs
             ModernWindowTheme.Apply(this);
 
             DataContext = _viewModel;
-            var resolvedTitle = ModernWindowTheme.ResolveDialogTitle(_viewModel);
-            Title = resolvedTitle;
-            DialogTitleText.Text = resolvedTitle;
+            DialogContent.EnableStandaloneWindowDrag();
+            DialogContent.BindViewModel(_viewModel);
+            Title = DialogContent.ResolvedTitle;
             _viewModel.RequestClose += OnViewModelRequestClose;
         }
 
@@ -43,13 +43,8 @@ namespace XIVLauncher.Avalonia.Views.Modern.Dialogs
             base.OnOpened(e);
 
             AppServices.Platform.PlaySystemSound(_viewModel.Icon);
-
-            if (_viewModel.IsButton1Default && _viewModel.IsButton1Visible)
-                Button1.Focus();
-            else if (_viewModel.IsButton2Default && _viewModel.IsButton2Visible)
-                Button2.Focus();
-            else if (_viewModel.IsButton3Default && _viewModel.IsButton3Visible)
-                Button3.Focus();
+            ModernWindowTheme.PlayEntranceMotion(DialogCardRoot);
+            DialogContent.FocusDefaultButton();
         }
 
         private void OnViewModelRequestClose(object? sender, EventArgs e)
@@ -57,7 +52,7 @@ namespace XIVLauncher.Avalonia.Views.Modern.Dialogs
             Close(_viewModel.Result);
         }
 
-        private void CloseButton_OnClick(object? sender, RoutedEventArgs e)
+        private void DialogContent_OnCloseRequested(object? sender, EventArgs e)
         {
             Close(_viewModel.Result);
         }
@@ -68,6 +63,13 @@ namespace XIVLauncher.Avalonia.Views.Modern.Dialogs
             {
                 Close(_viewModel.Result);
                 e.Handled = true;
+                return;
+            }
+
+            if (DialogContent.HandleShortcutKey(e))
+            {
+                e.Handled = true;
+                return;
             }
 
             base.OnKeyDown(e);
@@ -76,6 +78,7 @@ namespace XIVLauncher.Avalonia.Views.Modern.Dialogs
         protected override void OnClosed(EventArgs e)
         {
             _viewModel.RequestClose -= OnViewModelRequestClose;
+            DialogContent.UnbindViewModel();
             _viewModel.Dispose();
             base.OnClosed(e);
         }

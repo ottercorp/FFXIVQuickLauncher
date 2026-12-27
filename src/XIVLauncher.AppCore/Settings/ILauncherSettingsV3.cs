@@ -105,9 +105,19 @@ namespace XIVLauncher.Settings
         ModernNoticePosition? ModernNoticePosition { get; set; }
 
         /// <summary>
-        /// 现代界面风格自定义壁纸图片路径（为空时使用内置官方壁纸）。
+        /// 现代界面风格自定义壁纸图片路径（旧版单选兼容字段，为空时使用内置官方壁纸）。
         /// </summary>
         string ModernCustomWallpaperPath { get; set; }
+
+        /// <summary>
+        /// 现代界面风格已添加的自定义壁纸图片路径列表（最多 4 张）。
+        /// </summary>
+        List<string>? ModernCustomWallpaperPaths { get; set; }
+
+        /// <summary>
+        /// 现代界面风格已选中的背景壁纸标识列表（支持多选，重启时随机展示其中一张）。
+        /// </summary>
+        List<string>? ModernSelectedWallpapers { get; set; }
 
         /// <summary>
         /// 现代模式下是否在下次启动时自动登录并直接进入最终大厅阶段。

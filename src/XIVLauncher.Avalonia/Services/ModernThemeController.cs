@@ -38,6 +38,8 @@ namespace XIVLauncher.Avalonia.Services
         public SolidColorBrush SubPageGlassTintBrush { get; } = new(Color.Parse("#D616161C"));
         public SolidColorBrush SettingsGlassTintBrush { get; } = new(Color.Parse("#DE18181F"));
         public SolidColorBrush SettingsPopupGlassTintBrush { get; } = new(Color.Parse("#BD12121A"));
+        public SolidColorBrush DialogGlassTintBrush { get; } = new(Color.Parse("#E216161E"));
+        public SolidColorBrush DialogScrimBrush { get; } = new(Color.Parse("#7806060B"));
         public SolidColorBrush SubPageOverlayBrush { get; } = new(Color.Parse("#A808080C"));
 
         private bool? _appliedIsDark;
@@ -105,6 +107,8 @@ namespace XIVLauncher.Avalonia.Services
             SubPageGlassTintBrush.Color = isDark ? Color.Parse("#D616161C") : Color.Parse("#E0F4F5F8");
             SettingsGlassTintBrush.Color = isDark ? Color.Parse("#DE18181F") : Color.Parse("#E6F4F5F8");
             SettingsPopupGlassTintBrush.Color = isDark ? Color.Parse("#BD12121A") : Color.Parse("#DBF0F1F6");
+            DialogGlassTintBrush.Color = isDark ? Color.Parse("#E216161E") : Color.Parse("#ECF4F5F8");
+            DialogScrimBrush.Color = isDark ? Color.Parse("#7806060B") : Color.Parse("#5C0E1018");
             SubPageOverlayBrush.Color = isDark ? Color.Parse("#A808080C") : Color.Parse("#B8F4F5F8");
         }
 
@@ -145,6 +149,18 @@ namespace XIVLauncher.Avalonia.Services
                 SetResourceBrush(resources, "ModernNoticeFollowUpBrush", "#FFFFC857");
                 SetResourceBrush(resources, "ModernNoticeImportantBrush", "#FFFF6B70");
                 SetResourceBrush(resources, "ModernNoticeDateBrush", "#FFA8A8B8");
+                SetResourceBrush(resources, "ModernDialogGlassTintBrush", "#E216161E");
+                SetResourceBrush(resources, "ModernDialogScrimBrush", "#7806060B");
+                SetResourceBrush(resources, "ModernDialogSuccessFgBrush", "#FF34D399");
+                SetResourceBrush(resources, "ModernDialogSuccessBgBrush", "#1F10B981");
+                SetResourceBrush(resources, "ModernDialogSuccessBorderBrush", "#3B10B981");
+                SetResourceBrush(resources, "ModernDialogWarningFgBrush", "#FFFFC857");
+                SetResourceBrush(resources, "ModernDialogWarningBgBrush", "#22FFC857");
+                SetResourceBrush(resources, "ModernDialogWarningBorderBrush", "#40FFC857");
+                SetResourceBrush(resources, "ModernDialogErrorFgBrush", "#FFFF6B70");
+                SetResourceBrush(resources, "ModernDialogErrorBgBrush", "#22FF5B7B");
+                SetResourceBrush(resources, "ModernDialogErrorBorderBrush", "#40FF5B7B");
+                resources["ModernDialogCardShadow"] = BoxShadows.Parse("0 20 48 0 #8A000000");
             }
             else
             {
@@ -179,6 +195,18 @@ namespace XIVLauncher.Avalonia.Services
                 SetResourceBrush(resources, "ModernNoticeFollowUpBrush", "#FFB26A00");
                 SetResourceBrush(resources, "ModernNoticeImportantBrush", "#FFD92D35");
                 SetResourceBrush(resources, "ModernNoticeDateBrush", "#FF4A4A58");
+                SetResourceBrush(resources, "ModernDialogGlassTintBrush", "#ECF4F5F8");
+                SetResourceBrush(resources, "ModernDialogScrimBrush", "#5C0E1018");
+                SetResourceBrush(resources, "ModernDialogSuccessFgBrush", "#FF059669");
+                SetResourceBrush(resources, "ModernDialogSuccessBgBrush", "#1A059669");
+                SetResourceBrush(resources, "ModernDialogSuccessBorderBrush", "#33059669");
+                SetResourceBrush(resources, "ModernDialogWarningFgBrush", "#FFB26A00");
+                SetResourceBrush(resources, "ModernDialogWarningBgBrush", "#1AD97706");
+                SetResourceBrush(resources, "ModernDialogWarningBorderBrush", "#33D97706");
+                SetResourceBrush(resources, "ModernDialogErrorFgBrush", "#FFD92D35");
+                SetResourceBrush(resources, "ModernDialogErrorBgBrush", "#1AD92D35");
+                SetResourceBrush(resources, "ModernDialogErrorBorderBrush", "#33D92D35");
+                resources["ModernDialogCardShadow"] = BoxShadows.Parse("0 18 42 0 #34000000");
             }
         }
 
@@ -189,6 +217,9 @@ namespace XIVLauncher.Avalonia.Services
             SetResourceBrush(resources, "ModernAccentOnColorBrush", accent.OnColor);
             SetResourceBrush(resources, "ModernLoginSubmitOnColorBrush", ModernAccentPalette.GetContrastColor(Color.Parse("#FF03C75A")));
             SetResourceBrush(resources, "ModernAccentLinkBrush", isDark ? accent.Bright : accent.Link);
+            SetResourceBrush(resources, "ModernDialogInfoFgBrush", isDark ? accent.Bright : accent.Link);
+            SetResourceBrush(resources, "ModernDialogInfoBgBrush", WithAlpha(accent.Base, isDark ? (byte)0x24 : (byte)0x1A));
+            SetResourceBrush(resources, "ModernDialogInfoBorderBrush", WithAlpha(accent.Base, isDark ? (byte)0x42 : (byte)0x34));
             SetResourceBrush(resources, "ModernAccentFocusBrush", accent.Focus);
             SetResourceBrush(resources, "ModernAccentActiveBgBrush", accent.ActiveBackground);
             SetResourceBrush(resources, "ModernAccentActiveHoverBgBrush", accent.ActiveBackgroundHover);

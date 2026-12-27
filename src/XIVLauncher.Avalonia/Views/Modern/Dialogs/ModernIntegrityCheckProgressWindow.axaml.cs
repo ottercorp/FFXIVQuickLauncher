@@ -1,5 +1,6 @@
 #nullable enable
 
+using System;
 using Avalonia.Controls;
 using XIVLauncher.Avalonia.Services;
 using XIVLauncher.Common.Game;
@@ -21,6 +22,12 @@ namespace XIVLauncher.Avalonia.Views.Modern.Dialogs
 
             _viewModel = new IntegrityCheckProgressWindowViewModel();
             DataContext = _viewModel;
+        }
+
+        protected override void OnOpened(EventArgs e)
+        {
+            base.OnOpened(e);
+            ModernWindowTheme.PlayEntranceMotion(DialogCardRoot);
         }
 
         public void UpdateProgress(IntegrityCheck.IntegrityCheckProgress progress)

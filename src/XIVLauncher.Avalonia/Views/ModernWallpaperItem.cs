@@ -17,6 +17,7 @@ using Avalonia.Threading;
 using Serilog;
 using SkiaSharp;
 using XIVLauncher.Common;
+using XIVLauncher.Settings;
 
 namespace XIVLauncher.Avalonia.Views
 {
@@ -39,25 +40,53 @@ namespace XIVLauncher.Avalonia.Views
 
         private static readonly BoundedBitmapCache FullWallpaperCache = new(maxEntries: 4);
         private static readonly BoundedBitmapCache BlurredCache = new(maxEntries: 4);
-        private static readonly BoundedBitmapCache PreviewCache = new(maxEntries: 6);
-        private static readonly BoundedBitmapCache ThumbnailCache = new(maxEntries: 24);
+        private static readonly BoundedBitmapCache PreviewCache = new(maxEntries: 10);
+        private static readonly BoundedBitmapCache ThumbnailCache = new(maxEntries: 32);
 
         private static readonly string BlurCacheDirectory = Path.Combine(Paths.RoamingPath, "cache", "modern-blur");
         private static readonly SKSamplingOptions HighQualityDownscaleSampling = new(SKFilterMode.Linear, SKMipmapMode.Linear);
 
+        private string _displayName;
         private bool _isSelected;
         private bool _isDarkTheme = true;
         private int _thumbLoadGeneration;
 
         public ModernWallpaperItem(int index, string displayName)
         {
-            Index = index;
-            DisplayName = displayName;
+            Index = ModernWallpapers.NormalizeBuiltInIndex(index);
+            Key = ModernWallpapers.BuildBuiltInKey(Index);
+            CustomFilePath = null;
+            _displayName = displayName;
         }
+
+        public ModernWallpaperItem(string customFilePath, string displayName)
+        {
+            Index = 0;
+            CustomFilePath = ModernWallpapers.NormalizePath(customFilePath);
+            Key = ModernWallpapers.BuildCustomKey(CustomFilePath);
+            _displayName = displayName;
+        }
+
+        public string Key { get; }
 
         public int Index { get; }
 
-        public string DisplayName { get; }
+        public string? CustomFilePath { get; }
+
+        public bool IsCustom => !string.IsNullOrEmpty(CustomFilePath);
+
+        public string DisplayName
+        {
+            get => _displayName;
+            set
+            {
+                if (string.Equals(_displayName, value, StringComparison.Ordinal))
+                    return;
+
+                _displayName = value;
+                OnPropertyChanged();
+            }
+        }
 
         public bool IsSelected
         {
@@ -82,8 +111,11 @@ namespace XIVLauncher.Avalonia.Views
 
                 _isDarkTheme = value;
                 OnPropertyChanged();
-                OnPropertyChanged(nameof(ThumbnailBitmap));
-                OnPropertyChanged(nameof(PreviewBitmap));
+                if (!IsCustom)
+                {
+                    OnPropertyChanged(nameof(ThumbnailBitmap));
+                    OnPropertyChanged(nameof(PreviewBitmap));
+                }
             }
         }
 
@@ -95,6 +127,34 @@ namespace XIVLauncher.Avalonia.Views
         {
             get
             {
+                if (IsCustom)
+                {
+                    if (!TryBuildCustomCacheKey(CustomFilePath, out var filePath, out var fileKey))
+                        return null;
+
+                    var customCacheKey = $"{fileKey}@240";
+                    if (ThumbnailCache.TryGet(customCacheKey, out var cachedCustom))
+                        return cachedCustom;
+
+                    var customGen = Interlocked.Increment(ref _thumbLoadGeneration);
+                    _ = Task.Run(() =>
+                    {
+                        var decoded = ThumbnailCache.GetOrAdd(
+                            customCacheKey,
+                            _ => LoadBitmapFromLocalFile(filePath, 240));
+                        if (decoded == null)
+                            return;
+
+                        Dispatcher.UIThread.Post(() =>
+                        {
+                            if (Volatile.Read(ref _thumbLoadGeneration) == customGen)
+                                OnPropertyChanged(nameof(ThumbnailBitmap));
+                        }, DispatcherPriority.Background);
+                    });
+
+                    return null;
+                }
+
                 var isDark = _isDarkTheme;
                 var uriText = BuildWallpaperUri(Index, isDark);
                 var cacheKey = $"{uriText}@240";
@@ -122,7 +182,9 @@ namespace XIVLauncher.Avalonia.Views
         /// <summary>
         /// 预览区使用的高清缩略图（解码宽度 360px）。
         /// </summary>
-        public Bitmap? PreviewBitmap => LoadThumbnail(Index, IsDarkTheme, decodeWidth: 360);
+        public Bitmap? PreviewBitmap => IsCustom
+            ? TryLoadCustomPreview(CustomFilePath, decodeWidth: 360)
+            : LoadThumbnail(Index, IsDarkTheme, decodeWidth: 360);
 
         /// <summary>
         /// 获取自定义壁纸的版本键（包含规范路径、修改时间与字节数）；未配置或文件不可用时返回 null。
@@ -176,6 +238,15 @@ namespace XIVLauncher.Avalonia.Views
                 Task.WaitAll([fullTask, blurTask], cancellationToken);
                 return (fullTask.Result, blurTask.Result);
             }, cancellationToken);
+        }
+
+        /// <summary>
+        /// 按壁纸键后台加载预览图（360px），同时兼容内置壁纸与自定义图片。
+        /// </summary>
+        public static Task<Bitmap?> LoadPreviewAsync(string wallpaperKey, bool isDarkTheme)
+        {
+            var (index, customPath) = ModernWallpapers.ExtractWallpaperTarget(wallpaperKey);
+            return LoadPreviewAsync(index, isDarkTheme, customPath);
         }
 
         /// <summary>
@@ -394,6 +465,12 @@ namespace XIVLauncher.Avalonia.Views
             new(11, "黄金的遗产 I"),
             new(12, "黄金的遗产 II"),
         ];
+
+        /// <summary>
+        /// 创建自定义壁纸项（追加在内置壁纸之后展示）。
+        /// </summary>
+        public static ModernWallpaperItem CreateCustomItem(string customFilePath, int slotNumber) =>
+            new(customFilePath, $"自定义 {slotNumber}");
 
         private static string ResolveFullCacheKey(
             int index,

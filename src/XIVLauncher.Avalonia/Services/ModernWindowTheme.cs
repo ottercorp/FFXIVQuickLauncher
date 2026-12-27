@@ -12,10 +12,23 @@ using XIVLauncher.Windows.ViewModel;
 namespace XIVLauncher.Avalonia.Services
 {
     /// <summary>
+    /// 现代模式消息弹窗的语义视觉色调（与深浅主题及强调色协调，替代刺眼的原生 RGB 色）。
+    /// </summary>
+    public enum ModernDialogTone
+    {
+        None,
+        Information,
+        Success,
+        Question,
+        Warning,
+        Error,
+    }
+
+    /// <summary>
     /// 现代模式独立弹窗与进度窗统一主题装配器：
     /// 1. 仅在当前启用现代界面风格时生效，不干涉传统模式任何窗口；
-    /// 2. 启用系统级毛玻璃（AcrylicBlur / Blur）以实时虚化底层界面，避免半透明直接透字相撞；系统关闭透明效果时自动回退为不透明深浅色表面；
-    /// 3. 为泛化标题（如 “XIVLauncherCN” / “XIVLauncher Error”）按弹窗内容自动解析更贴切的中文标题。
+    /// 2. 启用系统级毛玻璃（AcrylicBlur / Blur）并叠加克制的玻璃顶边高光与描边，避免平庸灰块；系统关闭透明时回退为高对比深浅底色；
+    /// 3. 为泛化标题（如 “XIVLauncherCN” / “XIVLauncher Error”）按弹窗内容自动解析更贴切的中文标题与语义状态。
     /// </summary>
     public static class ModernWindowTheme
     {
@@ -47,45 +60,44 @@ namespace XIVLauncher.Avalonia.Services
             controller.Apply(window.Resources, isDark, accent);
 
             var surfaceBrush = new SolidColorBrush(ResolveSurfaceColor(isDark, hasBlur: false));
-            var headerBgBrush = new SolidColorBrush(Color.Parse(isDark ? "#12FFFFFF" : "#0A000000"));
-            var borderBrush = new SolidColorBrush(Color.Parse(isDark ? "#26FFFFFF" : "#1C000000"));
+            var borderBrush = new SolidColorBrush(Color.Parse(isDark ? "#24FFFFFF" : "#1A000000"));
             var progressTrackBrush = new SolidColorBrush(Color.Parse(isDark ? "#1EFFFFFF" : "#18000000"));
             var popupTintBrush = new SolidColorBrush(Color.Parse(isDark ? "#F51A1A22" : "#F7F6F7FA"));
-            var sheenBrush = CreateSheenBrush(isDark);
+            var topHighlightBrush = CreateTopHighlightBrush(isDark);
 
             window.Resources["ModernDialogSurfaceBrush"] = surfaceBrush;
-            window.Resources["ModernDialogHeaderBgBrush"] = headerBgBrush;
             window.Resources["ModernDialogBorderBrush"] = borderBrush;
             window.Resources["ModernProgressTrackBrush"] = progressTrackBrush;
             window.Resources["ModernSettingsPopupGlassTintBrush"] = popupTintBrush;
-            window.Resources["ModernDialogSheenBrush"] = sheenBrush;
+            window.Resources["ModernDialogTopHighlightBrush"] = topHighlightBrush;
 
-            // Windows 使用 BorderOnly + ExtendClientArea + Win11 原生圆角与投影，让系统 Acrylic 毛玻璃严格贴合圆角窗口，不留矩形毛边；
-            // 非 Windows 平台保留透明无边框 + 内嵌圆角与阴影。
+            // Windows 11 原生 BorderOnly 已带圆角与 1px DWM 描边，避免叠加直角内边框导致四角裁切锯齿；
+            // Windows 10 保留 1px 直角细描边，非 Windows 平台保留透明无边框 + 10px 圆角与柔和浮起投影。
             if (OperatingSystem.IsWindows())
             {
                 window.WindowDecorations = WindowDecorations.BorderOnly;
                 window.ExtendClientAreaToDecorationsHint = true;
                 Win32Properties.SetWindowCornerPreference(window, Win32Properties.WindowCornerPreference.Round);
 
+                var isWin11 = OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000);
                 window.Resources["ModernDialogOuterPadding"] = new Thickness(0);
                 window.Resources["ModernDialogCornerRadius"] = new CornerRadius(0);
-                window.Resources["ModernDialogBorderThickness"] = new Thickness(0);
+                window.Resources["ModernDialogBorderThickness"] = isWin11 ? new Thickness(0) : new Thickness(1);
                 window.Resources["ModernDialogShadow"] = BoxShadows.Parse("0 0 0 0 #00000000");
             }
             else
             {
-                window.Resources["ModernDialogOuterPadding"] = new Thickness(14);
+                window.Resources["ModernDialogOuterPadding"] = new Thickness(16);
                 window.Resources["ModernDialogCornerRadius"] = new CornerRadius(10);
                 window.Resources["ModernDialogBorderThickness"] = new Thickness(1);
                 window.Resources["ModernDialogShadow"] = BoxShadows.Parse(
-                    isDark ? "0 14 32 0 #70000000" : "0 12 28 0 #2E000000");
+                    isDark ? "0 18 42 0 #80000000" : "0 16 36 0 #32000000");
             }
 
             window.TransparencyLevelHint = PreferredBlurLevels;
             window.Background = Brushes.Transparent;
             window.TransparencyBackgroundFallback = new SolidColorBrush(
-                Color.Parse(isDark ? "#FF181820" : "#FFF6F7FA"));
+                Color.Parse(isDark ? "#FF16161E" : "#FFF6F7FA"));
 
             void SyncSurfaceForTransparency()
             {
@@ -102,6 +114,114 @@ namespace XIVLauncher.Avalonia.Services
             };
 
             window.Classes.Set("modern-reduced-motion", ModernMotion.IsReducedMotion);
+        }
+
+        /// <summary>
+        /// 为独立现代弹窗内容宿主挂接轻盈克制的入场过渡（遵循系统“减少动态效果”设置）。
+        /// </summary>
+        public static void PlayEntranceMotion(Visual target)
+        {
+            if (target == null)
+                return;
+
+            if (ModernMotion.IsReducedMotion)
+            {
+                ModernMotion.ResetVisualState(target, opacity: 1.0);
+                return;
+            }
+
+            var slot = ModernMotion.EnsureTransformSlot(target);
+            target.Opacity = 0.0;
+            slot.Translate.X = 0.0;
+            slot.Translate.Y = 6.0;
+            slot.Scale.ScaleX = 0.985;
+            slot.Scale.ScaleY = 0.985;
+
+            ModernMotion.AnimateTo(
+                target,
+                targetOpacity: 1.0,
+                targetTranslateY: 0.0,
+                targetScale: 1.0,
+                duration: ModernMotion.ContentSwapDuration,
+                easing: ModernEasingKind.AppleStandard);
+        }
+
+        /// <summary>
+        /// 根据弹窗图标与消息语义推导现代状态徽标色调（将“更新检查已完成”等完成确认提升为温和的翠绿成功态）。
+        /// </summary>
+        public static ModernDialogTone ResolveDialogTone(CustomMessageBoxViewModel viewModel)
+        {
+            if (viewModel == null)
+                return ModernDialogTone.None;
+
+            if (viewModel.Icon == DialogIcon.Information)
+            {
+                var message = viewModel.MessageText ?? string.Empty;
+                if (ContainsAny(
+                    message,
+                    "已完成",
+                    "均已安装",
+                    "似乎有效",
+                    "已创建",
+                    "已打包",
+                    "已重置",
+                    "已清理",
+                    "已保存",
+                    "成功",
+                    "completed",
+                    "installed",
+                    "seems to be valid",
+                    "successfully",
+                    "created"))
+                {
+                    return ModernDialogTone.Success;
+                }
+
+                return ModernDialogTone.Information;
+            }
+
+            return viewModel.Icon switch
+            {
+                DialogIcon.Error => ModernDialogTone.Error,
+                DialogIcon.Warning => ModernDialogTone.Warning,
+                DialogIcon.Question => ModernDialogTone.Question,
+                _ => ModernDialogTone.None,
+            };
+        }
+
+        private static readonly System.Text.RegularExpressions.Regex MnemonicSuffixRegex =
+            new(@"\s*\(_[A-Za-z0-9]\)", System.Text.RegularExpressions.RegexOptions.Compiled);
+
+        /// <summary>
+        /// 清理传统 Win32 按钮文本中的快捷键助记符（如 "是 (_Y)" -> "是"、"_Cancel" -> "Cancel"），同时保留倒计时后缀。
+        /// </summary>
+        public static string CleanButtonLabel(string? rawLabel)
+        {
+            if (string.IsNullOrEmpty(rawLabel))
+                return string.Empty;
+
+            var cleaned = MnemonicSuffixRegex.Replace(rawLabel, string.Empty);
+            if (cleaned.Contains('_'))
+                cleaned = cleaned.Replace("_", string.Empty);
+
+            return cleaned.Trim();
+        }
+
+        /// <summary>
+        /// 判断现代模式消息框是否应展示“打包日志”快捷操作：
+        /// 仅在错误、警告带报告/帮助链接或显式需要排障上下文时展示，避免在“更新检查已完成”等常规提示中造成视觉干扰。
+        /// </summary>
+        public static bool ShouldShowTroubleshootingAction(CustomMessageBoxViewModel viewModel)
+        {
+            if (viewModel == null || !viewModel.ShowPackTroubleshooting)
+                return false;
+
+            return viewModel.Icon == DialogIcon.Error
+                || viewModel.ShowHelpLinks
+                || viewModel.ShowDiscordLink
+                || viewModel.ShowReportLinks
+                || viewModel.ShowNewGitHubIssue
+                || viewModel.ShowOfficialLauncher;
         }
 
         /// <summary>
@@ -222,37 +342,38 @@ namespace XIVLauncher.Avalonia.Services
 
         private static Color ResolveSurfaceColor(bool isDark, bool hasBlur)
         {
-            // 开启系统毛玻璃时使用通透磨砂着色，让柔和虚化的背景自然渗透；
-            // 未开启系统模糊时回退为完全不透明底色，彻底避免下方清晰文字透出相撞。
+            // 开启系统毛玻璃时与主界面二级毛玻璃保持相近通透度，确保文字清晰且不显灰闷；
+            // 未开启系统模糊时回退为完全不透明深浅色底。
             if (hasBlur)
-                return Color.Parse(isDark ? "#BA14141C" : "#D4F4F5F8");
+                return Color.Parse(isDark ? "#D614141C" : "#E6F4F5F8");
 
-            return Color.Parse(isDark ? "#FF181820" : "#FFF6F7FA");
+            return Color.Parse(isDark ? "#FF16161E" : "#FFF6F7FA");
         }
 
-        private static LinearGradientBrush CreateSheenBrush(bool isDark)
+        private static LinearGradientBrush CreateTopHighlightBrush(bool isDark)
         {
+            // 仅在窗口最顶部 1px 呈现微妙的玻璃折射高光线，呼应 FrostedGlassPanel 的物理材质语言
             return isDark
                 ? new LinearGradientBrush
                 {
                     StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative),
-                    EndPoint = new RelativePoint(0.25, 1, RelativeUnit.Relative),
+                    EndPoint = new RelativePoint(1, 0, RelativeUnit.Relative),
                     GradientStops =
                     {
-                        new GradientStop(Color.FromArgb(24, 255, 255, 255), 0.0),
-                        new GradientStop(Color.FromArgb(6, 255, 255, 255), 0.32),
-                        new GradientStop(Color.FromArgb(0, 255, 255, 255), 0.72),
+                        new GradientStop(Color.FromArgb(12, 255, 255, 255), 0.0),
+                        new GradientStop(Color.FromArgb(42, 255, 255, 255), 0.5),
+                        new GradientStop(Color.FromArgb(12, 255, 255, 255), 1.0),
                     },
                 }
                 : new LinearGradientBrush
                 {
                     StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative),
-                    EndPoint = new RelativePoint(0.25, 1, RelativeUnit.Relative),
+                    EndPoint = new RelativePoint(1, 0, RelativeUnit.Relative),
                     GradientStops =
                     {
-                        new GradientStop(Color.FromArgb(95, 255, 255, 255), 0.0),
-                        new GradientStop(Color.FromArgb(28, 255, 255, 255), 0.35),
-                        new GradientStop(Color.FromArgb(0, 255, 255, 255), 0.75),
+                        new GradientStop(Color.FromArgb(40, 255, 255, 255), 0.0),
+                        new GradientStop(Color.FromArgb(140, 255, 255, 255), 0.5),
+                        new GradientStop(Color.FromArgb(40, 255, 255, 255), 1.0),
                     },
                 };
         }

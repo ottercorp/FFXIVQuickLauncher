@@ -7,7 +7,7 @@
         x:Class="XIVLauncher.Avalonia.Views.Modern.Dialogs.ModernPatchDownloadDialog"
         Title="游戏更新"
         Icon="avares://XIVLauncherCN/Resources/dalamud_icon.ico"
-        Width="410"
+        Width="432"
         SizeToContent="Height"
         WindowDecorations="None"
         TransparencyLevelHint="AcrylicBlur, Blur, None"
@@ -21,78 +21,97 @@
     </Window.Styles>
 
     <Border Padding="{DynamicResource ModernDialogOuterPadding}" Background="Transparent">
-        <Border Classes="modern-root modern-settings-root"
+        <Border x:Name="DialogCardRoot"
+                Classes="modern-root modern-settings-root"
                 CornerRadius="{DynamicResource ModernDialogCornerRadius}"
                 Background="{DynamicResource ModernDialogSurfaceBrush}"
                 BorderBrush="{DynamicResource ModernDialogBorderBrush}"
                 BorderThickness="{DynamicResource ModernDialogBorderThickness}"
-                BoxShadow="{DynamicResource ModernDialogShadow}">
+                BoxShadow="{DynamicResource ModernDialogShadow}"
+                ClipToBounds="True">
             <Panel>
-                <Border Background="{DynamicResource ModernDialogSheenBrush}"
+                <Border Height="1"
+                        VerticalAlignment="Top"
+                        Background="{DynamicResource ModernDialogTopHighlightBrush}"
                         IsHitTestVisible="False" />
-                <StackPanel Margin="22,20" Spacing="12">
-                <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center" VerticalAlignment="Center">
-                    <materialIcons:MaterialIcon Kind="CloudDownloadOutline"
-                                                Width="18"
-                                                Height="18"
-                                                Foreground="{DynamicResource ModernAccentBrush}"
-                                                VerticalAlignment="Center" />
-                    <TextBlock Text="{Binding PatchProgressText}"
-                               FontSize="14.5"
-                               FontWeight="SemiBold"
-                               Foreground="{DynamicResource ModernTextPrimaryBrush}"
-                               TextAlignment="Center"
-                               VerticalAlignment="Center" />
-                </StackPanel>
 
-                <ItemsControl ItemsSource="{Binding ProgressSlots}">
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate x:DataType="viewModel:PatchProgressSlotViewModel">
-                            <StackPanel Spacing="5" Margin="0,0,0,8">
-                                <TextBlock Text="{Binding InfoText}"
-                                           FontSize="12"
-                                           Foreground="{DynamicResource ModernTextSecondaryBrush}"
-                                           HorizontalAlignment="Center"
-                                           TextTrimming="CharacterEllipsis" />
-                                <ProgressBar Classes="modern-progress"
-                                             Minimum="0"
-                                             Maximum="100"
-                                             Height="6"
-                                             Value="{Binding ProgressValue, Mode=OneWay}"
-                                             IsIndeterminate="{Binding IsIndeterminate, Mode=OneWay}"
-                                             Foreground="{Binding State, Converter={StaticResource PatchSlotStateToBrushConverter}, ConverterParameter=Foreground}"
-                                             Background="{DynamicResource ModernProgressTrackBrush}" />
-                            </StackPanel>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
+                <StackPanel Margin="24,22" Spacing="14">
+                    <!-- 左侧状态徽标 + 标题 -->
+                    <Grid ColumnDefinitions="Auto,*">
+                        <Border Grid.Column="0"
+                                Width="36"
+                                Height="36"
+                                CornerRadius="9"
+                                BorderThickness="1"
+                                Margin="0,0,12,0"
+                                VerticalAlignment="Center"
+                                Background="{DynamicResource ModernDialogInfoBgBrush}"
+                                BorderBrush="{DynamicResource ModernDialogInfoBorderBrush}">
+                            <materialIcons:MaterialIcon Kind="CloudDownloadOutline"
+                                                        Width="18"
+                                                        Height="18"
+                                                        Foreground="{DynamicResource ModernDialogInfoFgBrush}"
+                                                        HorizontalAlignment="Center"
+                                                        VerticalAlignment="Center" />
+                        </Border>
 
-                <Border Height="1" Background="{DynamicResource ModernSeparatorBrush}" />
+                        <TextBlock Grid.Column="1"
+                                   Text="{Binding PatchProgressText}"
+                                   FontSize="15"
+                                   FontWeight="SemiBold"
+                                   Foreground="{DynamicResource ModernTextPrimaryBrush}"
+                                   VerticalAlignment="Center"
+                                   TextTrimming="CharacterEllipsis" />
+                    </Grid>
 
-                <StackPanel Spacing="6">
-                    <TextBlock Text="{Binding InstallingText}"
-                               FontSize="12.5"
-                               FontWeight="Medium"
-                               Foreground="{DynamicResource ModernTextPrimaryBrush}"
-                               HorizontalAlignment="Center"
-                               TextAlignment="Center" />
-                    <ProgressBar Classes="modern-progress"
-                                 IsIndeterminate="True"
-                                 Height="5" />
-                </StackPanel>
+                    <!-- 各下载槽位进度（左对齐防止实时数字变动时文本左右跳动） -->
+                    <ItemsControl ItemsSource="{Binding ProgressSlots}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="viewModel:PatchProgressSlotViewModel">
+                                <StackPanel Spacing="6" Margin="0,0,0,10">
+                                    <TextBlock Text="{Binding InfoText}"
+                                               FontSize="12"
+                                               Foreground="{DynamicResource ModernTextSecondaryBrush}"
+                                               TextTrimming="CharacterEllipsis" />
+                                    <ProgressBar Classes="modern-progress"
+                                                 Minimum="0"
+                                                 Maximum="100"
+                                                 Height="6"
+                                                 Value="{Binding ProgressValue, Mode=OneWay}"
+                                                 IsIndeterminate="{Binding IsIndeterminate, Mode=OneWay}"
+                                                 Foreground="{Binding State, Converter={StaticResource PatchSlotStateToBrushConverter}, ConverterParameter=Foreground}"
+                                                 Background="{DynamicResource ModernProgressTrackBrush}" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
 
-                <Grid ColumnDefinitions="*,*" Margin="0,2,0,0">
-                    <TextBlock Grid.Column="0"
-                               Text="{Binding BytesLeftText}"
-                               FontSize="12"
-                               Foreground="{DynamicResource ModernTextMutedBrush}"
-                               HorizontalAlignment="Left" />
-                    <TextBlock Grid.Column="1"
-                               Text="{Binding TimeLeftText}"
-                               FontSize="12"
-                               Foreground="{DynamicResource ModernTextMutedBrush}"
-                               HorizontalAlignment="Right" />
-                </Grid>
+                    <Border Height="1" Background="{DynamicResource ModernSeparatorBrush}" />
+
+                    <!-- 补丁安装阶段 -->
+                    <StackPanel Spacing="7">
+                        <TextBlock Text="{Binding InstallingText}"
+                                   FontSize="12.5"
+                                   FontWeight="Medium"
+                                   Foreground="{DynamicResource ModernTextPrimaryBrush}"
+                                   TextTrimming="CharacterEllipsis" />
+                        <ProgressBar Classes="modern-progress"
+                                     IsIndeterminate="True"
+                                     Height="5" />
+                    </StackPanel>
+
+                    <Grid ColumnDefinitions="*,*">
+                        <TextBlock Grid.Column="0"
+                                   Text="{Binding BytesLeftText}"
+                                   FontSize="12"
+                                   Foreground="{DynamicResource ModernTextMutedBrush}"
+                                   HorizontalAlignment="Left" />
+                        <TextBlock Grid.Column="1"
+                                   Text="{Binding TimeLeftText}"
+                                   FontSize="12"
+                                   Foreground="{DynamicResource ModernTextMutedBrush}"
+                                   HorizontalAlignment="Right" />
+                    </Grid>
                 </StackPanel>
             </Panel>
         </Border>

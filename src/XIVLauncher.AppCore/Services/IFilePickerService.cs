@@ -36,6 +36,7 @@ namespace XIVLauncher.Services
     {
         string? PickFile(FilePickerOptions? options = null);
         Task<string?> PickFileAsync(FilePickerOptions? options = null);
+        Task<IReadOnlyList<string>> PickFilesAsync(FilePickerOptions? options = null);
         string? PickFolder(FolderPickerOptions? options = null);
         Task<string?> PickFolderAsync(FolderPickerOptions? options = null);
     }

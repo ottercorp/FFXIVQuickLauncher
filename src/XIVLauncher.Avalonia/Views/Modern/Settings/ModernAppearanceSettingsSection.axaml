@@ -213,18 +213,21 @@
                                            FontSize="13.5"
                                            FontWeight="SemiBold"
                                            Foreground="{DynamicResource ModernTextPrimaryBrush}" />
-                                <TextBlock Text="选择内置资料片壁纸，上传或拖入本地图片作为启动器背景"
+                                <TextBlock Text="支持多选背景壁纸（多选时每次重启随机切换），可添加或拖入最多 4 张自定义图片"
                                            FontSize="12"
                                            Foreground="{DynamicResource ModernTextMutedBrush}"
                                            TextWrapping="Wrap" />
                             </StackPanel>
 
-                            <Button Grid.Column="1"
+                            <Button x:Name="CustomWallpaperButton"
+                                    Grid.Column="1"
                                     Classes="modern-secondary"
                                     Height="34"
                                     MinHeight="34"
                                     Padding="12,0"
                                     VerticalAlignment="Center"
+                                    IsEnabled="{Binding CanAddCustomWallpaper, Mode=OneWay}"
+                                    ToolTip.ShowOnDisabled="True"
                                     Click="UploadWallpaperButton_OnClick">
                                 <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                                     <materialIcons:MaterialIcon Kind="ImagePlusOutline"
@@ -232,7 +235,7 @@
                                                                 Height="15"
                                                                 Foreground="{DynamicResource ModernTextPrimaryBrush}"
                                                                 VerticalAlignment="Center" />
-                                    <TextBlock Text="上传图片"
+                                    <TextBlock Text="自定义"
                                                FontSize="12.5"
                                                Foreground="{DynamicResource ModernTextPrimaryBrush}"
                                                VerticalAlignment="Center" />
@@ -283,7 +286,7 @@
                                                TextTrimming="CharacterEllipsis" />
                                 </StackPanel>
 
-                                <Button x:Name="ClearCustomWallpaperButton"
+                                <Button x:Name="KeepSingleWallpaperButton"
                                         Grid.Column="2"
                                         Classes="modern-secondary"
                                         Height="32"
@@ -291,10 +294,10 @@
                                         Padding="10,0"
                                         VerticalAlignment="Center"
                                         behaviors:ModernMotionBehaviors.AnimateBadgeReveal="True"
-                                        IsVisible="{Binding IsCustomWallpaperSelected, Mode=OneWay}"
-                                        Content="恢复内置"
-                                        ToolTip.Tip="取消自定义图片，恢复为选中的内置壁纸"
-                                        Click="ClearCustomWallpaperButton_OnClick" />
+                                        IsVisible="{Binding HasMultipleSelectedWallpapers, Mode=OneWay}"
+                                        Content="恢复单选"
+                                        ToolTip.Tip="仅保留当前预览的壁纸，取消其余多选"
+                                        Click="KeepSingleWallpaperButton_OnClick" />
 
                                 <Border x:Name="WallpaperDropHint"
                                         Grid.ColumnSpan="3"
@@ -314,7 +317,7 @@
                                                                     Height="16"
                                                                     Foreground="{DynamicResource ModernAccentBrush}"
                                                                     VerticalAlignment="Center" />
-                                        <TextBlock Text="松开以应用为背景壁纸"
+                                        <TextBlock Text="松开以添加自定义背景（最多 4 张）"
                                                    FontSize="12.5"
                                                    FontWeight="SemiBold"
                                                    Foreground="{DynamicResource ModernTextPrimaryBrush}"
@@ -324,7 +327,7 @@
                             </Grid>
                         </Border>
 
-                        <!-- 内置 12 张资料片壁纸网格 -->
+                        <!-- 内置 12 张资料片壁纸 + 最多 4 张自定义壁纸网格 -->
                         <ItemsControl x:Name="WallpaperGalleryItemsControl">
                             <ItemsControl.ItemsPanel>
                                 <ItemsPanelTemplate>
@@ -334,58 +337,79 @@
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate DataType="views:ModernWallpaperItem"
                                               x:DataType="views:ModernWallpaperItem">
-                                    <Button Classes="modern-wallpaper-tile"
-                                            Classes.selected="{Binding IsSelected}"
-                                            Height="84"
-                                            Margin="4"
-                                            Tag="{Binding Index}"
-                                            Click="WallpaperTileButton_OnClick">
-                                        <Panel>
-                                            <Image Classes="modern-wallpaper-thumb"
-                                                   Source="{Binding ThumbnailBitmap}"
-                                                   Stretch="UniformToFill"
-                                                   RenderOptions.BitmapInterpolationMode="MediumQuality" />
+                                    <Panel Classes="modern-wallpaper-slot"
+                                           Height="84"
+                                           Margin="4">
+                                        <Button Classes="modern-wallpaper-tile"
+                                                Classes.selected="{Binding IsSelected}"
+                                                Tag="{Binding Key}"
+                                                Click="WallpaperTileButton_OnClick">
+                                            <Panel>
+                                                <Image Classes="modern-wallpaper-thumb"
+                                                       Source="{Binding ThumbnailBitmap}"
+                                                       Stretch="UniformToFill"
+                                                       RenderOptions.BitmapInterpolationMode="MediumQuality" />
 
-                                            <Border VerticalAlignment="Bottom"
-                                                    Height="32"
-                                                    IsHitTestVisible="False">
-                                                <Border.Background>
-                                                    <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
-                                                        <GradientStop Color="#00000000" Offset="0.0" />
-                                                        <GradientStop Color="#CC000000" Offset="1.0" />
-                                                    </LinearGradientBrush>
-                                                </Border.Background>
-                                            </Border>
+                                                <Border VerticalAlignment="Bottom"
+                                                        Height="32"
+                                                        IsHitTestVisible="False">
+                                                    <Border.Background>
+                                                        <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
+                                                            <GradientStop Color="#00000000" Offset="0.0" />
+                                                            <GradientStop Color="#CC000000" Offset="1.0" />
+                                                        </LinearGradientBrush>
+                                                    </Border.Background>
+                                                </Border>
 
-                                            <TextBlock Text="{Binding DisplayName}"
-                                                       FontSize="11"
-                                                       FontWeight="Medium"
-                                                       Foreground="#F5FFFFFF"
-                                                       VerticalAlignment="Bottom"
-                                                       HorizontalAlignment="Left"
-                                                       Margin="7,0,7,5"
-                                                       TextTrimming="CharacterEllipsis"
-                                                       IsHitTestVisible="False" />
+                                                <TextBlock Text="{Binding DisplayName}"
+                                                           FontSize="11"
+                                                           FontWeight="Medium"
+                                                           Foreground="#F5FFFFFF"
+                                                           VerticalAlignment="Bottom"
+                                                           HorizontalAlignment="Left"
+                                                           Margin="7,0,7,5"
+                                                           TextTrimming="CharacterEllipsis"
+                                                           IsHitTestVisible="False" />
 
-                                            <Border Classes="modern-wallpaper-check"
-                                                    Width="18"
-                                                    Height="18"
-                                                    CornerRadius="9"
-                                                    Background="{DynamicResource ModernAccentBrush}"
-                                                    HorizontalAlignment="Right"
-                                                    VerticalAlignment="Top"
-                                                    Margin="0,5,5,0"
-                                                    IsHitTestVisible="False">
-                                                <Path Width="10"
-                                                      Height="8"
-                                                      Stretch="Uniform"
-                                                      HorizontalAlignment="Center"
-                                                      VerticalAlignment="Center"
-                                                      Fill="{DynamicResource ModernAccentOnColorBrush}"
-                                                      Data="M1.0 4.2L3.8 7.0L9.4 1.4L8.3 0.3L3.8 4.8L2.1 3.1L1.0 4.2Z" />
-                                            </Border>
-                                        </Panel>
-                                    </Button>
+                                                <Border Classes="modern-wallpaper-check"
+                                                        Width="18"
+                                                        Height="18"
+                                                        CornerRadius="9"
+                                                        Background="{DynamicResource ModernAccentBrush}"
+                                                        HorizontalAlignment="Right"
+                                                        VerticalAlignment="Top"
+                                                        Margin="0,5,5,0"
+                                                        IsHitTestVisible="False">
+                                                    <Path Width="10"
+                                                          Height="8"
+                                                          Stretch="Uniform"
+                                                          HorizontalAlignment="Center"
+                                                          VerticalAlignment="Center"
+                                                          Fill="{DynamicResource ModernAccentOnColorBrush}"
+                                                          Data="M1.0 4.2L3.8 7.0L9.4 1.4L8.3 0.3L3.8 4.8L2.1 3.1L1.0 4.2Z" />
+                                                </Border>
+                                            </Panel>
+                                        </Button>
+
+                                        <Button Classes="modern-wallpaper-remove"
+                                                IsVisible="{Binding IsCustom}"
+                                                HorizontalAlignment="Left"
+                                                VerticalAlignment="Top"
+                                                Margin="5,5,0,0"
+                                                Tag="{Binding CustomFilePath}"
+                                                ToolTip.Tip="删除此自定义壁纸"
+                                                Click="RemoveCustomWallpaperButton_OnClick">
+                                            <Path Width="8"
+                                                  Height="8"
+                                                  Stretch="Uniform"
+                                                  HorizontalAlignment="Center"
+                                                  VerticalAlignment="Center"
+                                                  Stroke="#F5FFFFFF"
+                                                  StrokeThickness="1.8"
+                                                  StrokeLineCap="Round"
+                                                  Data="M1,1 L7,7 M7,1 L1,7" />
+                                        </Button>
+                                    </Panel>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>

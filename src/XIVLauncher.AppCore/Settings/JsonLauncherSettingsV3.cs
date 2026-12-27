@@ -452,6 +452,18 @@ namespace XIVLauncher.Settings
             set => SetString(nameof(ModernCustomWallpaperPath), value);
         }
 
+        public List<string>? ModernCustomWallpaperPaths
+        {
+            get => GetStringList(nameof(ModernCustomWallpaperPaths));
+            set => SetStringList(nameof(ModernCustomWallpaperPaths), value);
+        }
+
+        public List<string>? ModernSelectedWallpapers
+        {
+            get => GetStringList(nameof(ModernSelectedWallpapers));
+            set => SetStringList(nameof(ModernSelectedWallpapers), value);
+        }
+
         public bool? ModernAutoSignIn
         {
             get => GetBool(nameof(ModernAutoSignIn));
@@ -472,6 +484,45 @@ namespace XIVLauncher.Settings
         private void SetString(string key, string? value)
         {
             SetNode(key, value != null ? JsonValue.Create(value) : null);
+        }
+
+        private List<string>? GetStringList(string key)
+        {
+            lock (_syncRoot)
+            {
+                if (!_root.TryGetPropertyValue(key, out var node) || node == null)
+                    return null;
+
+                if (node is not JsonArray arr)
+                    return null;
+
+                var list = new List<string>(arr.Count);
+                foreach (var item in arr)
+                {
+                    if (item is JsonValue val && val.TryGetValue<string>(out var s) && !string.IsNullOrWhiteSpace(s))
+                        list.Add(s);
+                }
+
+                return list;
+            }
+        }
+
+        private void SetStringList(string key, List<string>? value)
+        {
+            if (value == null)
+            {
+                SetNode(key, null);
+                return;
+            }
+
+            var arr = new JsonArray();
+            foreach (var item in value)
+            {
+                if (!string.IsNullOrWhiteSpace(item))
+                    arr.Add((JsonNode?)JsonValue.Create(item));
+            }
+
+            SetNode(key, arr);
         }
 
         private bool? GetBool(string key)

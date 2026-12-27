@@ -360,7 +360,8 @@
                      Border.modern-root.modern-reduced-motion Path.modern-news-arrow,
                      Border.modern-root.modern-reduced-motion :is(Control).modern-ext-icon,
                      Border.modern-root.modern-reduced-motion Image.modern-wallpaper-thumb,
-                     Border.modern-root.modern-reduced-motion Border.modern-wallpaper-check">
+                     Border.modern-root.modern-reduced-motion Border.modern-wallpaper-check,
+                     Border.modern-root.modern-reduced-motion Button.modern-wallpaper-remove">
         <Setter Property="Transitions" Value="{x:Null}" />
     </Style>
     <Style Selector="Border.modern-root.modern-reduced-motion Button:pressed,

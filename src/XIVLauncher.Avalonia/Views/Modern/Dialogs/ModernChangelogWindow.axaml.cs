@@ -41,6 +41,7 @@ namespace XIVLauncher.Avalonia.Views.Modern.Dialogs
         {
             base.OnOpened(e);
             AppServices.Platform.PlaySystemSound(DialogIcon.Information);
+            ModernWindowTheme.PlayEntranceMotion(DialogCardRoot);
         }
 
         protected override void OnKeyDown(KeyEventArgs e)
