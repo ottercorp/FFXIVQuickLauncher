@@ -25,6 +25,10 @@ internal static class WineFontFallback
     private const string SystemRegSection = @"[Software\\Microsoft\\Windows NT\\CurrentVersion\\FontLink\\SystemLink]";
     private const string DesktopKey = @"HKCU\Control Panel\Desktop";
     private const string UserRegDesktopSection = @"[Control Panel\\Desktop]";
+    private const string NlsCodePageKey = @"HKLM\System\CurrentControlSet\Control\Nls\CodePage";
+    private const string SystemRegNlsCodePageSection = @"[System\\ControlSet001\\Control\\Nls\\Codepage]";
+    private const string NlsLanguageKey = @"HKLM\System\CurrentControlSet\Control\Nls\Language";
+    private const string SystemRegNlsLanguageSection = @"[System\\ControlSet001\\Control\\Nls\\Language]";
 
     private static readonly string[] DefaultTahomaEntries =
     {
@@ -59,17 +63,27 @@ internal static class WineFontFallback
         Func<IReadOnlyList<string>, ProcessStartInfo> createRegStartInfo,
         Action<string>? progress = null,
         CancellationToken cancellationToken = default,
-        bool ensureCjkFallback = true)
+        bool ensureCjkFallback = true,
+        bool ensureZhCnLocale = false)
     {
         try
         {
+            var needsLocaleFix = ensureZhCnLocale && NeedsZhCnLocaleFix(prefixPath);
             var needsFallback = ensureCjkFallback && !HasUsableFallback(prefixPath);
             var needsFontSmoothing = NeedsFontSmoothingFix(prefixPath);
-            if (!needsFallback && !needsFontSmoothing)
+            if (!needsLocaleFix && !needsFallback && !needsFontSmoothing)
                 return;
 
             cancellationToken.ThrowIfCancellationRequested();
-            progress?.Invoke("正在配置 Wine 字体，首次需要 20 秒左右");
+            progress?.Invoke("正在配置 Wine 运行环境，首次需要 20 秒左右");
+
+            if (needsLocaleFix)
+            {
+                await EnsureZhCnLocaleAsync(createRegStartInfo, cancellationToken).ConfigureAwait(false);
+                // Switching locale on an existing prefix can reset Wine's default FontLink\SystemLink entries.
+                needsFallback = ensureCjkFallback && !HasUsableFallback(prefixPath);
+                needsFontSmoothing = NeedsFontSmoothingFix(prefixPath);
+            }
 
             if (needsFallback)
             {
@@ -130,6 +144,105 @@ internal static class WineFontFallback
             Log.Warning("Wine CJK font fallback: reg.exe add failed with exit code {ExitCode}: {Error}", add.ExitCode, add.StandardError.Trim());
         else
             Log.Information("Wine CJK font fallback: added {Font} ({Family}) to Tahoma SystemLink in {Prefix}", fallbackFileName, hostFont.FamilyName, prefixPath);
+    }
+
+    private static async Task EnsureZhCnLocaleAsync(Func<IReadOnlyList<string>, ProcessStartInfo> createRegStartInfo,
+        CancellationToken cancellationToken)
+    {
+        var entries = new (string Key, string ValueName, string Data)[]
+        {
+            (NlsCodePageKey, "ACP", "936"),
+            (NlsCodePageKey, "OEMCP", "936"),
+            (NlsCodePageKey, "MACCP", "10008"),
+            (NlsLanguageKey, "Default", "0804"),
+        };
+
+        var allSucceeded = true;
+        foreach (var (key, valueName, data) in entries)
+        {
+            var add = await RunProcessAsync(
+                createRegStartInfo(new[] { "add", key, "/v", valueName, "/t", "REG_SZ", "/d", data, "/f" }),
+                TimeSpan.FromMinutes(2), cancellationToken).ConfigureAwait(false);
+            if (add.ExitCode != 0)
+            {
+                allSucceeded = false;
+                Log.Warning("Wine locale: reg.exe add {Key}\\{Name}={Data} failed with exit code {ExitCode}: {Error}",
+                    key, valueName, data, add.ExitCode, add.StandardError.Trim());
+            }
+        }
+
+        if (allSucceeded)
+            Log.Information("Wine locale: configured zh_CN codepage (ACP/OEMCP=936, MACCP=10008, Default=0804)");
+    }
+
+    internal static bool NeedsZhCnLocaleFix(string prefixPath)
+    {
+        var systemRegPath = Path.Combine(prefixPath, "system.reg");
+        if (!File.Exists(systemRegPath))
+            return true;
+
+        string? acp = null;
+        string? oemcp = null;
+        string? maccp = null;
+        string? defaultLang = null;
+
+        try
+        {
+            var section = 0; // 1 = Nls\Codepage, 2 = Nls\Language
+            foreach (var rawLine in File.ReadLines(systemRegPath))
+            {
+                var line = rawLine.TrimEnd('\r');
+                if (line.StartsWith('['))
+                {
+                    var headerEnd = line.IndexOf(']');
+                    var header = headerEnd > 0 ? line[..(headerEnd + 1)] : line;
+                    if (header.Equals(SystemRegNlsCodePageSection, StringComparison.OrdinalIgnoreCase))
+                        section = 1;
+                    else if (header.Equals(SystemRegNlsLanguageSection, StringComparison.OrdinalIgnoreCase))
+                        section = 2;
+                    else
+                        section = 0;
+                    continue;
+                }
+
+                if (section == 1)
+                {
+                    if (TryReadRegStringValue(line, "ACP", out var v)) acp = v;
+                    else if (TryReadRegStringValue(line, "OEMCP", out v)) oemcp = v;
+                    else if (TryReadRegStringValue(line, "MACCP", out v)) maccp = v;
+                }
+                else if (section == 2)
+                {
+                    if (TryReadRegStringValue(line, "Default", out var v)) defaultLang = v;
+                }
+            }
+        }
+        catch (IOException)
+        {
+            return true;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return true;
+        }
+
+        return !string.Equals(acp, "936", StringComparison.Ordinal)
+               || !string.Equals(oemcp, "936", StringComparison.Ordinal)
+               || !string.Equals(maccp, "10008", StringComparison.Ordinal)
+               || !string.Equals(defaultLang, "0804", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static bool TryReadRegStringValue(string line, string valueName, out string value)
+    {
+        var prefix = $"\"{valueName}\"=\"";
+        if (line.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) && line.EndsWith('"') && line.Length > prefix.Length)
+        {
+            value = line[prefix.Length..^1];
+            return true;
+        }
+
+        value = string.Empty;
+        return false;
     }
 
     private static async Task EnableClearTypeAsync(Func<IReadOnlyList<string>, ProcessStartInfo> createRegStartInfo,

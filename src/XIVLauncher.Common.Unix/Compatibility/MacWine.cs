@@ -47,7 +47,8 @@ public sealed class MacWine : UnixGameRuntime
         }
 
         prefix = Directory.CreateDirectory(Path.Combine(Paths.RoamingPath, "wineprefix")).FullName;
-        await WineFontFallback.EnsureAsync(prefix, CreateRegExeStartInfo, progress, cancellationToken).ConfigureAwait(false);
+        await WineFontFallback.EnsureAsync(prefix, CreateRegExeStartInfo, progress, cancellationToken,
+            ensureZhCnLocale: true).ConfigureAwait(false);
     }
 
     private static string? FindWine(string path)
@@ -87,7 +88,7 @@ public sealed class MacWine : UnixGameRuntime
         ApplyDxmtEnvironment(env, dxmtOptions);
         env["MVK_CONFIG_LOG_LEVEL"] = "mvk_error";
         env["DOTNET_EnableWriteXorExecute"] = "0";
-        env["LANG"] = "en_US";
+        env["LANG"] = "zh_CN.UTF-8";
         env["XL_WINEONLINUX"] = env["XL_WINEONMAC"] = "true";
         env["WINEDLLOVERRIDES"] = env.TryGetValue("WINEDLLOVERRIDES", out var existingOverrides) && !string.IsNullOrWhiteSpace(existingOverrides)
             ? $"{DefaultDllOverrides};{existingOverrides}"
