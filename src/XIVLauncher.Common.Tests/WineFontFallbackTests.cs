@@ -158,7 +158,7 @@ namespace XIVLauncher.Common.Tests
                 await WineFontFallback.EnsureAsync(tempRoot, CreateFakeReg, messages.Add);
 
                 CollectionAssert.AreEqual(
-                    new[] { "正在配置 Wine 字体，首次需要 20 秒左右" },
+                    new[] { "正在配置 Wine 运行环境，首次需要 20 秒左右" },
                     messages.ToArray());
                 CollectionAssert.AreEqual(
                     new[]
@@ -199,6 +199,7 @@ namespace XIVLauncher.Common.Tests
             Assert.AreEqual("/opt/wine/bin/wine", wineInfo.FileName);
             CollectionAssert.AreEqual(new[] { "reg.exe", "query", "key" }, wineInfo.ArgumentList.ToArray());
             Assert.AreEqual("/tmp/xl-wine-prefix", wineInfo.Environment["WINEPREFIX"]);
+            Assert.AreEqual("zh_CN.UTF-8", wineInfo.Environment["LANG"]);
 
             var proton = new LinuxProton();
             proton.ConfigureForTest("/opt/proton/proton", "/games/ffxiv", "/tmp/xl-compatdata");
@@ -208,6 +209,100 @@ namespace XIVLauncher.Common.Tests
                 new[] { "run", @"C:\windows\system32\reg.exe", "query", "key" },
                 protonInfo.ArgumentList.ToArray());
             Assert.AreEqual("/tmp/xl-compatdata", protonInfo.Environment["STEAM_COMPAT_DATA_PATH"]);
+        }
+
+        [TestMethod]
+        public void NeedsZhCnLocaleFix_ChecksCodePageAndDefaultLanguage()
+        {
+            var tempRoot = Path.Combine(Path.GetTempPath(), "xl_locale_test_" + Guid.NewGuid().ToString("N"));
+
+            try
+            {
+                Directory.CreateDirectory(tempRoot);
+                var systemReg = Path.Combine(tempRoot, "system.reg");
+
+                Assert.IsTrue(WineFontFallback.NeedsZhCnLocaleFix(tempRoot));
+
+                File.WriteAllText(systemReg,
+                    "[System\\\\ControlSet001\\\\Control\\\\Nls\\\\Codepage] 1797356475\r\n"
+                    + "\"ACP\"=\"1252\"\r\n\"MACCP\"=\"10000\"\r\n\"OEMCP\"=\"437\"\r\n"
+                    + "[System\\\\ControlSet001\\\\Control\\\\Nls\\\\Language] 1797356477\r\n"
+                    + "\"Default\"=\"0409\"\r\n");
+                Assert.IsTrue(WineFontFallback.NeedsZhCnLocaleFix(tempRoot));
+
+                File.WriteAllText(systemReg,
+                    "[System\\\\ControlSet001\\\\Control\\\\Nls\\\\Codepage] 1797356475\r\n"
+                    + "\"ACP\"=\"936\"\r\n\"MACCP\"=\"10008\"\r\n\"OEMCP\"=\"936\"\r\n"
+                    + "[System\\\\ControlSet001\\\\Control\\\\Nls\\\\Language] 1797356477\r\n"
+                    + "\"Default\"=\"0804\"\r\n");
+                Assert.IsFalse(WineFontFallback.NeedsZhCnLocaleFix(tempRoot));
+            }
+            finally
+            {
+                if (Directory.Exists(tempRoot))
+                    Directory.Delete(tempRoot, true);
+            }
+        }
+
+        [TestMethod]
+        public async Task EnsureAsync_ConfiguresZhCnLocaleBeforeReCheckingFontFallback()
+        {
+            if (OperatingSystem.IsWindows())
+                return;
+
+            var tempRoot = Path.Combine(Path.GetTempPath(), "xl_locale_ensure_test_" + Guid.NewGuid().ToString("N"));
+            var fontsDir = Path.Combine(tempRoot, "drive_c", "windows", "Fonts");
+
+            try
+            {
+                Directory.CreateDirectory(fontsDir);
+                File.WriteAllBytes(Path.Combine(fontsDir, "XIVLauncherCJKFallback.ttf"), Array.Empty<byte>());
+                var systemReg = Path.Combine(tempRoot, "system.reg");
+                File.WriteAllText(systemReg,
+                    "[Software\\\\Microsoft\\\\Windows NT\\\\CurrentVersion\\\\FontLink\\\\SystemLink] 1797966973\r\n"
+                    + "\"Tahoma\"=str(7):\"XIVLauncherCJKFallback.ttf,Arial Unicode MS\\0\"\r\n"
+                    + "[System\\\\ControlSet001\\\\Control\\\\Nls\\\\Codepage] 1797356475\r\n"
+                    + "\"ACP\"=\"1252\"\r\n\"MACCP\"=\"10000\"\r\n\"OEMCP\"=\"437\"\r\n"
+                    + "[System\\\\ControlSet001\\\\Control\\\\Nls\\\\Language] 1797356477\r\n"
+                    + "\"Default\"=\"0409\"\r\n");
+                File.WriteAllText(Path.Combine(tempRoot, "user.reg"),
+                    "[Control Panel\\\\Desktop] 1797968420\r\n"
+                    + "\"FontSmoothingType\"=dword:00000002\r\n");
+
+                var callsLog = Path.Combine(tempRoot, "calls.log");
+                var script = Path.Combine(tempRoot, "fake-reg.sh");
+                File.WriteAllText(script,
+                    "#!/bin/sh\n"
+                    + "printf '%s|' \"$@\" >> '" + callsLog + "'\n"
+                    + "printf '\\n' >> '" + callsLog + "'\n");
+                File.SetUnixFileMode(script, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+
+                ProcessStartInfo CreateFakeReg(IReadOnlyList<string> arguments)
+                {
+                    var info = new ProcessStartInfo(script);
+                    foreach (var argument in arguments)
+                        info.ArgumentList.Add(argument);
+                    return info;
+                }
+
+                await WineFontFallback.EnsureAsync(tempRoot, CreateFakeReg, ensureCjkFallback: true, ensureZhCnLocale: true);
+
+                var calls = File.ReadAllLines(callsLog);
+                CollectionAssert.AreEqual(
+                    new[]
+                    {
+                        @"add|HKLM\System\CurrentControlSet\Control\Nls\CodePage|/v|ACP|/t|REG_SZ|/d|936|/f|",
+                        @"add|HKLM\System\CurrentControlSet\Control\Nls\CodePage|/v|OEMCP|/t|REG_SZ|/d|936|/f|",
+                        @"add|HKLM\System\CurrentControlSet\Control\Nls\CodePage|/v|MACCP|/t|REG_SZ|/d|10008|/f|",
+                        @"add|HKLM\System\CurrentControlSet\Control\Nls\Language|/v|Default|/t|REG_SZ|/d|0804|/f|",
+                    },
+                    calls);
+            }
+            finally
+            {
+                if (Directory.Exists(tempRoot))
+                    Directory.Delete(tempRoot, true);
+            }
         }
     }
 }
