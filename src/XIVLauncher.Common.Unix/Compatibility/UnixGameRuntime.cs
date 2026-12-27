@@ -27,6 +27,8 @@ public abstract class UnixGameRuntime : IGameRuntime
     public abstract Task PrepareAsync(string? customPath, DirectoryInfo gameDirectory,
         Action<string> progress, CancellationToken cancellationToken);
 
+    public virtual void ConfigureMacDxmt(MacDxmtOptions options) { }
+
     protected abstract ProcessStartInfo CreateBaseStartInfo();
 
     protected abstract IReadOnlyList<string> CreateExecutableArguments(string executable);

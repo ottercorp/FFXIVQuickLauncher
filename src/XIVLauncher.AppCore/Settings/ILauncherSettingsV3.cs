@@ -125,6 +125,21 @@ namespace XIVLauncher.Settings
         bool? ModernAutoSignIn { get; set; }
 
         /// <summary>
+        /// macOS DXMT：是否启用 MetalFX 空间超分（DXMT_METALFX_SPATIAL_SWAPCHAIN）。
+        /// </summary>
+        bool? MacMetalFxSpatialEnabled { get; set; }
+
+        /// <summary>
+        /// macOS DXMT：MetalFX 空间超分倍率（d3d11.metalSpatialUpscaleFactor）。
+        /// </summary>
+        double? MacMetalFxSpatialUpscaleFactor { get; set; }
+
+        /// <summary>
+        /// macOS DXMT：帧率上限（d3d11.preferredMaxFrameRate，0 表示不限制）。
+        /// </summary>
+        int? MacDxmtMaxFrameRate { get; set; }
+
+        /// <summary>
         /// 开启批量写入作用域，在作用域结束时合并执行一次磁盘持久化，避免连续修改多项配置时反复阻塞写盘。
         /// </summary>
         IDisposable BeginBatchUpdate() => NoOpSettingsBatchScope.Instance;

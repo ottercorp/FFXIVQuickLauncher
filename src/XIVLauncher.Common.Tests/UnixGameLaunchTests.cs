@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using XIVLauncher.Common.PlatformAbstractions;
 using XIVLauncher.Common.Unix;
 using XIVLauncher.Common.Unix.Compatibility;
 
@@ -306,6 +307,44 @@ namespace XIVLauncher.Common.Tests
             finally
             {
                 Environment.SetEnvironmentVariable("WINEDLLOVERRIDES", origOverrides);
+            }
+        }
+
+        [TestMethod]
+        public void MacWine_BuildStartInfo_AppliesDxmtMetalFxAndFrameRateConfig()
+        {
+            var origDxmtConfig = Environment.GetEnvironmentVariable("DXMT_CONFIG");
+            try
+            {
+                var wine = new MacWine();
+                wine.ConfigureForTest("/opt/wine/bin/wine", "/wineprefix");
+                var exePath = Path.Combine(Path.GetTempPath(), "ffxiv_dx11.exe");
+
+                Environment.SetEnvironmentVariable("DXMT_CONFIG", null);
+
+                var defaultInfo = wine.BuildStartInfo(exePath, Path.GetTempPath(), Array.Empty<string>(), new Dictionary<string, string>());
+                Assert.AreEqual("0", defaultInfo.Environment["DXMT_METALFX_SPATIAL_SWAPCHAIN"]);
+                Assert.IsFalse(defaultInfo.Environment.ContainsKey("DXMT_CONFIG"));
+
+                wine.ConfigureMacDxmt(new MacDxmtOptions(MetalFxSpatialEnabled: true, MetalFxSpatialUpscaleFactor: 2.0, MaxFrameRate: 60));
+                var enabledInfo = wine.BuildStartInfo(exePath, Path.GetTempPath(), Array.Empty<string>(), new Dictionary<string, string>());
+                Assert.AreEqual("1", enabledInfo.Environment["DXMT_METALFX_SPATIAL_SWAPCHAIN"]);
+                Assert.AreEqual("d3d11.metalSpatialUpscaleFactor=2.0;d3d11.preferredMaxFrameRate=60;", enabledInfo.Environment["DXMT_CONFIG"]);
+
+                wine.ConfigureMacDxmt(new MacDxmtOptions(MetalFxSpatialEnabled: false, MetalFxSpatialUpscaleFactor: 1.5, MaxFrameRate: 90));
+                var fpsOnlyInfo = wine.BuildStartInfo(exePath, Path.GetTempPath(), Array.Empty<string>(), new Dictionary<string, string>());
+                Assert.AreEqual("0", fpsOnlyInfo.Environment["DXMT_METALFX_SPATIAL_SWAPCHAIN"]);
+                Assert.AreEqual("d3d11.preferredMaxFrameRate=90;", fpsOnlyInfo.Environment["DXMT_CONFIG"]);
+
+                Environment.SetEnvironmentVariable("DXMT_CONFIG", "dxgi.deferSurfaceCreation=True;");
+                wine.ConfigureMacDxmt(new MacDxmtOptions(MetalFxSpatialEnabled: true, MetalFxSpatialUpscaleFactor: 1.33, MaxFrameRate: 0));
+                var mergedInfo = wine.BuildStartInfo(exePath, Path.GetTempPath(), Array.Empty<string>(), new Dictionary<string, string>());
+                Assert.AreEqual("1", mergedInfo.Environment["DXMT_METALFX_SPATIAL_SWAPCHAIN"]);
+                Assert.AreEqual("dxgi.deferSurfaceCreation=True;d3d11.metalSpatialUpscaleFactor=1.33;", mergedInfo.Environment["DXMT_CONFIG"]);
+            }
+            finally
+            {
+                Environment.SetEnvironmentVariable("DXMT_CONFIG", origDxmtConfig);
             }
         }
     }

@@ -41,6 +41,7 @@ namespace XIVLauncher.Windows.ViewModel
         private string _gamePath;
         private string _compatibilityToolPath;
         public bool IsWindows => OperatingSystem.IsWindows();
+        public bool IsMacOS => OperatingSystem.IsMacOS();
         public bool HasGameRuntime => AppServices.Platform.GameRuntime != null;
         public string RuntimePathHint => AppServices.Platform.GameRuntime?.PathHint;
         public string CompatibilityToolPath
@@ -48,6 +49,13 @@ namespace XIVLauncher.Windows.ViewModel
             get => _compatibilityToolPath;
             set => SetProperty(ref _compatibilityToolPath, value);
         }
+
+        private static readonly double[] MacMetalFxUpscaleFactors = { 2.0, 1.5, 1.33, 1.25 };
+        private static readonly int[] MacDxmtMaxFrameRates = { 0, 30, 60, 90, 120 };
+
+        private bool _macMetalFxSpatialEnabled;
+        private int _selectedMacMetalFxUpscaleFactorIndex;
+        private int _selectedMacDxmtMaxFrameRateIndex;
 
         private string _patchPath;
         private string _additionalLaunchArgs;
@@ -222,6 +230,24 @@ namespace XIVLauncher.Windows.ViewModel
         {
             get => _selectedDpiAwarenessIndex;
             set => SetProperty(ref _selectedDpiAwarenessIndex, value);
+        }
+
+        public bool MacMetalFxSpatialEnabled
+        {
+            get => _macMetalFxSpatialEnabled;
+            set => SetProperty(ref _macMetalFxSpatialEnabled, value);
+        }
+
+        public int SelectedMacMetalFxUpscaleFactorIndex
+        {
+            get => _selectedMacMetalFxUpscaleFactorIndex;
+            set => SetProperty(ref _selectedMacMetalFxUpscaleFactorIndex, value);
+        }
+
+        public int SelectedMacDxmtMaxFrameRateIndex
+        {
+            get => _selectedMacDxmtMaxFrameRateIndex;
+            set => SetProperty(ref _selectedMacDxmtMaxFrameRateIndex, value);
         }
 
         public int SelectedClientLanguageIndex
@@ -698,6 +724,9 @@ namespace XIVLauncher.Windows.ViewModel
                 OtpServerEnabled = settings.OtpServerEnabled;
                 AdditionalLaunchArgs = settings.AdditionalLaunchArgs;
                 SelectedDpiAwarenessIndex = (int)settings.DpiAwareness.GetValueOrDefault(DpiAwareness.Unaware);
+                MacMetalFxSpatialEnabled = settings.MacMetalFxSpatialEnabled == true;
+                SelectedMacMetalFxUpscaleFactorIndex = ResolveMacMetalFxUpscaleFactorIndex(settings.MacMetalFxSpatialUpscaleFactor);
+                SelectedMacDxmtMaxFrameRateIndex = ResolveMacDxmtMaxFrameRateIndex(settings.MacDxmtMaxFrameRate);
 
                 VersionText = $"XIVLauncher - v{AppUtil.GetAssemblyVersion()} - {AppUtil.GetGitHash()} - {Environment.Version}";
 
@@ -747,6 +776,9 @@ namespace XIVLauncher.Windows.ViewModel
             public bool OtpServerEnabled { get; init; }
             public string AdditionalLaunchArgs { get; init; }
             public int SelectedDpiAwarenessIndex { get; init; }
+            public bool MacMetalFxSpatialEnabled { get; init; }
+            public double MacMetalFxSpatialUpscaleFactor { get; init; }
+            public int MacDxmtMaxFrameRate { get; init; }
             public long SpeedLimitBytes { get; init; }
             public bool IsFreeTrial { get; init; }
             public int SelectedCredTypeIndex { get; init; }
@@ -779,6 +811,9 @@ namespace XIVLauncher.Windows.ViewModel
             OtpServerEnabled = OtpServerEnabled,
             AdditionalLaunchArgs = AdditionalLaunchArgs ?? string.Empty,
             SelectedDpiAwarenessIndex = SelectedDpiAwarenessIndex,
+            MacMetalFxSpatialEnabled = IsMacOS && MacMetalFxSpatialEnabled,
+            MacMetalFxSpatialUpscaleFactor = IsMacOS ? GetSelectedMacMetalFxUpscaleFactor() : MacMetalFxUpscaleFactors[0],
+            MacDxmtMaxFrameRate = IsMacOS ? GetSelectedMacDxmtMaxFrameRate() : 0,
             SpeedLimitBytes = (long)((SpeedLimit ?? 0m) * BytesToMb),
             IsFreeTrial = IsFreeTrial,
             SelectedCredTypeIndex = IsWindows ? SelectedCredTypeIndex : 0,
@@ -922,6 +957,12 @@ namespace XIVLauncher.Windows.ViewModel
                     settings.OtpServerEnabled = OtpServerEnabled;
                     settings.AdditionalLaunchArgs = AdditionalLaunchArgs;
                     settings.DpiAwareness = (DpiAwareness)SelectedDpiAwarenessIndex;
+                    if (IsMacOS)
+                    {
+                        settings.MacMetalFxSpatialEnabled = MacMetalFxSpatialEnabled;
+                        settings.MacMetalFxSpatialUpscaleFactor = GetSelectedMacMetalFxUpscaleFactor();
+                        settings.MacDxmtMaxFrameRate = GetSelectedMacDxmtMaxFrameRate();
+                    }
                     settings.SpeedLimitBytes = (long)((SpeedLimit ?? 0m) * BytesToMb);
                     settings.IsFt = IsFreeTrial;
                     if (IsWindows)
@@ -994,6 +1035,43 @@ namespace XIVLauncher.Windows.ViewModel
         {
             var value = position.GetValueOrDefault(ModernNoticePosition.TopLeft);
             return Enum.IsDefined(typeof(ModernNoticePosition), value) ? value : ModernNoticePosition.TopLeft;
+        }
+
+        private double GetSelectedMacMetalFxUpscaleFactor()
+            => _selectedMacMetalFxUpscaleFactorIndex >= 0 && _selectedMacMetalFxUpscaleFactorIndex < MacMetalFxUpscaleFactors.Length
+                ? MacMetalFxUpscaleFactors[_selectedMacMetalFxUpscaleFactorIndex]
+                : MacMetalFxUpscaleFactors[0];
+
+        private int GetSelectedMacDxmtMaxFrameRate()
+            => _selectedMacDxmtMaxFrameRateIndex >= 0 && _selectedMacDxmtMaxFrameRateIndex < MacDxmtMaxFrameRates.Length
+                ? MacDxmtMaxFrameRates[_selectedMacDxmtMaxFrameRateIndex]
+                : MacDxmtMaxFrameRates[0];
+
+        private static int ResolveMacMetalFxUpscaleFactorIndex(double? factor)
+        {
+            if (!factor.HasValue || !double.IsFinite(factor.Value))
+                return 0;
+
+            var bestIndex = 0;
+            var bestDiff = double.MaxValue;
+            for (var i = 0; i < MacMetalFxUpscaleFactors.Length; i++)
+            {
+                var diff = Math.Abs(MacMetalFxUpscaleFactors[i] - factor.Value);
+                if (diff < bestDiff)
+                {
+                    bestDiff = diff;
+                    bestIndex = i;
+                }
+            }
+
+            return bestIndex;
+        }
+
+        private static int ResolveMacDxmtMaxFrameRateIndex(int? maxFrameRate)
+        {
+            var value = maxFrameRate.GetValueOrDefault(0);
+            var index = Array.IndexOf(MacDxmtMaxFrameRates, value);
+            return index >= 0 ? index : 0;
         }
 
         private static bool TryPersistCustomWallpapers(
@@ -1512,6 +1590,15 @@ namespace XIVLauncher.Windows.ViewModel
             DpiAwarenessAwareLoc = Loc.Localize("DpiAwarenessAware", "Aware");
             DpiAwarenessUnawareLoc = Loc.Localize("DpiAwarenessUnaware", "Unaware");
             ChooseDpiAwarenessHintLoc = Loc.Localize("ChooseDpiAwarenessHint", "If game scaling appears wrong when using XIVLauncher, please attempt changing this setting.");
+            MacDxmtSectionTitleLoc = Loc.Localize("MacDxmtSectionTitle", "Graphics Rendering (DXMT)");
+            MacMetalFxSpatialEnabledLoc = Loc.Localize("MacMetalFxSpatialEnabled", "Enable MetalFX Spatial Upscaling");
+            MacMetalFxSpatialEnabledHintLoc = Loc.Localize("MacMetalFxSpatialEnabledHint", "Use Apple MetalFX spatial upscaling for sharper output on Retina displays (requires Apple Silicon; disabled by default).");
+            MacMetalFxUpscaleFactorLoc = Loc.Localize("MacMetalFxUpscaleFactor", "Upscale Factor");
+            MacMetalFxUpscaleFactorHintLoc = Loc.Localize("MacMetalFxUpscaleFactorHint", "Pair a lower in-game resolution with 2.0x for Retina displays; 1.5x is recommended on 4K displays to manage memory usage.");
+            MacMetalFxUpscaleFactorRecommendedLoc = Loc.Localize("MacMetalFxUpscaleFactorRecommended", "2.0× (Recommended)");
+            MacDxmtMaxFrameRateLoc = Loc.Localize("MacDxmtMaxFrameRate", "DXMT Frame Rate Limit");
+            MacDxmtMaxFrameRateHintLoc = Loc.Localize("MacDxmtMaxFrameRateHint", "Limit the maximum frame rate presented by DXMT, independent of MetalFX; select Unlimited to follow in-game settings.");
+            MacDxmtMaxFrameRateUnlimitedLoc = Loc.Localize("MacDxmtMaxFrameRateUnlimited", "Unlimited (Follow Game)");
             RunIntegrityCheckLoc = Loc.Localize("RunIntegrityCheck", "Run integrity check");
             RunIntegrityCheckTooltipLoc =
                 Loc.Localize("RunIntegrityCheckTooltip", "Run integrity check on game files.");
@@ -1627,6 +1714,15 @@ namespace XIVLauncher.Windows.ViewModel
         public string ChooseDpiAwarenessHintLoc { get; private set; }
         public string DpiAwarenessAwareLoc { get; private set; }
         public string DpiAwarenessUnawareLoc { get; private set; }
+        public string MacDxmtSectionTitleLoc { get; private set; }
+        public string MacMetalFxSpatialEnabledLoc { get; private set; }
+        public string MacMetalFxSpatialEnabledHintLoc { get; private set; }
+        public string MacMetalFxUpscaleFactorLoc { get; private set; }
+        public string MacMetalFxUpscaleFactorHintLoc { get; private set; }
+        public string MacMetalFxUpscaleFactorRecommendedLoc { get; private set; }
+        public string MacDxmtMaxFrameRateLoc { get; private set; }
+        public string MacDxmtMaxFrameRateHintLoc { get; private set; }
+        public string MacDxmtMaxFrameRateUnlimitedLoc { get; private set; }
         public string RunIntegrityCheckLoc { get; private set; }
         public string RunIntegrityCheckTooltipLoc { get; private set; }
         public string AutoStartSteamLoc { get; private set; }

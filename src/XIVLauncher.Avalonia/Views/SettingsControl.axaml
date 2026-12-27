@@ -183,6 +183,63 @@
                                    TextWrapping="Wrap"
                                    IsVisible="{Binding IsWindows}"
                                    Text="{Binding ChooseDpiAwarenessHintLoc, Mode=OneWay}" />
+
+                        <StackPanel IsVisible="{Binding IsMacOS}" Margin="0,12,0,0" Spacing="6">
+                            <TextBlock HorizontalAlignment="Left"
+                                       FontSize="13"
+                                       FontWeight="SemiBold"
+                                       Text="{Binding MacDxmtSectionTitleLoc, Mode=OneWay}" />
+
+                            <CheckBox IsChecked="{Binding MacMetalFxSpatialEnabled, Mode=TwoWay}"
+                                      Content="{Binding MacMetalFxSpatialEnabledLoc, Mode=OneWay}" />
+                            <TextBlock HorizontalAlignment="Left"
+                                       Foreground="#FFAAAAAA"
+                                       FontSize="11.5"
+                                       TextWrapping="Wrap"
+                                       Text="{Binding MacMetalFxSpatialEnabledHintLoc, Mode=OneWay}" />
+
+                            <StackPanel IsVisible="{Binding MacMetalFxSpatialEnabled, Mode=OneWay}" Margin="0,6,0,0" Spacing="4">
+                                <TextBlock HorizontalAlignment="Left"
+                                           FontSize="12.5"
+                                           Text="{Binding MacMetalFxUpscaleFactorLoc, Mode=OneWay}" />
+                                <ComboBox SelectedIndex="{Binding SelectedMacMetalFxUpscaleFactorIndex, Mode=TwoWay}"
+                                          Width="320"
+                                          BorderBrush="#89FFFFFF"
+                                          BorderThickness="0,0,0,1"
+                                          HorizontalAlignment="Left">
+                                    <ComboBoxItem Content="{Binding MacMetalFxUpscaleFactorRecommendedLoc, Mode=OneWay}" />
+                                    <ComboBoxItem Content="1.5×" />
+                                    <ComboBoxItem Content="1.33×" />
+                                    <ComboBoxItem Content="1.25×" />
+                                </ComboBox>
+                                <TextBlock HorizontalAlignment="Left"
+                                           Foreground="#FFAAAAAA"
+                                           FontSize="11.5"
+                                           TextWrapping="Wrap"
+                                           Text="{Binding MacMetalFxUpscaleFactorHintLoc, Mode=OneWay}" />
+                            </StackPanel>
+
+                            <TextBlock HorizontalAlignment="Left"
+                                       Margin="0,8,0,0"
+                                       FontSize="12.5"
+                                       Text="{Binding MacDxmtMaxFrameRateLoc, Mode=OneWay}" />
+                            <ComboBox SelectedIndex="{Binding SelectedMacDxmtMaxFrameRateIndex, Mode=TwoWay}"
+                                      Width="320"
+                                      BorderBrush="#89FFFFFF"
+                                      BorderThickness="0,0,0,1"
+                                      HorizontalAlignment="Left">
+                                <ComboBoxItem Content="{Binding MacDxmtMaxFrameRateUnlimitedLoc, Mode=OneWay}" />
+                                <ComboBoxItem Content="30 FPS" />
+                                <ComboBoxItem Content="60 FPS" />
+                                <ComboBoxItem Content="90 FPS" />
+                                <ComboBoxItem Content="120 FPS" />
+                            </ComboBox>
+                            <TextBlock HorizontalAlignment="Left"
+                                       Foreground="#FFAAAAAA"
+                                       FontSize="11.5"
+                                       TextWrapping="Wrap"
+                                       Text="{Binding MacDxmtMaxFrameRateHintLoc, Mode=OneWay}" />
+                        </StackPanel>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>

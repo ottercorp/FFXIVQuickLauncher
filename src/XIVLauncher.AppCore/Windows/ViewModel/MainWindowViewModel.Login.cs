@@ -11,6 +11,7 @@ using XIVLauncher.Accounts;
 using XIVLauncher.Common;
 using XIVLauncher.Common.Game;
 using XIVLauncher.Common.Game.Exceptions;
+using XIVLauncher.Common.PlatformAbstractions;
 using XIVLauncher.Common.Util;
 using XIVLauncher.Game;
 using XIVLauncher.Services;
@@ -198,6 +199,10 @@ namespace XIVLauncher.Windows.ViewModel
                     LoginMessage = message;
                 });
 
+                runtime.ConfigureMacDxmt(new MacDxmtOptions(
+                    _settings.MacMetalFxSpatialEnabled ?? false,
+                    _settings.MacMetalFxSpatialUpscaleFactor ?? 2.0,
+                    _settings.MacDxmtMaxFrameRate ?? 0));
                 await runtime.PrepareAsync(_settings.CompatibilityToolPath, _settings.GamePath,
                     Report, cts.Token).ConfigureAwait(false);
                 return !cts.IsCancellationRequested;

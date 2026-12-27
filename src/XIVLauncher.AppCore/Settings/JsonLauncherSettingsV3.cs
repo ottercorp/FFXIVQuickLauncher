@@ -470,6 +470,24 @@ namespace XIVLauncher.Settings
             set => SetBool(nameof(ModernAutoSignIn), value);
         }
 
+        public bool? MacMetalFxSpatialEnabled
+        {
+            get => GetBool(nameof(MacMetalFxSpatialEnabled));
+            set => SetBool(nameof(MacMetalFxSpatialEnabled), value);
+        }
+
+        public double? MacMetalFxSpatialUpscaleFactor
+        {
+            get => GetDouble(nameof(MacMetalFxSpatialUpscaleFactor));
+            set => SetDouble(nameof(MacMetalFxSpatialUpscaleFactor), value);
+        }
+
+        public int? MacDxmtMaxFrameRate
+        {
+            get => GetInt32(nameof(MacDxmtMaxFrameRate));
+            set => SetInt32(nameof(MacDxmtMaxFrameRate), value);
+        }
+
         private string? GetString(string key)
         {
             lock (_syncRoot)
@@ -611,6 +629,30 @@ namespace XIVLauncher.Settings
         private void SetDecimal(string key, decimal value)
         {
             SetNode(key, JsonValue.Create(value));
+        }
+
+        private double? GetDouble(string key)
+        {
+            lock (_syncRoot)
+            {
+                if (!_root.TryGetPropertyValue(key, out var node) || node is not JsonValue val)
+                    return null;
+
+                if (val.TryGetValue<double>(out var dbl) && double.IsFinite(dbl))
+                    return dbl;
+                if (val.TryGetValue<decimal>(out var dec))
+                    return (double)dec;
+                if (val.TryGetValue<string>(out var s)
+                    && double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out var parsed)
+                    && double.IsFinite(parsed))
+                    return parsed;
+                return null;
+            }
+        }
+
+        private void SetDouble(string key, double? value)
+        {
+            SetNode(key, value.HasValue && double.IsFinite(value.Value) ? JsonValue.Create(value.Value) : null);
         }
 
         private DirectoryInfo? GetDirectoryInfo(string key)

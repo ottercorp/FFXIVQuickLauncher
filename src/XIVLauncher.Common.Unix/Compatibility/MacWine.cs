@@ -2,9 +2,11 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
+using XIVLauncher.Common.PlatformAbstractions;
 
 namespace XIVLauncher.Common.Unix.Compatibility;
 
@@ -15,8 +17,12 @@ public sealed class MacWine : UnixGameRuntime
     private string? wine;
     private string? prefix;
     private string? frameworks;
+    private MacDxmtOptions dxmtOptions = new();
 
     public override string PathHint => "Wine 路径（目录或 wine / wine64 文件，留空自动下载 Wine 和 DXMT）";
+
+    public override void ConfigureMacDxmt(MacDxmtOptions options)
+        => dxmtOptions = NormalizeDxmtOptions(options);
 
     internal void ConfigureForTest(string winePath, string winePrefix, string? frameworksPath = null)
     {
@@ -78,7 +84,7 @@ public sealed class MacWine : UnixGameRuntime
         env["WINEPREFIX"] = prefix;
         env["WINEMSYNC"] = "1";
         env["DXMT_ENABLE_NVEXT"] = "1";
-        env["DXMT_METALFX_SPATIAL_SWAPCHAIN"] = "0";
+        ApplyDxmtEnvironment(env, dxmtOptions);
         env["MVK_CONFIG_LOG_LEVEL"] = "mvk_error";
         env["DOTNET_EnableWriteXorExecute"] = "0";
         env["LANG"] = "en_US";
@@ -100,5 +106,46 @@ public sealed class MacWine : UnixGameRuntime
         var regArgs = new List<string>(arguments.Count + 1) { "reg.exe" };
         regArgs.AddRange(arguments);
         return CreateToolStartInfo(regArgs);
+    }
+
+    internal static MacDxmtOptions NormalizeDxmtOptions(MacDxmtOptions? options)
+    {
+        if (options == null)
+            return new MacDxmtOptions();
+
+        var factor = double.IsFinite(options.MetalFxSpatialUpscaleFactor) && options.MetalFxSpatialUpscaleFactor >= 1.0
+            ? Math.Min(options.MetalFxSpatialUpscaleFactor, 4.0)
+            : 2.0;
+        var maxFrameRate = Math.Max(0, options.MaxFrameRate);
+        return new MacDxmtOptions(options.MetalFxSpatialEnabled, factor, maxFrameRate);
+    }
+
+    private static void ApplyDxmtEnvironment(IDictionary<string, string?> env, MacDxmtOptions options)
+    {
+        env["DXMT_METALFX_SPATIAL_SWAPCHAIN"] = options.MetalFxSpatialEnabled ? "1" : "0";
+
+        var configuredParts = new List<string>(2);
+        if (options.MetalFxSpatialEnabled)
+        {
+            var factorText = options.MetalFxSpatialUpscaleFactor.ToString("0.0#", CultureInfo.InvariantCulture);
+            configuredParts.Add($"d3d11.metalSpatialUpscaleFactor={factorText}");
+        }
+
+        if (options.MaxFrameRate > 0)
+            configuredParts.Add($"d3d11.preferredMaxFrameRate={options.MaxFrameRate.ToString(CultureInfo.InvariantCulture)}");
+
+        if (configuredParts.Count == 0)
+            return;
+
+        var configured = string.Join(";", configuredParts) + ";";
+        if (env.TryGetValue("DXMT_CONFIG", out var existing) && !string.IsNullOrWhiteSpace(existing))
+        {
+            var trimmed = existing.TrimEnd(';', ' ');
+            env["DXMT_CONFIG"] = trimmed.Length > 0 ? $"{trimmed};{configured}" : configured;
+        }
+        else
+        {
+            env["DXMT_CONFIG"] = configured;
+        }
     }
 }

@@ -435,6 +435,10 @@ namespace XIVLauncher.Windows.ViewModel
                 }
             }
 
+            AppServices.Platform.GameRuntime?.ConfigureMacDxmt(new MacDxmtOptions(
+                _settings.MacMetalFxSpatialEnabled ?? false,
+                _settings.MacMetalFxSpatialUpscaleFactor ?? 2.0,
+                _settings.MacDxmtMaxFrameRate ?? 0));
             var gameRunner = AppServices.Platform.CreateGameRunner(dalamudLauncher, dalamudOk, LauncherAppState.DalamudUpdater.Runtime);
             stopwatch.Stop();
             if (stopwatch.Elapsed > TimeSpan.FromMinutes(5))
