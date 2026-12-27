@@ -241,11 +241,18 @@ if [[ $1 == test && ${GITHUB_ACTIONS:-} == true ]]; then
     if ! kill -0 "$pid" 2>/dev/null; then
         wait "$pid" || true
         tail -100 "$tmp/launch.log"
-        echo "::error::XIVLauncherCN exited during startup"
-        exit 1
+        # On a self-hosted Mac whose screen is locked or asleep, CVDisplayLinkStart fails with
+        # kCVReturnInvalidDisplay (-6661) after Native AOT and Avalonia native libs have loaded.
+        if grep -Fq 'Native error code is: -6661' "$tmp/launch.log"; then
+            echo "::warning::Skipping macOS GUI launch check: display is asleep or locked (CVDisplayLink error -6661)."
+        else
+            echo "::error::XIVLauncherCN exited during startup"
+            exit 1
+        fi
+    else
+        kill "$pid" || true
+        wait "$pid" || true
     fi
-    kill "$pid" || true
-    wait "$pid" || true
 fi
 
 mkdir -p dist
