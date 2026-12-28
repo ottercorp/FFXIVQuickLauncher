@@ -314,8 +314,22 @@
                                 <ComboBoxItem Content="{Binding MacRetinaOnLoc}" />
                                 <ComboBoxItem Content="{Binding MacRetinaOffLoc}" />
                             </ComboBox>
-                            <CheckBox IsChecked="{Binding MacMetalHud, Mode=TwoWay}" Content="{Binding MacMetalHudLoc}" />
-                            <CheckBox IsChecked="{Binding MacMSync, Mode=TwoWay}" Content="{Binding MacMSyncLoc}" />
+                            <Grid ColumnDefinitions="*,Auto">
+                                <TextBlock Text="{Binding MacMetalHudLoc}" FontSize="13.5" FontWeight="SemiBold"
+                                           VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,16,0"
+                                           Foreground="{DynamicResource ModernTextPrimaryBrush}" />
+                                <CheckBox Grid.Column="1" Classes="modern-toggle"
+                                          AutomationProperties.Name="{Binding MacMetalHudLoc}"
+                                          IsChecked="{Binding MacMetalHud, Mode=TwoWay}" VerticalAlignment="Center" />
+                            </Grid>
+                            <Grid ColumnDefinitions="*,Auto">
+                                <TextBlock Text="{Binding MacMSyncLoc}" FontSize="13.5" FontWeight="SemiBold"
+                                           VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,16,0"
+                                           Foreground="{DynamicResource ModernTextPrimaryBrush}" />
+                                <CheckBox Grid.Column="1" Classes="modern-toggle"
+                                          AutomationProperties.Name="{Binding MacMSyncLoc}"
+                                          IsChecked="{Binding MacMSync, Mode=TwoWay}" VerticalAlignment="Center" />
+                            </Grid>
 
                             <Grid ColumnDefinitions="*,Auto">
                                 <StackPanel Grid.Column="0" Spacing="3" VerticalAlignment="Center" Margin="0,0,16,0">

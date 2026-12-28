@@ -863,7 +863,7 @@ namespace XIVLauncher.Windows.ViewModel
             MacMetalFxSpatialUpscaleFactor = IsMacOS ? GetSelectedMacMetalFxUpscaleFactor() : MacMetalFxUpscaleFactors[0],
             MacDxmtMaxFrameRate = IsMacOS ? GetSelectedMacDxmtMaxFrameRate() : 0,
             UnixEnvironment = UnixEnvironment,
-            UnixWineDebug = UnixWineDebug,
+            UnixWineDebug = UnixWineDebug?.Trim() ?? string.Empty,
             MacMSync = MacMSync,
             MacMetalHud = MacMetalHud,
             MacRetinaIndex = MacRetinaIndex,
@@ -1578,30 +1578,6 @@ namespace XIVLauncher.Windows.ViewModel
             Load();
         }
 
-        private static bool WineToolsRunning()
-        {
-            var processes = System.Diagnostics.Process.GetProcesses();
-            try
-            {
-                foreach (var process in processes)
-                {
-                    try
-                    {
-                        var name = Path.GetFileNameWithoutExtension(process.ProcessName).ToLowerInvariant();
-                        if (name is "winecfg" or "regedit" or "ffxiv_dx11" or "ffxiv" or "wineserver" or "wineserver64")
-                            return true;
-                    }
-                    catch (InvalidOperationException) { /* Process exited during enumeration. */ }
-                }
-                return false;
-            }
-            finally
-            {
-                foreach (var process in processes)
-                    process.Dispose();
-            }
-        }
-
         private async Task RunUnixToolAsync(string action)
         {
             var runtime = AppServices.Platform.GameRuntime;
@@ -1622,10 +1598,13 @@ namespace XIVLauncher.Windows.ViewModel
                     var prompt = action == "Reset" ? UnixResetConfirmLoc : UnixClearConfirmLoc;
                     if (await DialogService.ShowAsync(prompt, UnixToolsLoc, DialogButtons.YesNo, DialogIcon.Warning) != DialogResult.Yes)
                         return;
+                    if (!await tools.WaitForPrefixIdleAsync(Settings.CompatibilityToolPath?.Trim()))
+                    {
+                        DialogService.Show(UnixBusyLoc, UnixToolsLoc, DialogButtons.OK, DialogIcon.Warning);
+                        return;
+                    }
                 }
-
-                if (GameHelpers.CheckIsGameOpen(runtime, Settings.GamePath) ||
-                    ((action is "Reset" or "Clear") && WineToolsRunning()))
+                else if (GameHelpers.CheckIsGameOpen(runtime, Settings.GamePath))
                 {
                     DialogService.Show(UnixBusyLoc, UnixToolsLoc, DialogButtons.OK, DialogIcon.Warning);
                     return;

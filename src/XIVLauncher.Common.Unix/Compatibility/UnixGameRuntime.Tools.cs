@@ -30,6 +30,37 @@ public abstract partial class UnixGameRuntime : IUnixRuntimeTools
             throw new IOException($"{exe} 退出码 {process.ExitCode}");
     }
 
+    internal abstract ProcessStartInfo CreateServerWaitInfo(string? customPath);
+
+    protected ProcessStartInfo ServerWaitInfo(ProcessStartInfo info, string directory)
+    {
+        var server = Path.Combine(directory, "wineserver");
+        info.FileName = RequireExecutable(File.Exists(server) ? server : Path.Combine(directory, "wineserver64"));
+        info.Environment["WINEPREFIX"] = PrefixPath;
+        info.ArgumentList.Add("-w");
+        return info;
+    }
+
+    public async Task<bool> WaitForPrefixIdleAsync(string? customPath)
+    {
+        RequireDirectory(PrefixPath);
+        // Wait for this prefix's server to drain after winecfg exits. Only the
+        // short-lived waiter is stopped on timeout, never the running server.
+        var info = CreateServerWaitInfo(customPath);
+        try
+        {
+            var result = await WineFontFallback.RunProcessAsync(info, TimeSpan.FromSeconds(8), CancellationToken.None)
+                .ConfigureAwait(false);
+            if (result.ExitCode != 0)
+                throw new IOException($"无法检查 Wine Prefix 状态 (wineserver -w, {result.ExitCode})");
+            return true;
+        }
+        catch (TimeoutException)
+        {
+            return false;
+        }
+    }
+
     public string BackupPrefix()
     {
         // Keep Proton's metadata and pfx together. Never recursively delete a prefix.

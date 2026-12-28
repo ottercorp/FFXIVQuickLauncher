@@ -10,6 +10,7 @@ public interface IUnixRuntimeTools
 {
     string PrefixPath { get; }
     Task RunUtilityAsync(WineUtility utility, string? customPath, DirectoryInfo game);
+    Task<bool> WaitForPrefixIdleAsync(string? customPath);
     string BackupPrefix();
     Task ClearShaderCacheAsync();
 }

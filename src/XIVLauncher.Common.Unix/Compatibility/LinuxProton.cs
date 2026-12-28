@@ -19,14 +19,26 @@ public sealed class LinuxProton : UnixGameRuntime
     protected override string PrefixRoot => Path.Combine(Paths.RoamingPath, "proton", "compatdata");
     public override string PrefixPath => Path.Combine(PrefixRoot, "pfx");
 
-    protected override ProcessStartInfo UtilityStartInfo(string exe, string? customPath, DirectoryInfo game)
-    {
-        var path = string.IsNullOrWhiteSpace(customPath)
+    private static string ResolveProton(string? customPath)
+        => string.IsNullOrWhiteSpace(customPath)
             ? Path.Combine(Paths.RoamingPath, "proton", "cachyos-" + CachyOsInstaller.ArchitectureName, "proton")
             : Directory.Exists(customPath) ? Path.Combine(customPath, "proton") : customPath;
+
+    internal override ProcessStartInfo CreateServerWaitInfo(string? customPath)
+    {
+        var path = RequireExecutable(ResolveProton(customPath));
+        var root = Path.GetDirectoryName(path)!;
+        var bin = Path.Combine(root, "files", "bin");
+        if (!Directory.Exists(bin))
+            bin = Path.Combine(root, "dist", "bin");
+        return ServerWaitInfo(new ProcessStartInfo(), bin);
+    }
+
+    protected override ProcessStartInfo UtilityStartInfo(string exe, string? customPath, DirectoryInfo game)
+    {
         var tool = new LinuxProton
         {
-            proton = RequireExecutable(path),
+            proton = RequireExecutable(ResolveProton(customPath)),
             installPath = game.FullName,
             dataPath = PrefixRoot
         };
