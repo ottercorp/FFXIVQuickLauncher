@@ -147,17 +147,18 @@
             </Border.Transitions>
         </Border>
 
-        <!-- 毛玻璃可筛选下拉弹层（右边缘与触发框严格对齐，避免溢出窗口右侧） -->
+        <!-- 使用主窗口 OverlayLayer 承载弹层，确保 Windows/macOS/Linux 中文输入法（IME）与主窗口焦点上下文一致 -->
         <Popup x:Name="DropdownPopup"
+               ShouldUseOverlayLayer="True"
                WindowManagerAddShadowHint="False"
                PlacementTarget="{Binding #TriggerHost}"
                Placement="BottomEdgeAlignedRight"
                HorizontalOffset="16"
-               VerticalOffset="-2"
+               VerticalOffset="-6"
                IsLightDismissEnabled="True"
                Opened="DropdownPopup_OnOpened"
                Closed="DropdownPopup_OnClosed">
-            <Border Padding="16,8,16,24"
+            <Border Padding="16,12,16,16"
                     Background="Transparent">
                 <Border x:Name="PopupBorder"
                         Width="264"

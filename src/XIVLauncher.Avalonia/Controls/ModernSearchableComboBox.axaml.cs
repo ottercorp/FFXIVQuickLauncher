@@ -8,10 +8,12 @@ using System.Collections.Specialized;
 using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
 using Avalonia.Data;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using XIVLauncher.Settings;
 
 namespace XIVLauncher.Avalonia.Controls
@@ -296,6 +298,10 @@ namespace XIVLauncher.Avalonia.Controls
 
         private void SearchTextBox_OnPreviewKeyDown(object? sender, KeyEventArgs e)
         {
+            // 输入法正在组词时（如微软拼音输入候选字期间），放行上下键/回车/Esc 给输入法本身处理
+            if (IsSearchBoxImeComposing())
+                return;
+
             switch (e.Key)
             {
                 case Key.Down:
@@ -316,6 +322,12 @@ namespace XIVLauncher.Avalonia.Controls
                     e.Handled = true;
                     break;
             }
+        }
+
+        private bool IsSearchBoxImeComposing()
+        {
+            var presenter = SearchTextBox.FindDescendantOfType<TextPresenter>();
+            return presenter != null && !string.IsNullOrEmpty(presenter.PreeditText);
         }
 
         private void OptionButton_OnClick(object? sender, RoutedEventArgs e)

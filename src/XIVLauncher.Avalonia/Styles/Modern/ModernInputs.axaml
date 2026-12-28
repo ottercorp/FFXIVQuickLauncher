@@ -59,8 +59,17 @@
                                                FontSize="{TemplateBinding FontSize}"
                                                VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
                                                HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
-                                               IsHitTestVisible="False"
-                                               IsVisible="{TemplateBinding Text, Converter={x:Static StringConverters.IsNullOrEmpty}}" />
+                                               IsHitTestVisible="False">
+                                        <TextBlock.IsVisible>
+                                            <MultiBinding Converter="{x:Static BoolConverters.And}">
+                                                <Binding Path="Text"
+                                                         RelativeSource="{RelativeSource TemplatedParent}"
+                                                         Converter="{x:Static StringConverters.IsNullOrEmpty}" />
+                                                <Binding Path="#PART_TextPresenter.PreeditText"
+                                                         Converter="{x:Static StringConverters.IsNullOrEmpty}" />
+                                            </MultiBinding>
+                                        </TextBlock.IsVisible>
+                                    </TextBlock>
                                     <TextPresenter Name="PART_TextPresenter"
                                                    Text="{TemplateBinding Text, Mode=TwoWay}"
                                                    CaretIndex="{TemplateBinding CaretIndex}"
