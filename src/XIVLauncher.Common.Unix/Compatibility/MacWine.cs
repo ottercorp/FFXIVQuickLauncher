@@ -6,6 +6,7 @@ using System.Globalization;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
+using Serilog;
 using XIVLauncher.Common.PlatformAbstractions;
 
 namespace XIVLauncher.Common.Unix.Compatibility;
@@ -49,6 +50,61 @@ public sealed class MacWine : UnixGameRuntime
         prefix = Directory.CreateDirectory(Path.Combine(Paths.RoamingPath, "wineprefix")).FullName;
         await WineFontFallback.EnsureAsync(prefix, CreateRegExeStartInfo, progress, cancellationToken,
             ensureZhCnLocale: true).ConfigureAwait(false);
+
+        await EnsureModifierKeysAsync(prefix, cancellationToken).ConfigureAwait(false);
+    }
+
+    // Match the default modifier mappings in XIV on Mac's winemac.drv.
+    private const string MacDriverKey = @"HKCU\Software\Wine\Mac Driver";
+
+    internal static List<string> ModifierKeysToEnable(IEnumerable<string> lines)
+    {
+        var keys = new List<string> { "LeftOptionIsAlt", "RightOptionIsAlt", "LeftCommandIsCtrl", "RightCommandIsCtrl" };
+        var inDriver = false;
+        foreach (var line in lines)
+        {
+            if (line.StartsWith('['))
+            {
+                if (inDriver)
+                    break;
+
+                // Wine appends a timestamp to the section header in user.reg.
+                inDriver = line.StartsWith(@"[Software\\Wine\\Mac Driver]", StringComparison.OrdinalIgnoreCase);
+            }
+            else if (inDriver)
+            {
+                keys.RemoveAll(name => line.Equals($"\"{name}\"=\"y\"", StringComparison.OrdinalIgnoreCase));
+            }
+        }
+
+        return keys;
+    }
+
+    private async Task EnsureModifierKeysAsync(string prefixPath, CancellationToken cancellationToken)
+    {
+        try
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var userReg = Path.Combine(prefixPath, "user.reg");
+            var lines = File.Exists(userReg) ? File.ReadLines(userReg) : Array.Empty<string>();
+            foreach (var name in ModifierKeysToEnable(lines))
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var add = await WineFontFallback.RunProcessAsync(
+                    CreateRegExeStartInfo(new[] { "add", MacDriverKey, "/v", name, "/t", "REG_SZ", "/d", "y", "/f" }),
+                    TimeSpan.FromMinutes(2), cancellationToken).ConfigureAwait(false);
+                if (add.ExitCode != 0)
+                    Log.Warning("Wine Mac Driver: failed to set {Name}: {Error}", name, add.StandardError.Trim());
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            Log.Warning(ex, "Could not configure Wine modifier keys for FFXIV");
+        }
     }
 
     private static string? FindWine(string path)

@@ -75,6 +75,50 @@ namespace XIVLauncher.Common.Tests
         }
 
         [TestMethod]
+        public void MacWine_ModifierKeysToEnable_NewPrefixEnablesBothSides()
+        {
+            CollectionAssert.AreEquivalent(
+                new[] { "LeftOptionIsAlt", "RightOptionIsAlt", "LeftCommandIsCtrl", "RightCommandIsCtrl" },
+                MacWine.ModifierKeysToEnable(Array.Empty<string>()));
+        }
+
+        [TestMethod]
+        public void MacWine_ModifierKeysToEnable_RepairsDisabledAndMissingGlobalValues()
+        {
+            var lines = new[]
+            {
+                @"[Software\\Wine\\Mac Driver] 1700000000",
+                "\"leftoptionisalt\"=\"Y\"",
+                "\"RightOptionIsAlt\"=\"n\"",
+                @"[Software\\Wine\\AppDefaults\\FFXIV_DX11.EXE\\Mac Driver] 1700000001",
+                "\"RightCommandIsCtrl\"=\"y\"",
+                @"[Software\\Wine\\AppDefaults\\other.exe\\Mac Driver]",
+                "\"LeftCommandIsCtrl\"=\"n\"",
+                @"[Control Panel\\Desktop]",
+                "\"RightOptionIsAlt\"=\"y\"",
+            };
+
+            CollectionAssert.AreEquivalent(new[] { "RightOptionIsAlt", "LeftCommandIsCtrl", "RightCommandIsCtrl" },
+                MacWine.ModifierKeysToEnable(lines));
+        }
+
+        [TestMethod]
+        public void MacWine_ModifierKeysToEnable_AlreadyConfiguredSkipsAllWrites()
+        {
+            var lines = new[]
+            {
+                @"[Software\\Wine\\Mac Driver] 1700000000",
+                "#time=1dac00000000000",
+                "\"LeftOptionIsAlt\"=\"y\"",
+                "\"RightOptionIsAlt\"=\"y\"",
+                "\"LeftCommandIsCtrl\"=\"y\"",
+                "\"RightCommandIsCtrl\"=\"y\"",
+            };
+
+            Assert.AreEqual(0, MacWine.ModifierKeysToEnable(lines).Count);
+        }
+
+        [TestMethod]
         public void MacWine_BuildStartInfo_WithArgumentList_PassesArgLauncherAndGameArgs()
         {
             var wine = new MacWine();
