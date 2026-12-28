@@ -4,7 +4,7 @@ name: macOS WineCX runtime
 on:
   workflow_dispatch:
   push:
-    branches: [avalonia-migration, 'ci/winecx-*']
+    branches: [ci/winecx-m4pro-test-1228]
     paths: ['.github/workflows/winecx.yml']
 
 permissions:
@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   winecx:
-    runs-on: macos-26
+    runs-on: [self-hosted, bluefissure, m4pro]
     timeout-minutes: 240
     steps:
       - name: Check out the pinned XIV on Mac builder and DXMT overrides
@@ -34,7 +34,7 @@ jobs:
           [[ $revision =~ ^[a-f0-9]{40}$ ]]
           echo "revision=$revision" >> "$GITHUB_OUTPUT"
           echo "WineCX source: https://github.com/marzent/winecx/commit/$revision"
-          mkdir runtime
+          mkdir -p runtime
           cp -R "xom/$builder" runtime/builder
           /usr/bin/arch -x86_64 /usr/bin/true
 
@@ -45,10 +45,16 @@ jobs:
           persist-credentials: false
           path: runtime/builder/source
 
-      - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086 # v31
-        with:
-          extra_nix_config: |
-            extra-platforms = x86_64-darwin
+      - name: Check preinstalled Nix and Rosetta on the Tart runner
+        run: |
+          set -euo pipefail
+          echo /nix/var/nix/profiles/default/bin >> "$GITHUB_PATH"
+          export PATH="/nix/var/nix/profiles/default/bin:$PATH"
+          nix-shell --version
+          arch -x86_64 uname -m
+          df -h .
+          nix --extra-experimental-features nix-command config show extra-platforms
+          echo 'NIX_CONFIG=extra-platforms = x86_64-darwin' >> "$GITHUB_ENV"
 
       - name: Build x86_64 WineCX and package its dependencies
         working-directory: runtime/builder
@@ -67,7 +73,7 @@ jobs:
       - name: Validate the relocated runtime and create the test archive
         run: |
           set -euo pipefail
-          mkdir dist
+          mkdir -p dist
           mv runtime/wine dist/winecx
           cd dist/winecx
           test -x bin/wine
