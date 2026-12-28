@@ -65,6 +65,7 @@ namespace XIVLauncher.Avalonia.Services
             var changelog = new AvaloniaChangelogPresenter(dispatcher, windowAccessor);
             var windows = new AvaloniaWindowService(dispatcher, changelog, windowAccessor);
             var platform = PlatformRegistration.CreatePlatformService();
+            var fonts = new AvaloniaFontService();
 
             AppServices.Initialize(
                 dialog,
@@ -76,7 +77,8 @@ namespace XIVLauncher.Avalonia.Services
                 shortcut,
                 changelog,
                 windows,
-                platform);
+                platform,
+                fonts);
         }
 
         private static Window? ResolveDefaultMainWindow()

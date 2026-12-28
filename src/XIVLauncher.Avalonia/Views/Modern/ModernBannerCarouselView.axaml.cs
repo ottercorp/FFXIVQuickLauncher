@@ -30,6 +30,11 @@ namespace XIVLauncher.Avalonia.Views.Modern
         {
             InitializeComponent();
             BannerSlideViewport.SizeChanged += (_, _) => UpdateCurrentBannerTitleText();
+            BannerCurrentTitle.PropertyChanged += (_, e) =>
+            {
+                if (e.Property == TextBlock.FontFamilyProperty)
+                    UpdateCurrentBannerTitleText();
+            };
         }
 
         /// <summary>

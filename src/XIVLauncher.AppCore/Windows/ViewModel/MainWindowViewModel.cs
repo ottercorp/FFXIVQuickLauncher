@@ -655,6 +655,8 @@ namespace XIVLauncher.Windows.ViewModel
                 ModernNoticePosition = newNoticePosition;
             }
 
+            AppServices.Fonts.ApplyFonts(_settings.CustomEnglishFont, _settings.CustomChineseFont);
+
             if (changed)
             {
                 UiAppearanceChanged?.Invoke();

@@ -488,6 +488,18 @@ namespace XIVLauncher.Settings
             set => SetInt32(nameof(MacDxmtMaxFrameRate), value);
         }
 
+        public string? CustomEnglishFont
+        {
+            get => LauncherFonts.NormalizeFontName(GetString(nameof(CustomEnglishFont)));
+            set => SetString(nameof(CustomEnglishFont), LauncherFonts.NormalizeFontName(value));
+        }
+
+        public string? CustomChineseFont
+        {
+            get => LauncherFonts.NormalizeFontName(GetString(nameof(CustomChineseFont)));
+            set => SetString(nameof(CustomChineseFont), LauncherFonts.NormalizeFontName(value));
+        }
+
         private string? GetString(string key)
         {
             lock (_syncRoot)

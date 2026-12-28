@@ -140,6 +140,16 @@ namespace XIVLauncher.Settings
         int? MacDxmtMaxFrameRate { get; set; }
 
         /// <summary>
+        /// 自定义英文字体名称（为空或未找到字体资源时回退至默认字体）。
+        /// </summary>
+        string CustomEnglishFont { get; set; }
+
+        /// <summary>
+        /// 自定义中文字体名称（为空或未找到字体资源时回退至默认字体）。
+        /// </summary>
+        string CustomChineseFont { get; set; }
+
+        /// <summary>
         /// 开启批量写入作用域，在作用域结束时合并执行一次磁盘持久化，避免连续修改多项配置时反复阻塞写盘。
         /// </summary>
         IDisposable BeginBatchUpdate() => NoOpSettingsBatchScope.Instance;

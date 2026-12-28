@@ -16,6 +16,7 @@ namespace XIVLauncher.Services
         private static IChangelogPresenter? _changelog;
         private static IWindowService? _windows;
         private static IPlatformService _platform = new DefaultPlatformService();
+        private static IFontService _fonts = new DefaultFontService();
 
         public static bool IsInitialized { get; private set; }
 
@@ -29,6 +30,7 @@ namespace XIVLauncher.Services
         public static IChangelogPresenter Changelog => _changelog ?? throw NotInitializedException(nameof(Changelog));
         public static IWindowService Windows => _windows ?? throw NotInitializedException(nameof(Windows));
         public static IPlatformService Platform => _platform;
+        public static IFontService Fonts => _fonts;
 
         public static void Initialize(
             IDialogService dialog,
@@ -40,7 +42,8 @@ namespace XIVLauncher.Services
             IShortcutService shortcut,
             IChangelogPresenter changelog,
             IWindowService windows,
-            IPlatformService? platform = null)
+            IPlatformService? platform = null,
+            IFontService? fonts = null)
         {
             _dialog = dialog ?? throw new ArgumentNullException(nameof(dialog));
             _dispatcher = dispatcher ?? throw new ArgumentNullException(nameof(dispatcher));
@@ -52,6 +55,7 @@ namespace XIVLauncher.Services
             _changelog = changelog ?? throw new ArgumentNullException(nameof(changelog));
             _windows = windows ?? throw new ArgumentNullException(nameof(windows));
             _platform = platform ?? new DefaultPlatformService();
+            _fonts = fonts ?? new DefaultFontService();
             IsInitialized = true;
         }
 

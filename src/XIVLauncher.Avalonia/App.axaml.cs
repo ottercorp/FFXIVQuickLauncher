@@ -351,6 +351,8 @@ namespace XIVLauncher.Avalonia
                 SetupSettings();
             }
 
+            AppServices.Fonts.ApplyFonts(Settings?.CustomEnglishFont, Settings?.CustomChineseFont);
+
             AccountManager = new AccountManager(Settings!);
 
 #if !XL_LOC_FORCEFALLBACKS
