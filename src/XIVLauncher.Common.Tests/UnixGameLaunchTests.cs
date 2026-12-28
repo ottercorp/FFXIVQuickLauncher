@@ -75,15 +75,15 @@ namespace XIVLauncher.Common.Tests
         }
 
         [TestMethod]
-        public void MacWine_ModifierKeysToEnable_NewPrefixEnablesBothSides()
+        public void MacWine_MissingModifierKeys_NewPrefixEnablesBothSides()
         {
             CollectionAssert.AreEquivalent(
                 new[] { "LeftOptionIsAlt", "RightOptionIsAlt", "LeftCommandIsCtrl", "RightCommandIsCtrl" },
-                MacWine.ModifierKeysToEnable(Array.Empty<string>()));
+                MacWine.MissingModifierKeys(Array.Empty<string>()));
         }
 
         [TestMethod]
-        public void MacWine_ModifierKeysToEnable_RepairsDisabledAndMissingGlobalValues()
+        public void MacWine_MissingModifierKeys_PreservesExplicitValuesAndIgnoresOtherSections()
         {
             var lines = new[]
             {
@@ -98,12 +98,12 @@ namespace XIVLauncher.Common.Tests
                 "\"RightOptionIsAlt\"=\"y\"",
             };
 
-            CollectionAssert.AreEquivalent(new[] { "RightOptionIsAlt", "LeftCommandIsCtrl", "RightCommandIsCtrl" },
-                MacWine.ModifierKeysToEnable(lines));
+            CollectionAssert.AreEquivalent(new[] { "LeftCommandIsCtrl", "RightCommandIsCtrl" },
+                MacWine.MissingModifierKeys(lines));
         }
 
         [TestMethod]
-        public void MacWine_ModifierKeysToEnable_AlreadyConfiguredSkipsAllWrites()
+        public void MacWine_MissingModifierKeys_AlreadyConfiguredSkipsAllWrites()
         {
             var lines = new[]
             {
@@ -111,11 +111,11 @@ namespace XIVLauncher.Common.Tests
                 "#time=1dac00000000000",
                 "\"LeftOptionIsAlt\"=\"y\"",
                 "\"RightOptionIsAlt\"=\"y\"",
-                "\"LeftCommandIsCtrl\"=\"y\"",
-                "\"RightCommandIsCtrl\"=\"y\"",
+                "\"LeftCommandIsCtrl\"=\"n\"",
+                "\"RightCommandIsCtrl\"=dword:00000000",
             };
 
-            Assert.AreEqual(0, MacWine.ModifierKeysToEnable(lines).Count);
+            Assert.AreEqual(0, MacWine.MissingModifierKeys(lines).Count);
         }
 
         [TestMethod]

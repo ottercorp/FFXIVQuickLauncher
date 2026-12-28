@@ -57,7 +57,7 @@ public sealed class MacWine : UnixGameRuntime
     // Match the default modifier mappings in XIV on Mac's winemac.drv.
     private const string MacDriverKey = @"HKCU\Software\Wine\Mac Driver";
 
-    internal static List<string> ModifierKeysToEnable(IEnumerable<string> lines)
+    internal static List<string> MissingModifierKeys(IEnumerable<string> lines)
     {
         var keys = new List<string> { "LeftOptionIsAlt", "RightOptionIsAlt", "LeftCommandIsCtrl", "RightCommandIsCtrl" };
         var inDriver = false;
@@ -73,7 +73,7 @@ public sealed class MacWine : UnixGameRuntime
             }
             else if (inDriver)
             {
-                keys.RemoveAll(name => line.Equals($"\"{name}\"=\"y\"", StringComparison.OrdinalIgnoreCase));
+                keys.RemoveAll(name => line.StartsWith($"\"{name}\"=", StringComparison.OrdinalIgnoreCase));
             }
         }
 
@@ -87,7 +87,7 @@ public sealed class MacWine : UnixGameRuntime
             cancellationToken.ThrowIfCancellationRequested();
             var userReg = Path.Combine(prefixPath, "user.reg");
             var lines = File.Exists(userReg) ? File.ReadLines(userReg) : Array.Empty<string>();
-            foreach (var name in ModifierKeysToEnable(lines))
+            foreach (var name in MissingModifierKeys(lines))
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 var add = await WineFontFallback.RunProcessAsync(
