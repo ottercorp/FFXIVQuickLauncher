@@ -16,6 +16,23 @@ public sealed class LinuxProton : UnixGameRuntime
 
     public override string PathHint => "Proton 路径（目录或 proton 文件，留空自动下载并使用 CachyOS Proton）";
 
+    protected override string PrefixRoot => Path.Combine(Paths.RoamingPath, "proton", "compatdata");
+    public override string PrefixPath => Path.Combine(PrefixRoot, "pfx");
+
+    protected override ProcessStartInfo UtilityStartInfo(string exe, string? customPath, DirectoryInfo game)
+    {
+        var path = string.IsNullOrWhiteSpace(customPath)
+            ? Path.Combine(Paths.RoamingPath, "proton", "cachyos-" + CachyOsInstaller.ArchitectureName, "proton")
+            : Directory.Exists(customPath) ? Path.Combine(customPath, "proton") : customPath;
+        var tool = new LinuxProton
+        {
+            proton = RequireExecutable(path),
+            installPath = game.FullName,
+            dataPath = PrefixRoot
+        };
+        return tool.CreateToolStartInfo(new[] { "run", exe == "regedit.exe" ? @"C:\windows\regedit.exe" : @"C:\windows\system32\winecfg.exe" });
+    }
+
     internal void ConfigureForTest(string protonPath, string gameInstallPath, string compatDataPath)
     {
         proton = protonPath;
@@ -34,7 +51,7 @@ public sealed class LinuxProton : UnixGameRuntime
 
         proton = RequireExecutable(path);
         installPath = gameDirectory.FullName;
-        dataPath = Directory.CreateDirectory(Path.Combine(root, "compatdata")).FullName;
+        dataPath = Directory.CreateDirectory(PrefixRoot).FullName;
 
         var prefix = Path.Combine(dataPath, "pfx");
         await WineFontFallback.EnsureAsync(

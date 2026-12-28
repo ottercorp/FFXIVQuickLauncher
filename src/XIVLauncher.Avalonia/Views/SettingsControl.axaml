@@ -127,15 +127,25 @@
                             <TextBlock Text="{Binding RuntimePathHint}" TextWrapping="Wrap" />
                             <controls:FolderEntry Text="{Binding CompatibilityToolPath, Mode=TwoWay}"
                                                   Description="{Binding RuntimePathHint}" />
-                                              <Expander Header="{Binding UnixAdvancedLoc}" HorizontalAlignment="Stretch">
-                                                  <StackPanel Spacing="6">
-                                                      <TextBlock Text="WINEDEBUG" />
-                                                      <TextBox Text="{Binding UnixWineDebug, Mode=TwoWay}" />
-                                                      <TextBlock Text="{Binding UnixEnvironmentLoc}" TextWrapping="Wrap" />
-                                                      <TextBox Text="{Binding UnixEnvironment, Mode=TwoWay}" AcceptsReturn="True"
-                                                               MinHeight="80" MaxHeight="180" TextWrapping="Wrap" />
-                                                  </StackPanel>
-                                              </Expander>
+                            <Expander Header="{Binding UnixAdvancedLoc}" HorizontalAlignment="Stretch">
+                                <StackPanel Spacing="6">
+                                    <TextBlock Text="WINEDEBUG" />
+                                    <TextBox Text="{Binding UnixWineDebug, Mode=TwoWay}" />
+                                    <TextBlock Text="{Binding UnixEnvironmentLoc}" TextWrapping="Wrap" />
+                                    <TextBox Text="{Binding UnixEnvironment, Mode=TwoWay}" AcceptsReturn="True"
+                                             MinHeight="80" MaxHeight="180" TextWrapping="Wrap" />
+                                </StackPanel>
+                            </Expander>
+                            <Expander Header="{Binding UnixToolsLoc}" HorizontalAlignment="Stretch">
+                                <WrapPanel>
+                                    <Button Margin="3" Content="Winecfg" Command="{Binding UnixToolCommand}" CommandParameter="Winecfg" />
+                                    <Button Margin="3" Content="Regedit" Command="{Binding UnixToolCommand}" CommandParameter="Regedit" />
+                                    <Button Margin="3" Content="{Binding UnixOpenLoc}" Command="{Binding UnixToolCommand}" CommandParameter="Open" />
+                                    <Button Margin="3" Content="{Binding UnixResetLoc}" Command="{Binding UnixToolCommand}" CommandParameter="Reset" />
+                                    <Button Margin="3" Content="{Binding UnixClearLoc}" Command="{Binding UnixToolCommand}" CommandParameter="Clear"
+                                            IsVisible="{Binding IsMacOS}" />
+                                </WrapPanel>
+                            </Expander>
                         </StackPanel>
 
                         <StackPanel Orientation="Horizontal"

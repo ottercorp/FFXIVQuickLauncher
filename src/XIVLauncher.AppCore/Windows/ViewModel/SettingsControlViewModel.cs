@@ -18,6 +18,7 @@ using XIVLauncher.Common.Game;
 using XIVLauncher.Common.Game.Patch.Acquisition;
 using XIVLauncher.Common.Game.Patch.Acquisition.Aria;
 using XIVLauncher.Common.Util;
+using XIVLauncher.Common.PlatformAbstractions;
 using XIVLauncher.Services;
 using XIVLauncher.Settings;
 using XIVLauncher.Support;
@@ -178,6 +179,7 @@ namespace XIVLauncher.Windows.ViewModel
 
             OpenFirstTimeSetupCommand = new AsyncRelayCommand(OpenFirstTimeSetupAsync);
             OpenAdvancedSettingsCommand = new AsyncRelayCommand(OpenAdvancedSettingsAsync);
+            UnixToolCommand = new AsyncRelayCommand<string>(RunUnixToolAsync);
             ShowChangelogCommand = new AsyncRelayCommand(ShowChangelogAsync);
             LogoClickCommand = new AsyncRelayCommand(HandleLogoClickAsync);
         }
@@ -208,6 +210,7 @@ namespace XIVLauncher.Windows.ViewModel
 
         public IAsyncRelayCommand OpenFirstTimeSetupCommand { get; }
         public IAsyncRelayCommand OpenAdvancedSettingsCommand { get; }
+        public IAsyncRelayCommand<string> UnixToolCommand { get; }
         public IAsyncRelayCommand ShowChangelogCommand { get; }
         public IAsyncRelayCommand LogoClickCommand { get; }
 
@@ -920,7 +923,7 @@ namespace XIVLauncher.Windows.ViewModel
                 return;
             }
 
-            if (HasGameRuntime && !Common.PlatformAbstractions.UnixLaunchEnvironment.TryParse(
+            if (HasGameRuntime && !UnixLaunchEnvironment.TryParse(
                     UnixWineDebug, UnixEnvironment, out _, out var invalidLine))
             {
                 DialogService.Show(string.Format(UnixInvalidLoc, invalidLine), "XIVLauncherCN", DialogButtons.OK, DialogIcon.Error);
@@ -1575,6 +1578,83 @@ namespace XIVLauncher.Windows.ViewModel
             Load();
         }
 
+        private static bool WineToolsRunning()
+        {
+            var processes = System.Diagnostics.Process.GetProcesses();
+            try
+            {
+                foreach (var process in processes)
+                {
+                    try
+                    {
+                        var name = Path.GetFileNameWithoutExtension(process.ProcessName).ToLowerInvariant();
+                        if (name is "winecfg" or "regedit" or "ffxiv_dx11" or "ffxiv" or "wineserver" or "wineserver64")
+                            return true;
+                    }
+                    catch (InvalidOperationException) { /* Process exited during enumeration. */ }
+                }
+                return false;
+            }
+            finally
+            {
+                foreach (var process in processes)
+                    process.Dispose();
+            }
+        }
+
+        private async Task RunUnixToolAsync(string action)
+        {
+            var runtime = AppServices.Platform.GameRuntime;
+            if (runtime is not IUnixRuntimeTools tools)
+                return;
+            try
+            {
+                if (action == "Open")
+                {
+                    if (!Directory.Exists(tools.PrefixPath))
+                        throw new DirectoryNotFoundException(tools.PrefixPath);
+                    ShellService.OpenFolder(tools.PrefixPath);
+                    return;
+                }
+
+                if (action is "Reset" or "Clear")
+                {
+                    var prompt = action == "Reset" ? UnixResetConfirmLoc : UnixClearConfirmLoc;
+                    if (await DialogService.ShowAsync(prompt, UnixToolsLoc, DialogButtons.YesNo, DialogIcon.Warning) != DialogResult.Yes)
+                        return;
+                }
+
+                if (GameHelpers.CheckIsGameOpen(runtime, Settings.GamePath) ||
+                    ((action is "Reset" or "Clear") && WineToolsRunning()))
+                {
+                    DialogService.Show(UnixBusyLoc, UnixToolsLoc, DialogButtons.OK, DialogIcon.Warning);
+                    return;
+                }
+
+                switch (action)
+                {
+                    case "Winecfg":
+                    case "Regedit":
+                        var utility = action == "Winecfg" ? WineUtility.Winecfg : WineUtility.Regedit;
+                        await tools.RunUtilityAsync(utility, Settings.CompatibilityToolPath?.Trim(),
+                            Settings.GamePath ?? new DirectoryInfo(Paths.RoamingPath));
+                        break;
+                    case "Reset":
+                        var backup = tools.BackupPrefix();
+                        DialogService.Show(UnixDoneLoc + Environment.NewLine + backup, UnixToolsLoc);
+                        break;
+                    case "Clear":
+                        await tools.ClearShaderCacheAsync();
+                        DialogService.Show(UnixDoneLoc, UnixToolsLoc);
+                        break;
+                }
+            }
+            catch (Exception ex)
+            {
+                DialogService.Show(ex.Message, UnixToolsLoc, DialogButtons.OK, DialogIcon.Error);
+            }
+        }
+
         private Task OpenAdvancedSettingsAsync()
         {
             return WindowService.ShowAdvancedSettingsAsync();
@@ -1655,6 +1735,14 @@ namespace XIVLauncher.Windows.ViewModel
             DpiAwarenessUnawareLoc = Loc.Localize("DpiAwarenessUnaware", "Unaware");
             ChooseDpiAwarenessHintLoc = Loc.Localize("ChooseDpiAwarenessHint", "If game scaling appears wrong when using XIVLauncher, please attempt changing this setting.");
             MacDxmtSectionTitleLoc = Loc.Localize("MacDxmtSectionTitle", "Graphics Rendering (DXMT)");
+            UnixDoneLoc = Loc.Localize("UnixDone", "Completed");
+            UnixBusyLoc = Loc.Localize("UnixBusy", "Close the game and Wine tools first.");
+            UnixClearConfirmLoc = Loc.Localize("UnixClearConfirm", "Clear FFXIV’s DXMT cache? Shaders will recompile during gameplay.");
+            UnixResetConfirmLoc = Loc.Localize("UnixResetConfirm", "Move the prefix to a backup? The next launch will create a new prefix with default settings.");
+            UnixClearLoc = Loc.Localize("UnixClear", "Clear DXMT shader cache");
+            UnixResetLoc = Loc.Localize("UnixReset", "Back up and reset prefix");
+            UnixOpenLoc = Loc.Localize("UnixOpen", "Open prefix");
+            UnixToolsLoc = Loc.Localize("UnixTools", "Wine / Proton troubleshooting");
             UnixInvalidLoc = Loc.Localize("UnixInvalid", "Invalid, duplicate or reserved environment variable on line {0}.");
             UnixEnvironmentLoc = Loc.Localize("UnixEnvironment", "Environment variables (one NAME=value per line, stored in plain text)");
             UnixAdvancedLoc = Loc.Localize("UnixAdvanced", "Wine / Proton advanced settings");
@@ -1788,6 +1876,14 @@ namespace XIVLauncher.Windows.ViewModel
         public string DpiAwarenessAwareLoc { get; private set; }
         public string DpiAwarenessUnawareLoc { get; private set; }
         public string MacDxmtSectionTitleLoc { get; private set; }
+        public string UnixDoneLoc { get; private set; }
+        public string UnixBusyLoc { get; private set; }
+        public string UnixClearConfirmLoc { get; private set; }
+        public string UnixResetConfirmLoc { get; private set; }
+        public string UnixClearLoc { get; private set; }
+        public string UnixResetLoc { get; private set; }
+        public string UnixOpenLoc { get; private set; }
+        public string UnixToolsLoc { get; private set; }
         public string UnixInvalidLoc { get; private set; }
         public string UnixEnvironmentLoc { get; private set; }
         public string UnixAdvancedLoc { get; private set; }

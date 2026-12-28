@@ -24,6 +24,23 @@ public sealed class MacWine : UnixGameRuntime
     public override void ConfigureMacDxmt(MacDxmtOptions options)
         => dxmtOptions = NormalizeDxmtOptions(options);
 
+    protected override string PrefixRoot => Path.Combine(Paths.RoamingPath, "wineprefix");
+
+    protected override ProcessStartInfo UtilityStartInfo(string exe, string? customPath, DirectoryInfo game)
+    {
+        var bundled = string.IsNullOrWhiteSpace(customPath);
+        var path = bundled ? Path.Combine(Paths.RoamingPath, "wine", MacWineInstaller.Engine, "bin", "wine")
+            : FindWine(customPath!) ?? customPath!;
+        var tool = new MacWine
+        {
+            wine = RequireExecutable(path),
+            prefix = PrefixPath,
+            frameworks = bundled ? Path.GetFullPath(Path.Combine(Path.GetDirectoryName(path)!, "..", "Frameworks")) : null,
+            dxmtOptions = dxmtOptions
+        };
+        return tool.CreateToolStartInfo(new[] { exe });
+    }
+
     internal void ConfigureForTest(string winePath, string winePrefix, string? frameworksPath = null)
     {
         wine = winePath;
@@ -46,7 +63,7 @@ public sealed class MacWine : UnixGameRuntime
             frameworks = null;
         }
 
-        prefix = Directory.CreateDirectory(Path.Combine(Paths.RoamingPath, "wineprefix")).FullName;
+        prefix = Directory.CreateDirectory(PrefixRoot).FullName;
         if (dxmtOptions.RetinaMode is bool retina)
         {
             var value = retina ? "y" : "n";

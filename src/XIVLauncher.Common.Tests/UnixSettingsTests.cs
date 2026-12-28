@@ -54,4 +54,29 @@ public class UnixSettingsTests
             Assert.AreEqual(2, line);
         }
     }
+
+    [TestMethod]
+    public void PrefixBackupPreservesFilesAndCacheCleanupIsGameSpecific()
+    {
+        var root = Directory.CreateTempSubdirectory();
+        try
+        {
+            var prefix = root.CreateSubdirectory("wineprefix");
+            File.WriteAllText(Path.Combine(prefix.FullName, "user.reg"), "keep");
+            var backup = UnixGameRuntime.MoveToBackup(prefix.FullName);
+            Assert.IsFalse(Directory.Exists(prefix.FullName));
+            Assert.AreEqual("keep", File.ReadAllText(Path.Combine(backup, "user.reg")));
+
+            var dxmt = root.CreateSubdirectory("dxmt");
+            var cache = dxmt.CreateSubdirectory("ffxiv_dx11.exe");
+            var other = dxmt.CreateSubdirectory("other.exe");
+            UnixGameRuntime.ClearDxmtCache(root.FullName);
+            Assert.IsFalse(Directory.Exists(cache.FullName));
+            Assert.IsTrue(Directory.Exists(other.FullName));
+        }
+        finally
+        {
+            root.Delete(true);
+        }
+    }
 }

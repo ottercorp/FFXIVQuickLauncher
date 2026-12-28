@@ -9,7 +9,7 @@ namespace XIVLauncher.Common.Unix.Compatibility;
 internal static class MacWineInstaller
 {
     // 11.0_1 在 macOS 27 上独立启动时所有子进程都会静默退出（Sikarugir-App/Sikarugir#295），改用可正常工作的 10.0_8。
-    private const string Engine = "WS12WineSikarugir10.0_8";
+    internal const string Engine = "WS12WineSikarugir10.0_8";
     private const string EngineUrl = "https://github.com/Sikarugir-App/Engines/releases/download/v1.0/" + Engine + ".tar.xz";
     private const string EngineHash = "2a6bcf2a3bf13cddf825599b6bc1e3659cbf71e1282c6d77141a92f6ac8d4c68";
     private const string TemplateRelease = "https://api.github.com/repos/Sikarugir-App/Template/releases/latest";

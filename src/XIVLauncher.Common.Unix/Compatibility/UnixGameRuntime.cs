@@ -11,7 +11,7 @@ using XIVLauncher.Common.PlatformAbstractions;
 
 namespace XIVLauncher.Common.Unix.Compatibility;
 
-public abstract class UnixGameRuntime : IGameRuntime
+public abstract partial class UnixGameRuntime : IGameRuntime
 {
     private static readonly string[] HostDotnetEnvironmentVariables =
     {
