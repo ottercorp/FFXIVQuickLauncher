@@ -42,10 +42,9 @@ namespace XIVLauncher.Settings
         }
 
         /// <summary>
-        /// 按用户配置的英文字体与中文字体构建 Avalonia 可用的 FontFamily 字符串；
-        /// 若某项未设置或在当前系统中未找到对应字体资源，则自动回退到原有默认字体。
+        /// 校验并解析用户配置的英文字体与中文字体；未设置或系统中未找到资源时对应项返回 null。
         /// </summary>
-        public static string BuildFontFamilyString(
+        public static (string? EnglishFont, string? ChineseFont) ResolveAvailableFonts(
             string? customEnglishFont,
             string? customChineseFont,
             Func<string, bool> isFontAvailable)
@@ -81,6 +80,23 @@ namespace XIVLauncher.Settings
                     Log.Warning("自定义中文字体 '{FontName}' 未找到系统字体资源，已回退至默认字体", normalizedChinese);
                 }
             }
+
+            return (validEnglish, validChinese);
+        }
+
+        /// <summary>
+        /// 按用户配置的英文字体与中文字体构建可读的 FontFamily 描述链；
+        /// 若某项未设置或在当前系统中未找到对应字体资源，则自动回退到原有默认字体。
+        /// </summary>
+        public static string BuildFontFamilyString(
+            string? customEnglishFont,
+            string? customChineseFont,
+            Func<string, bool> isFontAvailable)
+        {
+            var (validEnglish, validChinese) = ResolveAvailableFonts(
+                customEnglishFont,
+                customChineseFont,
+                isFontAvailable);
 
             if (validEnglish == null && validChinese == null)
                 return DefaultFontFamily;
