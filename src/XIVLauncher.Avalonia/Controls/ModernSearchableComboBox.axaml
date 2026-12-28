@@ -179,6 +179,7 @@
                             <!-- 顶部关键字过滤输入框 -->
                             <TextBox x:Name="SearchTextBox"
                                      Grid.Row="0"
+                                     InputMethod.IsInputMethodEnabled="True"
                                      MinHeight="32"
                                      Height="32"
                                      CornerRadius="6"

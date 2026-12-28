@@ -11,9 +11,11 @@ using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Data;
 using Avalonia.Input;
+using Avalonia.Input.TextInput;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using XIVLauncher.Avalonia.Services;
 using XIVLauncher.Settings;
 
 namespace XIVLauncher.Avalonia.Controls
@@ -260,6 +262,7 @@ namespace XIVLauncher.Avalonia.Controls
                 ? _filteredRows[_highlightedIndex]
                 : null;
 
+            // 等待弹层完成布局且此前待执行的 DisableImm 队列消化后再聚焦搜索框，避免 IME 状态竞态
             Dispatcher.UIThread.Post(() =>
             {
                 if (!DropdownPopup.IsOpen)
@@ -268,13 +271,27 @@ namespace XIVLauncher.Avalonia.Controls
                 if (selectedRow != null)
                     OptionsListBox.ScrollIntoView(selectedRow);
 
-                SearchTextBox.Focus();
-            }, DispatcherPriority.Input);
+                Win32ImeHelper.EnsureDefaultInputContext(SearchTextBox);
+
+                if (SearchTextBox.IsFocused)
+                {
+                    SearchTextBox.RaiseEvent(new TextInputMethodClientRequeryRequestedEventArgs
+                    {
+                        RoutedEvent = InputMethod.TextInputMethodClientRequeryRequestedEvent,
+                    });
+                }
+                else
+                {
+                    SearchTextBox.Focus();
+                }
+            }, DispatcherPriority.Loaded);
         }
 
         private void DropdownPopup_OnClosed(object? sender, EventArgs e)
         {
             _lastPopupClosedTick = Environment.TickCount64;
+            if (SearchTextBox.IsFocused)
+                TriggerButton.Focus();
             if (IsDropDownOpen)
                 IsDropDownOpen = false;
             UpdateOpenVisualState(false);
@@ -317,8 +334,8 @@ namespace XIVLauncher.Avalonia.Controls
                     e.Handled = true;
                     break;
                 case Key.Escape:
-                    IsDropDownOpen = false;
                     TriggerButton.Focus();
+                    IsDropDownOpen = false;
                     e.Handled = true;
                     break;
             }
@@ -348,8 +365,9 @@ namespace XIVLauncher.Avalonia.Controls
         private void CommitSelection(object item)
         {
             SelectedItem = item;
-            IsDropDownOpen = false;
+            // 先将焦点平滑移回触发按钮，确保 SearchTextBox 在脱离视觉树前正常触发 LostFocus 与 IME 清理
             TriggerButton.Focus();
+            IsDropDownOpen = false;
         }
 
         private void MoveHighlight(int delta)
