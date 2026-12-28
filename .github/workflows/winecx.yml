@@ -46,7 +46,7 @@ jobs:
           persist-credentials: false
           path: winecx-source
 
-      - name: Check preinstalled Nix and Rosetta on the Tart runner
+      - name: Check Nix and Rosetta and report build parallelism
         run: |
           set -euo pipefail
           echo /nix/var/nix/profiles/default/bin >> "$GITHUB_PATH"
