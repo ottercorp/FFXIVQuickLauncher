@@ -205,6 +205,15 @@
                     <StackPanel Margin="28,22,28,28" Spacing="20">
                         <!-- 游戏安装路径 -->
                         <StackPanel Spacing="8">
+                            <TextBlock Text="{Binding MacRetinaLoc}" />
+                            <ComboBox SelectedIndex="{Binding MacRetinaIndex, Mode=TwoWay}">
+                                <ComboBoxItem Content="{Binding MacRetinaKeepLoc}" />
+                                <ComboBoxItem Content="{Binding MacRetinaOnLoc}" />
+                                <ComboBoxItem Content="{Binding MacRetinaOffLoc}" />
+                            </ComboBox>
+                            <CheckBox IsChecked="{Binding MacMetalHud, Mode=TwoWay}" Content="{Binding MacMetalHudLoc}" />
+                            <CheckBox IsChecked="{Binding MacMSync, Mode=TwoWay}" Content="{Binding MacMSyncLoc}" />
+
                             <Grid ColumnDefinitions="*,Auto">
                                 <TextBlock Grid.Column="0"
                                            Text="{Binding GamePathLoc, Mode=OneWay}"

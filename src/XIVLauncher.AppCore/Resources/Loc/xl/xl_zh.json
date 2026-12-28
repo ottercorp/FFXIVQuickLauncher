@@ -871,6 +871,30 @@
     "message": "如果使用 XIVLauncher 时游戏缩放不正常，请尝试切换此设置项。",
     "description": "SettingsControlViewModel.SetupLoc"
   },
+  "MacRetina": {
+    "message": "Retina 高分辨率模式",
+    "description": "SettingsControlViewModel.SetupLoc"
+  },
+  "MacRetinaKeep": {
+    "message": "保留 Wine 当前设置",
+    "description": "SettingsControlViewModel.SetupLoc"
+  },
+  "MacRetinaOn": {
+    "message": "开启",
+    "description": "SettingsControlViewModel.SetupLoc"
+  },
+  "MacRetinaOff": {
+    "message": "关闭",
+    "description": "SettingsControlViewModel.SetupLoc"
+  },
+  "MacMetalHud": {
+    "message": "显示 Metal 性能浮窗",
+    "description": "SettingsControlViewModel.SetupLoc"
+  },
+  "MacMSync": {
+    "message": "启用 MSync",
+    "description": "SettingsControlViewModel.SetupLoc"
+  },
   "MacDxmtSectionTitle": {
     "message": "图形渲染（DXMT）",
     "description": "SettingsControlViewModel.SetupLoc"

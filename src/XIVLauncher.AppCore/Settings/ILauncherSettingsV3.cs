@@ -138,6 +138,9 @@ namespace XIVLauncher.Settings
         /// macOS DXMT：帧率上限（d3d11.preferredMaxFrameRate，0 表示不限制）。
         /// </summary>
         int? MacDxmtMaxFrameRate { get; set; }
+        bool? MacMSync { get; set; }
+        bool? MacMetalHud { get; set; }
+        bool? MacRetinaMode { get; set; }
 
         /// <summary>
         /// 开启批量写入作用域，在作用域结束时合并执行一次磁盘持久化，避免连续修改多项配置时反复阻塞写盘。

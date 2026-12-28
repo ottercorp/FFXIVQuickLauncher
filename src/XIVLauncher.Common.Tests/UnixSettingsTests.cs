@@ -1,0 +1,34 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using XIVLauncher.Common.PlatformAbstractions;
+using XIVLauncher.Common.Unix.Compatibility;
+
+namespace XIVLauncher.Common.Tests;
+
+[TestClass]
+public class UnixSettingsTests
+{
+    [TestMethod]
+    public void MacOptionsSurviveNormalization()
+    {
+        var wine = new MacWine();
+        wine.ConfigureForTest(Path.Combine(Path.GetTempPath(), "wine"), Path.GetTempPath());
+        var options = new MacDxmtOptions(MetalFxSpatialUpscaleFactor: 10, RetinaMode: true, MetalHud: true, MSync: false);
+        Assert.AreEqual(true, MacWine.NormalizeDxmtOptions(options).RetinaMode);
+        wine.ConfigureMacDxmt(options);
+        var info = wine.BuildStartInfo("game.exe", Path.GetTempPath(), "", new Dictionary<string, string>());
+        Assert.AreEqual("0", info.Environment["WINEMSYNC"]);
+        Assert.AreEqual("1", info.Environment["MTL_HUD_ENABLED"]);
+        Assert.IsNull(new MacDxmtOptions().RetinaMode);
+    }
+
+    [TestMethod]
+    public void RetinaMatchesOnlyMacDriver()
+    {
+        var lines = new[] { @"[Software\\Wine\\Mac Driver] 123", "\"RetinaMode\"=\"y\"", "[Other]", "\"RetinaMode\"=\"n\"" };
+        Assert.IsTrue(MacWine.HasRetinaValue(lines, "y"));
+        Assert.IsFalse(MacWine.HasRetinaValue(lines, "n"));
+    }
+}

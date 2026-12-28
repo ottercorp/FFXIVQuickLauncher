@@ -202,7 +202,8 @@ namespace XIVLauncher.Windows.ViewModel
                 runtime.ConfigureMacDxmt(new MacDxmtOptions(
                     _settings.MacMetalFxSpatialEnabled ?? false,
                     _settings.MacMetalFxSpatialUpscaleFactor ?? 2.0,
-                    _settings.MacDxmtMaxFrameRate ?? 0));
+                    _settings.MacDxmtMaxFrameRate ?? 0,
+                    _settings.MacRetinaMode, _settings.MacMetalHud ?? false, _settings.MacMSync ?? true));
                 await runtime.PrepareAsync(_settings.CompatibilityToolPath, _settings.GamePath,
                     Report, cts.Token).ConfigureAwait(false);
                 return !cts.IsCancellationRequested;

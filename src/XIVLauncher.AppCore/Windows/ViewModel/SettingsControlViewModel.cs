@@ -39,6 +39,27 @@ namespace XIVLauncher.Windows.ViewModel
         private bool _hasTriggeredLogo;
 
         private string _gamePath;
+        private int _macRetinaIndex;
+        public int MacRetinaIndex
+        {
+            get => _macRetinaIndex;
+            set => SetProperty(ref _macRetinaIndex, value);
+        }
+
+        private bool _macMetalHud;
+        public bool MacMetalHud
+        {
+            get => _macMetalHud;
+            set => SetProperty(ref _macMetalHud, value);
+        }
+
+        private bool _macMSync;
+        public bool MacMSync
+        {
+            get => _macMSync;
+            set => SetProperty(ref _macMSync, value);
+        }
+
         private string _compatibilityToolPath;
         public bool IsWindows => OperatingSystem.IsWindows();
         public bool IsMacOS => OperatingSystem.IsMacOS();
@@ -727,6 +748,9 @@ namespace XIVLauncher.Windows.ViewModel
                 MacMetalFxSpatialEnabled = settings.MacMetalFxSpatialEnabled == true;
                 SelectedMacMetalFxUpscaleFactorIndex = ResolveMacMetalFxUpscaleFactorIndex(settings.MacMetalFxSpatialUpscaleFactor);
                 SelectedMacDxmtMaxFrameRateIndex = ResolveMacDxmtMaxFrameRateIndex(settings.MacDxmtMaxFrameRate);
+                MacMSync = settings.MacMSync ?? true;
+                MacMetalHud = settings.MacMetalHud ?? false;
+                MacRetinaIndex = settings.MacRetinaMode switch { true => 1, false => 2, _ => 0 };
 
                 VersionText = $"XIVLauncher - v{AppUtil.GetAssemblyVersion()} - {AppUtil.GetGitHash()} - {Environment.Version}";
 
@@ -779,6 +803,9 @@ namespace XIVLauncher.Windows.ViewModel
             public bool MacMetalFxSpatialEnabled { get; init; }
             public double MacMetalFxSpatialUpscaleFactor { get; init; }
             public int MacDxmtMaxFrameRate { get; init; }
+            public bool MacMSync { get; init; }
+            public bool MacMetalHud { get; init; }
+            public int MacRetinaIndex { get; init; }
             public long SpeedLimitBytes { get; init; }
             public bool IsFreeTrial { get; init; }
             public int SelectedCredTypeIndex { get; init; }
@@ -814,6 +841,9 @@ namespace XIVLauncher.Windows.ViewModel
             MacMetalFxSpatialEnabled = IsMacOS && MacMetalFxSpatialEnabled,
             MacMetalFxSpatialUpscaleFactor = IsMacOS ? GetSelectedMacMetalFxUpscaleFactor() : MacMetalFxUpscaleFactors[0],
             MacDxmtMaxFrameRate = IsMacOS ? GetSelectedMacDxmtMaxFrameRate() : 0,
+            MacMSync = MacMSync,
+            MacMetalHud = MacMetalHud,
+            MacRetinaIndex = MacRetinaIndex,
             SpeedLimitBytes = (long)((SpeedLimit ?? 0m) * BytesToMb),
             IsFreeTrial = IsFreeTrial,
             SelectedCredTypeIndex = IsWindows ? SelectedCredTypeIndex : 0,
@@ -962,6 +992,9 @@ namespace XIVLauncher.Windows.ViewModel
                         settings.MacMetalFxSpatialEnabled = MacMetalFxSpatialEnabled;
                         settings.MacMetalFxSpatialUpscaleFactor = GetSelectedMacMetalFxUpscaleFactor();
                         settings.MacDxmtMaxFrameRate = GetSelectedMacDxmtMaxFrameRate();
+                        settings.MacMSync = MacMSync;
+                        settings.MacMetalHud = MacMetalHud;
+                        settings.MacRetinaMode = MacRetinaIndex switch { 1 => true, 2 => false, _ => null };
                     }
                     settings.SpeedLimitBytes = (long)((SpeedLimit ?? 0m) * BytesToMb);
                     settings.IsFt = IsFreeTrial;
@@ -1591,6 +1624,12 @@ namespace XIVLauncher.Windows.ViewModel
             DpiAwarenessUnawareLoc = Loc.Localize("DpiAwarenessUnaware", "Unaware");
             ChooseDpiAwarenessHintLoc = Loc.Localize("ChooseDpiAwarenessHint", "If game scaling appears wrong when using XIVLauncher, please attempt changing this setting.");
             MacDxmtSectionTitleLoc = Loc.Localize("MacDxmtSectionTitle", "Graphics Rendering (DXMT)");
+            MacMSyncLoc = Loc.Localize("MacMSync", "Enable MSync");
+            MacMetalHudLoc = Loc.Localize("MacMetalHud", "Show Metal performance HUD");
+            MacRetinaOffLoc = Loc.Localize("MacRetinaOff", "Disable");
+            MacRetinaOnLoc = Loc.Localize("MacRetinaOn", "Enable");
+            MacRetinaKeepLoc = Loc.Localize("MacRetinaKeep", "Keep current Wine setting");
+            MacRetinaLoc = Loc.Localize("MacRetina", "Retina mode");
             MacMetalFxSpatialEnabledLoc = Loc.Localize("MacMetalFxSpatialEnabled", "Enable MetalFX Spatial Upscaling");
             MacMetalFxSpatialEnabledHintLoc = Loc.Localize("MacMetalFxSpatialEnabledHint", "Use Apple MetalFX spatial upscaling for sharper output on Retina displays (requires Apple Silicon; disabled by default).");
             MacMetalFxUpscaleFactorLoc = Loc.Localize("MacMetalFxUpscaleFactor", "Upscale Factor");
@@ -1715,6 +1754,12 @@ namespace XIVLauncher.Windows.ViewModel
         public string DpiAwarenessAwareLoc { get; private set; }
         public string DpiAwarenessUnawareLoc { get; private set; }
         public string MacDxmtSectionTitleLoc { get; private set; }
+        public string MacMSyncLoc { get; private set; }
+        public string MacMetalHudLoc { get; private set; }
+        public string MacRetinaOffLoc { get; private set; }
+        public string MacRetinaOnLoc { get; private set; }
+        public string MacRetinaKeepLoc { get; private set; }
+        public string MacRetinaLoc { get; private set; }
         public string MacMetalFxSpatialEnabledLoc { get; private set; }
         public string MacMetalFxSpatialEnabledHintLoc { get; private set; }
         public string MacMetalFxUpscaleFactorLoc { get; private set; }

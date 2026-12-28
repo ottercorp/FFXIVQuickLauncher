@@ -47,8 +47,36 @@ public sealed class MacWine : UnixGameRuntime
         }
 
         prefix = Directory.CreateDirectory(Path.Combine(Paths.RoamingPath, "wineprefix")).FullName;
+        if (dxmtOptions.RetinaMode is bool retina)
+        {
+            var value = retina ? "y" : "n";
+            var reg = Path.Combine(prefix, "user.reg");
+            if (!File.Exists(reg) || !HasRetinaValue(File.ReadLines(reg), value))
+            {
+                var result = await WineFontFallback.RunProcessAsync(
+                    CreateRegExeStartInfo(new[] { "add", @"HKCU\Software\Wine\Mac Driver", "/v", "RetinaMode",
+                        "/t", "REG_SZ", "/d", value, "/f" }), TimeSpan.FromSeconds(60), cancellationToken).ConfigureAwait(false);
+                if (result.ExitCode != 0)
+                    throw new IOException($"无法设置 Wine RetinaMode ({result.ExitCode})");
+            }
+        }
+
         await WineFontFallback.EnsureAsync(prefix, CreateRegExeStartInfo, progress, cancellationToken,
             ensureZhCnLocale: true).ConfigureAwait(false);
+    }
+
+    internal static bool HasRetinaValue(IEnumerable<string> lines, string value)
+    {
+        var inDriver = false;
+        foreach (var raw in lines)
+        {
+            var line = raw.Trim();
+            if (line.StartsWith("[", StringComparison.Ordinal))
+                inDriver = line.StartsWith(@"[Software\\Wine\\Mac Driver]", StringComparison.OrdinalIgnoreCase);
+            else if (inDriver && line.Equals($"\"RetinaMode\"=\"{value}\"", StringComparison.OrdinalIgnoreCase))
+                return true;
+        }
+        return false;
     }
 
     private static string? FindWine(string path)
@@ -83,7 +111,8 @@ public sealed class MacWine : UnixGameRuntime
         }
 
         env["WINEPREFIX"] = prefix;
-        env["WINEMSYNC"] = "1";
+        env["WINEMSYNC"] = dxmtOptions.MSync ? "1" : "0";
+        env["MTL_HUD_ENABLED"] = dxmtOptions.MetalHud ? "1" : "0";
         env["DXMT_ENABLE_NVEXT"] = "1";
         ApplyDxmtEnvironment(env, dxmtOptions);
         env["MVK_CONFIG_LOG_LEVEL"] = "mvk_error";
@@ -118,7 +147,7 @@ public sealed class MacWine : UnixGameRuntime
             ? Math.Min(options.MetalFxSpatialUpscaleFactor, 4.0)
             : 2.0;
         var maxFrameRate = Math.Max(0, options.MaxFrameRate);
-        return new MacDxmtOptions(options.MetalFxSpatialEnabled, factor, maxFrameRate);
+        return options with { MetalFxSpatialUpscaleFactor = factor, MaxFrameRate = maxFrameRate };
     }
 
     private static void ApplyDxmtEnvironment(IDictionary<string, string?> env, MacDxmtOptions options)

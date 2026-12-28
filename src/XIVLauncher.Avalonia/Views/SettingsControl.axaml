@@ -190,6 +190,15 @@
                                        FontWeight="SemiBold"
                                        Text="{Binding MacDxmtSectionTitleLoc, Mode=OneWay}" />
 
+                            <TextBlock Text="{Binding MacRetinaLoc}" />
+                            <ComboBox SelectedIndex="{Binding MacRetinaIndex, Mode=TwoWay}">
+                                <ComboBoxItem Content="{Binding MacRetinaKeepLoc}" />
+                                <ComboBoxItem Content="{Binding MacRetinaOnLoc}" />
+                                <ComboBoxItem Content="{Binding MacRetinaOffLoc}" />
+                            </ComboBox>
+                            <CheckBox IsChecked="{Binding MacMetalHud, Mode=TwoWay}" Content="{Binding MacMetalHudLoc}" />
+                            <CheckBox IsChecked="{Binding MacMSync, Mode=TwoWay}" Content="{Binding MacMSyncLoc}" />
+
                             <CheckBox IsChecked="{Binding MacMetalFxSpatialEnabled, Mode=TwoWay}"
                                       Content="{Binding MacMetalFxSpatialEnabledLoc, Mode=OneWay}" />
                             <TextBlock HorizontalAlignment="Left"
