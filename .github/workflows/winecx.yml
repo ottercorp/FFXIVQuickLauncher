@@ -4,7 +4,7 @@ name: macOS WineCX runtime
 on:
   workflow_dispatch:
   push:
-    branches: [ci/winecx-m4pro-test-1228]
+    branches: [ci/winecx-m4pro-optimized]
     paths: ['.github/workflows/winecx.yml']
 
 permissions:
@@ -34,8 +34,9 @@ jobs:
           [[ $revision =~ ^[a-f0-9]{40}$ ]]
           echo "revision=$revision" >> "$GITHUB_OUTPUT"
           echo "WineCX source: https://github.com/marzent/winecx/commit/$revision"
-          mkdir -p runtime
-          cp -R "xom/$builder" runtime/builder
+          # Stage in the per-job temp directory, never reuse a previous result or config.status.
+          mkdir "$RUNNER_TEMP/runtime"
+          cp -R "xom/$builder" "$RUNNER_TEMP/runtime/builder"
           /usr/bin/arch -x86_64 /usr/bin/true
 
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
@@ -43,7 +44,7 @@ jobs:
           repository: marzent/winecx
           ref: ${{ steps.source.outputs.revision }}
           persist-credentials: false
-          path: runtime/builder/source
+          path: winecx-source
 
       - name: Check preinstalled Nix and Rosetta on the Tart runner
         run: |
@@ -54,17 +55,45 @@ jobs:
           arch -x86_64 uname -m
           df -h .
           nix --extra-experimental-features nix-command config show extra-platforms
-          echo 'NIX_CONFIG=extra-platforms = x86_64-darwin' >> "$GITHUB_ENV"
+          cpus=$(sysctl -n hw.ncpu)
+          jobs=$((cpus < 4 ? cpus : 4))
+          cores=$((cpus / jobs))
+          echo "Nix: $jobs concurrent builds, $cores cores each. Wine: $cpus jobs."
+          {
+            echo "NIX_JOBS=$jobs"
+            echo "NIX_CORES=$cores"
+            echo "WINE_BUILD_JOBS=$cpus"
+            echo "CCACHE_DIR=$HOME/Library/Caches/FFXIVQuickLauncher/winecx-x86_64-v1"
+            echo "CCACHE_MAXSIZE=5G"
+          } >> "$GITHUB_ENV"
 
-      - name: Build x86_64 WineCX and package its dependencies
-        working-directory: runtime/builder
+      # Keep Nix outputs in the VM's existing store. Persist ccache
+      # separately from the disposable build tree.
+      - name: Prepare WineCX dependencies in the local Nix store
+        working-directory: ${{ runner.temp }}/runtime/builder
         run: |
           set -euo pipefail
+          # The XoM gitlink may have left an empty source directory.
+          if [[ -d source ]]; then rmdir source; fi
+          ln -s "$GITHUB_WORKSPACE/winecx-source" source
           cat source/VERSION
-          # Invoke the build directly. The upstream wrapper falls back to an
-          # unrelated 9.12.1 archive if nix-shell or its result is missing.
-          nix-shell --argstr darwinMinVersion 13.5 \
-            --run 'fixupCFlagsForDarwin && ./build-wine.sh'
+          mkdir -p "$CCACHE_DIR"
+          nix-shell --max-jobs "$NIX_JOBS" --cores "$NIX_CORES" \
+            --argstr darwinMinVersion 13.5 --run 'ccache --show-stats'
+
+      - name: Compile x86_64 WineCX with persistent ccache
+        working-directory: ${{ runner.temp }}/runtime/builder
+        run: |
+          set -euo pipefail
+          nix-shell --max-jobs "$NIX_JOBS" --cores "$NIX_CORES" \
+            --argstr darwinMinVersion 13.5 \
+            --run 'fixupCFlagsForDarwin && ./build-wine.sh && ccache --show-stats'
+
+      - name: Package WineCX and relocate dependencies
+        working-directory: ${{ runner.temp }}/runtime/builder
+        run: |
+          set -euo pipefail
+          # Prevent upstream fallback to an unrelated prebuilt runtime.
           test -L result
           test -s result/.build-output
           test -d result/nix/store
@@ -73,7 +102,8 @@ jobs:
       - name: Validate the relocated runtime and create the test archive
         run: |
           set -euo pipefail
-          mkdir -p dist
+          cd "$RUNNER_TEMP"
+          mkdir dist
           mv runtime/wine dist/winecx
           cd dist/winecx
           test -x bin/wine
@@ -95,7 +125,7 @@ jobs:
           bin/wine cmd /c "echo WINECX_OK" | grep -F WINECX_OK
           bin/wineserver -w
           cp ../../runtime/builder/source/COPYING.LIB .
-          git -C ../../xom rev-parse HEAD > XOM_REVISION
+          git -C "$GITHUB_WORKSPACE/xom" rev-parse HEAD > XOM_REVISION
           git -C ../../runtime/builder/source rev-parse HEAD > WINECX_REVISION
           cd ..
           tar -czf winecx-macos-x86_64.tar.gz winecx
@@ -105,7 +135,7 @@ jobs:
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: winecx-macos-x86_64
-          path: dist/*.tar.gz*
+          path: ${{ runner.temp }}/dist/*.tar.gz*
           if-no-files-found: error
           compression-level: 0
           retention-days: 7
