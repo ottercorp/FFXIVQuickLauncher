@@ -440,7 +440,7 @@ namespace XIVLauncher.Windows.ViewModel
                 _settings.MacMetalFxSpatialUpscaleFactor ?? 2.0,
                 _settings.MacDxmtMaxFrameRate ?? 0,
                 _settings.MacRetinaMode, _settings.MacMetalHud ?? false, _settings.MacMSync ?? true));
-                AppServices.Platform.GameRuntime?.ConfigureEnvironment(_settings.UnixWineDebug, _settings.UnixEnvironment);
+            AppServices.Platform.GameRuntime?.ConfigureEnvironment(_settings.UnixWineDebug, _settings.UnixEnvironment);
             var gameRunner = AppServices.Platform.CreateGameRunner(dalamudLauncher, dalamudOk, LauncherAppState.DalamudUpdater.Runtime);
             stopwatch.Stop();
             if (stopwatch.Elapsed > TimeSpan.FromMinutes(5))
