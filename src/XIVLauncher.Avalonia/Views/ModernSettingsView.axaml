@@ -247,6 +247,15 @@
                                 <TextBlock Text="{Binding RuntimePathHint}" TextWrapping="Wrap" Foreground="{DynamicResource ModernTextPrimaryBrush}" />
                                 <controls:FolderEntry Text="{Binding CompatibilityToolPath, Mode=TwoWay}"
                                                       Description="{Binding RuntimePathHint}" />
+                                                  <Expander Header="{Binding UnixAdvancedLoc}" HorizontalAlignment="Stretch">
+                                                      <StackPanel Spacing="6">
+                                                          <TextBlock Text="WINEDEBUG" />
+                                                          <TextBox Text="{Binding UnixWineDebug, Mode=TwoWay}" />
+                                                          <TextBlock Text="{Binding UnixEnvironmentLoc}" TextWrapping="Wrap" />
+                                                          <TextBox Text="{Binding UnixEnvironment, Mode=TwoWay}" AcceptsReturn="True"
+                                                                   MinHeight="80" MaxHeight="180" TextWrapping="Wrap" />
+                                                      </StackPanel>
+                                                  </Expander>
                             </StackPanel>
                         </StackPanel>
 

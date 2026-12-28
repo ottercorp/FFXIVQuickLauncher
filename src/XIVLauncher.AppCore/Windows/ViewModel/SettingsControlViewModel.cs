@@ -60,6 +60,20 @@ namespace XIVLauncher.Windows.ViewModel
             set => SetProperty(ref _macMSync, value);
         }
 
+        private string _unixWineDebug;
+        public string UnixWineDebug
+        {
+            get => _unixWineDebug;
+            set => SetProperty(ref _unixWineDebug, value);
+        }
+
+        private string _unixEnvironment;
+        public string UnixEnvironment
+        {
+            get => _unixEnvironment;
+            set => SetProperty(ref _unixEnvironment, value);
+        }
+
         private string _compatibilityToolPath;
         public bool IsWindows => OperatingSystem.IsWindows();
         public bool IsMacOS => OperatingSystem.IsMacOS();
@@ -748,6 +762,8 @@ namespace XIVLauncher.Windows.ViewModel
                 MacMetalFxSpatialEnabled = settings.MacMetalFxSpatialEnabled == true;
                 SelectedMacMetalFxUpscaleFactorIndex = ResolveMacMetalFxUpscaleFactorIndex(settings.MacMetalFxSpatialUpscaleFactor);
                 SelectedMacDxmtMaxFrameRateIndex = ResolveMacDxmtMaxFrameRateIndex(settings.MacDxmtMaxFrameRate);
+                UnixEnvironment = settings.UnixEnvironment ?? string.Empty;
+                UnixWineDebug = settings.UnixWineDebug ?? string.Empty;
                 MacMSync = settings.MacMSync ?? true;
                 MacMetalHud = settings.MacMetalHud ?? false;
                 MacRetinaIndex = settings.MacRetinaMode switch { true => 1, false => 2, _ => 0 };
@@ -803,6 +819,8 @@ namespace XIVLauncher.Windows.ViewModel
             public bool MacMetalFxSpatialEnabled { get; init; }
             public double MacMetalFxSpatialUpscaleFactor { get; init; }
             public int MacDxmtMaxFrameRate { get; init; }
+            public string UnixEnvironment { get; init; }
+            public string UnixWineDebug { get; init; }
             public bool MacMSync { get; init; }
             public bool MacMetalHud { get; init; }
             public int MacRetinaIndex { get; init; }
@@ -841,6 +859,8 @@ namespace XIVLauncher.Windows.ViewModel
             MacMetalFxSpatialEnabled = IsMacOS && MacMetalFxSpatialEnabled,
             MacMetalFxSpatialUpscaleFactor = IsMacOS ? GetSelectedMacMetalFxUpscaleFactor() : MacMetalFxUpscaleFactors[0],
             MacDxmtMaxFrameRate = IsMacOS ? GetSelectedMacDxmtMaxFrameRate() : 0,
+            UnixEnvironment = UnixEnvironment,
+            UnixWineDebug = UnixWineDebug,
             MacMSync = MacMSync,
             MacMetalHud = MacMetalHud,
             MacRetinaIndex = MacRetinaIndex,
@@ -900,6 +920,13 @@ namespace XIVLauncher.Windows.ViewModel
                 return;
             }
 
+            if (HasGameRuntime && !Common.PlatformAbstractions.UnixLaunchEnvironment.TryParse(
+                    UnixWineDebug, UnixEnvironment, out _, out var invalidLine))
+            {
+                DialogService.Show(string.Format(UnixInvalidLoc, invalidLine), "XIVLauncherCN", DialogButtons.OK, DialogIcon.Error);
+                return;
+            }
+
             LastSaveChangedHeadlinesSource = false;
             var settings = Settings;
             if (settings != null)
@@ -949,7 +976,11 @@ namespace XIVLauncher.Windows.ViewModel
                 using (settings.BeginBatchUpdate())
                 {
                     if (HasGameRuntime)
+                    {
                         settings.CompatibilityToolPath = CompatibilityToolPath?.Trim() ?? string.Empty;
+                        settings.UnixWineDebug = UnixWineDebug?.Trim() ?? string.Empty;
+                        settings.UnixEnvironment = UnixEnvironment ?? string.Empty;
+                    }
                     settings.GamePath = !string.IsNullOrEmpty(GamePath) ? new DirectoryInfo(GamePath) : null;
                     settings.PatchPath = !string.IsNullOrEmpty(PatchPath) ? new DirectoryInfo(PatchPath) : null;
 
@@ -1624,6 +1655,9 @@ namespace XIVLauncher.Windows.ViewModel
             DpiAwarenessUnawareLoc = Loc.Localize("DpiAwarenessUnaware", "Unaware");
             ChooseDpiAwarenessHintLoc = Loc.Localize("ChooseDpiAwarenessHint", "If game scaling appears wrong when using XIVLauncher, please attempt changing this setting.");
             MacDxmtSectionTitleLoc = Loc.Localize("MacDxmtSectionTitle", "Graphics Rendering (DXMT)");
+            UnixInvalidLoc = Loc.Localize("UnixInvalid", "Invalid, duplicate or reserved environment variable on line {0}.");
+            UnixEnvironmentLoc = Loc.Localize("UnixEnvironment", "Environment variables (one NAME=value per line, stored in plain text)");
+            UnixAdvancedLoc = Loc.Localize("UnixAdvanced", "Wine / Proton advanced settings");
             MacMSyncLoc = Loc.Localize("MacMSync", "Enable MSync");
             MacMetalHudLoc = Loc.Localize("MacMetalHud", "Show Metal performance HUD");
             MacRetinaOffLoc = Loc.Localize("MacRetinaOff", "Disable");
@@ -1754,6 +1788,9 @@ namespace XIVLauncher.Windows.ViewModel
         public string DpiAwarenessAwareLoc { get; private set; }
         public string DpiAwarenessUnawareLoc { get; private set; }
         public string MacDxmtSectionTitleLoc { get; private set; }
+        public string UnixInvalidLoc { get; private set; }
+        public string UnixEnvironmentLoc { get; private set; }
+        public string UnixAdvancedLoc { get; private set; }
         public string MacMSyncLoc { get; private set; }
         public string MacMetalHudLoc { get; private set; }
         public string MacRetinaOffLoc { get; private set; }

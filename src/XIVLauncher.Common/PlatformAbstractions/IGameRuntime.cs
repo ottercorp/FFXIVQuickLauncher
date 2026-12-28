@@ -21,4 +21,5 @@ public interface IGameRuntime
     bool IsGameRunningByCommandLine(DirectoryInfo gameDirectory);
     Task PrepareAsync(string? customPath, DirectoryInfo gameDirectory, Action<string> progress, CancellationToken cancellationToken);
     void ConfigureMacDxmt(MacDxmtOptions options) { }
+    void ConfigureEnvironment(string? debug, string? variables) { }
 }

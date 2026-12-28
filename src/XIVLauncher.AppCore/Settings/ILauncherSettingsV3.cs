@@ -138,6 +138,8 @@ namespace XIVLauncher.Settings
         /// macOS DXMT：帧率上限（d3d11.preferredMaxFrameRate，0 表示不限制）。
         /// </summary>
         int? MacDxmtMaxFrameRate { get; set; }
+        string UnixEnvironment { get; set; }
+        string UnixWineDebug { get; set; }
         bool? MacMSync { get; set; }
         bool? MacMetalHud { get; set; }
         bool? MacRetinaMode { get; set; }

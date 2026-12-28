@@ -500,6 +500,18 @@ namespace XIVLauncher.Settings
             set => SetBool(nameof(MacMSync), value);
         }
 
+        public string UnixWineDebug
+        {
+            get => GetString(nameof(UnixWineDebug)) ?? string.Empty;
+            set => SetString(nameof(UnixWineDebug), value);
+        }
+
+        public string UnixEnvironment
+        {
+            get => GetString(nameof(UnixEnvironment)) ?? string.Empty;
+            set => SetString(nameof(UnixEnvironment), value);
+        }
+
         public int? MacDxmtMaxFrameRate
         {
             get => GetInt32(nameof(MacDxmtMaxFrameRate));

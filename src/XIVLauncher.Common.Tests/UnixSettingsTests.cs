@@ -31,4 +31,27 @@ public class UnixSettingsTests
         Assert.IsTrue(MacWine.HasRetinaValue(lines, "y"));
         Assert.IsFalse(MacWine.HasRetinaValue(lines, "n"));
     }
+
+    [TestMethod]
+    public void EnvironmentIsLiteralAndScopedToLaunch()
+    {
+        var wine = new MacWine();
+        wine.ConfigureForTest(Path.Combine(Path.GetTempPath(), "wine"), Path.GetTempPath());
+        wine.ConfigureEnvironment("-all", "TEST_VAR=a=b $HOME\r\n\nEMPTY=");
+        var info = wine.BuildStartInfo("game.exe", Path.GetTempPath(), "", new Dictionary<string, string>());
+        Assert.AreEqual("-all", info.Environment["WINEDEBUG"]);
+        Assert.AreEqual("a=b $HOME", info.Environment["TEST_VAR"]);
+        Assert.AreEqual("", info.Environment["EMPTY"]);
+        Assert.IsFalse(wine.CreateRegExeStartInfo(new[] { "query" }).Environment.TryGetValue("TEST_VAR", out var toolValue) && toolValue == "a=b $HOME");
+    }
+
+    [TestMethod]
+    public void RejectInvalidOrReservedEnvironment()
+    {
+        foreach (var bad in new[] { "A=2", "1A=2", "B", "WINEPREFIX=/tmp", "STEAM_COMPAT_DATA_PATH=x", "DOTNET_ROOT=x" })
+        {
+            Assert.IsFalse(UnixLaunchEnvironment.TryParse(null, "A=1\n" + bad, out _, out var line));
+            Assert.AreEqual(2, line);
+        }
+    }
 }
