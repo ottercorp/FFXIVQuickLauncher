@@ -482,6 +482,36 @@ namespace XIVLauncher.Settings
             set => SetDouble(nameof(MacMetalFxSpatialUpscaleFactor), value);
         }
 
+        public bool? MacRetinaMode
+        {
+            get => GetBool(nameof(MacRetinaMode));
+            set => SetBool(nameof(MacRetinaMode), value);
+        }
+
+        public bool? MacMetalHud
+        {
+            get => GetBool(nameof(MacMetalHud));
+            set => SetBool(nameof(MacMetalHud), value);
+        }
+
+        public bool? MacMSync
+        {
+            get => GetBool(nameof(MacMSync));
+            set => SetBool(nameof(MacMSync), value);
+        }
+
+        public string UnixWineDebug
+        {
+            get => GetString(nameof(UnixWineDebug)) ?? string.Empty;
+            set => SetString(nameof(UnixWineDebug), value);
+        }
+
+        public string UnixEnvironment
+        {
+            get => GetString(nameof(UnixEnvironment)) ?? string.Empty;
+            set => SetString(nameof(UnixEnvironment), value);
+        }
+
         public int? MacDxmtMaxFrameRate
         {
             get => GetInt32(nameof(MacDxmtMaxFrameRate));

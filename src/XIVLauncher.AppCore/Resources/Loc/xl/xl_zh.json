@@ -871,6 +871,74 @@
     "message": "如果使用 XIVLauncher 时游戏缩放不正常，请尝试切换此设置项。",
     "description": "SettingsControlViewModel.SetupLoc"
   },
+  "MacRetina": {
+    "message": "Retina 高分辨率模式",
+    "description": "SettingsControlViewModel.SetupLoc"
+  },
+  "MacRetinaKeep": {
+    "message": "保留 Wine 当前设置",
+    "description": "SettingsControlViewModel.SetupLoc"
+  },
+  "MacRetinaOn": {
+    "message": "开启",
+    "description": "SettingsControlViewModel.SetupLoc"
+  },
+  "MacRetinaOff": {
+    "message": "关闭",
+    "description": "SettingsControlViewModel.SetupLoc"
+  },
+  "MacMetalHud": {
+    "message": "显示 Metal 性能浮窗",
+    "description": "SettingsControlViewModel.SetupLoc"
+  },
+  "MacMSync": {
+    "message": "启用 MSync",
+    "description": "SettingsControlViewModel.SetupLoc"
+  },
+  "UnixAdvanced": {
+    "message": "Wine / Proton 高级设置",
+    "description": "SettingsControlViewModel.SetupLoc"
+  },
+  "UnixEnvironment": {
+    "message": "环境变量（每行一个 NAME=value，明文保存，请勿填写密钥）",
+    "description": "SettingsControlViewModel.SetupLoc"
+  },
+  "UnixInvalid": {
+    "message": "第 {0} 行环境变量无效、重复或由启动器管理。",
+    "description": "SettingsControlViewModel.SetupLoc"
+  },
+  "UnixTools": {
+    "message": "Wine / Proton 故障排除",
+    "description": "SettingsControlViewModel.SetupLoc"
+  },
+  "UnixOpen": {
+    "message": "打开 Prefix",
+    "description": "SettingsControlViewModel.SetupLoc"
+  },
+  "UnixReset": {
+    "message": "备份并重置 Prefix",
+    "description": "SettingsControlViewModel.SetupLoc"
+  },
+  "UnixClear": {
+    "message": "清理 DXMT 着色器缓存",
+    "description": "SettingsControlViewModel.SetupLoc"
+  },
+  "UnixResetConfirm": {
+    "message": "将现有 Prefix 移至备份目录？下次启动时会创建新的 Prefix，原有配置保留在备份中。",
+    "description": "SettingsControlViewModel.SetupLoc"
+  },
+  "UnixClearConfirm": {
+    "message": "清理 FFXIV 的 DXMT 缓存？下次游戏时会重新编译着色器。",
+    "description": "SettingsControlViewModel.SetupLoc"
+  },
+  "UnixBusy": {
+    "message": "请先关闭游戏和 Wine 工具。",
+    "description": "SettingsControlViewModel.SetupLoc"
+  },
+  "UnixDone": {
+    "message": "操作完成",
+    "description": "SettingsControlViewModel.SetupLoc"
+  },
   "MacDxmtSectionTitle": {
     "message": "图形渲染（DXMT）",
     "description": "SettingsControlViewModel.SetupLoc"

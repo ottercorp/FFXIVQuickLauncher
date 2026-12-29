@@ -18,6 +18,7 @@ using XIVLauncher.Common.Game;
 using XIVLauncher.Common.Game.Patch.Acquisition;
 using XIVLauncher.Common.Game.Patch.Acquisition.Aria;
 using XIVLauncher.Common.Util;
+using XIVLauncher.Common.PlatformAbstractions;
 using XIVLauncher.Services;
 using XIVLauncher.Settings;
 using XIVLauncher.Support;
@@ -39,6 +40,41 @@ namespace XIVLauncher.Windows.ViewModel
         private bool _hasTriggeredLogo;
 
         private string _gamePath;
+        private int _macRetinaIndex;
+        public int MacRetinaIndex
+        {
+            get => _macRetinaIndex;
+            set => SetProperty(ref _macRetinaIndex, value);
+        }
+
+        private bool _macMetalHud;
+        public bool MacMetalHud
+        {
+            get => _macMetalHud;
+            set => SetProperty(ref _macMetalHud, value);
+        }
+
+        private bool _macMSync;
+        public bool MacMSync
+        {
+            get => _macMSync;
+            set => SetProperty(ref _macMSync, value);
+        }
+
+        private string _unixWineDebug;
+        public string UnixWineDebug
+        {
+            get => _unixWineDebug;
+            set => SetProperty(ref _unixWineDebug, value);
+        }
+
+        private string _unixEnvironment;
+        public string UnixEnvironment
+        {
+            get => _unixEnvironment;
+            set => SetProperty(ref _unixEnvironment, value);
+        }
+
         private string _compatibilityToolPath;
         public bool IsWindows => OperatingSystem.IsWindows();
         public bool IsMacOS => OperatingSystem.IsMacOS();
@@ -143,6 +179,7 @@ namespace XIVLauncher.Windows.ViewModel
 
             OpenFirstTimeSetupCommand = new AsyncRelayCommand(OpenFirstTimeSetupAsync);
             OpenAdvancedSettingsCommand = new AsyncRelayCommand(OpenAdvancedSettingsAsync);
+            UnixToolCommand = new AsyncRelayCommand<string>(RunUnixToolAsync);
             ShowChangelogCommand = new AsyncRelayCommand(ShowChangelogAsync);
             LogoClickCommand = new AsyncRelayCommand(HandleLogoClickAsync);
         }
@@ -173,6 +210,7 @@ namespace XIVLauncher.Windows.ViewModel
 
         public IAsyncRelayCommand OpenFirstTimeSetupCommand { get; }
         public IAsyncRelayCommand OpenAdvancedSettingsCommand { get; }
+        public IAsyncRelayCommand<string> UnixToolCommand { get; }
         public IAsyncRelayCommand ShowChangelogCommand { get; }
         public IAsyncRelayCommand LogoClickCommand { get; }
 
@@ -727,6 +765,11 @@ namespace XIVLauncher.Windows.ViewModel
                 MacMetalFxSpatialEnabled = settings.MacMetalFxSpatialEnabled == true;
                 SelectedMacMetalFxUpscaleFactorIndex = ResolveMacMetalFxUpscaleFactorIndex(settings.MacMetalFxSpatialUpscaleFactor);
                 SelectedMacDxmtMaxFrameRateIndex = ResolveMacDxmtMaxFrameRateIndex(settings.MacDxmtMaxFrameRate);
+                UnixEnvironment = settings.UnixEnvironment ?? string.Empty;
+                UnixWineDebug = settings.UnixWineDebug ?? string.Empty;
+                MacMSync = settings.MacMSync ?? true;
+                MacMetalHud = settings.MacMetalHud ?? false;
+                MacRetinaIndex = settings.MacRetinaMode switch { true => 1, false => 2, _ => 0 };
 
                 VersionText = $"XIVLauncher - v{AppUtil.GetAssemblyVersion()} - {AppUtil.GetGitHash()} - {Environment.Version}";
 
@@ -779,6 +822,11 @@ namespace XIVLauncher.Windows.ViewModel
             public bool MacMetalFxSpatialEnabled { get; init; }
             public double MacMetalFxSpatialUpscaleFactor { get; init; }
             public int MacDxmtMaxFrameRate { get; init; }
+            public string UnixEnvironment { get; init; }
+            public string UnixWineDebug { get; init; }
+            public bool MacMSync { get; init; }
+            public bool MacMetalHud { get; init; }
+            public int MacRetinaIndex { get; init; }
             public long SpeedLimitBytes { get; init; }
             public bool IsFreeTrial { get; init; }
             public int SelectedCredTypeIndex { get; init; }
@@ -814,6 +862,11 @@ namespace XIVLauncher.Windows.ViewModel
             MacMetalFxSpatialEnabled = IsMacOS && MacMetalFxSpatialEnabled,
             MacMetalFxSpatialUpscaleFactor = IsMacOS ? GetSelectedMacMetalFxUpscaleFactor() : MacMetalFxUpscaleFactors[0],
             MacDxmtMaxFrameRate = IsMacOS ? GetSelectedMacDxmtMaxFrameRate() : 0,
+            UnixEnvironment = UnixEnvironment,
+            UnixWineDebug = UnixWineDebug?.Trim() ?? string.Empty,
+            MacMSync = MacMSync,
+            MacMetalHud = MacMetalHud,
+            MacRetinaIndex = MacRetinaIndex,
             SpeedLimitBytes = (long)((SpeedLimit ?? 0m) * BytesToMb),
             IsFreeTrial = IsFreeTrial,
             SelectedCredTypeIndex = IsWindows ? SelectedCredTypeIndex : 0,
@@ -870,6 +923,13 @@ namespace XIVLauncher.Windows.ViewModel
                 return;
             }
 
+            if (HasGameRuntime && !UnixLaunchEnvironment.TryParse(
+                    UnixWineDebug, UnixEnvironment, out _, out var invalidLine))
+            {
+                DialogService.Show(string.Format(UnixInvalidLoc, invalidLine), "XIVLauncherCN", DialogButtons.OK, DialogIcon.Error);
+                return;
+            }
+
             LastSaveChangedHeadlinesSource = false;
             var settings = Settings;
             if (settings != null)
@@ -919,7 +979,11 @@ namespace XIVLauncher.Windows.ViewModel
                 using (settings.BeginBatchUpdate())
                 {
                     if (HasGameRuntime)
+                    {
                         settings.CompatibilityToolPath = CompatibilityToolPath?.Trim() ?? string.Empty;
+                        settings.UnixWineDebug = UnixWineDebug?.Trim() ?? string.Empty;
+                        settings.UnixEnvironment = UnixEnvironment ?? string.Empty;
+                    }
                     settings.GamePath = !string.IsNullOrEmpty(GamePath) ? new DirectoryInfo(GamePath) : null;
                     settings.PatchPath = !string.IsNullOrEmpty(PatchPath) ? new DirectoryInfo(PatchPath) : null;
 
@@ -962,6 +1026,9 @@ namespace XIVLauncher.Windows.ViewModel
                         settings.MacMetalFxSpatialEnabled = MacMetalFxSpatialEnabled;
                         settings.MacMetalFxSpatialUpscaleFactor = GetSelectedMacMetalFxUpscaleFactor();
                         settings.MacDxmtMaxFrameRate = GetSelectedMacDxmtMaxFrameRate();
+                        settings.MacMSync = MacMSync;
+                        settings.MacMetalHud = MacMetalHud;
+                        settings.MacRetinaMode = MacRetinaIndex switch { 1 => true, 2 => false, _ => null };
                     }
                     settings.SpeedLimitBytes = (long)((SpeedLimit ?? 0m) * BytesToMb);
                     settings.IsFt = IsFreeTrial;
@@ -1511,6 +1578,62 @@ namespace XIVLauncher.Windows.ViewModel
             Load();
         }
 
+        private async Task RunUnixToolAsync(string action)
+        {
+            var runtime = AppServices.Platform.GameRuntime;
+            if (runtime is not IUnixRuntimeTools tools)
+                return;
+            try
+            {
+                if (action == "Open")
+                {
+                    if (!Directory.Exists(tools.PrefixPath))
+                        throw new DirectoryNotFoundException(tools.PrefixPath);
+                    ShellService.OpenFolder(tools.PrefixPath);
+                    return;
+                }
+
+                if (action is "Reset" or "Clear")
+                {
+                    var prompt = action == "Reset" ? UnixResetConfirmLoc : UnixClearConfirmLoc;
+                    if (await DialogService.ShowAsync(prompt, UnixToolsLoc, DialogButtons.YesNo, DialogIcon.Warning) != DialogResult.Yes)
+                        return;
+                    if (!await tools.WaitForPrefixIdleAsync(Settings.CompatibilityToolPath?.Trim()))
+                    {
+                        DialogService.Show(UnixBusyLoc, UnixToolsLoc, DialogButtons.OK, DialogIcon.Warning);
+                        return;
+                    }
+                }
+                else if (GameHelpers.CheckIsGameOpen(runtime, Settings.GamePath))
+                {
+                    DialogService.Show(UnixBusyLoc, UnixToolsLoc, DialogButtons.OK, DialogIcon.Warning);
+                    return;
+                }
+
+                switch (action)
+                {
+                    case "Winecfg":
+                    case "Regedit":
+                        var utility = action == "Winecfg" ? WineUtility.Winecfg : WineUtility.Regedit;
+                        await tools.RunUtilityAsync(utility, Settings.CompatibilityToolPath?.Trim(),
+                            Settings.GamePath ?? new DirectoryInfo(Paths.RoamingPath));
+                        break;
+                    case "Reset":
+                        var backup = tools.BackupPrefix();
+                        DialogService.Show(UnixDoneLoc + Environment.NewLine + backup, UnixToolsLoc);
+                        break;
+                    case "Clear":
+                        await tools.ClearShaderCacheAsync();
+                        DialogService.Show(UnixDoneLoc, UnixToolsLoc);
+                        break;
+                }
+            }
+            catch (Exception ex)
+            {
+                DialogService.Show(ex.Message, UnixToolsLoc, DialogButtons.OK, DialogIcon.Error);
+            }
+        }
+
         private Task OpenAdvancedSettingsAsync()
         {
             return WindowService.ShowAdvancedSettingsAsync();
@@ -1591,6 +1714,23 @@ namespace XIVLauncher.Windows.ViewModel
             DpiAwarenessUnawareLoc = Loc.Localize("DpiAwarenessUnaware", "Unaware");
             ChooseDpiAwarenessHintLoc = Loc.Localize("ChooseDpiAwarenessHint", "If game scaling appears wrong when using XIVLauncher, please attempt changing this setting.");
             MacDxmtSectionTitleLoc = Loc.Localize("MacDxmtSectionTitle", "Graphics Rendering (DXMT)");
+            UnixDoneLoc = Loc.Localize("UnixDone", "Completed");
+            UnixBusyLoc = Loc.Localize("UnixBusy", "Close the game and Wine tools first.");
+            UnixClearConfirmLoc = Loc.Localize("UnixClearConfirm", "Clear FFXIV’s DXMT cache? Shaders will recompile during gameplay.");
+            UnixResetConfirmLoc = Loc.Localize("UnixResetConfirm", "Move the prefix to a backup? The next launch will create a new prefix with default settings.");
+            UnixClearLoc = Loc.Localize("UnixClear", "Clear DXMT shader cache");
+            UnixResetLoc = Loc.Localize("UnixReset", "Back up and reset prefix");
+            UnixOpenLoc = Loc.Localize("UnixOpen", "Open prefix");
+            UnixToolsLoc = Loc.Localize("UnixTools", "Wine / Proton troubleshooting");
+            UnixInvalidLoc = Loc.Localize("UnixInvalid", "Invalid, duplicate or reserved environment variable on line {0}.");
+            UnixEnvironmentLoc = Loc.Localize("UnixEnvironment", "Environment variables (one NAME=value per line, stored in plain text)");
+            UnixAdvancedLoc = Loc.Localize("UnixAdvanced", "Wine / Proton advanced settings");
+            MacMSyncLoc = Loc.Localize("MacMSync", "Enable MSync");
+            MacMetalHudLoc = Loc.Localize("MacMetalHud", "Show Metal performance HUD");
+            MacRetinaOffLoc = Loc.Localize("MacRetinaOff", "Disable");
+            MacRetinaOnLoc = Loc.Localize("MacRetinaOn", "Enable");
+            MacRetinaKeepLoc = Loc.Localize("MacRetinaKeep", "Keep current Wine setting");
+            MacRetinaLoc = Loc.Localize("MacRetina", "Retina mode");
             MacMetalFxSpatialEnabledLoc = Loc.Localize("MacMetalFxSpatialEnabled", "Enable MetalFX Spatial Upscaling");
             MacMetalFxSpatialEnabledHintLoc = Loc.Localize("MacMetalFxSpatialEnabledHint", "Use Apple MetalFX spatial upscaling for sharper output on Retina displays (requires Apple Silicon; disabled by default).");
             MacMetalFxUpscaleFactorLoc = Loc.Localize("MacMetalFxUpscaleFactor", "Upscale Factor");
@@ -1715,6 +1855,23 @@ namespace XIVLauncher.Windows.ViewModel
         public string DpiAwarenessAwareLoc { get; private set; }
         public string DpiAwarenessUnawareLoc { get; private set; }
         public string MacDxmtSectionTitleLoc { get; private set; }
+        public string UnixDoneLoc { get; private set; }
+        public string UnixBusyLoc { get; private set; }
+        public string UnixClearConfirmLoc { get; private set; }
+        public string UnixResetConfirmLoc { get; private set; }
+        public string UnixClearLoc { get; private set; }
+        public string UnixResetLoc { get; private set; }
+        public string UnixOpenLoc { get; private set; }
+        public string UnixToolsLoc { get; private set; }
+        public string UnixInvalidLoc { get; private set; }
+        public string UnixEnvironmentLoc { get; private set; }
+        public string UnixAdvancedLoc { get; private set; }
+        public string MacMSyncLoc { get; private set; }
+        public string MacMetalHudLoc { get; private set; }
+        public string MacRetinaOffLoc { get; private set; }
+        public string MacRetinaOnLoc { get; private set; }
+        public string MacRetinaKeepLoc { get; private set; }
+        public string MacRetinaLoc { get; private set; }
         public string MacMetalFxSpatialEnabledLoc { get; private set; }
         public string MacMetalFxSpatialEnabledHintLoc { get; private set; }
         public string MacMetalFxUpscaleFactorLoc { get; private set; }

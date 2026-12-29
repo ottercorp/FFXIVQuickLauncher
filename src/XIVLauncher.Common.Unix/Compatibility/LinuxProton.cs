@@ -16,6 +16,35 @@ public sealed class LinuxProton : UnixGameRuntime
 
     public override string PathHint => "Proton 路径（目录或 proton 文件，留空自动下载并使用 CachyOS Proton）";
 
+    protected override string PrefixRoot => Path.Combine(Paths.RoamingPath, "proton", "compatdata");
+    public override string PrefixPath => Path.Combine(PrefixRoot, "pfx");
+
+    private static string ResolveProton(string? customPath)
+        => string.IsNullOrWhiteSpace(customPath)
+            ? Path.Combine(Paths.RoamingPath, "proton", "cachyos-" + CachyOsInstaller.ArchitectureName, "proton")
+            : Directory.Exists(customPath) ? Path.Combine(customPath, "proton") : customPath;
+
+    internal override ProcessStartInfo CreateServerWaitInfo(string? customPath)
+    {
+        var path = RequireExecutable(ResolveProton(customPath));
+        var root = Path.GetDirectoryName(path)!;
+        var bin = Path.Combine(root, "files", "bin");
+        if (!Directory.Exists(bin))
+            bin = Path.Combine(root, "dist", "bin");
+        return ServerWaitInfo(new ProcessStartInfo(), bin);
+    }
+
+    protected override ProcessStartInfo UtilityStartInfo(string exe, string? customPath, DirectoryInfo game)
+    {
+        var tool = new LinuxProton
+        {
+            proton = RequireExecutable(ResolveProton(customPath)),
+            installPath = game.FullName,
+            dataPath = PrefixRoot
+        };
+        return tool.CreateToolStartInfo(new[] { "run", exe == "regedit.exe" ? @"C:\windows\regedit.exe" : @"C:\windows\system32\winecfg.exe" });
+    }
+
     internal void ConfigureForTest(string protonPath, string gameInstallPath, string compatDataPath)
     {
         proton = protonPath;
@@ -34,7 +63,7 @@ public sealed class LinuxProton : UnixGameRuntime
 
         proton = RequireExecutable(path);
         installPath = gameDirectory.FullName;
-        dataPath = Directory.CreateDirectory(Path.Combine(root, "compatdata")).FullName;
+        dataPath = Directory.CreateDirectory(PrefixRoot).FullName;
 
         var prefix = Path.Combine(dataPath, "pfx");
         await WineFontFallback.EnsureAsync(

@@ -11,7 +11,7 @@ using XIVLauncher.Common.PlatformAbstractions;
 
 namespace XIVLauncher.Common.Unix.Compatibility;
 
-public abstract class UnixGameRuntime : IGameRuntime
+public abstract partial class UnixGameRuntime : IGameRuntime
 {
     private static readonly string[] HostDotnetEnvironmentVariables =
     {
@@ -28,6 +28,15 @@ public abstract class UnixGameRuntime : IGameRuntime
         Action<string> progress, CancellationToken cancellationToken);
 
     public virtual void ConfigureMacDxmt(MacDxmtOptions options) { }
+
+    private Dictionary<string, string> launchEnvironment = new();
+
+    public void ConfigureEnvironment(string? debug, string? variables)
+    {
+        if (!UnixLaunchEnvironment.TryParse(debug, variables, out var parsed, out var line))
+            throw new FormatException($"Wine 环境变量配置无效（第 {line} 行）");
+        launchEnvironment = parsed;
+    }
 
     protected abstract ProcessStartInfo CreateBaseStartInfo();
 
@@ -69,6 +78,8 @@ public abstract class UnixGameRuntime : IGameRuntime
         info.WorkingDirectory = workingDirectory;
         foreach (var key in HostDotnetEnvironmentVariables)
             info.Environment.Remove(key);
+        foreach (var pair in launchEnvironment)
+            info.Environment[pair.Key] = pair.Value;
         foreach (var pair in environment)
             info.Environment[pair.Key] = pair.Value;
         return info;

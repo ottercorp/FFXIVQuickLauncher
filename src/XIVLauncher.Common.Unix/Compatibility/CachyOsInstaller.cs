@@ -13,14 +13,16 @@ internal static class CachyOsInstaller
     private const string Latest = "https://api.github.com/repos/CachyOS/proton-cachyos/releases/latest";
     private const string Downloads = "https://github.com/CachyOS/proton-cachyos/releases/download/";
 
-    public static async Task<string> EnsureInstalledAsync(string root, Action<string> progress, CancellationToken token)
-    {
-        var arch = RuntimeInformation.ProcessArchitecture switch
+    internal static string ArchitectureName => RuntimeInformation.ProcessArchitecture switch
         {
             Architecture.X64 => "x86_64",
             Architecture.Arm64 => "arm64",
             _ => throw new PlatformNotSupportedException("当前架构没有可用的 CachyOS Proton，请指定自定义路径。")
         };
+
+    public static async Task<string> EnsureInstalledAsync(string root, Action<string> progress, CancellationToken token)
+    {
+        var arch = ArchitectureName;
         var destination = Path.Combine(root, "cachyos-" + arch);
         var proton = Path.Combine(destination, "proton");
         if (File.Exists(proton))

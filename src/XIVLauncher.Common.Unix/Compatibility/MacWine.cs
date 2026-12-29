@@ -25,11 +25,78 @@ public sealed class MacWine : UnixGameRuntime
     public override void ConfigureMacDxmt(MacDxmtOptions options)
         => dxmtOptions = NormalizeDxmtOptions(options);
 
+    protected override string PrefixRoot => Path.Combine(Paths.RoamingPath, "wineprefix");
+
+    private MacWine CreateMaintenanceRuntime(string? customPath)
+    {
+        var bundled = string.IsNullOrWhiteSpace(customPath);
+        var path = bundled ? Path.Combine(Paths.RoamingPath, "wine", MacWineInstaller.Engine, "bin", "wine")
+            : FindWine(customPath!) ?? customPath!;
+        return new MacWine
+        {
+            wine = RequireExecutable(path),
+            prefix = PrefixPath,
+            frameworks = bundled ? Path.GetFullPath(Path.Combine(Path.GetDirectoryName(path)!, "..", "Frameworks")) : null,
+            dxmtOptions = dxmtOptions
+        };
+    }
+
+    protected override ProcessStartInfo UtilityStartInfo(string exe, string? customPath, DirectoryInfo game)
+        => CreateMaintenanceRuntime(customPath).CreateToolStartInfo(new[] { exe });
+
+    internal override ProcessStartInfo CreateServerWaitInfo(string? customPath)
+    {
+        var tool = CreateMaintenanceRuntime(customPath);
+        return ServerWaitInfo(tool.CreateToolStartInfo(Array.Empty<string>()), Path.GetDirectoryName(tool.wine!)!);
+    }
+
     internal void ConfigureForTest(string winePath, string winePrefix, string? frameworksPath = null)
     {
         wine = winePath;
         prefix = winePrefix;
         frameworks = frameworksPath;
+    }
+
+    internal async Task EnsureRetinaAsync(string prefixPath, bool retina, Action<string> progress,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var value = retina ? "y" : "n";
+            var reg = Path.Combine(prefixPath, "user.reg");
+            if (File.Exists(reg) && HasRetinaValue(File.ReadLines(reg), value))
+                return;
+
+            progress?.Invoke("正在配置 Wine Retina 高分辨率模式");
+            var result = await WineFontFallback.RunProcessAsync(
+                CreateRegExeStartInfo(new[] { "add", @"HKCU\Software\Wine\Mac Driver", "/v", "RetinaMode",
+                    "/t", "REG_SZ", "/d", value, "/f" }), TimeSpan.FromMinutes(2), cancellationToken).ConfigureAwait(false);
+            if (result.ExitCode != 0)
+                Log.Warning("Wine RetinaMode update failed ({ExitCode}): {Error}", result.ExitCode, result.StandardError.Trim());
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            Log.Warning(ex, "Could not configure Wine RetinaMode");
+        }
+    }
+
+    internal static bool HasRetinaValue(IEnumerable<string> lines, string value)
+    {
+        var inDriver = false;
+        foreach (var raw in lines)
+        {
+            var line = raw.Trim();
+            if (line.StartsWith("[", StringComparison.Ordinal))
+                inDriver = line.StartsWith(@"[Software\\Wine\\Mac Driver]", StringComparison.OrdinalIgnoreCase);
+            else if (inDriver && line.Equals($"\"RetinaMode\"=\"{value}\"", StringComparison.OrdinalIgnoreCase))
+                return true;
+        }
+        return false;
     }
 
     public override async Task PrepareAsync(string? customPath, DirectoryInfo gameDirectory,
@@ -47,7 +114,14 @@ public sealed class MacWine : UnixGameRuntime
             frameworks = null;
         }
 
-        prefix = Directory.CreateDirectory(Path.Combine(Paths.RoamingPath, "wineprefix")).FullName;
+        prefix = Directory.CreateDirectory(PrefixRoot).FullName;
+        await EnsurePrefixDefaultsAsync(prefix, progress, cancellationToken).ConfigureAwait(false);
+        if (dxmtOptions.RetinaMode is bool retina)
+            await EnsureRetinaAsync(prefix, retina, progress, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task EnsurePrefixDefaultsAsync(string prefix, Action<string> progress, CancellationToken cancellationToken)
+    {
         await WineFontFallback.EnsureAsync(prefix, CreateRegExeStartInfo, progress, cancellationToken,
             ensureZhCnLocale: true).ConfigureAwait(false);
 
@@ -139,7 +213,8 @@ public sealed class MacWine : UnixGameRuntime
         }
 
         env["WINEPREFIX"] = prefix;
-        env["WINEMSYNC"] = "1";
+        env["WINEMSYNC"] = dxmtOptions.MSync ? "1" : "0";
+        env["MTL_HUD_ENABLED"] = dxmtOptions.MetalHud ? "1" : "0";
         env["DXMT_ENABLE_NVEXT"] = "1";
         ApplyDxmtEnvironment(env, dxmtOptions);
         env["MVK_CONFIG_LOG_LEVEL"] = "mvk_error";
@@ -174,7 +249,7 @@ public sealed class MacWine : UnixGameRuntime
             ? Math.Min(options.MetalFxSpatialUpscaleFactor, 4.0)
             : 2.0;
         var maxFrameRate = Math.Max(0, options.MaxFrameRate);
-        return new MacDxmtOptions(options.MetalFxSpatialEnabled, factor, maxFrameRate);
+        return options with { MetalFxSpatialUpscaleFactor = factor, MaxFrameRate = maxFrameRate };
     }
 
     private static void ApplyDxmtEnvironment(IDictionary<string, string?> env, MacDxmtOptions options)
