@@ -207,8 +207,8 @@ namespace XIVLauncher.Avalonia.Controls
             UpdatePopupWindowSubscription();
             ResetGeometryCache();
 
-            // Popup/Flyout 首帧可能在布局后才落到最终屏幕坐标，渲染阶段补一次对齐检查
-            if (_cachedPanelRoot != null && _cachedHostRoot != null && !ReferenceEquals(_cachedPanelRoot, _cachedHostRoot))
+            // Popup/Flyout（含 OverlayLayer 弹层）首帧可能在布局后才落到最终坐标，渲染阶段补一次对齐检查
+            if (_cachedPanelRoot != null && _cachedHostRoot != null)
             {
                 Dispatcher.UIThread.Post(() => InvalidateIfGeometryChanged(), DispatcherPriority.Render);
             }
@@ -366,6 +366,15 @@ namespace XIVLauncher.Avalonia.Controls
                 x += current.Bounds.X;
                 y += current.Bounds.Y;
                 current = current.GetVisualParent();
+            }
+
+            // 处于同一 TopLevel 的兄弟分支（例如 OverlayLayer 中的 Popup 与主内容区 BackdropHost）时，
+            // 分别计算双方到 TopLevel 根的静态布局偏移再相减，避免首帧入场 RenderTransform 造成背景错位。
+            if (panelRoot != null && ReferenceEquals(panelRoot, hostRoot))
+            {
+                var panelInRoot = ComputeLayoutOffsetToRoot(this, panelRoot);
+                var hostInRoot = ComputeLayoutOffsetToRoot(host, hostRoot);
+                return new Point(panelInRoot.X - hostInRoot.X, panelInRoot.Y - hostInRoot.Y);
             }
 
             if (this.TransformToVisual(host) is { } matrix)

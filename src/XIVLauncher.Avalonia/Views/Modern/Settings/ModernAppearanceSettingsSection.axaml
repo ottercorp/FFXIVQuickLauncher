@@ -469,6 +469,53 @@
                     </Panel>
                 </StackPanel>
             </controls:SmoothReveal>
+
+            <Border Height="1" Background="{DynamicResource ModernSeparatorBrush}" />
+
+            <!-- 自定义字体设置（同时适用于现代模式与传统模式，未设置或找不到字体资源时自动回退至默认字体） -->
+            <StackPanel Spacing="20">
+                <Grid ColumnDefinitions="*,220">
+                    <StackPanel Grid.Column="0" Spacing="3" VerticalAlignment="Center" Margin="0,0,16,0">
+                        <TextBlock Text="自定义英文字体"
+                                   FontSize="13.5"
+                                   FontWeight="SemiBold"
+                                   Foreground="{DynamicResource ModernTextPrimaryBrush}" />
+                        <TextBlock Text="英文字体优先，缺字时回退至中文字体；未设置或找不到字体时使用默认字体"
+                                   FontSize="12"
+                                   Foreground="{DynamicResource ModernTextMutedBrush}"
+                                   TextWrapping="Wrap" />
+                    </StackPanel>
+                    <controls:ModernSearchableComboBox Grid.Column="1"
+                                                       ItemsSource="{Binding EnglishFontOptions}"
+                                                       SelectedItem="{Binding SelectedEnglishFontOption, Mode=TwoWay}"
+                                                       PlaceholderText="默认"
+                                                       SearchPlaceholderText="输入关键字筛选字体..."
+                                                       EmptyText="未找到匹配的字体"
+                                                       HorizontalAlignment="Stretch"
+                                                       VerticalAlignment="Center" />
+                </Grid>
+
+                <Grid ColumnDefinitions="*,220">
+                    <StackPanel Grid.Column="0" Spacing="3" VerticalAlignment="Center" Margin="0,0,16,0">
+                        <TextBlock Text="自定义中文字体"
+                                   FontSize="13.5"
+                                   FontWeight="SemiBold"
+                                   Foreground="{DynamicResource ModernTextPrimaryBrush}" />
+                        <TextBlock Text="用于英文字体缺字时的中文显示（若所选英文字体自带汉字则以英文字体为准）；未设置或找不到字体时使用默认字体"
+                                   FontSize="12"
+                                   Foreground="{DynamicResource ModernTextMutedBrush}"
+                                   TextWrapping="Wrap" />
+                    </StackPanel>
+                    <controls:ModernSearchableComboBox Grid.Column="1"
+                                                       ItemsSource="{Binding ChineseFontOptions}"
+                                                       SelectedItem="{Binding SelectedChineseFontOption, Mode=TwoWay}"
+                                                       PlaceholderText="默认"
+                                                       SearchPlaceholderText="输入关键字筛选字体..."
+                                                       EmptyText="未找到匹配的字体"
+                                                       HorizontalAlignment="Stretch"
+                                                       VerticalAlignment="Center" />
+                </Grid>
+            </StackPanel>
         </StackPanel>
     </ScrollViewer>
 </UserControl>

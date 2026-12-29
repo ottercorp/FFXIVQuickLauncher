@@ -108,6 +108,8 @@ namespace XIVLauncher.Windows.ViewModel
         private string _previewModernWallpaperKey = ModernWallpapers.BuildBuiltInKey(ModernWallpapers.DefaultBuiltInIndex);
         private bool _isModernNoticeListExpanded;
         private int _selectedModernNoticePositionIndex = (int)ModernNoticePosition.TopLeft;
+        private FontOption _selectedEnglishFontOption;
+        private FontOption _selectedChineseFontOption;
 
         private bool _otpServerEnabled;
         private bool _autoStartSteam;
@@ -215,6 +217,8 @@ namespace XIVLauncher.Windows.ViewModel
         public IAsyncRelayCommand LogoClickCommand { get; }
 
         public ObservableCollection<AddonEntry> AddonList { get; } = new();
+        public ObservableCollection<FontOption> EnglishFontOptions { get; } = new();
+        public ObservableCollection<FontOption> ChineseFontOptions { get; } = new();
 
         public AddonEntry SelectedAddon
         {
@@ -532,6 +536,18 @@ namespace XIVLauncher.Windows.ViewModel
             set => SetProperty(ref _selectedModernNoticePositionIndex, (int)NormalizeModernNoticePosition((ModernNoticePosition)value));
         }
 
+        public FontOption SelectedEnglishFontOption
+        {
+            get => _selectedEnglishFontOption;
+            set => SetProperty(ref _selectedEnglishFontOption, value ?? EnglishFontOptions.FirstOrDefault());
+        }
+
+        public FontOption SelectedChineseFontOption
+        {
+            get => _selectedChineseFontOption;
+            set => SetProperty(ref _selectedChineseFontOption, value ?? ChineseFontOptions.FirstOrDefault());
+        }
+
         public bool IsAriaAvailable => AriaHttpPatchAcquisition.IsAvailable();
 
         public int SelectedPatchAcquisitionMethodIndex
@@ -790,6 +806,10 @@ namespace XIVLauncher.Windows.ViewModel
                 IsModernNoticeListExpanded = settings.ModernNoticeListExpanded == true;
                 SelectedModernNoticePositionIndex = (int)NormalizeModernNoticePosition(settings.ModernNoticePosition);
 
+                var installedFonts = AppServices.Fonts.GetInstalledFontFamilies();
+                SelectedEnglishFontOption = PopulateFontOptions(EnglishFontOptions, installedFonts, settings.CustomEnglishFont);
+                SelectedChineseFontOption = PopulateFontOptions(ChineseFontOptions, installedFonts, settings.CustomChineseFont);
+
                 UpdateGamePathSafeguard();
             }
             finally
@@ -837,6 +857,8 @@ namespace XIVLauncher.Windows.ViewModel
             public string ModernSelectedWallpapersKey { get; init; }
             public bool ModernNoticeListExpanded { get; init; }
             public ModernNoticePosition ModernNoticePosition { get; init; }
+            public string CustomEnglishFont { get; init; }
+            public string CustomChineseFont { get; init; }
         }
 
         private SettingsSnapshot CreateSettingsSnapshot() => new()
@@ -877,6 +899,8 @@ namespace XIVLauncher.Windows.ViewModel
             ModernSelectedWallpapersKey = string.Join("\n", _modernSelectedWallpapers.OrderBy(static k => k, ModernWallpapers.KeyComparer)),
             ModernNoticeListExpanded = IsModernNoticeListExpanded,
             ModernNoticePosition = NormalizeModernNoticePosition((ModernNoticePosition)SelectedModernNoticePositionIndex),
+            CustomEnglishFont = SelectedEnglishFontOption?.Value ?? string.Empty,
+            CustomChineseFont = SelectedChineseFontOption?.Value ?? string.Empty,
         };
 
         private void CaptureSettingsSnapshot()
@@ -1047,7 +1071,11 @@ namespace XIVLauncher.Windows.ViewModel
                     settings.ModernSelectedWallpapers = persistedSelectedKeys;
                     settings.ModernNoticeListExpanded = IsModernNoticeListExpanded;
                     settings.ModernNoticePosition = NormalizeModernNoticePosition((ModernNoticePosition)SelectedModernNoticePositionIndex);
+                    settings.CustomEnglishFont = LauncherFonts.NormalizeFontName(SelectedEnglishFontOption?.Value);
+                    settings.CustomChineseFont = LauncherFonts.NormalizeFontName(SelectedChineseFontOption?.Value);
                 }
+
+                AppServices.Fonts.ApplyFonts(settings.CustomEnglishFont, settings.CustomChineseFont);
 
                 _modernCustomWallpaperPaths.Clear();
                 _modernCustomWallpaperPaths.AddRange(persistedCustomPaths);
@@ -1102,6 +1130,52 @@ namespace XIVLauncher.Windows.ViewModel
         {
             var value = position.GetValueOrDefault(ModernNoticePosition.TopLeft);
             return Enum.IsDefined(typeof(ModernNoticePosition), value) ? value : ModernNoticePosition.TopLeft;
+        }
+
+        private static FontOption PopulateFontOptions(
+            ObservableCollection<FontOption> target,
+            IReadOnlyList<string> installedFonts,
+            string configuredFont)
+        {
+            target.Clear();
+
+            var defaultOption = new FontOption(null, FontOption.DefaultDisplayName);
+            target.Add(defaultOption);
+
+            var normalizedConfigured = LauncherFonts.NormalizeFontName(configuredFont);
+            FontOption matchedOption = null;
+
+            foreach (var fontName in installedFonts)
+            {
+                var option = new FontOption(fontName, fontName);
+                target.Add(option);
+
+                if (matchedOption == null
+                    && normalizedConfigured != null
+                    && string.Equals(fontName, normalizedConfigured, StringComparison.OrdinalIgnoreCase))
+                {
+                    matchedOption = option;
+                }
+            }
+
+            if (normalizedConfigured == null)
+                return defaultOption;
+
+            if (matchedOption != null)
+                return matchedOption;
+
+            // 兼容本地化字体别名（例如配置文件写入了英文名但系统列表展示了中文名）
+            if (AppServices.Fonts.IsFontAvailable(normalizedConfigured))
+            {
+                var aliasOption = new FontOption(normalizedConfigured, normalizedConfigured);
+                target.Insert(1, aliasOption);
+                return aliasOption;
+            }
+
+            // 配置中记录的字体未在系统中找到资源：保留条目并明确标注已回退默认，避免打开设置即误触发未保存状态
+            var missingOption = new FontOption(normalizedConfigured, $"{normalizedConfigured}（未找到，使用默认）", isMissing: true);
+            target.Insert(1, missingOption);
+            return missingOption;
         }
 
         private double GetSelectedMacMetalFxUpscaleFactor()

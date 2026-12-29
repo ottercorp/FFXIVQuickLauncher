@@ -1,0 +1,274 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
+             xmlns:behaviors="clr-namespace:XIVLauncher.Avalonia.Behaviors"
+             xmlns:controls="clr-namespace:XIVLauncher.Avalonia.Controls"
+             x:Class="XIVLauncher.Avalonia.Controls.ModernSearchableComboBox"
+             x:Name="Root">
+
+    <UserControl.Styles>
+        <!-- 触发按钮外观：对齐 ModernInputs 中设置页 ComboBox（36px 高度、8px 圆角、柔和通透底色） -->
+        <Style Selector="Button.modern-searchable-trigger">
+            <Setter Property="MinHeight" Value="36" />
+            <Setter Property="Height" Value="36" />
+            <Setter Property="Padding" Value="12,0,10,0" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="Background" Value="{DynamicResource ModernSettingsInputBgBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource ModernSettingsInputBorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Foreground" Value="{DynamicResource ModernTextPrimaryBrush}" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Transitions">
+                <Transitions>
+                    <BrushTransition Property="Background" Duration="0:0:0.13" Easing="0.25,0.1,0.25,1" />
+                    <BrushTransition Property="BorderBrush" Duration="0:0:0.14" Easing="0.25,0.1,0.25,1" />
+                    <DoubleTransition Property="Opacity" Duration="0:0:0.16" Easing="0.25,0.1,0.25,1" />
+                </Transitions>
+            </Setter>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="{TemplateBinding CornerRadius}"
+                            Padding="{TemplateBinding Padding}">
+                        <ContentPresenter Content="{TemplateBinding Content}"
+                                          HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                          VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="Button.modern-searchable-trigger:pointerover">
+            <Setter Property="Background" Value="{DynamicResource ModernSettingsInputHoverBgBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource ModernSettingsInputHoverBorderBrush}" />
+        </Style>
+        <Style Selector="Panel#TriggerHost.open Button#TriggerButton">
+            <Setter Property="Background" Value="{DynamicResource ModernSettingsInputFocusBgBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource ModernAccentBrush}" />
+        </Style>
+        <Style Selector="Panel#TriggerHost.open Border#TriggerFocusRing">
+            <Setter Property="Opacity" Value="1" />
+        </Style>
+        <Style Selector="Panel#TriggerHost.open Path#TriggerChevron">
+            <Setter Property="Fill" Value="{DynamicResource ModernAccentBrush}" />
+            <Setter Property="RenderTransform" Value="rotate(180deg)" />
+        </Style>
+        <Style Selector="Button.modern-searchable-trigger:disabled">
+            <Setter Property="Opacity" Value="0.48" />
+        </Style>
+
+        <!-- 下拉筛选框内的搜索清除按钮 -->
+        <Style Selector="Button.modern-search-clear">
+            <Setter Property="Width" Value="20" />
+            <Setter Property="Height" Value="20" />
+            <Setter Property="MinHeight" Value="20" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="CornerRadius" Value="10" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Background="{TemplateBinding Background}"
+                            CornerRadius="{TemplateBinding CornerRadius}">
+                        <ContentPresenter Content="{TemplateBinding Content}"
+                                          HorizontalAlignment="Center"
+                                          VerticalAlignment="Center" />
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="Button.modern-search-clear:pointerover">
+            <Setter Property="Background" Value="{DynamicResource ModernHoverBgBrush}" />
+        </Style>
+
+        <!-- 下拉选项行：复用 modern-launch-menu-item 交互基元，补充键盘高亮与当前选中态 -->
+        <Style Selector="Button.modern-searchable-option.highlighted">
+            <Setter Property="Background" Value="{DynamicResource ModernHoverBgBrush}" />
+        </Style>
+        <Style Selector="Button.modern-searchable-option.selected">
+            <Setter Property="Background" Value="{DynamicResource ModernSelectedBgBrush}" />
+            <Setter Property="FontWeight" Value="Medium" />
+        </Style>
+    </UserControl.Styles>
+
+    <Panel x:Name="TriggerHost">
+        <Button x:Name="TriggerButton"
+                Classes="modern-searchable-trigger"
+                Click="TriggerButton_OnClick"
+                KeyDown="TriggerButton_OnKeyDown">
+            <Grid ColumnDefinitions="*,Auto">
+                <TextBlock x:Name="SelectedDisplayText"
+                           Grid.Column="0"
+                           FontSize="13"
+                           FontWeight="Normal"
+                           Foreground="{DynamicResource ModernTextPrimaryBrush}"
+                           VerticalAlignment="Center"
+                           TextTrimming="CharacterEllipsis" />
+
+                <Path x:Name="TriggerChevron"
+                      Grid.Column="1"
+                      Width="11"
+                      Height="7"
+                      Margin="8,0,2,0"
+                      Stretch="Uniform"
+                      VerticalAlignment="Center"
+                      Fill="{DynamicResource ModernTextSecondaryBrush}"
+                      RenderTransformOrigin="50%,50%"
+                      RenderTransform="rotate(0deg)"
+                      Data="M1.2 0.8L5.5 5.1L9.8 0.8L10.8 1.8L5.5 7.1L0.2 1.8L1.2 0.8Z">
+                    <Path.Transitions>
+                        <Transitions>
+                            <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.18" Easing="0.32,0.72,0,1" />
+                            <BrushTransition Property="Fill" Duration="0:0:0.15" Easing="0.25,0.1,0.25,1" />
+                        </Transitions>
+                    </Path.Transitions>
+                </Path>
+            </Grid>
+        </Button>
+
+        <!-- 下拉展开聚焦光环 -->
+        <Border x:Name="TriggerFocusRing"
+                IsHitTestVisible="False"
+                CornerRadius="8"
+                BorderBrush="{DynamicResource ModernAccentFocusBrush}"
+                BorderThickness="2"
+                Margin="-1"
+                Opacity="0">
+            <Border.Transitions>
+                <Transitions>
+                    <DoubleTransition Property="Opacity" Duration="0:0:0.15" Easing="0.25,0.1,0.25,1" />
+                </Transitions>
+            </Border.Transitions>
+        </Border>
+
+        <!-- 使用主窗口 OverlayLayer 承载弹层，确保 Windows/macOS/Linux 中文输入法（IME）与主窗口焦点上下文一致 -->
+        <Popup x:Name="DropdownPopup"
+               ShouldUseOverlayLayer="True"
+               WindowManagerAddShadowHint="False"
+               PlacementTarget="{Binding #TriggerHost}"
+               Placement="BottomEdgeAlignedRight"
+               HorizontalOffset="16"
+               VerticalOffset="-6"
+               IsLightDismissEnabled="True"
+               Opened="DropdownPopup_OnOpened"
+               Closed="DropdownPopup_OnClosed">
+            <Border Padding="16,12,16,16"
+                    Background="Transparent">
+                <Border x:Name="PopupBorder"
+                        Width="264"
+                        behaviors:ModernMotionBehaviors.AnimatePopup="True"
+                        Background="Transparent"
+                        CornerRadius="8"
+                        BoxShadow="{DynamicResource ModernPopupShadow}"
+                        TextElement.Foreground="{DynamicResource ModernTextPrimaryBrush}">
+                    <controls:FrostedGlassPanel CornerRadius="8"
+                                                Padding="6"
+                                                BorderWidth="0"
+                                                TopHighlightOpacity="0"
+                                                BackdropImage="{DynamicResource ModernGlassBackdropImage}"
+                                                BackdropHost="{DynamicResource ModernGlassBackdropHost}"
+                                                IsDarkTheme="{DynamicResource ModernIsDarkTheme}"
+                                                TintBrush="{DynamicResource ModernSettingsPopupGlassTintBrush}">
+                        <Grid RowDefinitions="Auto,Auto,*" RowSpacing="6">
+                            <!-- 顶部关键字过滤输入框 -->
+                            <TextBox x:Name="SearchTextBox"
+                                     Grid.Row="0"
+                                     InputMethod.IsInputMethodEnabled="True"
+                                     MinHeight="32"
+                                     Height="32"
+                                     CornerRadius="6"
+                                     Padding="8,0,6,0"
+                                     FontSize="12.5"
+                                     PlaceholderText="输入关键字筛选..."
+                                     TextChanged="SearchTextBox_OnTextChanged">
+                                <TextBox.InnerLeftContent>
+                                    <materialIcons:MaterialIcon Kind="Magnify"
+                                                                Width="15"
+                                                                Height="15"
+                                                                Margin="0,0,6,0"
+                                                                Foreground="{DynamicResource ModernTextMutedBrush}"
+                                                                VerticalAlignment="Center" />
+                                </TextBox.InnerLeftContent>
+                                <TextBox.InnerRightContent>
+                                    <Button x:Name="ClearSearchButton"
+                                            Classes="modern-search-clear"
+                                            IsVisible="False"
+                                            ToolTip.Tip="清空关键字"
+                                            Click="ClearSearchButton_OnClick">
+                                        <Path Width="8"
+                                              Height="8"
+                                              Stretch="Uniform"
+                                              Stroke="{DynamicResource ModernTextSecondaryBrush}"
+                                              StrokeThickness="1.7"
+                                              StrokeLineCap="Round"
+                                              Data="M1,1 L7,7 M7,1 L1,7" />
+                                    </Button>
+                                </TextBox.InnerRightContent>
+                            </TextBox>
+
+                            <Border Grid.Row="1"
+                                    Height="1"
+                                    Margin="4,0"
+                                    Background="{DynamicResource ModernSeparatorBrush}" />
+
+                            <!-- 虚拟化筛选结果列表与空状态 -->
+                            <Panel Grid.Row="2">
+                                <ListBox x:Name="OptionsListBox"
+                                         Classes="modern-virtual-list"
+                                         MaxHeight="220"
+                                         Background="Transparent"
+                                         BorderThickness="0"
+                                         Padding="0"
+                                         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                         ScrollViewer.VerticalScrollBarVisibility="Auto">
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate DataType="controls:SearchableComboBoxRow"
+                                                      x:DataType="controls:SearchableComboBoxRow">
+                                            <Button Classes="modern-launch-menu-item modern-searchable-option"
+                                                    Classes.selected="{Binding IsSelected}"
+                                                    Classes.highlighted="{Binding IsHighlighted}"
+                                                    Margin="0,1"
+                                                    Click="OptionButton_OnClick"
+                                                    ToolTip.Tip="{Binding DisplayName, Mode=OneWay}">
+                                                <Grid ColumnDefinitions="*,Auto">
+                                                    <TextBlock Grid.Column="0"
+                                                               Text="{Binding DisplayName, Mode=OneWay}"
+                                                               TextTrimming="CharacterEllipsis"
+                                                               VerticalAlignment="Center" />
+                                                    <Path Grid.Column="1"
+                                                          Width="12"
+                                                          Height="10"
+                                                          Margin="10,0,2,0"
+                                                          Stretch="Uniform"
+                                                          VerticalAlignment="Center"
+                                                          Fill="{DynamicResource ModernAccentBrush}"
+                                                          IsVisible="{Binding IsSelected}"
+                                                          Data="M1.2 4.8L4.4 8.0L10.8 1.6L9.6 0.4L4.4 5.6L2.4 3.6L1.2 4.8Z" />
+                                                </Grid>
+                                            </Button>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+
+                                <TextBlock x:Name="EmptyStateText"
+                                           IsVisible="False"
+                                           HorizontalAlignment="Center"
+                                           VerticalAlignment="Center"
+                                           Margin="8,18"
+                                           FontSize="12.5"
+                                           Foreground="{DynamicResource ModernTextMutedBrush}"
+                                           Text="未找到匹配的选项" />
+                            </Panel>
+                        </Grid>
+                    </controls:FrostedGlassPanel>
+                </Border>
+            </Border>
+        </Popup>
+    </Panel>
+</UserControl>

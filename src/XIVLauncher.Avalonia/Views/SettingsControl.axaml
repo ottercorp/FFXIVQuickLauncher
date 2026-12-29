@@ -8,6 +8,7 @@
              xmlns:addon="clr-namespace:XIVLauncher.Common.Addon;assembly=XIVLauncher.Common"
              xmlns:behaviors="clr-namespace:XIVLauncher.Avalonia.Behaviors"
              xmlns:controls="clr-namespace:XIVLauncher.Avalonia.Controls"
+             xmlns:settings="clr-namespace:XIVLauncher.Settings;assembly=XIVLauncher.AppCore"
              xmlns:viewModel="clr-namespace:XIVLauncher.Windows.ViewModel;assembly=XIVLauncher.AppCore"
              mc:Ignorable="d"
              d:DesignWidth="684"
@@ -382,6 +383,52 @@
                                 <ComboBoxItem Content="浅色" />
                             </ComboBox>
                         </StackPanel>
+
+                        <TextBlock HorizontalAlignment="Left"
+                                   Margin="0,10,0,0"
+                                   FontSize="12.5"
+                                   Text="自定义英文字体" />
+                        <ComboBox ItemsSource="{Binding EnglishFontOptions}"
+                                  SelectedItem="{Binding SelectedEnglishFontOption, Mode=TwoWay}"
+                                  MaxDropDownHeight="300"
+                                  Width="320"
+                                  BorderBrush="#89FFFFFF"
+                                  BorderThickness="0,0,0,1"
+                                  HorizontalAlignment="Left">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate DataType="settings:FontOption"
+                                              x:DataType="settings:FontOption">
+                                    <TextBlock Text="{Binding DisplayName, Mode=OneWay}"
+                                               TextTrimming="CharacterEllipsis" />
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+
+                        <TextBlock HorizontalAlignment="Left"
+                                   Margin="0,8,0,0"
+                                   FontSize="12.5"
+                                   Text="自定义中文字体" />
+                        <ComboBox ItemsSource="{Binding ChineseFontOptions}"
+                                  SelectedItem="{Binding SelectedChineseFontOption, Mode=TwoWay}"
+                                  MaxDropDownHeight="300"
+                                  Width="320"
+                                  BorderBrush="#89FFFFFF"
+                                  BorderThickness="0,0,0,1"
+                                  HorizontalAlignment="Left">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate DataType="settings:FontOption"
+                                              x:DataType="settings:FontOption">
+                                    <TextBlock Text="{Binding DisplayName, Mode=OneWay}"
+                                               TextTrimming="CharacterEllipsis" />
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+                        <TextBlock HorizontalAlignment="Left"
+                                   Margin="0,2,0,0"
+                                   Foreground="#FFAAAAAA"
+                                   FontSize="11.5"
+                                   TextWrapping="Wrap"
+                                   Text="英文字体优先，缺字时回退至中文字体（若所选英文字体自带汉字则以英文字体为准）；未设置或找不到字体时使用默认字体。" />
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>

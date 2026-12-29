@@ -243,6 +243,7 @@ namespace XIVLauncher.Avalonia
         public override void Initialize()
         {
             AvaloniaXamlLoader.Load(this);
+            Win32ImeHelper.RegisterGlobalTextBoxFix();
 
             // Ensure primary/secondary blue buttons & FABs use crisp White foregrounds
             // (matching WPF MaterialDesignThemes instead of Material.Avalonia's dark Blue-500 contrast default).
@@ -350,6 +351,8 @@ namespace XIVLauncher.Avalonia
                     File.Delete(configPath);
                 SetupSettings();
             }
+
+            AppServices.Fonts.ApplyFonts(Settings?.CustomEnglishFont, Settings?.CustomChineseFont);
 
             AccountManager = new AccountManager(Settings!);
 

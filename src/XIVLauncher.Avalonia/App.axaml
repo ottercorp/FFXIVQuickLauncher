@@ -15,7 +15,7 @@
         <dialogHostAvalonia:DialogHostStyles />
 
         <Style Selector=":is(TopLevel)">
-            <Setter Property="FontFamily" Value="Microsoft YaHei UI, Segoe UI, fonts:Inter#Inter" />
+            <Setter Property="FontFamily" Value="{DynamicResource AppFontFamily}" />
             <Setter Property="FontSize" Value="13" />
         </Style>
 
@@ -84,6 +84,9 @@
 
     <Application.Resources>
         <ResourceDictionary>
+            <!-- 全局默认字体链，运行时可由自定义英文字体/中文字体动态更新 -->
+            <FontFamily x:Key="AppFontFamily">Microsoft YaHei UI, Segoe UI, fonts:Inter#Inter</FontFamily>
+
             <!-- 仅使用 ColorSpectrum / ColorSlider 基元，补齐 Simple 主题所需的最小基础资源 -->
             <SolidColorBrush x:Key="ThemeForegroundBrush" Color="#FFECECF4" />
             <SolidColorBrush x:Key="ThemeBorderLowBrush" Color="#FF2D2D36" />
