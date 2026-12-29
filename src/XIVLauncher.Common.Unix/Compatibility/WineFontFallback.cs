@@ -531,7 +531,7 @@ internal static class WineFontFallback
         }
     }
 
-    private static async Task<(int ExitCode, string StandardOutput, string StandardError)> RunProcessAsync(
+    internal static async Task<(int ExitCode, string StandardOutput, string StandardError)> RunProcessAsync(
         ProcessStartInfo startInfo, TimeSpan timeout, CancellationToken cancellationToken)
     {
         startInfo.UseShellExecute = false;
