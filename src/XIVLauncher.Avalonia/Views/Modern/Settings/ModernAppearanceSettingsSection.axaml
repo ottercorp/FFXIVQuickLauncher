@@ -480,7 +480,7 @@
                                    FontSize="13.5"
                                    FontWeight="SemiBold"
                                    Foreground="{DynamicResource ModernTextPrimaryBrush}" />
-                        <TextBlock Text="用于界面中的英文与数字显示，未设置或找不到字体时使用默认字体"
+                        <TextBlock Text="英文字体优先，缺字时回退至中文字体；未设置或找不到字体时使用默认字体"
                                    FontSize="12"
                                    Foreground="{DynamicResource ModernTextMutedBrush}"
                                    TextWrapping="Wrap" />
@@ -501,7 +501,7 @@
                                    FontSize="13.5"
                                    FontWeight="SemiBold"
                                    Foreground="{DynamicResource ModernTextPrimaryBrush}" />
-                        <TextBlock Text="用于界面中的中文显示，未设置或找不到字体时使用默认字体"
+                        <TextBlock Text="用于英文字体缺字时的中文显示（若所选英文字体自带汉字则以英文字体为准）；未设置或找不到字体时使用默认字体"
                                    FontSize="12"
                                    Foreground="{DynamicResource ModernTextMutedBrush}"
                                    TextWrapping="Wrap" />

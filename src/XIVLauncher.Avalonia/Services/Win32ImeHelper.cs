@@ -33,7 +33,8 @@ namespace XIVLauncher.Avalonia.Services
 
         private static void OnTextBoxGotFocus(TextBox textBox, FocusChangedEventArgs e)
         {
-            if (textBox.IsReadOnly || !InputMethod.GetIsInputMethodEnabled(textBox))
+            // 排除只读框、密码框与显式禁用 IME 的输入框，避免登录密码框意外唤出中文输入法
+            if (textBox.IsReadOnly || textBox.PasswordChar != '\0' || !InputMethod.GetIsInputMethodEnabled(textBox))
                 return;
 
             EnsureDefaultInputContext(textBox);

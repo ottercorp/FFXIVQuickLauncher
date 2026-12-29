@@ -395,6 +395,12 @@
                                 </DataTemplate>
                             </ComboBox.ItemTemplate>
                         </ComboBox>
+                        <TextBlock HorizontalAlignment="Left"
+                                   Margin="0,2,0,0"
+                                   Foreground="#FFAAAAAA"
+                                   FontSize="11.5"
+                                   TextWrapping="Wrap"
+                                   Text="英文字体优先，缺字时回退至中文字体（若所选英文字体自带汉字则以英文字体为准）；未设置或找不到字体时使用默认字体。" />
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>

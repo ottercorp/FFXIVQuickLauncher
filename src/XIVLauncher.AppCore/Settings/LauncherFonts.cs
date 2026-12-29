@@ -1,7 +1,6 @@
 #nullable enable
 
 using System;
-using System.Collections.Generic;
 using Serilog;
 
 namespace XIVLauncher.Settings
@@ -82,58 +81,6 @@ namespace XIVLauncher.Settings
             }
 
             return (validEnglish, validChinese);
-        }
-
-        /// <summary>
-        /// 按用户配置的英文字体与中文字体构建可读的 FontFamily 描述链；
-        /// 若某项未设置或在当前系统中未找到对应字体资源，则自动回退到原有默认字体。
-        /// </summary>
-        public static string BuildFontFamilyString(
-            string? customEnglishFont,
-            string? customChineseFont,
-            Func<string, bool> isFontAvailable)
-        {
-            var (validEnglish, validChinese) = ResolveAvailableFonts(
-                customEnglishFont,
-                customChineseFont,
-                isFontAvailable);
-
-            if (validEnglish == null && validChinese == null)
-                return DefaultFontFamily;
-
-            // 仅设置了自定义中文字体时：把不含中文的默认英文字体排在前面，确保英文仍沿用默认字体、中文使用自定义中文字体。
-            if (validEnglish == null)
-                return JoinDistinct(DefaultEnglishFallback, validChinese!, DefaultChineseFallback);
-
-            // 仅设置了自定义英文字体时：自定义英文字体优先，缺失的中文字符回退到默认字体链。
-            if (validChinese == null)
-                return JoinDistinct(validEnglish, DefaultChineseFallback, DefaultEnglishFallback);
-
-            // 同时设置了英文字体与中文字体：英文字体优先匹配拉丁字符，中文字符自动回退至自定义中文字体，最后以默认字体链兜底。
-            return JoinDistinct(validEnglish, validChinese, DefaultChineseFallback, DefaultEnglishFallback);
-        }
-
-        private static string JoinDistinct(params string[] segments)
-        {
-            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            var ordered = new List<string>(8);
-
-            foreach (var segment in segments)
-            {
-                if (string.IsNullOrWhiteSpace(segment))
-                    continue;
-
-                foreach (var rawPart in segment.Split(','))
-                {
-                    var part = rawPart.Trim();
-                    if (part.Length == 0 || !seen.Add(part))
-                        continue;
-
-                    ordered.Add(part);
-                }
-            }
-
-            return ordered.Count > 0 ? string.Join(", ", ordered) : DefaultFontFamily;
         }
     }
 
