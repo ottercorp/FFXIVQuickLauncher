@@ -9,7 +9,7 @@ for dir in "$@"; do
         channel=${channel%.json}
         case "$channel" in
             linux-x64|linux-x64-beta|osx-arm64|osx-arm64-beta) prefix=(--prefix unix) ;;
-            win-preview) prefix=() ;;
+            beta) prefix=() ;;
             *) echo "Unexpected update channel: $channel" >&2; exit 1 ;;
         esac
         dotnet vpk upload s3 -o "$dir" --channel "$channel" "${prefix[@]}" \

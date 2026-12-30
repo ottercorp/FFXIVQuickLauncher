@@ -221,10 +221,11 @@ namespace XIVLauncher
             !(OperatingSystem.IsMacOS() && Environment.ProcessPath?.StartsWith("/Volumes/", StringComparison.Ordinal) == true);
 #endif
 
+        // Pre-release installs default to the beta channel. Legacy preview installs migrate to beta.
         internal static string? PreviewChannel => !VelopackLocator.IsCurrentSet ? null : VelopackLocator.Current.Channel switch
         {
-            "linux-x64-beta" or "osx-arm64-beta" => "beta",
-            "win-preview" => "win-preview",
+            "beta" or "linux-x64-beta" or "osx-arm64-beta" => "beta",
+            "win-preview" => "beta",
             _ => null
         };
 
@@ -272,6 +273,8 @@ namespace XIVLauncher
             try
             {
                 var channel = NormalizeChannel(LauncherAppState.Settings?.UpdateChannel);
+                if (channel == "win-preview")
+                    channel = "beta";
                 if (!IsValidChannel(channel))
                     channel = "win";
 
@@ -291,11 +294,6 @@ namespace XIVLauncher
                         _ = check.ContinueWith(static t => { _ = t.Exception; }, TaskContinuationOptions.OnlyOnFaulted);
                         newRelease = await check.WaitAsync(TimeSpan.FromSeconds(6), cancelToken);
                     }
-                }
-                catch (HttpRequestException ex) when (OperatingSystem.IsWindows() && ex.StatusCode == HttpStatusCode.NotFound && channel == "win-preview")
-                {
-                    // The preview feed does not exist until the first manual release.
-                    newRelease = null;
                 }
                 catch (HttpRequestException ex) when (OperatingSystem.IsWindows() && ex.StatusCode == System.Net.HttpStatusCode.NotFound
                                                       && channel != "win" && channel != "beta")
