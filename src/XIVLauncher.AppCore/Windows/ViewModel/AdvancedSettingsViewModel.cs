@@ -74,7 +74,7 @@ public class AdvancedSettingsViewModel : ViewModelBase
     }
 
     public string[] ChannelOptions { get; } = OperatingSystem.IsWindows()
-        ? ["正式版", "测试版", "预览版", "其他分支"]
+        ? ["正式版", "测试版", "其他分支"]
         : ["正式版", "测试版"];
 
     public int ChannelIndex
@@ -90,7 +90,7 @@ public class AdvancedSettingsViewModel : ViewModelBase
         }
     }
 
-    public bool IsCustomChannel => ChannelIndex == 3;
+    public bool IsCustomChannel => ChannelIndex == 2 && OperatingSystem.IsWindows();
 
     public string BranchName
     {
@@ -107,7 +107,7 @@ public class AdvancedSettingsViewModel : ViewModelBase
 
     public string BranchHint => Updates.NormalizeChannel(BranchName) switch
     {
-        "win" or "beta" or "win-preview" => "这是保留通道，请直接在更新通道中选择。",
+        "win" or "beta" or "win-preview" => "这是保留通道，请使用正式版或测试版。",
         var name when !Updates.IsValidChannel(name) => "请输入分支名，仅支持英文字母、数字、点、下划线和短横线。",
         _ => "找不到该分支时，将临时检查正式版更新。",
     };
@@ -147,10 +147,9 @@ public class AdvancedSettingsViewModel : ViewModelBase
             var channel = Updates.NormalizeChannel(settings.UpdateChannel);
             ChannelIndex = channel switch
             {
-                "beta" => 1,
-                "win-preview" when OperatingSystem.IsWindows() => 2,
+                "beta" or "win-preview" => 1,
                 "win" => 0,
-                _ => OperatingSystem.IsWindows() ? 3 : 0
+                _ => OperatingSystem.IsWindows() ? 2 : 0
             };
             BranchName = IsCustomChannel ? channel : string.Empty;
         }
@@ -170,7 +169,6 @@ public class AdvancedSettingsViewModel : ViewModelBase
             {
                 0 => "win",
                 1 => "beta",
-                2 => "win-preview",
                 _ => Updates.NormalizeChannel(BranchName)
             };
 

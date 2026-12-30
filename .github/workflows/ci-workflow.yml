@@ -15,8 +15,7 @@ jobs:
         ${{ github.repository_owner == 'ottercorp' &&
             ((github.event_name == 'workflow_dispatch' && github.ref_type == 'branch') ||
              (github.event_name == 'push' &&
-              (github.ref == 'refs/heads/CN' ||
-               (startsWith(github.ref, 'refs/tags/') && !contains(github.ref_name, '-preview.'))))) }}
+              startsWith(github.ref, 'refs/tags/') && !contains(github.ref_name, '-preview.'))) }}
     permissions:
       id-token: write
       contents: write # Must be 'write' to create a release
@@ -69,11 +68,9 @@ jobs:
           $refver = $env:GITHUB_REF -replace '.*/'
           $desc = $(git describe --tags) -replace '-(\d+)-.{9}$','.beta.$1'
           $manual = $env:GITHUB_EVENT_NAME -eq "workflow_dispatch"
-          if ($manual -or $refver -ne $desc) {
+          if ($manual) {
             $timestamp = git log -1 --format=%at
             $datePart = Get-Date -Date ([datetime]::UnixEpoch).AddSeconds($timestamp) -Format "yyyyMMddHHmm"
-          }
-          if ($manual) {
             if ($env:GITHUB_REF_NAME -notmatch '^[A-Za-z0-9._-]+$') {
               throw "Select a branch whose name contains only letters, digits, dots, underscores or hyphens."
             }
@@ -88,9 +85,7 @@ jobs:
             $baseVersion = $(git describe --tags) -replace '^(\d+\.\d+\.\d+-\d+).*','$1'
             $refver = "$baseVersion.$versionChannel.$datePart"
           } elseif ($refver -ne $desc) {
-            $channel = "beta"
-            $refver = $(git describe --tags) -replace '^(\d+\.\d+\.\d+-\d+).*','$1.beta.'
-            $refver = $refver + $datePart
+            throw "Tag $refver does not match git describe result ($desc). Stable releases must tag the exact commit; beta is published by the pre-release workflow."
           }
           "version=$refver" >> $env:GITHUB_OUTPUT
 

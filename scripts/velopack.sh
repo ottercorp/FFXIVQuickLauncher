@@ -12,7 +12,8 @@ pack_launcher() {
     local version=${XL_RELEASE_TAG:-0.0.1-ci.${GITHUB_RUN_NUMBER:-0}}
     local url=https://s3.ffxiv.wang/xivlauncher-cn
     if [[ $platform == win-x64 ]]; then
-        channel=win-preview
+        # Pre-release builds update the beta channel on every platform.
+        channel=beta
         exe=XIVLauncherCN.exe
     else
         # Keep Unix feeds out of the namespace used for arbitrary Windows branch names.
