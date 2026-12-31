@@ -78,6 +78,8 @@ namespace XIVLauncher.Windows.ViewModel
 
         public NewsDetailViewModel NewsDetail { get; }
 
+        public WorldStatusViewModel WorldStatus { get; }
+
         public ModernActivitiesViewModel Activities { get; }
 
         public event Action ActivateRequested;
@@ -187,6 +189,10 @@ namespace XIVLauncher.Windows.ViewModel
                 () => _shellService);
             NewsDetail = new NewsDetailViewModel(
                 Launcher,
+                GetDispatcherOrNull,
+                () => _shellService);
+            WorldStatus = new WorldStatusViewModel(
+                () => _settings,
                 GetDispatcherOrNull,
                 () => _shellService);
             Activities = new ModernActivitiesViewModel(
@@ -811,9 +817,8 @@ namespace XIVLauncher.Windows.ViewModel
 
         private void OpenWorldStatus()
         {
-            var url = _settings.Language == ClientLanguage.ChineseSimplified
-                ? "https://ff.web.sdo.com/web8/index.html#/servers"
-                : "https://is.xivup.com/";
+            var url = WorldStatusClient.GetBrowserUrl(
+                _settings.Language.GetValueOrDefault(ClientLanguage.ChineseSimplified));
             _shellService.OpenUrl(url);
         }
 
@@ -1175,6 +1180,7 @@ namespace XIVLauncher.Windows.ViewModel
             InvalidateModernSession();
             News.Dispose();
             NewsDetail.Dispose();
+            WorldStatus.Dispose();
             Activities.Dispose();
             StopProcessPolling();
             CancelLogin();

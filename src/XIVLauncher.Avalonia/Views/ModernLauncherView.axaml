@@ -273,7 +273,7 @@
                             <Button x:Name="TitleWorldStatusButton"
                                     Classes="modern-util-btn"
                                     ToolTip.Tip="{Binding WorldStatusLoc}"
-                                    Command="{Binding WorldStatusCommand}">
+                                    Click="TitleWorldStatusButton_OnClick">
                                 <materialIcons:MaterialIcon x:Name="WorldStatusTitleIcon"
                                                             Kind="Earth"
                                                             Width="16"
@@ -1319,6 +1319,24 @@
                                                     CornerRadius="8"
                                                     TopHighlightOpacity="0.9">
                             <ContentControl x:Name="SettingsModalHost" />
+                        </controls:FrostedGlassPanel>
+                    </Border>
+
+                    <!-- =====================================================================
+                         公共浮层：内置原生服务器状态视图（首次点击服务器状态按钮时懒加载，登录前后均可使用）
+                         ===================================================================== -->
+                    <Border x:Name="WorldStatusModalPanel"
+                            IsVisible="False"
+                            Opacity="0"
+                            MaxWidth="1060"
+                            MaxHeight="620"
+                            Margin="32,12,32,24"
+                            CornerRadius="8"
+                            BoxShadow="0 16 36 0 #80000000">
+                        <controls:FrostedGlassPanel x:Name="WorldStatusModalGlass"
+                                                    CornerRadius="8"
+                                                    TopHighlightOpacity="0.9">
+                            <ContentControl x:Name="WorldStatusModalHost" />
                         </controls:FrostedGlassPanel>
                     </Border>
                     <!-- =====================================================================

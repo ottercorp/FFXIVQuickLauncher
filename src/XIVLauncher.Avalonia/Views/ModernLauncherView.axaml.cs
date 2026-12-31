@@ -41,6 +41,7 @@ namespace XIVLauncher.Avalonia.Views
             Inject = 2,
             Settings = 3,
             NewsDetail = 4,
+            WorldStatus = 5,
         }
 
         private const double WallpaperIntroStartScale = 1.1;
@@ -61,6 +62,7 @@ namespace XIVLauncher.Avalonia.Views
         private readonly FrostedGlassPanel[] _glassPanels;
         private ModernSubPage _currentPage = ModernSubPage.Home;
         private ModernSubPage _newsDetailReturnPage = ModernSubPage.Home;
+        private ModernSubPage _worldStatusReturnPage = ModernSubPage.Home;
         private MainWindowViewModel? _boundViewModel;
         private NewsViewModel? _boundNewsViewModel;
         private ModernActivitiesViewModel? _boundActivitiesViewModel;
@@ -71,6 +73,7 @@ namespace XIVLauncher.Avalonia.Views
         private ModernNewsDetailView? _newsDetailView;
         private ModernInjectPageView? _injectPageView;
         private ModernSettingsView? _modernSettingsView;
+        private ModernWorldStatusView? _worldStatusView;
 
         private bool _hasAppliedInitialStage;
         private bool _hasAppliedInitialWallpaper;
@@ -144,6 +147,7 @@ namespace XIVLauncher.Avalonia.Views
                 NewsDetailGlass,
                 InjectPageGlass,
                 SettingsModalGlass,
+                WorldStatusModalGlass,
                 ActivitiesDropdownGlass,
                 LaunchOptionsMenuGlass,
                 AccountSwitcherGlass,
@@ -180,6 +184,7 @@ namespace XIVLauncher.Avalonia.Views
             NewsDetailGlass.TintBrush = _themeController.SubPageGlassTintBrush;
             InjectPageGlass.TintBrush = _themeController.SubPageGlassTintBrush;
             SettingsModalGlass.TintBrush = _themeController.SettingsGlassTintBrush;
+            WorldStatusModalGlass.TintBrush = _themeController.SubPageGlassTintBrush;
             ActivitiesDropdownGlass.TintBrush = _themeController.NoticeGlassTintBrush;
             LaunchOptionsMenuGlass.TintBrush = _themeController.NoticeGlassTintBrush;
             AccountSwitcherGlass.TintBrush = _themeController.NoticeGlassTintBrush;
@@ -286,7 +291,9 @@ namespace XIVLauncher.Avalonia.Views
             if (_boundNewsViewModel != null)
                 _boundNewsViewModel.NewsDetailRequested -= OnNewsDetailRequested;
             _newsDetailView?.DismissTransientPopupsImmediate();
+            _worldStatusView?.DismissTransientPopupsImmediate();
             _boundViewModel?.NewsDetail.CancelPendingLoad();
+            _boundViewModel?.WorldStatus.CancelPendingLoad();
             if (_hookedWindow != null)
             {
                 _hookedWindow.Activated -= OnHostWindowActivated;
@@ -424,6 +431,7 @@ namespace XIVLauncher.Avalonia.Views
 
             LoginStageRoot.SetLoginSpinnerActive(shouldSpinLogin);
             LaunchProgressSpinner.IsActive = shouldSpinLaunch;
+            _worldStatusView?.SyncAnimations();
 
             var shouldFlow = canAnimate
                 && !immediateStop
@@ -602,6 +610,18 @@ namespace XIVLauncher.Avalonia.Views
             _modernSettingsView = settings;
             SettingsModalHost.Content = settings;
             return settings;
+        }
+
+        private ModernWorldStatusView EnsureWorldStatusView()
+        {
+            if (_worldStatusView != null)
+                return _worldStatusView;
+
+            var view = new ModernWorldStatusView();
+            view.CloseRequested += ModernWorldStatus_OnCloseRequested;
+            _worldStatusView = view;
+            WorldStatusModalHost.Content = view;
+            return view;
         }
 
         private void CancelPendingWallpaperLoad()
@@ -1065,6 +1085,12 @@ namespace XIVLauncher.Avalonia.Views
                 _boundViewModel?.NewsDetail.CancelPendingLoad();
             }
 
+            if (_currentPage == ModernSubPage.WorldStatus && page != ModernSubPage.WorldStatus)
+            {
+                _worldStatusView?.DismissTransientPopupsImmediate();
+                _boundViewModel?.WorldStatus.CancelPendingLoad();
+            }
+
             var wasHome = _currentPage == ModernSubPage.Home;
             if (page != ModernSubPage.Home)
                 NoticeWidget.SetNoticeListExpanded(false, animate: false, persist: false);
@@ -1077,13 +1103,15 @@ namespace XIVLauncher.Avalonia.Views
             var shouldAnimate = animate && _currentPage != page && ModernMotion.IsVisualHostVisible(this);
             _currentPage = page;
 
-            var showLoginContent = page != ModernSubPage.Settings;
-            var showLobbyHeader = page != ModernSubPage.Settings;
+            var isSharedModal = page is ModernSubPage.Settings or ModernSubPage.WorldStatus;
+            var showLoginContent = !isSharedModal;
+            var showLobbyHeader = !isSharedModal;
             var showHome = page == ModernSubPage.Home;
             var showNews = page == ModernSubPage.News;
             var showNewsDetail = page == ModernSubPage.NewsDetail;
             var showInject = page == ModernSubPage.Inject;
             var showSettings = page == ModernSubPage.Settings;
+            var showWorldStatus = page == ModernSubPage.WorldStatus;
 
             if (showNews)
             {
@@ -1102,6 +1130,10 @@ namespace XIVLauncher.Avalonia.Views
             {
                 EnsureModernSettingsView();
             }
+            else if (showWorldStatus)
+            {
+                EnsureWorldStatusView();
+            }
 
             if (!shouldAnimate)
             {
@@ -1112,6 +1144,7 @@ namespace XIVLauncher.Avalonia.Views
                 SnapPanelVisibility(NewsDetailPanel, showNewsDetail);
                 SnapPanelVisibility(InjectPagePanel, showInject);
                 SnapPanelVisibility(SettingsModalPanel, showSettings);
+                SnapPanelVisibility(WorldStatusModalPanel, showWorldStatus);
             }
             else
             {
@@ -1149,6 +1182,11 @@ namespace XIVLauncher.Avalonia.Views
                     ModernMotion.ShowSurface(SettingsModalPanel, fromTranslateX: 0, fromTranslateY: 10, fromScale: 0.968, duration: ModernMotion.SurfaceEnterDuration);
                 else
                     ModernMotion.HideSurface(SettingsModalPanel, toTranslateX: 0, toTranslateY: 8, toScale: 0.975, duration: ModernMotion.SurfaceExitDuration);
+
+                if (showWorldStatus)
+                    ModernMotion.ShowSurface(WorldStatusModalPanel, fromTranslateX: 0, fromTranslateY: 10, fromScale: 0.968, duration: ModernMotion.SurfaceEnterDuration);
+                else
+                    ModernMotion.HideSurface(WorldStatusModalPanel, toTranslateX: 0, toTranslateY: 8, toScale: 0.975, duration: ModernMotion.SurfaceExitDuration);
             }
 
             UpdateSubPageBackdrop(animate: shouldAnimate);
@@ -1205,8 +1243,12 @@ namespace XIVLauncher.Avalonia.Views
                 || (_currentPage == ModernSubPage.NewsDetail && _newsDetailReturnPage == ModernSubPage.News));
 
             var isInjectActive = _currentPage == ModernSubPage.Inject
-                || (Model?.IsModernLoggedIn != true && Model?.IsInjectMode == true && _currentPage != ModernSubPage.Settings);
+                || (Model?.IsModernLoggedIn != true
+                    && Model?.IsInjectMode == true
+                    && _currentPage is not (ModernSubPage.Settings or ModernSubPage.WorldStatus));
             TitleInjectButton.Classes.Set("active", isInjectActive);
+
+            TitleWorldStatusButton.Classes.Set("active", _currentPage == ModernSubPage.WorldStatus);
 
             var isSettingsOpen = _currentPage == ModernSubPage.Settings;
             TitleSettingsButton.Classes.Set("active", isSettingsOpen);
@@ -1286,6 +1328,15 @@ namespace XIVLauncher.Avalonia.Views
                     _newsDetailView.HandleBackNavigation();
                 else
                     ApplyActivePage(_newsDetailReturnPage);
+                return;
+            }
+
+            if (_currentPage == ModernSubPage.WorldStatus)
+            {
+                if (_worldStatusView != null)
+                    _worldStatusView.HandleBackNavigation();
+                else
+                    ApplyActivePage(_worldStatusReturnPage);
                 return;
             }
 
@@ -1528,6 +1579,13 @@ namespace XIVLauncher.Avalonia.Views
                 return;
             }
 
+            if (_currentPage == ModernSubPage.WorldStatus
+                && _worldStatusView?.HandleShortcutKey(e) == true)
+            {
+                e.Handled = true;
+                return;
+            }
+
             if (e.Key == Key.Escape)
             {
                 if (ActivitiesPopup.IsOpen)
@@ -1547,6 +1605,14 @@ namespace XIVLauncher.Avalonia.Views
                         _newsDetailView.HandleBackNavigation();
                     else
                         ApplyActivePage(_newsDetailReturnPage);
+                    e.Handled = true;
+                }
+                else if (!e.Handled && _currentPage == ModernSubPage.WorldStatus)
+                {
+                    if (_worldStatusView != null)
+                        _worldStatusView.HandleBackNavigation();
+                    else
+                        ApplyActivePage(_worldStatusReturnPage);
                     e.Handled = true;
                 }
                 else if (!e.Handled
@@ -1590,7 +1656,7 @@ namespace XIVLauncher.Avalonia.Views
 
             if (!Model.IsModernLoggedIn)
             {
-                if (_currentPage == ModernSubPage.Settings)
+                if (_currentPage is ModernSubPage.Settings or ModernSubPage.WorldStatus)
                 {
                     ApplyActivePage(ModernSubPage.Home);
                     if (!Model.IsInjectMode)
@@ -1614,6 +1680,30 @@ namespace XIVLauncher.Avalonia.Views
             ApplyActivePage(ModernSubPage.Inject);
             Model.SwitchCard(MainWindowViewModel.LoginCard.InjectMode);
         }
+
+        private void TitleWorldStatusButton_OnClick(object? sender, RoutedEventArgs e)
+        {
+            if (_currentPage == ModernSubPage.WorldStatus)
+            {
+                if (_worldStatusView != null)
+                    _worldStatusView.HandleBackNavigation();
+                else
+                    ApplyActivePage(_worldStatusReturnPage);
+                return;
+            }
+
+            _worldStatusReturnPage = _currentPage is ModernSubPage.News or ModernSubPage.NewsDetail or ModernSubPage.Inject
+                ? _currentPage
+                : ModernSubPage.Home;
+
+            var view = EnsureWorldStatusView();
+            view.ResetScrollPosition();
+            Model?.WorldStatus.OpenOrRefreshIfStale();
+            ApplyActivePage(ModernSubPage.WorldStatus);
+            Dispatcher.UIThread.Post(() => WorldStatusModalGlass.InvalidateIfGeometryChanged(), DispatcherPriority.Render);
+        }
+
+        private void ModernWorldStatus_OnCloseRequested(object? sender, EventArgs e) => ApplyActivePage(_worldStatusReturnPage);
 
         private void SettingsNavButton_OnClick(object? sender, RoutedEventArgs e)
         {
