@@ -12,6 +12,7 @@ using System.Net.Http;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Text.Json;
 using Serilog;
@@ -696,7 +697,10 @@ public partial class Launcher
         return BitConverter.ToString(bytes).Replace("-", "").ToLower();
     }
 
-    public async Task<byte[]> DownloadAsLauncher(string url, ClientLanguage language, string contentType = "")
+    public Task<byte[]> DownloadAsLauncher(string url, ClientLanguage language, string contentType = "")
+        => DownloadAsLauncher(url, language, contentType, CancellationToken.None);
+
+    public async Task<byte[]> DownloadAsLauncher(string url, ClientLanguage language, string contentType, CancellationToken cancellationToken)
     {
         var request = new HttpRequestMessage(HttpMethod.Get, url);
         //request.Headers.AddWithoutValidation("Accept", "*/*");
@@ -714,8 +718,9 @@ public partial class Launcher
         request.Headers.AddWithoutValidation("Referer", "https://ff.web.sdo.com/project/launcher0904/index.html");
         //request.Headers.AddWithoutValidation("Host", "ff.web.sdo.com");
 
-        var resp = await this.client.SendAsync(request);
-        return await resp.Content.ReadAsByteArrayAsync();
+        using var resp = await this.client.SendAsync(request, cancellationToken).ConfigureAwait(false);
+        resp.EnsureSuccessStatusCode();
+        return await resp.Content.ReadAsByteArrayAsync(cancellationToken).ConfigureAwait(false);
     }
 
     private string GenerateFrontierReferer(ClientLanguage language)

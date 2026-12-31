@@ -195,6 +195,8 @@ namespace XIVLauncher.Common.Serialization
     [JsonSerializable(typeof(GateStatus))]
     [JsonSerializable(typeof(SdoBanner))]
     [JsonSerializable(typeof(SdoNews))]
+    [JsonSerializable(typeof(SdoNewsDetailResponse))]
+    [JsonSerializable(typeof(NewsDetailData))]
     [JsonSerializable(typeof(SdoArea))]
     [JsonSerializable(typeof(SdoArea[]))]
     [JsonSerializable(typeof(SdoAuthClient.SdoLoginResult))]

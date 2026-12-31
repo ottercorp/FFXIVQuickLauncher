@@ -222,6 +222,11 @@ namespace XIVLauncher.Windows.ViewModel
         public IRelayCommand NextNoticeCommand { get; }
         public IRelayCommand OpenCurrentNoticeCommand { get; }
 
+        /// <summary>
+        /// 当用户点击的公告或轮播图链接指向官网新闻详情页时触发；未订阅时自动回退至外部浏览器打开。
+        /// </summary>
+        public event EventHandler<NewsDetailRequest>? NewsDetailRequested;
+
         public NewsViewModel(
             Launcher launcher,
             Func<ILauncherSettingsV3> settingsProvider,
@@ -662,10 +667,7 @@ namespace XIVLauncher.Windows.ViewModel
         private void OpenBannerItem(BannerCardViewModel? card)
         {
             var url = card?.Link?.ToString();
-            if (!string.IsNullOrEmpty(url))
-            {
-                _shellServiceProvider().OpenUrl(url);
-            }
+            OpenNewsOrExternalUrl(url, fallbackTitle: card?.Title);
         }
 
         private void OpenBanner()
@@ -673,11 +675,8 @@ namespace XIVLauncher.Windows.ViewModel
             if (_headlines == null || _currentBannerIndex < 0 || _currentBannerIndex >= _banners.Count)
                 return;
 
-            var url = _banners[_currentBannerIndex]?.Link?.ToString();
-            if (!string.IsNullOrEmpty(url))
-            {
-                _shellServiceProvider().OpenUrl(url);
-            }
+            var banner = _banners[_currentBannerIndex];
+            OpenNewsOrExternalUrl(banner?.Link?.ToString(), fallbackTitle: banner?.Title);
         }
 
         private void OpenNews(News? item)
@@ -689,7 +688,40 @@ namespace XIVLauncher.Windows.ViewModel
             if (target == null || string.IsNullOrEmpty(target.Id) || string.IsNullOrEmpty(target.Url))
                 return;
 
-            _shellServiceProvider().OpenUrl(target.Url);
+            OpenNewsOrExternalUrl(
+                target.Url,
+                fallbackTitle: target.Title,
+                fallbackSummary: target.Summary,
+                fallbackDate: target.Date != default ? target.Date : null,
+                fallbackCategoryCode: target.CategoryCode > 0 ? target.CategoryCode : null);
+        }
+
+        private void OpenNewsOrExternalUrl(
+            string? url,
+            string? fallbackTitle = null,
+            string? fallbackSummary = null,
+            DateTimeOffset? fallbackDate = null,
+            int? fallbackCategoryCode = null)
+        {
+            if (string.IsNullOrWhiteSpace(url))
+                return;
+
+            var handler = NewsDetailRequested;
+            if (handler != null && OfficialNewsUrl.TryExtractNewsId(url, out var newsId))
+            {
+                var request = new NewsDetailRequest(
+                    newsId,
+                    url.Trim(),
+                    OfficialNewsUrl.BuildCanonicalUrl(newsId),
+                    fallbackTitle,
+                    fallbackSummary,
+                    fallbackDate,
+                    fallbackCategoryCode);
+                handler.Invoke(this, request);
+                return;
+            }
+
+            _shellServiceProvider().OpenUrl(url);
         }
 
         private void StartRotationLoop()

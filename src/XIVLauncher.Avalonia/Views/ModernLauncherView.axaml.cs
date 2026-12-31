@@ -40,6 +40,7 @@ namespace XIVLauncher.Avalonia.Views
             News = 1,
             Inject = 2,
             Settings = 3,
+            NewsDetail = 4,
         }
 
         private const double WallpaperIntroStartScale = 1.1;
@@ -59,6 +60,7 @@ namespace XIVLauncher.Avalonia.Views
         private readonly ModernThemeController _themeController = new();
         private readonly FrostedGlassPanel[] _glassPanels;
         private ModernSubPage _currentPage = ModernSubPage.Home;
+        private ModernSubPage _newsDetailReturnPage = ModernSubPage.Home;
         private MainWindowViewModel? _boundViewModel;
         private NewsViewModel? _boundNewsViewModel;
         private ModernActivitiesViewModel? _boundActivitiesViewModel;
@@ -66,6 +68,7 @@ namespace XIVLauncher.Avalonia.Views
 
         // 懒加载二级视图：启动时不构建，首次进入时才实例化
         private ModernNewsPageView? _newsPageView;
+        private ModernNewsDetailView? _newsDetailView;
         private ModernInjectPageView? _injectPageView;
         private ModernSettingsView? _modernSettingsView;
 
@@ -138,6 +141,7 @@ namespace XIVLauncher.Avalonia.Views
                 NoticeWidget.ListGlass,
                 NoticeWidget.ExpandGlass,
                 NewsPageGlass,
+                NewsDetailGlass,
                 InjectPageGlass,
                 SettingsModalGlass,
                 ActivitiesDropdownGlass,
@@ -173,6 +177,7 @@ namespace XIVLauncher.Avalonia.Views
             NoticeWidget.ExpandGlass.BorderBrush = Brushes.Transparent;
             NoticeWidget.ExpandGlass.TintBrush = _themeController.NoticeGlassTintBrush;
             NewsPageGlass.TintBrush = _themeController.SubPageGlassTintBrush;
+            NewsDetailGlass.TintBrush = _themeController.SubPageGlassTintBrush;
             InjectPageGlass.TintBrush = _themeController.SubPageGlassTintBrush;
             SettingsModalGlass.TintBrush = _themeController.SettingsGlassTintBrush;
             ActivitiesDropdownGlass.TintBrush = _themeController.NoticeGlassTintBrush;
@@ -241,6 +246,11 @@ namespace XIVLauncher.Avalonia.Views
             SyncReducedMotionClass(ModernMotion.RefreshSystemReducedMotion());
             _toolTipOpenSubscription?.Dispose();
             _toolTipOpenSubscription = ToolTip.IsOpenProperty.Changed.Subscribe(new ToolTipOpenObserver(this));
+            if (_boundNewsViewModel != null)
+            {
+                _boundNewsViewModel.NewsDetailRequested -= OnNewsDetailRequested;
+                _boundNewsViewModel.NewsDetailRequested += OnNewsDetailRequested;
+            }
 
             if (TopLevel.GetTopLevel(this) is Window window && !ReferenceEquals(_hookedWindow, window))
             {
@@ -273,6 +283,10 @@ namespace XIVLauncher.Avalonia.Views
             _toolTipOpenSubscription?.Dispose();
             _toolTipOpenSubscription = null;
             _openActivitiesToolTips.Clear();
+            if (_boundNewsViewModel != null)
+                _boundNewsViewModel.NewsDetailRequested -= OnNewsDetailRequested;
+            _newsDetailView?.DismissTransientPopupsImmediate();
+            _boundViewModel?.NewsDetail.CancelPendingLoad();
             if (_hookedWindow != null)
             {
                 _hookedWindow.Activated -= OnHostWindowActivated;
@@ -554,6 +568,18 @@ namespace XIVLauncher.Avalonia.Views
             return _newsPageView;
         }
 
+        private ModernNewsDetailView EnsureNewsDetailView()
+        {
+            if (_newsDetailView != null)
+                return _newsDetailView;
+
+            var detailView = new ModernNewsDetailView();
+            detailView.CloseRequested += ModernNewsDetail_OnCloseRequested;
+            _newsDetailView = detailView;
+            NewsDetailHost.Content = detailView;
+            return detailView;
+        }
+
         private ModernInjectPageView EnsureInjectPageView()
         {
             if (_injectPageView != null)
@@ -797,7 +823,10 @@ namespace XIVLauncher.Avalonia.Views
             if (_boundViewModel != null)
                 _boundViewModel.PropertyChanged -= OnViewModelPropertyChanged;
             if (_boundNewsViewModel != null)
+            {
                 _boundNewsViewModel.PropertyChanged -= OnNewsViewModelPropertyChanged;
+                _boundNewsViewModel.NewsDetailRequested -= OnNewsDetailRequested;
+            }
             if (_boundActivitiesViewModel != null)
                 _boundActivitiesViewModel.PropertyChanged -= OnActivitiesViewModelPropertyChanged;
 
@@ -808,7 +837,10 @@ namespace XIVLauncher.Avalonia.Views
             if (_boundViewModel != null)
                 _boundViewModel.PropertyChanged += OnViewModelPropertyChanged;
             if (_boundNewsViewModel != null)
+            {
                 _boundNewsViewModel.PropertyChanged += OnNewsViewModelPropertyChanged;
+                _boundNewsViewModel.NewsDetailRequested += OnNewsDetailRequested;
+            }
             if (_boundActivitiesViewModel != null)
                 _boundActivitiesViewModel.PropertyChanged += OnActivitiesViewModelPropertyChanged;
 
@@ -1027,6 +1059,12 @@ namespace XIVLauncher.Avalonia.Views
             if (_currentPage == ModernSubPage.Inject && page != ModernSubPage.Inject && Model?.IsInjectMode == true)
                 Model.SwitchCard(MainWindowViewModel.LoginCard.MainPage);
 
+            if (_currentPage == ModernSubPage.NewsDetail && page != ModernSubPage.NewsDetail)
+            {
+                _newsDetailView?.DismissTransientPopupsImmediate();
+                _boundViewModel?.NewsDetail.CancelPendingLoad();
+            }
+
             var wasHome = _currentPage == ModernSubPage.Home;
             if (page != ModernSubPage.Home)
                 NoticeWidget.SetNoticeListExpanded(false, animate: false, persist: false);
@@ -1043,6 +1081,7 @@ namespace XIVLauncher.Avalonia.Views
             var showLobbyHeader = page != ModernSubPage.Settings;
             var showHome = page == ModernSubPage.Home;
             var showNews = page == ModernSubPage.News;
+            var showNewsDetail = page == ModernSubPage.NewsDetail;
             var showInject = page == ModernSubPage.Inject;
             var showSettings = page == ModernSubPage.Settings;
 
@@ -1050,6 +1089,10 @@ namespace XIVLauncher.Avalonia.Views
             {
                 EnsureNewsPageView();
                 _boundNewsViewModel?.EnsureNewsCoversLoaded();
+            }
+            else if (showNewsDetail)
+            {
+                EnsureNewsDetailView();
             }
             else if (showInject)
             {
@@ -1066,6 +1109,7 @@ namespace XIVLauncher.Avalonia.Views
                 SnapPanelVisibility(LobbyHeaderBar, showLobbyHeader);
                 SnapPanelVisibility(HomePagePanel, showHome);
                 SnapPanelVisibility(NewsPagePanel, showNews);
+                SnapPanelVisibility(NewsDetailPanel, showNewsDetail);
                 SnapPanelVisibility(InjectPagePanel, showInject);
                 SnapPanelVisibility(SettingsModalPanel, showSettings);
             }
@@ -1090,6 +1134,11 @@ namespace XIVLauncher.Avalonia.Views
                     ModernMotion.ShowSurface(NewsPagePanel, fromTranslateX: 0, fromTranslateY: 14, fromScale: 0.988, duration: ModernMotion.SurfaceEnterDuration);
                 else
                     ModernMotion.HideSurface(NewsPagePanel, toTranslateX: 0, toTranslateY: 10, toScale: 0.988, duration: ModernMotion.SurfaceExitDuration);
+
+                if (showNewsDetail)
+                    ModernMotion.ShowSurface(NewsDetailPanel, fromTranslateX: 0, fromTranslateY: 14, fromScale: 0.988, duration: ModernMotion.SurfaceEnterDuration);
+                else
+                    ModernMotion.HideSurface(NewsDetailPanel, toTranslateX: 0, toTranslateY: 10, toScale: 0.988, duration: ModernMotion.SurfaceExitDuration);
 
                 if (showInject)
                     ModernMotion.ShowSurface(InjectPagePanel, fromTranslateX: 0, fromTranslateY: 10, fromScale: 0.968, duration: ModernMotion.SurfaceEnterDuration);
@@ -1150,7 +1199,10 @@ namespace XIVLauncher.Avalonia.Views
         private void UpdateNavIndicators()
         {
             HomeNavButton.Classes.Set("active", _currentPage == ModernSubPage.Home);
-            NewsNavButton.Classes.Set("active", _currentPage == ModernSubPage.News);
+            NewsNavButton.Classes.Set(
+                "active",
+                _currentPage == ModernSubPage.News
+                || (_currentPage == ModernSubPage.NewsDetail && _newsDetailReturnPage == ModernSubPage.News));
 
             var isInjectActive = _currentPage == ModernSubPage.Inject
                 || (Model?.IsModernLoggedIn != true && Model?.IsInjectMode == true && _currentPage != ModernSubPage.Settings);
@@ -1228,8 +1280,42 @@ namespace XIVLauncher.Avalonia.Views
 
         private void BackNavButton_OnClick(object? sender, RoutedEventArgs e)
         {
+            if (_currentPage == ModernSubPage.NewsDetail)
+            {
+                if (_newsDetailView != null)
+                    _newsDetailView.HandleBackNavigation();
+                else
+                    ApplyActivePage(_newsDetailReturnPage);
+                return;
+            }
+
             if (_currentPage != ModernSubPage.Home)
                 ApplyActivePage(ModernSubPage.Home);
+        }
+
+        private void OnNewsDetailRequested(object? sender, NewsDetailRequest request)
+        {
+            if (Model == null)
+                return;
+
+            // 记录来源页面（主页或公告动态页），退出详情时原路返回
+            if (_currentPage != ModernSubPage.NewsDetail)
+            {
+                _newsDetailReturnPage = _currentPage == ModernSubPage.News
+                    ? ModernSubPage.News
+                    : ModernSubPage.Home;
+            }
+
+            var returnLabel = _newsDetailReturnPage == ModernSubPage.News ? "返回公告动态" : "返回主页";
+            EnsureNewsDetailView();
+            Model.NewsDetail.OpenArticle(request, returnLabel);
+            ApplyActivePage(ModernSubPage.NewsDetail);
+            Dispatcher.UIThread.Post(() => NewsDetailGlass.InvalidateIfGeometryChanged(), DispatcherPriority.Render);
+        }
+
+        private void ModernNewsDetail_OnCloseRequested(object? sender, EventArgs e)
+        {
+            ApplyActivePage(_newsDetailReturnPage);
         }
 
         private void HomeNavButton_OnClick(object? sender, RoutedEventArgs e) => ApplyActivePage(ModernSubPage.Home);
@@ -1435,6 +1521,13 @@ namespace XIVLauncher.Avalonia.Views
                 return;
             }
 
+            if (_currentPage == ModernSubPage.NewsDetail
+                && _newsDetailView?.HandleShortcutKey(e) == true)
+            {
+                e.Handled = true;
+                return;
+            }
+
             if (e.Key == Key.Escape)
             {
                 if (ActivitiesPopup.IsOpen)
@@ -1446,6 +1539,14 @@ namespace XIVLauncher.Avalonia.Views
                 if (AccountSwitcherPopup.IsOpen)
                 {
                     CloseAccountSwitcherPopup();
+                    e.Handled = true;
+                }
+                else if (!e.Handled && _currentPage == ModernSubPage.NewsDetail)
+                {
+                    if (_newsDetailView != null)
+                        _newsDetailView.HandleBackNavigation();
+                    else
+                        ApplyActivePage(_newsDetailReturnPage);
                     e.Handled = true;
                 }
                 else if (!e.Handled

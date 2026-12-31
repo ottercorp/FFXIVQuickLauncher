@@ -1271,6 +1271,21 @@
                                 </controls:FrostedGlassPanel>
                             </Border>
 
+                            <!-- 页面 B2：内置原生官网新闻详情毛玻璃视图（首次点击官网新闻时懒加载） -->
+                            <Border x:Name="NewsDetailPanel"
+                                    IsVisible="False"
+                                    Opacity="0"
+                                    MaxWidth="1060"
+                                    Margin="32,8,32,24"
+                                    CornerRadius="8"
+                                    BoxShadow="0 14 32 0 #70000000">
+                                <controls:FrostedGlassPanel x:Name="NewsDetailGlass"
+                                                            CornerRadius="8"
+                                                            TopHighlightOpacity="0.9">
+                                    <ContentControl x:Name="NewsDetailHost" />
+                                </controls:FrostedGlassPanel>
+                            </Border>
+
                             <!-- 页面 C：登录后大厅的独立毛玻璃注入器视图（首次点击时懒加载） -->
                             <Border x:Name="InjectPagePanel"
                                     IsVisible="False"

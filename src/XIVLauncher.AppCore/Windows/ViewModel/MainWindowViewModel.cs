@@ -76,6 +76,8 @@ namespace XIVLauncher.Windows.ViewModel
 
         public NewsViewModel News { get; }
 
+        public NewsDetailViewModel NewsDetail { get; }
+
         public ModernActivitiesViewModel Activities { get; }
 
         public event Action ActivateRequested;
@@ -181,6 +183,10 @@ namespace XIVLauncher.Windows.ViewModel
             News = new NewsViewModel(
                 Launcher,
                 () => _settings,
+                GetDispatcherOrNull,
+                () => _shellService);
+            NewsDetail = new NewsDetailViewModel(
+                Launcher,
                 GetDispatcherOrNull,
                 () => _shellService);
             Activities = new ModernActivitiesViewModel(
@@ -1168,6 +1174,7 @@ namespace XIVLauncher.Windows.ViewModel
             _isWindowClosed = true;
             InvalidateModernSession();
             News.Dispose();
+            NewsDetail.Dispose();
             Activities.Dispose();
             StopProcessPolling();
             CancelLogin();
