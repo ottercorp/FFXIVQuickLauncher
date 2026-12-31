@@ -61,26 +61,17 @@
 
                 <Grid Margin="24,22,24,20"
                       RowDefinitions="Auto,*,Auto,Auto">
-                    <!-- 无边框信息头：强调色圆角徽标 + 标题与可选版本提示 -->
+                    <!-- 无边框信息头：直出强调色图标 + 标题与可选版本提示 -->
                     <Grid Grid.Row="0"
                           ColumnDefinitions="Auto,*"
                           Margin="0,0,32,16">
-                        <Border Grid.Column="0"
-                                Width="38"
-                                Height="38"
-                                CornerRadius="10"
-                                BorderThickness="1"
-                                Margin="0,1,14,0"
-                                VerticalAlignment="Top"
-                                Background="{DynamicResource ModernDialogInfoBgBrush}"
-                                BorderBrush="{DynamicResource ModernDialogInfoBorderBrush}">
-                            <materialIcons:MaterialIcon Kind="History"
-                                                        Width="19"
-                                                        Height="19"
-                                                        Foreground="{DynamicResource ModernDialogInfoFgBrush}"
-                                                        HorizontalAlignment="Center"
-                                                        VerticalAlignment="Center" />
-                        </Border>
+                        <materialIcons:MaterialIcon Grid.Column="0"
+                                                    Kind="History"
+                                                    Width="28"
+                                                    Height="28"
+                                                    Margin="0,0,12,0"
+                                                    Foreground="{DynamicResource ModernDialogInfoFgBrush}"
+                                                    VerticalAlignment="Center" />
 
                         <StackPanel Grid.Column="1"
                                     Spacing="4"

@@ -25,7 +25,7 @@
                                        CornerRadius="6"
                                        Cursor="Hand"
                                        ClipToBounds="True"
-                                       ToolTip.Tip="{Binding News.CurrentBannerTitle}"
+                                       behaviors:TruncationToolTipBehavior.TargetTextBlock="{Binding #BannerCurrentTitle}"
                                        PointerPressed="BannerImage_OnPointerPressed">
                 <Image Source="{x:Static views:ModernSharedAssets.PlaceholderNews}"
                        Stretch="UniformToFill" />

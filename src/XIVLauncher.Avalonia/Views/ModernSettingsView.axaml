@@ -50,8 +50,7 @@
                     <Button Classes="modern-secondary"
                             HorizontalAlignment="Stretch"
                             Height="36"
-                            Command="{Binding OpenPluginsFolderCommand}"
-                            ToolTip.Tip="{Binding OpenPluginsFolderLoc, Mode=OneWay}">
+                            Command="{Binding OpenPluginsFolderCommand}">
                         <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                             <materialIcons:MaterialIcon Kind="FolderOpenOutline"
                                                         Width="15"
@@ -218,7 +217,6 @@
                                         MinHeight="34"
                                         Padding="14,0"
                                         Command="{Binding RunIntegrityCheckCommand}"
-                                        ToolTip.Tip="{Binding RunIntegrityCheckTooltipLoc, Mode=OneWay}"
                                         Content="{Binding RunIntegrityCheckLoc, Mode=OneWay}" />
                             </Grid>
 
@@ -522,40 +520,137 @@
                                 Background="{DynamicResource ModernSettingsInputBgBrush}"
                                 Padding="6"
                                 ClipToBounds="True">
-                            <ListBox ItemsSource="{Binding AddonList}"
+                            <ListBox x:Name="AutoLaunchListBox"
+                                     ItemsSource="{Binding AddonList}"
                                      SelectedItem="{Binding SelectedAddon, Mode=TwoWay}"
                                      Background="Transparent"
                                      BorderThickness="0">
-                                <ListBox.ContextMenu>
-                                    <ContextMenu>
-                                        <MenuItem Header="{Binding AddNewLoc, Mode=OneWay}"
-                                                  Click="AutoLaunchAddButton_OnClick" />
-                                        <MenuItem Header="编辑"
-                                                  IsEnabled="{Binding SelectedAddon, Converter={x:Static ObjectConverters.IsNotNull}}"
-                                                  Click="AutoLaunchEditButton_OnClick" />
-                                        <MenuItem Header="{Binding RemoveLoc, Mode=OneWay}"
-                                                  Command="{Binding RemoveAddonCommand}" />
-                                    </ContextMenu>
-                                </ListBox.ContextMenu>
+                                <ListBox.Styles>
+                                    <Style Selector="ListBoxItem">
+                                        <Setter Property="Padding" Value="10,6" />
+                                    </Style>
+                                </ListBox.Styles>
                                 <ListBox.ItemTemplate>
                                     <DataTemplate DataType="addon:AddonEntry"
                                                   x:DataType="addon:AddonEntry">
-                                        <StackPanel Orientation="Horizontal"
-                                                    VerticalAlignment="Center"
-                                                    Spacing="10">
-                                            <CheckBox IsChecked="{Binding IsEnabled, Mode=TwoWay}"
-                                                      Click="AddonCheckBox_OnClick" />
-                                            <TextBlock Text="{Binding Addon.Name, Mode=OneWay}"
+                                        <Grid ColumnDefinitions="Auto,*,Auto"
+                                              MinHeight="28"
+                                              VerticalAlignment="Center">
+                                            <CheckBox Grid.Column="0"
+                                                      IsChecked="{Binding IsEnabled, Mode=TwoWay}"
+                                                      Click="AddonCheckBox_OnClick"
+                                                      VerticalAlignment="Center"
+                                                      Margin="0,0,10,0" />
+                                            <TextBlock Grid.Column="1"
+                                                       Text="{Binding Addon.Name, Mode=OneWay}"
                                                        FontSize="13"
                                                        Foreground="{DynamicResource ModernTextPrimaryBrush}"
                                                        VerticalAlignment="Center"
+                                                       TextTrimming="CharacterEllipsis"
+                                                       behaviors:TruncationToolTipBehavior.ShowWhenTrimmed="True"
                                                        Cursor="Hand"
                                                        PointerPressed="AddonName_OnPointerPressed" />
-                                        </StackPanel>
+                                            <Button Grid.Column="2"
+                                                    Classes="modern-mini-icon-btn modern-addon-edit-btn"
+                                                    Width="28"
+                                                    Height="28"
+                                                    CornerRadius="6"
+                                                    Margin="8,0,0,0"
+                                                    VerticalAlignment="Center"
+                                                    ToolTip.Tip="编辑"
+                                                    Click="AddonRowEditButton_OnClick">
+                                                <materialIcons:MaterialIcon Kind="PencilOutline"
+                                                                            Width="15"
+                                                                            Height="15"
+                                                                            Foreground="{Binding $parent[Button].Foreground}" />
+                                            </Button>
+                                        </Grid>
                                     </DataTemplate>
                                 </ListBox.ItemTemplate>
                             </ListBox>
                         </Border>
+
+                        <!-- 自动启动列表右键毛玻璃菜单：走 OverlayLayer 同画布合成，消除透明弹窗窗口圆角白边 -->
+                        <Popup x:Name="AutoLaunchContextPopup"
+                               ShouldUseOverlayLayer="True"
+                               WindowManagerAddShadowHint="False"
+                               PlacementTarget="{Binding #AutoLaunchListBox}"
+                               Placement="Pointer"
+                               HorizontalOffset="-16"
+                               VerticalOffset="-8"
+                               IsLightDismissEnabled="True">
+                            <Border Padding="16,8,16,24"
+                                    Background="Transparent">
+                                <Border Width="184"
+                                        behaviors:ModernMotionBehaviors.AnimatePopup="True"
+                                        Background="Transparent"
+                                        CornerRadius="8"
+                                        BoxShadow="{DynamicResource ModernPopupShadow}"
+                                        TextElement.Foreground="{DynamicResource ModernTextPrimaryBrush}">
+                                    <controls:FrostedGlassPanel CornerRadius="8"
+                                                                Padding="6"
+                                                                BorderWidth="0"
+                                                                TopHighlightOpacity="0"
+                                                                BackdropImage="{DynamicResource ModernGlassBackdropImage}"
+                                                                BackdropHost="{DynamicResource ModernGlassBackdropHost}"
+                                                                IsDarkTheme="{DynamicResource ModernIsDarkTheme}"
+                                                                TintBrush="{DynamicResource ModernSettingsPopupGlassTintBrush}">
+                                        <StackPanel Spacing="2">
+                                            <Button Classes="modern-launch-menu-item"
+                                                    IsEnabled="{Binding SelectedAddon, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                                    Click="AutoLaunchContextEdit_OnClick">
+                                                <Grid ColumnDefinitions="Auto,*">
+                                                    <materialIcons:MaterialIcon Grid.Column="0"
+                                                                                Kind="PencilOutline"
+                                                                                Width="15"
+                                                                                Height="15"
+                                                                                Margin="0,0,10,0"
+                                                                                Foreground="{DynamicResource ModernTextSecondaryBrush}"
+                                                                                VerticalAlignment="Center" />
+                                                    <TextBlock Grid.Column="1"
+                                                               Text="编辑"
+                                                               VerticalAlignment="Center" />
+                                                </Grid>
+                                            </Button>
+
+                                            <Button Classes="modern-launch-menu-item"
+                                                    Click="AutoLaunchContextAdd_OnClick">
+                                                <Grid ColumnDefinitions="Auto,*">
+                                                    <materialIcons:MaterialIcon Grid.Column="0"
+                                                                                Kind="PlusCircleOutline"
+                                                                                Width="15"
+                                                                                Height="15"
+                                                                                Margin="0,0,10,0"
+                                                                                Foreground="{DynamicResource ModernAccentLinkBrush}"
+                                                                                VerticalAlignment="Center" />
+                                                    <TextBlock Grid.Column="1"
+                                                               Text="{Binding AddNewLoc, Mode=OneWay}"
+                                                               VerticalAlignment="Center" />
+                                                </Grid>
+                                            </Button>
+
+                                            <Button Classes="modern-launch-menu-item danger"
+                                                    IsEnabled="{Binding SelectedAddon, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                                    Click="AutoLaunchContextRemove_OnClick">
+                                                <Grid ColumnDefinitions="Auto,*">
+                                                    <materialIcons:MaterialIcon Grid.Column="0"
+                                                                                Kind="DeleteOutline"
+                                                                                Width="15"
+                                                                                Height="15"
+                                                                                Margin="0,0,10,0"
+                                                                                Foreground="#FFFF6B7B"
+                                                                                VerticalAlignment="Center" />
+                                                    <TextBlock Grid.Column="1"
+                                                               Text="{Binding RemoveLoc, Mode=OneWay}"
+                                                               FontWeight="Medium"
+                                                               VerticalAlignment="Center" />
+                                                </Grid>
+                                            </Button>
+                                        </StackPanel>
+                                    </controls:FrostedGlassPanel>
+                                </Border>
+                            </Border>
+                        </Popup>
 
                         <StackPanel Grid.Row="2"
                                     Orientation="Horizontal"
@@ -564,7 +659,6 @@
                                     Margin="0,14,0,0">
                             <Button Classes="modern-secondary"
                                     Click="AutoLaunchAddButton_OnClick"
-                                    ToolTip.Tip="{Binding AutoLaunchAddNewToolTipLoc, Mode=OneWay}"
                                     Content="{Binding AddNewLoc, Mode=OneWay}" />
                             <Button Classes="modern-secondary"
                                     Command="{Binding RemoveAddonCommand}"
@@ -735,8 +829,7 @@
                                     <RadioButton GroupName="modernDalamudChannel"
                                                  Margin="0,0,8,6"
                                                  IsChecked="{Binding IsDalamudChannelRelease, Mode=TwoWay}"
-                                                 Content="{Binding InGameAddonUpdateChannelReleaseLoc, Mode=OneWay}"
-                                                 ToolTip.Tip="{Binding InGameAddonUpdateChannelReleaseDescriptionLoc, Mode=OneWay}" />
+                                                 Content="{Binding InGameAddonUpdateChannelReleaseLoc, Mode=OneWay}" />
                                     <RadioButton GroupName="modernDalamudChannel"
                                                  Margin="0,0,8,6"
                                                  IsChecked="{Binding IsDalamudChannelBeta, Mode=TwoWay}"
@@ -806,13 +899,11 @@
                                     <RadioButton GroupName="modernDalamudLoadMethod"
                                                  HorizontalAlignment="Stretch"
                                                  IsChecked="{Binding IsDalamudLoadMethodEntryPoint, Mode=TwoWay}"
-                                                 Content="{Binding InGameAddonLoadMethodEntryPointLoc, Mode=OneWay}"
-                                                 ToolTip.Tip="{Binding InGameAddonLoadMethodEntryPointDescriptionLoc, Mode=OneWay}" />
+                                                 Content="{Binding InGameAddonLoadMethodEntryPointLoc, Mode=OneWay}" />
                                     <RadioButton GroupName="modernDalamudLoadMethod"
                                                  HorizontalAlignment="Stretch"
                                                  IsChecked="{Binding IsDalamudLoadMethodDllInject, Mode=TwoWay}"
-                                                 Content="{Binding InGameAddonLoadMethodDllInjectLoc, Mode=OneWay}"
-                                                 ToolTip.Tip="{Binding InGameAddonLoadMethodDllInjectDescriptionLoc, Mode=OneWay}" />
+                                                 Content="{Binding InGameAddonLoadMethodDllInjectLoc, Mode=OneWay}" />
                                 </StackPanel>
                             </StackPanel>
                         </StackPanel>

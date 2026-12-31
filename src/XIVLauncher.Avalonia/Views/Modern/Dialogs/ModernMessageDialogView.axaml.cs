@@ -4,6 +4,7 @@ using System;
 using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml.MarkupExtensions;
@@ -64,6 +65,9 @@ namespace XIVLauncher.Avalonia.Views.Modern.Dialogs
 
         public void UnbindViewModel()
         {
+            if (MessageContextPopup.IsOpen)
+                MessageContextPopup.IsOpen = false;
+
             if (_boundViewModel != null)
             {
                 _boundViewModel.PropertyChanged -= OnViewModelPropertyChanged;
@@ -167,45 +171,33 @@ namespace XIVLauncher.Avalonia.Views.Modern.Dialogs
         {
             if (tone == ModernDialogTone.None)
             {
-                ToneBadgeBorder.IsVisible = false;
+                ToneIcon.IsVisible = false;
                 return;
             }
 
-            ToneBadgeBorder.IsVisible = true;
+            ToneIcon.IsVisible = true;
 
-            var (iconKind, fgKey, bgKey, borderKey) = tone switch
+            var (iconKind, fgKey) = tone switch
             {
                 ModernDialogTone.Success => (
                     MaterialIconKind.CheckCircleOutline,
-                    "ModernDialogSuccessFgBrush",
-                    "ModernDialogSuccessBgBrush",
-                    "ModernDialogSuccessBorderBrush"),
+                    "ModernDialogSuccessFgBrush"),
                 ModernDialogTone.Warning => (
                     MaterialIconKind.AlertOutline,
-                    "ModernDialogWarningFgBrush",
-                    "ModernDialogWarningBgBrush",
-                    "ModernDialogWarningBorderBrush"),
+                    "ModernDialogWarningFgBrush"),
                 ModernDialogTone.Error => (
                     MaterialIconKind.AlertCircleOutline,
-                    "ModernDialogErrorFgBrush",
-                    "ModernDialogErrorBgBrush",
-                    "ModernDialogErrorBorderBrush"),
+                    "ModernDialogErrorFgBrush"),
                 ModernDialogTone.Question => (
                     MaterialIconKind.HelpCircleOutline,
-                    "ModernDialogInfoFgBrush",
-                    "ModernDialogInfoBgBrush",
-                    "ModernDialogInfoBorderBrush"),
+                    "ModernDialogInfoFgBrush"),
                 _ => (
                     MaterialIconKind.InformationOutline,
-                    "ModernDialogInfoFgBrush",
-                    "ModernDialogInfoBgBrush",
-                    "ModernDialogInfoBorderBrush"),
+                    "ModernDialogInfoFgBrush"),
             };
 
             ToneIcon.Kind = iconKind;
             ToneIcon[!MaterialIcon.ForegroundProperty] = new DynamicResourceExtension(fgKey);
-            ToneBadgeBorder[!Border.BackgroundProperty] = new DynamicResourceExtension(bgKey);
-            ToneBadgeBorder[!Border.BorderBrushProperty] = new DynamicResourceExtension(borderKey);
         }
 
         private void SyncButtonLabels()
@@ -216,6 +208,9 @@ namespace XIVLauncher.Avalonia.Views.Modern.Dialogs
             Button1.Content = ModernWindowTheme.CleanButtonLabel(_boundViewModel.Button1Text);
             Button2.Content = ModernWindowTheme.CleanButtonLabel(_boundViewModel.Button2Text);
             Button3.Content = ModernWindowTheme.CleanButtonLabel(_boundViewModel.Button3Text);
+
+            var copyLabel = ModernWindowTheme.CleanButtonLabel(_boundViewModel.CopyWithShortcutLoc);
+            CopyMenuItemLabel.Text = string.IsNullOrEmpty(copyLabel) ? "复制" : copyLabel;
         }
 
         private void SyncAuxiliaryFooter()
@@ -243,6 +238,25 @@ namespace XIVLauncher.Avalonia.Views.Modern.Dialogs
         private void CloseButton_OnClick(object? sender, RoutedEventArgs e)
         {
             CloseRequested?.Invoke(this, EventArgs.Empty);
+        }
+
+        private void MessageContentGrid_OnPointerPressed(object? sender, PointerPressedEventArgs e)
+        {
+            if (!e.GetCurrentPoint(MessageContentGrid).Properties.IsRightButtonPressed)
+                return;
+
+            if (MessageContextPopup.IsOpen)
+                MessageContextPopup.IsOpen = false;
+
+            MessageContextPopup.IsOpen = true;
+            e.Handled = true;
+        }
+
+        private void CopyMessageMenuItem_OnClick(object? sender, RoutedEventArgs e)
+        {
+            MessageContextPopup.IsOpen = false;
+            if (_boundViewModel?.CopyMessageTextCommand.CanExecute(null) == true)
+                _boundViewModel.CopyMessageTextCommand.Execute(null);
         }
     }
 }

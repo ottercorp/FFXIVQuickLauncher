@@ -2,9 +2,12 @@
 
 using System;
 using System.ComponentModel;
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.VisualTree;
 using Serilog;
 using XIVLauncher.Avalonia.Motion;
 using XIVLauncher.Avalonia.Views.Modern.Settings;
@@ -63,6 +66,7 @@ namespace XIVLauncher.Avalonia.Views
             ];
 
             NavButtonsStack.SizeChanged += (_, _) => SyncSidebarIndicator(_currentCategoryIndex);
+            AutoLaunchListBox.AddHandler(PointerPressedEvent, AutoLaunchListBox_OnPointerPressed, RoutingStrategies.Tunnel);
             DataContextChanged += OnDataContextChanged;
 
             try
@@ -118,7 +122,7 @@ namespace XIVLauncher.Avalonia.Views
             SaveAndApplyButton.IsEnabled = !isSubPageOpen && ViewModel?.HasUnsavedChanges == true;
             ToolTip.SetTip(
                 SaveAndApplyButton,
-                isSubPageOpen ? "请先在当前子页面确认或取消后再保存设置" : ViewModel?.SaveSettingsLoc);
+                isSubPageOpen ? "请先在当前子页面确认或取消后再保存设置" : null);
             ToolTip.SetShowOnDisabled(SaveAndApplyButton, isSubPageOpen);
         }
 
@@ -222,20 +226,80 @@ namespace XIVLauncher.Avalonia.Views
 
             if (sender is Control { DataContext: AddonEntry entry })
             {
+                if (ViewModel != null)
+                    ViewModel.SelectedAddon = entry;
+
                 OpenAutoLaunchEditor(entry);
                 e.Handled = true;
             }
         }
 
+        private void AddonRowEditButton_OnClick(object? sender, RoutedEventArgs e)
+        {
+            HideAutoLaunchContextFlyout();
+
+            if (sender is Control { DataContext: AddonEntry entry })
+            {
+                if (ViewModel != null)
+                    ViewModel.SelectedAddon = entry;
+
+                OpenAutoLaunchEditor(entry);
+            }
+        }
+
+        private void AutoLaunchListBox_OnPointerPressed(object? sender, PointerPressedEventArgs e)
+        {
+            if (!e.GetCurrentPoint(AutoLaunchListBox).Properties.IsRightButtonPressed)
+                return;
+
+            if (e.Source is Visual sourceVisual)
+            {
+                var item = sourceVisual.FindAncestorOfType<ListBoxItem>(includeSelf: true);
+                if (item != null)
+                {
+                    item.IsSelected = true;
+                    if (item.DataContext is AddonEntry entry && ViewModel != null)
+                        ViewModel.SelectedAddon = entry;
+                }
+            }
+
+            if (AutoLaunchContextPopup.IsOpen)
+                AutoLaunchContextPopup.IsOpen = false;
+
+            AutoLaunchContextPopup.IsOpen = true;
+            e.Handled = true;
+        }
+
+        private void HideAutoLaunchContextFlyout()
+        {
+            if (AutoLaunchContextPopup.IsOpen)
+                AutoLaunchContextPopup.IsOpen = false;
+        }
+
         private void AutoLaunchAddButton_OnClick(object? sender, RoutedEventArgs e)
         {
+            HideAutoLaunchContextFlyout();
             OpenAutoLaunchEditor(existingEntry: null);
         }
 
-        private void AutoLaunchEditButton_OnClick(object? sender, RoutedEventArgs e)
+        private void AutoLaunchContextAdd_OnClick(object? sender, RoutedEventArgs e)
         {
+            HideAutoLaunchContextFlyout();
+            OpenAutoLaunchEditor(existingEntry: null);
+        }
+
+        private void AutoLaunchContextEdit_OnClick(object? sender, RoutedEventArgs e)
+        {
+            HideAutoLaunchContextFlyout();
             if (ViewModel?.SelectedAddon is { } selected)
                 OpenAutoLaunchEditor(selected);
+        }
+
+        private void AutoLaunchContextRemove_OnClick(object? sender, RoutedEventArgs e)
+        {
+            HideAutoLaunchContextFlyout();
+            if (ViewModel?.RemoveAddonCommand.CanExecute(null) == true)
+                ViewModel.RemoveAddonCommand.Execute(null);
         }
 
         private void OpenAutoLaunchEditor(AddonEntry? existingEntry)
@@ -298,6 +362,8 @@ namespace XIVLauncher.Avalonia.Views
 
         private void CloseAutoLaunchEditor()
         {
+            HideAutoLaunchContextFlyout();
+
             if (_activeAddonEditorVm != null)
             {
                 _activeAddonEditorVm.RequestClose -= OnAutoLaunchEditorRequestClose;

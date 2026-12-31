@@ -438,6 +438,7 @@
                                     </Button>
 
                                     <Popup x:Name="ActivitiesPopup"
+                                           ShouldUseOverlayLayer="True"
                                            PlacementTarget="{Binding #ActivitiesNavButton}"
                                            Placement="BottomEdgeAlignedLeft"
                                            HorizontalOffset="-16"
@@ -951,7 +952,6 @@
                                                 Grid.Column="0"
                                                 Classes="modern-play-btn"
                                                 Command="{Binding ModernLaunchGameCommand}"
-                                                ToolTip.Tip="启动最终幻想 XIV"
                                                 PointerPressed="PlayButton_OnPointerPressed"
                                                 PointerReleased="PlayButton_OnPointerReleased"
                                                 PointerCaptureLost="PlayButton_OnPointerCaptureLost">
@@ -1024,7 +1024,7 @@
                                                             Background="Transparent">
                                                         <Border Width="272"
                                                                 behaviors:ModernMotionBehaviors.AnimatePopup="True"
-                                                                Background="Transparent"
+                                                                Background="{DynamicResource ModernPopupBgBrush}"
                                                                 CornerRadius="8"
                                                                 BoxShadow="{DynamicResource ModernPopupShadow}"
                                                                 TextElement.Foreground="{DynamicResource ModernTextPrimaryBrush}">
@@ -1310,6 +1310,7 @@
                          公共浮层：现代毛玻璃账号切换菜单（复用启动选项下拉菜单视觉蓝本，独立于传统弹窗）
                          ===================================================================== -->
                     <Popup x:Name="AccountSwitcherPopup"
+                           ShouldUseOverlayLayer="True"
                            Placement="BottomEdgeAlignedRight"
                            HorizontalOffset="16"
                            VerticalOffset="-2"

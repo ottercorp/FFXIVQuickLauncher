@@ -40,32 +40,24 @@
                 <StackPanel Margin="18,16" Spacing="10">
                     <Grid ColumnDefinitions="Auto,*,Auto"
                           VerticalAlignment="Center">
-                        <Border Grid.Column="0"
-                                Width="28"
-                                Height="28"
-                                CornerRadius="7"
-                                BorderThickness="1"
-                                Margin="0,0,10,0"
-                                VerticalAlignment="Center"
-                                Background="{DynamicResource ModernDialogInfoBgBrush}"
-                                BorderBrush="{DynamicResource ModernDialogInfoBorderBrush}">
-                            <Panel>
-                                <materialIcons:MaterialIcon Kind="PuzzleOutline"
-                                                            Width="15"
-                                                            Height="15"
-                                                            Foreground="{DynamicResource ModernDialogInfoFgBrush}"
-                                                            HorizontalAlignment="Center"
-                                                            VerticalAlignment="Center"
-                                                            IsVisible="{Binding OverlayState, Converter={StaticResource DalamudOverlayStateToVisibilityConverter}, ConverterParameter=Invert}" />
-                                <materialIcons:MaterialIcon Kind="InformationOutline"
-                                                            Width="15"
-                                                            Height="15"
-                                                            Foreground="{DynamicResource ModernDialogInfoFgBrush}"
-                                                            HorizontalAlignment="Center"
-                                                            VerticalAlignment="Center"
-                                                            IsVisible="{Binding OverlayState, Converter={StaticResource DalamudOverlayStateToVisibilityConverter}}" />
-                            </Panel>
-                        </Border>
+                        <Panel Grid.Column="0"
+                               Margin="0,0,10,0"
+                               VerticalAlignment="Center">
+                            <materialIcons:MaterialIcon Kind="PuzzleOutline"
+                                                        Width="22"
+                                                        Height="22"
+                                                        Foreground="{DynamicResource ModernDialogInfoFgBrush}"
+                                                        HorizontalAlignment="Center"
+                                                        VerticalAlignment="Center"
+                                                        IsVisible="{Binding OverlayState, Converter={StaticResource DalamudOverlayStateToVisibilityConverter}, ConverterParameter=Invert}" />
+                            <materialIcons:MaterialIcon Kind="InformationOutline"
+                                                        Width="22"
+                                                        Height="22"
+                                                        Foreground="{DynamicResource ModernDialogInfoFgBrush}"
+                                                        HorizontalAlignment="Center"
+                                                        VerticalAlignment="Center"
+                                                        IsVisible="{Binding OverlayState, Converter={StaticResource DalamudOverlayStateToVisibilityConverter}}" />
+                        </Panel>
 
                         <TextBlock Grid.Column="1"
                                    Text="{Binding DalamudUpdateLoc}"

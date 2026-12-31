@@ -127,7 +127,7 @@
                                                 Background="Transparent">
                                             <Border Width="300"
                                                     behaviors:ModernMotionBehaviors.AnimatePopup="True"
-                                                    Background="Transparent"
+                                                    Background="{DynamicResource ModernPopupBgBrush}"
                                                     CornerRadius="8"
                                                     BoxShadow="{DynamicResource ModernPopupShadow}"
                                                     TextElement.Foreground="{DynamicResource ModernTextPrimaryBrush}">

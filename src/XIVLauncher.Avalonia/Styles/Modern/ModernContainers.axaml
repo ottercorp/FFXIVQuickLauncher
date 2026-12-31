@@ -283,10 +283,13 @@
         <Setter Property="Foreground" Value="{DynamicResource ModernTextPrimaryBrush}" />
         <Setter Property="CornerRadius" Value="6" />
         <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="RenderTransformOrigin" Value="50%,50%" />
+        <Setter Property="RenderTransform" Value="scale(1)" />
         <Setter Property="Transitions">
             <Transitions>
-                <BrushTransition Property="Background" Duration="0:0:0.10" Easing="0.25,0.1,0.25,1" />
+                <BrushTransition Property="Background" Duration="0:0:0.11" Easing="0.25,0.1,0.25,1" />
                 <DoubleTransition Property="Opacity" Duration="0:0:0.14" Easing="0.25,0.1,0.25,1" />
+                <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.11" Easing="0.32,0.72,0,1" />
             </Transitions>
         </Setter>
         <Setter Property="Template">
@@ -302,7 +305,7 @@
                                           Content="{TemplateBinding Icon}"
                                           Width="16"
                                           Height="16"
-                                          Margin="0,0,8,0"
+                                          Margin="0,0,10,0"
                                           VerticalAlignment="Center"
                                           HorizontalAlignment="Center"
                                           IsVisible="{TemplateBinding Icon, Converter={x:Static ObjectConverters.IsNotNull}}" />
@@ -323,10 +326,17 @@
         <Setter Property="Foreground" Value="{DynamicResource ModernTextPrimaryBrush}" />
     </Style>
     <Style Selector="MenuItem:pressed">
-        <Setter Property="Background" Value="{DynamicResource ModernSecondaryBtnHoverBgBrush}" />
+        <Setter Property="Background" Value="{DynamicResource ModernSelectedBgBrush}" />
+        <Setter Property="RenderTransform" Value="scale(0.985)" />
+    </Style>
+    <Style Selector="MenuItem.danger:pointerover, MenuItem.danger:selected">
+        <Setter Property="Background" Value="#24FF5B7B" />
+    </Style>
+    <Style Selector="MenuItem.danger:pressed">
+        <Setter Property="Background" Value="#36FF5B7B" />
     </Style>
     <Style Selector="MenuItem:disabled">
-        <Setter Property="Opacity" Value="0.45" />
+        <Setter Property="Opacity" Value="0.42" />
     </Style>
 
     <Style Selector="MenuFlyoutPresenter Separator, ContextMenu Separator">
@@ -367,6 +377,7 @@
     <Style Selector="Border.modern-root.modern-reduced-motion Button:pressed,
                      Border.modern-root.modern-reduced-motion Button:pointerover,
                      Border.modern-root.modern-reduced-motion ComboBoxItem:pressed,
+                     Border.modern-root.modern-reduced-motion MenuItem:pressed,
                      Border.modern-root.modern-reduced-motion RadioButton:pressed">
         <Setter Property="RenderTransform" Value="none" />
     </Style>

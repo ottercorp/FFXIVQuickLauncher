@@ -36,21 +36,13 @@
                         IsHitTestVisible="False" />
 
                 <StackPanel Margin="26,24" Spacing="14">
-                    <Border Width="48"
-                            Height="48"
-                            CornerRadius="12"
-                            BorderThickness="1"
-                            HorizontalAlignment="Center"
-                            Background="{DynamicResource ModernDialogInfoBgBrush}"
-                            BorderBrush="{DynamicResource ModernDialogInfoBorderBrush}">
-                        <controls:ModernSpinner IsActive="True"
-                                                Width="26"
-                                                Height="26"
-                                                StrokeThickness="2.8"
-                                                Foreground="{DynamicResource ModernDialogInfoFgBrush}"
-                                                HorizontalAlignment="Center"
-                                                VerticalAlignment="Center" />
-                    </Border>
+                    <controls:ModernSpinner IsActive="True"
+                                            Width="38"
+                                            Height="38"
+                                            Margin="0,2,0,0"
+                                            StrokeThickness="3.2"
+                                            Foreground="{DynamicResource ModernDialogInfoFgBrush}"
+                                            HorizontalAlignment="Center" />
 
                     <StackPanel Spacing="6">
                         <TextBlock Text="{Binding UpdateCheckLoc}"

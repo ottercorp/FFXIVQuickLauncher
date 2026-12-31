@@ -196,17 +196,16 @@ namespace XIVLauncher.Avalonia.Controls
         private void UpdateSelectedDisplay()
         {
             var displayText = GetDisplayText(SelectedItem);
+            ToolTip.SetTip(TriggerButton, null);
             if (string.IsNullOrEmpty(displayText))
             {
                 SelectedDisplayText.Text = PlaceholderText;
                 SelectedDisplayText.Opacity = 0.65;
-                ToolTip.SetTip(TriggerButton, null);
             }
             else
             {
                 SelectedDisplayText.Text = displayText;
                 SelectedDisplayText.Opacity = 1.0;
-                ToolTip.SetTip(TriggerButton, displayText);
             }
         }
 

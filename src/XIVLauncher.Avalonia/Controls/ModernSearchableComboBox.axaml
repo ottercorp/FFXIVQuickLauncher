@@ -100,6 +100,7 @@
     <Panel x:Name="TriggerHost">
         <Button x:Name="TriggerButton"
                 Classes="modern-searchable-trigger"
+                behaviors:TruncationToolTipBehavior.TargetTextBlock="{Binding #SelectedDisplayText}"
                 Click="TriggerButton_OnClick"
                 KeyDown="TriggerButton_OnKeyDown">
             <Grid ColumnDefinitions="*,Auto">
@@ -235,7 +236,7 @@
                                                     Classes.highlighted="{Binding IsHighlighted}"
                                                     Margin="0,1"
                                                     Click="OptionButton_OnClick"
-                                                    ToolTip.Tip="{Binding DisplayName, Mode=OneWay}">
+                                                    behaviors:TruncationToolTipBehavior.ShowWhenTrimmed="True">
                                                 <Grid ColumnDefinitions="*,Auto">
                                                     <TextBlock Grid.Column="0"
                                                                Text="{Binding DisplayName, Mode=OneWay}"

@@ -971,6 +971,19 @@
     <Style Selector="Button.modern-mini-icon-btn:pressed">
         <Setter Property="RenderTransform" Value="scale(0.92)" />
     </Style>
+    <Style Selector="Button.modern-addon-edit-btn">
+        <Setter Property="Foreground" Value="{DynamicResource ModernTextMutedBrush}" />
+        <Setter Property="Transitions">
+            <Transitions>
+                <BrushTransition Property="Background" Duration="0:0:0.11" Easing="0.25,0.1,0.25,1" />
+                <BrushTransition Property="Foreground" Duration="0:0:0.11" Easing="0.25,0.1,0.25,1" />
+                <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.11" Easing="0.32,0.72,0,1" />
+            </Transitions>
+        </Setter>
+    </Style>
+    <Style Selector="Button.modern-addon-edit-btn:pointerover">
+        <Setter Property="Foreground" Value="{DynamicResource ModernTextPrimaryBrush}" />
+    </Style>
     <!-- 左上角公告整行按钮：与右侧 24px 切换按钮等高，按压微缩更克制避免文字抖动 -->
     <Style Selector="Button.modern-notice-trigger:pressed">
         <Setter Property="RenderTransform" Value="scale(0.992)" />

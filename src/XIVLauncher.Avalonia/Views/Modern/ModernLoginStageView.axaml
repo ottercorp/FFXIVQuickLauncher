@@ -125,7 +125,6 @@
                                         Classes="modern-footer-link"
                                         Content="切换已存账号"
                                         IsEnabled="{Binding CanSwitchAccount}"
-                                        ToolTip.Tip="{Binding OpenAccountSwitcherLoc}"
                                         Click="AccountSwitcherButton_OnClick" />
                                 <Border Width="1"
                                         Height="12"
@@ -221,7 +220,6 @@
                                             HorizontalAlignment="Stretch"
                                             Margin="0,8,0,0"
                                             Command="{Binding ModernSignInCommand}"
-                                            ToolTip.Tip="{Binding LoginTooltipLoc}"
                                             Content="{Binding LoginLoc}" />
 
                                     <!-- 从切换账号点击“添加账号”进入登录页时显示：取消并返回原已登录账号 -->
