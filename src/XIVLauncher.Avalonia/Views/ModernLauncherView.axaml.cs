@@ -125,7 +125,7 @@ namespace XIVLauncher.Avalonia.Views
         public event EventHandler? MinimizeRequested;
         public event EventHandler? MaximizeToggleRequested;
         public event EventHandler? CloseRequested;
-        public event EventHandler? SettingsDismissed;
+        public event EventHandler? SettingsSaved;
         public event EventHandler? CloseMainWindowGracefully;
 
         public ModernLauncherView()
@@ -596,7 +596,7 @@ namespace XIVLauncher.Avalonia.Views
                 return _modernSettingsView;
 
             var settings = new ModernSettingsView();
-            settings.SettingsDismissed += ModernSettings_OnSettingsDismissed;
+            settings.SettingsSaved += ModernSettings_OnSettingsSaved;
             settings.CloseRequested += ModernSettings_OnCloseRequested;
             settings.CloseMainWindowGracefully += ModernSettings_OnCloseMainWindowGracefully;
             _modernSettingsView = settings;
@@ -1635,10 +1635,10 @@ namespace XIVLauncher.Avalonia.Views
             settings.NavigateToNoticeSettings();
         }
 
-        private void ModernSettings_OnSettingsDismissed(object? sender, EventArgs e)
+        private void ModernSettings_OnSettingsSaved(object? sender, EventArgs e)
         {
-            ApplyActivePage(ModernSubPage.Home);
-            SettingsDismissed?.Invoke(this, EventArgs.Empty);
+            // 保存设置后保持在当前设置页，由外层即时刷新外观、主题与新闻源
+            SettingsSaved?.Invoke(this, EventArgs.Empty);
         }
 
         private void ModernSettings_OnCloseRequested(object? sender, EventArgs e) => ApplyActivePage(ModernSubPage.Home);

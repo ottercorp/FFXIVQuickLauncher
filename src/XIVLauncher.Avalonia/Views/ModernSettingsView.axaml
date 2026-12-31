@@ -43,32 +43,16 @@
                                VerticalAlignment="Center" />
                 </StackPanel>
 
-                <!-- 底部快捷操作区 -->
+                <!-- 底部操作区 -->
                 <StackPanel DockPanel.Dock="Bottom"
-                            Spacing="8"
                             Margin="0,16,0,0">
-                    <Button Classes="modern-secondary"
-                            HorizontalAlignment="Stretch"
-                            Height="36"
-                            Command="{Binding OpenPluginsFolderCommand}">
-                        <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                            <materialIcons:MaterialIcon Kind="FolderOpenOutline"
-                                                        Width="15"
-                                                        Height="15"
-                                                        Foreground="{DynamicResource ModernTextSecondaryBrush}" />
-                            <TextBlock Text="打开插件目录"
-                                       FontSize="12.5"
-                                       Foreground="{DynamicResource ModernTextPrimaryBrush}" />
-                        </StackPanel>
-                    </Button>
-
-                    <Button x:Name="SaveAndApplyButton"
+                    <Button x:Name="SaveSettingsButton"
                             Classes="modern-primary"
                             HorizontalAlignment="Stretch"
                             Height="40"
                             Command="{Binding AcceptCommand}"
                             IsEnabled="False"
-                            Content="保存并应用" />
+                            Content="保存设置" />
                 </StackPanel>
 
                 <!-- 竖向分类导航列表（底层滑动胶囊指示器实时跟随选中项） -->
@@ -182,9 +166,10 @@
                                Foreground="{DynamicResource ModernTextPrimaryBrush}"
                                VerticalAlignment="Center" />
 
-                    <Button Grid.Column="1"
+                    <Button x:Name="CloseSettingsButton"
+                            Grid.Column="1"
                             Classes="modern-util-btn"
-                            ToolTip.Tip="关闭设置（不保存修改）"
+                            ToolTip.Tip="关闭设置"
                             Click="CloseSettingsButton_OnClick">
                         <Path Width="11"
                               Height="11"
@@ -812,6 +797,41 @@
                                       Classes="modern-toggle"
                                       IsChecked="{Binding EnableDalamud, Mode=TwoWay}"
                                       VerticalAlignment="Center" />
+                        </Grid>
+
+                        <Border Height="1" Background="{DynamicResource ModernSeparatorBrush}" />
+
+                        <!-- 插件目录 -->
+                        <Grid ColumnDefinitions="*,Auto">
+                            <StackPanel Grid.Column="0" Spacing="3" Margin="0,0,16,0" VerticalAlignment="Center">
+                                <TextBlock Text="插件目录"
+                                           FontSize="13.5"
+                                           FontWeight="SemiBold"
+                                           Foreground="{DynamicResource ModernTextPrimaryBrush}" />
+                                <TextBlock Text="打开本地已安装的 Dalamud 插件目录"
+                                           FontSize="12"
+                                           Foreground="{DynamicResource ModernTextMutedBrush}"
+                                           TextWrapping="Wrap" />
+                            </StackPanel>
+                            <Button Grid.Column="1"
+                                    Classes="modern-secondary"
+                                    Height="34"
+                                    MinHeight="34"
+                                    Padding="14,0"
+                                    VerticalAlignment="Center"
+                                    Command="{Binding OpenPluginsFolderCommand}">
+                                <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                    <materialIcons:MaterialIcon Kind="FolderOpenOutline"
+                                                                Width="15"
+                                                                Height="15"
+                                                                Foreground="{DynamicResource ModernTextSecondaryBrush}"
+                                                                VerticalAlignment="Center" />
+                                    <TextBlock Text="打开插件目录"
+                                               FontSize="12.5"
+                                               Foreground="{DynamicResource ModernTextPrimaryBrush}"
+                                               VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Button>
                         </Grid>
 
                         <Border Height="1" Background="{DynamicResource ModernSeparatorBrush}" />
