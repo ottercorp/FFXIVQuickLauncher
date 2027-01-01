@@ -36,24 +36,15 @@
                         IsHitTestVisible="False" />
 
                 <StackPanel Margin="24,22" Spacing="14">
-                    <!-- 左侧状态徽标 + 标题 -->
+                    <!-- 左侧状态图标 + 标题 -->
                     <Grid ColumnDefinitions="Auto,*">
-                        <Border Grid.Column="0"
-                                Width="36"
-                                Height="36"
-                                CornerRadius="9"
-                                BorderThickness="1"
-                                Margin="0,0,12,0"
-                                VerticalAlignment="Center"
-                                Background="{DynamicResource ModernDialogInfoBgBrush}"
-                                BorderBrush="{DynamicResource ModernDialogInfoBorderBrush}">
-                            <materialIcons:MaterialIcon Kind="CloudDownloadOutline"
-                                                        Width="18"
-                                                        Height="18"
-                                                        Foreground="{DynamicResource ModernDialogInfoFgBrush}"
-                                                        HorizontalAlignment="Center"
-                                                        VerticalAlignment="Center" />
-                        </Border>
+                        <materialIcons:MaterialIcon Grid.Column="0"
+                                                    Kind="CloudDownloadOutline"
+                                                    Width="26"
+                                                    Height="26"
+                                                    Margin="0,0,12,0"
+                                                    Foreground="{DynamicResource ModernDialogInfoFgBrush}"
+                                                    VerticalAlignment="Center" />
 
                         <TextBlock Grid.Column="1"
                                    Text="{Binding PatchProgressText}"

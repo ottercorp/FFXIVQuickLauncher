@@ -147,7 +147,7 @@ namespace XIVLauncher.Avalonia.Views
                     modern.MinimizeRequested += ModernView_OnMinimizeRequested;
                     modern.MaximizeToggleRequested += ModernView_OnMaximizeToggleRequested;
                     modern.CloseRequested += ModernView_OnCloseRequested;
-                    modern.SettingsDismissed += ModernView_OnSettingsDismissed;
+                    modern.SettingsSaved += ModernView_OnSettingsSaved;
                     modern.CloseMainWindowGracefully += View_OnCloseMainWindowGracefully;
                     _modernView = modern;
                     UiRootHost.Content = modern;
@@ -163,7 +163,7 @@ namespace XIVLauncher.Avalonia.Views
                     _modernView.MinimizeRequested -= ModernView_OnMinimizeRequested;
                     _modernView.MaximizeToggleRequested -= ModernView_OnMaximizeToggleRequested;
                     _modernView.CloseRequested -= ModernView_OnCloseRequested;
-                    _modernView.SettingsDismissed -= ModernView_OnSettingsDismissed;
+                    _modernView.SettingsSaved -= ModernView_OnSettingsSaved;
                     _modernView.CloseMainWindowGracefully -= View_OnCloseMainWindowGracefully;
                     _modernView = null;
                 }
@@ -514,10 +514,9 @@ namespace XIVLauncher.Avalonia.Views
             }
         }
 
-        private void ModernView_OnSettingsDismissed(object? sender, EventArgs e)
+        private void ModernView_OnSettingsSaved(object? sender, EventArgs e)
         {
             var reloadHeadlines = _modernView?.LastSettingsSaveChangedHeadlinesSource == true;
-            _modernView?.ShowHomePage();
 
             if (Model != null)
             {

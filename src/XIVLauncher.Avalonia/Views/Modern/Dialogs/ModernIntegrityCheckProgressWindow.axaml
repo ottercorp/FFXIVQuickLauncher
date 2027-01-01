@@ -37,23 +37,14 @@
 
                 <!-- 水平左对齐布局：文件名高速刷屏时文本不左右抖动 -->
                 <Grid Margin="24,22" ColumnDefinitions="Auto,*">
-                    <Border Grid.Column="0"
-                            Width="42"
-                            Height="42"
-                            CornerRadius="10"
-                            BorderThickness="1"
-                            Margin="0,0,16,0"
-                            VerticalAlignment="Center"
-                            Background="{DynamicResource ModernDialogInfoBgBrush}"
-                            BorderBrush="{DynamicResource ModernDialogInfoBorderBrush}">
-                        <controls:ModernSpinner IsActive="True"
-                                                Width="22"
-                                                Height="22"
-                                                StrokeThickness="2.6"
-                                                Foreground="{DynamicResource ModernDialogInfoFgBrush}"
-                                                HorizontalAlignment="Center"
-                                                VerticalAlignment="Center" />
-                    </Border>
+                    <controls:ModernSpinner Grid.Column="0"
+                                            IsActive="True"
+                                            Width="32"
+                                            Height="32"
+                                            Margin="0,0,14,0"
+                                            StrokeThickness="3.0"
+                                            Foreground="{DynamicResource ModernDialogInfoFgBrush}"
+                                            VerticalAlignment="Center" />
 
                     <StackPanel Grid.Column="1"
                                 Spacing="5"

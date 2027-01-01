@@ -1,6 +1,8 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
+             xmlns:behaviors="clr-namespace:XIVLauncher.Avalonia.Behaviors"
+             xmlns:controls="clr-namespace:XIVLauncher.Avalonia.Controls"
              xmlns:viewModel="clr-namespace:XIVLauncher.Windows.ViewModel;assembly=XIVLauncher.AppCore"
              x:DataType="viewModel:CustomMessageBoxViewModel"
              x:Class="XIVLauncher.Avalonia.Views.Modern.Dialogs.ModernMessageDialogView"
@@ -37,33 +39,73 @@
                   Data="M21 11.7148L16.7139 15.999L21 20.2852L20.2861 21L16 16.7139L11.7139 21L11 20.2852L15.2852 15.999L11 11.7148L11.7148 11L16 15.2852L20.2852 11L21 11.7148Z" />
         </Button>
 
-        <!-- 主体单面排布：柔和状态徽标 + 清晰字阶标题与正文 + 可选详情区 + 克制底栏 -->
+        <!-- 主体单面排布：无边框语义图标 + 清晰字阶标题与正文 + 可选详情区 + 克制底栏 -->
         <StackPanel Margin="24,22,24,20"
                     Spacing="0">
-            <Grid ColumnDefinitions="Auto,*">
-                <Grid.ContextMenu>
-                    <ContextMenu>
-                        <MenuItem Header="{Binding CopyWithShortcutLoc}"
-                                  Command="{Binding CopyMessageTextCommand}" />
-                    </ContextMenu>
-                </Grid.ContextMenu>
+            <Grid x:Name="MessageContentGrid"
+                  Background="Transparent"
+                  ColumnDefinitions="Auto,*"
+                  PointerPressed="MessageContentGrid_OnPointerPressed">
+                <!-- 消息内容右键毛玻璃菜单：走 OverlayLayer 合成，避免透明弹窗窗口圆角白边 -->
+                <Popup x:Name="MessageContextPopup"
+                       ShouldUseOverlayLayer="True"
+                       WindowManagerAddShadowHint="False"
+                       PlacementTarget="{Binding #MessageContentGrid}"
+                       Placement="Pointer"
+                       HorizontalOffset="-16"
+                       VerticalOffset="-8"
+                       IsLightDismissEnabled="True">
+                    <Border Padding="16,8,16,24"
+                            Background="Transparent">
+                        <Border MinWidth="176"
+                                behaviors:ModernMotionBehaviors.AnimatePopup="True"
+                                Background="Transparent"
+                                CornerRadius="8"
+                                BoxShadow="{DynamicResource ModernPopupShadow}"
+                                TextElement.Foreground="{DynamicResource ModernTextPrimaryBrush}">
+                            <controls:FrostedGlassPanel CornerRadius="8"
+                                                        Padding="6"
+                                                        BorderWidth="0"
+                                                        TopHighlightOpacity="0"
+                                                        BackdropImage="{DynamicResource ModernGlassBackdropImage}"
+                                                        BackdropHost="{DynamicResource ModernGlassBackdropHost}"
+                                                        IsDarkTheme="{DynamicResource ModernIsDarkTheme}"
+                                                        TintBrush="{DynamicResource ModernSettingsPopupGlassTintBrush}">
+                                <Button Classes="modern-launch-menu-item"
+                                        Click="CopyMessageMenuItem_OnClick">
+                                    <Grid ColumnDefinitions="Auto,*,Auto">
+                                        <materialIcons:MaterialIcon Grid.Column="0"
+                                                                    Kind="ContentCopy"
+                                                                    Width="15"
+                                                                    Height="15"
+                                                                    Margin="0,0,10,0"
+                                                                    Foreground="{DynamicResource ModernTextSecondaryBrush}"
+                                                                    VerticalAlignment="Center" />
+                                        <TextBlock x:Name="CopyMenuItemLabel"
+                                                   Grid.Column="1"
+                                                   Text="复制"
+                                                   VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="2"
+                                                   Text="Ctrl+C"
+                                                   Margin="16,0,0,0"
+                                                   FontSize="11.5"
+                                                   Foreground="{DynamicResource ModernTextMutedBrush}"
+                                                   VerticalAlignment="Center" />
+                                    </Grid>
+                                </Button>
+                            </controls:FrostedGlassPanel>
+                        </Border>
+                    </Border>
+                </Popup>
 
-                <!-- 语义着色圆角状态徽标（按深浅主题与强调色自适应，取代刺眼原生红黄蓝） -->
-                <Border x:Name="ToneBadgeBorder"
-                        Grid.Column="0"
-                        Width="40"
-                        Height="40"
-                        CornerRadius="10"
-                        BorderThickness="1"
-                        Margin="0,1,16,0"
-                        VerticalAlignment="Top"
-                        IsVisible="False">
-                    <materialIcons:MaterialIcon x:Name="ToneIcon"
-                                                Width="20"
-                                                Height="20"
-                                                HorizontalAlignment="Center"
-                                                VerticalAlignment="Center" />
-                </Border>
+                <!-- 无边框语义状态图标（按深浅主题与强调色自适应，与外表面融为一体） -->
+                <materialIcons:MaterialIcon x:Name="ToneIcon"
+                                            Grid.Column="0"
+                                            Width="28"
+                                            Height="28"
+                                            Margin="0,1,14,0"
+                                            VerticalAlignment="Top"
+                                            IsVisible="False" />
 
                 <!-- 标题与正文层级：16px 半粗主标题 + 13px 舒展正文，右侧预留关闭按钮安全距 -->
                 <StackPanel Grid.Column="1"

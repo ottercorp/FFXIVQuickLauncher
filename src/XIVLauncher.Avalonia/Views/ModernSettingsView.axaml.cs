@@ -2,9 +2,12 @@
 
 using System;
 using System.ComponentModel;
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.VisualTree;
 using Serilog;
 using XIVLauncher.Avalonia.Motion;
 using XIVLauncher.Avalonia.Views.Modern.Settings;
@@ -29,7 +32,7 @@ namespace XIVLauncher.Avalonia.Views
         private AdvancedSettingsViewModel? _activeAdvancedSettingsVm;
         private int _currentCategoryIndex;
 
-        public event EventHandler? SettingsDismissed;
+        public event EventHandler? SettingsSaved;
         public event EventHandler? CloseRequested;
         public event EventHandler? CloseMainWindowGracefully;
 
@@ -63,12 +66,13 @@ namespace XIVLauncher.Avalonia.Views
             ];
 
             NavButtonsStack.SizeChanged += (_, _) => SyncSidebarIndicator(_currentCategoryIndex);
+            AutoLaunchListBox.AddHandler(PointerPressedEvent, AutoLaunchListBox_OnPointerPressed, RoutingStrategies.Tunnel);
             DataContextChanged += OnDataContextChanged;
 
             try
             {
                 var viewModel = new SettingsControlViewModel();
-                viewModel.SettingsDismissedRequested += (_, _) => SettingsDismissed?.Invoke(this, EventArgs.Empty);
+                viewModel.SettingsDismissedRequested += (_, _) => SettingsSaved?.Invoke(this, EventArgs.Empty);
                 viewModel.CloseMainWindowRequested += (_, _) => CloseMainWindowGracefully?.Invoke(this, EventArgs.Empty);
 
                 DataContext = viewModel;
@@ -86,7 +90,7 @@ namespace XIVLauncher.Avalonia.Views
             CloseAdvancedSettingsInline();
             ViewModel?.Load();
             _appearanceSection?.RefreshState(animatePreview: false);
-            UpdateSaveAndApplyButtonState();
+            UpdateSaveSettingsButtonState();
         }
 
         private void OnDataContextChanged(object? sender, EventArgs e)
@@ -99,27 +103,31 @@ namespace XIVLauncher.Avalonia.Views
             if (_boundViewModel != null)
                 _boundViewModel.PropertyChanged += OnViewModelPropertyChanged;
 
-            UpdateSaveAndApplyButtonState();
+            UpdateSaveSettingsButtonState();
         }
 
         private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
         {
             if (string.IsNullOrEmpty(e.PropertyName) || e.PropertyName == nameof(SettingsControlViewModel.HasUnsavedChanges))
-                UpdateSaveAndApplyButtonState();
+                UpdateSaveSettingsButtonState();
         }
 
         /// <summary>
-        /// 同步左侧“保存并应用”按钮的可用状态：
+        /// 同步左侧“保存设置”按钮的可用状态与关闭按钮提示：
         /// 内嵌子页面（自动启动新增/编辑、高级设置）使用独立保存逻辑，打开期间临时禁用外层保存以防未确认内容被丢弃。
         /// </summary>
-        private void UpdateSaveAndApplyButtonState()
+        private void UpdateSaveSettingsButtonState()
         {
             var isSubPageOpen = IsInlineSubPageOpen;
-            SaveAndApplyButton.IsEnabled = !isSubPageOpen && ViewModel?.HasUnsavedChanges == true;
+            var hasUnsavedChanges = ViewModel?.HasUnsavedChanges == true;
+            SaveSettingsButton.IsEnabled = !isSubPageOpen && hasUnsavedChanges;
             ToolTip.SetTip(
-                SaveAndApplyButton,
-                isSubPageOpen ? "请先在当前子页面确认或取消后再保存设置" : ViewModel?.SaveSettingsLoc);
-            ToolTip.SetShowOnDisabled(SaveAndApplyButton, isSubPageOpen);
+                SaveSettingsButton,
+                isSubPageOpen ? "请先在当前子页面确认或取消后再保存设置" : null);
+            ToolTip.SetShowOnDisabled(SaveSettingsButton, isSubPageOpen);
+            ToolTip.SetTip(
+                CloseSettingsButton,
+                hasUnsavedChanges ? "关闭设置（不保存修改）" : "关闭设置");
         }
 
         /// <summary>
@@ -222,20 +230,80 @@ namespace XIVLauncher.Avalonia.Views
 
             if (sender is Control { DataContext: AddonEntry entry })
             {
+                if (ViewModel != null)
+                    ViewModel.SelectedAddon = entry;
+
                 OpenAutoLaunchEditor(entry);
                 e.Handled = true;
             }
         }
 
+        private void AddonRowEditButton_OnClick(object? sender, RoutedEventArgs e)
+        {
+            HideAutoLaunchContextFlyout();
+
+            if (sender is Control { DataContext: AddonEntry entry })
+            {
+                if (ViewModel != null)
+                    ViewModel.SelectedAddon = entry;
+
+                OpenAutoLaunchEditor(entry);
+            }
+        }
+
+        private void AutoLaunchListBox_OnPointerPressed(object? sender, PointerPressedEventArgs e)
+        {
+            if (!e.GetCurrentPoint(AutoLaunchListBox).Properties.IsRightButtonPressed)
+                return;
+
+            if (e.Source is Visual sourceVisual)
+            {
+                var item = sourceVisual.FindAncestorOfType<ListBoxItem>(includeSelf: true);
+                if (item != null)
+                {
+                    item.IsSelected = true;
+                    if (item.DataContext is AddonEntry entry && ViewModel != null)
+                        ViewModel.SelectedAddon = entry;
+                }
+            }
+
+            if (AutoLaunchContextPopup.IsOpen)
+                AutoLaunchContextPopup.IsOpen = false;
+
+            AutoLaunchContextPopup.IsOpen = true;
+            e.Handled = true;
+        }
+
+        private void HideAutoLaunchContextFlyout()
+        {
+            if (AutoLaunchContextPopup.IsOpen)
+                AutoLaunchContextPopup.IsOpen = false;
+        }
+
         private void AutoLaunchAddButton_OnClick(object? sender, RoutedEventArgs e)
         {
+            HideAutoLaunchContextFlyout();
             OpenAutoLaunchEditor(existingEntry: null);
         }
 
-        private void AutoLaunchEditButton_OnClick(object? sender, RoutedEventArgs e)
+        private void AutoLaunchContextAdd_OnClick(object? sender, RoutedEventArgs e)
         {
+            HideAutoLaunchContextFlyout();
+            OpenAutoLaunchEditor(existingEntry: null);
+        }
+
+        private void AutoLaunchContextEdit_OnClick(object? sender, RoutedEventArgs e)
+        {
+            HideAutoLaunchContextFlyout();
             if (ViewModel?.SelectedAddon is { } selected)
                 OpenAutoLaunchEditor(selected);
+        }
+
+        private void AutoLaunchContextRemove_OnClick(object? sender, RoutedEventArgs e)
+        {
+            HideAutoLaunchContextFlyout();
+            if (ViewModel?.RemoveAddonCommand.CanExecute(null) == true)
+                ViewModel.RemoveAddonCommand.Execute(null);
         }
 
         private void OpenAutoLaunchEditor(AddonEntry? existingEntry)
@@ -256,7 +324,7 @@ namespace XIVLauncher.Avalonia.Views
 
             AutoLaunchListPanel.IsVisible = false;
             AutoLaunchEditorPanel.IsVisible = true;
-            UpdateSaveAndApplyButtonState();
+            UpdateSaveSettingsButtonState();
         }
 
         private void OnAutoLaunchEditorRequestClose(object? sender, EventArgs e)
@@ -298,6 +366,8 @@ namespace XIVLauncher.Avalonia.Views
 
         private void CloseAutoLaunchEditor()
         {
+            HideAutoLaunchContextFlyout();
+
             if (_activeAddonEditorVm != null)
             {
                 _activeAddonEditorVm.RequestClose -= OnAutoLaunchEditorRequestClose;
@@ -308,7 +378,7 @@ namespace XIVLauncher.Avalonia.Views
             AutoLaunchEditorPanel.DataContext = null;
             AutoLaunchEditorPanel.IsVisible = false;
             AutoLaunchListPanel.IsVisible = true;
-            UpdateSaveAndApplyButtonState();
+            UpdateSaveSettingsButtonState();
         }
 
         private void OpenAdvancedSettingsInline_OnClick(object? sender, RoutedEventArgs e)
@@ -322,7 +392,7 @@ namespace XIVLauncher.Avalonia.Views
 
             AboutMainPanel.IsVisible = false;
             AboutAdvancedPanel.IsVisible = true;
-            UpdateSaveAndApplyButtonState();
+            UpdateSaveSettingsButtonState();
         }
 
         private void OnAdvancedSettingsRequestClose(object? sender, EventArgs e)
@@ -341,7 +411,7 @@ namespace XIVLauncher.Avalonia.Views
             AboutAdvancedPanel.DataContext = null;
             AboutAdvancedPanel.IsVisible = false;
             AboutMainPanel.IsVisible = true;
-            UpdateSaveAndApplyButtonState();
+            UpdateSaveSettingsButtonState();
         }
 
         private void VersionText_OnPointerPressed(object? sender, PointerPressedEventArgs e)

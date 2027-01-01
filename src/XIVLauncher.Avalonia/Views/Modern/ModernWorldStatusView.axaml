@@ -1,0 +1,839 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
+             xmlns:behaviors="clr-namespace:XIVLauncher.Avalonia.Behaviors"
+             xmlns:controls="clr-namespace:XIVLauncher.Avalonia.Controls"
+             xmlns:viewModel="clr-namespace:XIVLauncher.Windows.ViewModel;assembly=XIVLauncher.AppCore"
+             xmlns:game="clr-namespace:XIVLauncher.Common.Game;assembly=XIVLauncher.Common"
+             mc:Ignorable="d"
+             d:DesignWidth="1060"
+             d:DesignHeight="620"
+             x:Class="XIVLauncher.Avalonia.Views.Modern.ModernWorldStatusView"
+             x:Name="WorldStatusRoot"
+             x:DataType="viewModel:MainWindowViewModel"
+             Foreground="{DynamicResource ModernTextPrimaryBrush}">
+
+    <UserControl.Styles>
+        <!-- 运行状态圆点 -->
+        <Style Selector="Ellipse.modern-ws-dot">
+            <Setter Property="Width" Value="7.5" />
+            <Setter Property="Height" Value="7.5" />
+            <Setter Property="Fill" Value="{DynamicResource ModernTextMutedBrush}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style Selector="Ellipse.modern-ws-dot.online">
+            <Setter Property="Fill" Value="{DynamicResource ModernDialogSuccessFgBrush}" />
+        </Style>
+        <Style Selector="Ellipse.modern-ws-dot.degraded">
+            <Setter Property="Fill" Value="{DynamicResource ModernDialogWarningFgBrush}" />
+        </Style>
+        <Style Selector="Ellipse.modern-ws-dot.offline">
+            <Setter Property="Fill" Value="{DynamicResource ModernDialogErrorFgBrush}" />
+        </Style>
+
+        <!-- 大区分组卡片 -->
+        <Style Selector="Border.modern-ws-group-card">
+            <Setter Property="Background" Value="{DynamicResource ModernSettingsInputBgBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource ModernSettingsInputBorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="VerticalAlignment" Value="Top" />
+            <Setter Property="ClipToBounds" Value="True" />
+        </Style>
+
+        <!-- 单个服务器行（紧凑高扫视度，仅轻悬停与细分隔线） -->
+        <Style Selector="Border.modern-ws-row">
+            <Setter Property="Height" Value="35" />
+            <Setter Property="Padding" Value="11,0,10,0" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Transitions">
+                <Transitions>
+                    <BrushTransition Property="Background" Duration="0:0:0.11" Easing="0.25,0.1,0.25,1" />
+                </Transitions>
+            </Setter>
+        </Style>
+        <Style Selector="Border.modern-ws-row:pointerover">
+            <Setter Property="Background" Value="{DynamicResource ModernHoverBgBrush}" />
+        </Style>
+
+        <!-- 可框选服务器名称 -->
+        <Style Selector="SelectableTextBlock.modern-ws-world-name">
+            <Setter Property="FontSize" Value="12.5" />
+            <Setter Property="FontWeight" Value="Medium" />
+            <Setter Property="Foreground" Value="{DynamicResource ModernTextPrimaryBrush}" />
+            <Setter Property="SelectionBrush" Value="{DynamicResource ModernSelectedBgBrush}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+            <Setter Property="Focusable" Value="False" />
+        </Style>
+        <Style Selector="SelectableTextBlock.modern-ws-world-name.offline">
+            <Setter Property="Foreground" Value="{DynamicResource ModernTextMutedBrush}" />
+        </Style>
+
+        <!-- 状态图标位统一热区（便于悬浮触发 ToolTip） -->
+        <Style Selector="Border.modern-ws-icon-slot">
+            <Setter Property="Width" Value="20" />
+            <Setter Property="Height" Value="20" />
+            <Setter Property="CornerRadius" Value="4" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="HorizontalAlignment" Value="Center" />
+        </Style>
+
+        <!-- 顶部图例分组竖向分隔线 -->
+        <Style Selector="Border.modern-ws-legend-divider">
+            <Setter Property="Width" Value="1" />
+            <Setter Property="Height" Value="12" />
+            <Setter Property="Margin" Value="14,0" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Background" Value="{DynamicResource ModernSeparatorBrush}" />
+        </Style>
+
+        <!-- 转入 / 转出图标 -->
+        <Style Selector="materialIcons|MaterialIcon.modern-ws-transfer-icon">
+            <Setter Property="Width" Value="14" />
+            <Setter Property="Height" Value="14" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="HorizontalAlignment" Value="Center" />
+            <Setter Property="Foreground" Value="{DynamicResource ModernTextMutedBrush}" />
+            <Setter Property="Opacity" Value="0.24" />
+        </Style>
+        <Style Selector="materialIcons|MaterialIcon.modern-ws-transfer-icon.enabled">
+            <Setter Property="Foreground" Value="{DynamicResource ModernTextSecondaryBrush}" />
+            <Setter Property="Opacity" Value="0.88" />
+        </Style>
+
+        <!-- 官网原版说明段落样式（可框选复制） -->
+        <Style Selector="SelectableTextBlock.modern-ws-policy-line">
+            <Setter Property="FontSize" Value="12.5" />
+            <Setter Property="LineHeight" Value="20" />
+            <Setter Property="Foreground" Value="{DynamicResource ModernTextSecondaryBrush}" />
+            <Setter Property="SelectionBrush" Value="{DynamicResource ModernSelectedBgBrush}" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="Focusable" Value="False" />
+        </Style>
+        <Style Selector="SelectableTextBlock.modern-ws-policy-line.subheading">
+            <Setter Property="Margin" Value="0,8,0,2" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="{DynamicResource ModernTextPrimaryBrush}" />
+        </Style>
+        <Style Selector="SelectableTextBlock.modern-ws-policy-line.highlighted">
+            <Setter Property="Margin" Value="0,8,0,0" />
+            <Setter Property="FontWeight" Value="Medium" />
+            <Setter Property="Foreground" Value="{DynamicResource ModernActivityUrgentBrush}" />
+        </Style>
+    </UserControl.Styles>
+
+    <Panel>
+        <!-- 页面文本右键毛玻璃复制菜单（与 ModernNewsDetailView 风格一致） -->
+        <Popup x:Name="TextContextPopup"
+               ShouldUseOverlayLayer="True"
+               WindowManagerAddShadowHint="False"
+               PlacementTarget="{Binding #WorldStatusRoot}"
+               Placement="Pointer"
+               HorizontalOffset="-16"
+               VerticalOffset="-8"
+               IsLightDismissEnabled="True"
+               Opened="TextContextPopup_OnOpened">
+            <Border Padding="16,8,16,24"
+                    Background="Transparent">
+                <Border MinWidth="176"
+                        behaviors:ModernMotionBehaviors.AnimatePopup="True"
+                        Background="Transparent"
+                        CornerRadius="8"
+                        BoxShadow="{DynamicResource ModernPopupShadow}"
+                        TextElement.Foreground="{DynamicResource ModernTextPrimaryBrush}">
+                    <controls:FrostedGlassPanel x:Name="TextContextGlass"
+                                                CornerRadius="8"
+                                                Padding="6"
+                                                BorderWidth="0"
+                                                TopHighlightOpacity="0"
+                                                BackdropImage="{DynamicResource ModernGlassBackdropImage}"
+                                                BackdropHost="{DynamicResource ModernGlassBackdropHost}"
+                                                IsDarkTheme="{DynamicResource ModernIsDarkTheme}"
+                                                TintBrush="{DynamicResource ModernSettingsPopupGlassTintBrush}">
+                        <StackPanel Spacing="2">
+                            <Button x:Name="ContextCopyButton"
+                                    Classes="modern-launch-menu-item"
+                                    Click="ContextCopyButton_OnClick">
+                                <Grid ColumnDefinitions="Auto,*,Auto">
+                                    <materialIcons:MaterialIcon Grid.Column="0"
+                                                                Kind="ContentCopy"
+                                                                Width="15"
+                                                                Height="15"
+                                                                Margin="0,0,10,0"
+                                                                Foreground="{DynamicResource ModernTextSecondaryBrush}"
+                                                                VerticalAlignment="Center" />
+                                    <TextBlock Grid.Column="1"
+                                               Text="复制"
+                                               VerticalAlignment="Center" />
+                                    <TextBlock Grid.Column="2"
+                                               Text="Ctrl+C"
+                                               Margin="16,0,0,0"
+                                               FontSize="11.5"
+                                               Foreground="{DynamicResource ModernTextMutedBrush}"
+                                               VerticalAlignment="Center" />
+                                </Grid>
+                            </Button>
+
+                            <Button Classes="modern-launch-menu-item"
+                                    Click="ContextSelectAllButton_OnClick">
+                                <Grid ColumnDefinitions="Auto,*,Auto">
+                                    <materialIcons:MaterialIcon Grid.Column="0"
+                                                                Kind="SelectAll"
+                                                                Width="15"
+                                                                Height="15"
+                                                                Margin="0,0,10,0"
+                                                                Foreground="{DynamicResource ModernTextSecondaryBrush}"
+                                                                VerticalAlignment="Center" />
+                                    <TextBlock Grid.Column="1"
+                                               Text="全选"
+                                               VerticalAlignment="Center" />
+                                    <TextBlock Grid.Column="2"
+                                               Text="Ctrl+A"
+                                               Margin="16,0,0,0"
+                                               FontSize="11.5"
+                                               Foreground="{DynamicResource ModernTextMutedBrush}"
+                                               VerticalAlignment="Center" />
+                                </Grid>
+                            </Button>
+                        </StackPanel>
+                    </controls:FrostedGlassPanel>
+                </Border>
+            </Border>
+        </Popup>
+
+        <Grid RowDefinitions="Auto,*">
+            <!-- 1. 精简顶部操作栏：返回 + 标题 | 刷新 + 在浏览器打开 -->
+            <Border Grid.Row="0"
+                    Height="52"
+                    Padding="18,0"
+                    BorderThickness="0,0,0,1"
+                    BorderBrush="{DynamicResource ModernSeparatorBrush}">
+                <Grid ColumnDefinitions="Auto,*,Auto">
+                    <StackPanel Grid.Column="0"
+                                Orientation="Horizontal"
+                                Spacing="10"
+                                VerticalAlignment="Center">
+                        <Button x:Name="BackButton"
+                                Classes="modern-news-back-btn"
+                                Click="BackButton_OnClick">
+                            <StackPanel Orientation="Horizontal"
+                                        Spacing="6"
+                                        VerticalAlignment="Center">
+                                <materialIcons:MaterialIcon Kind="ArrowLeft"
+                                                            Width="15"
+                                                            Height="15"
+                                                            VerticalAlignment="Center" />
+                                <TextBlock Text="返回"
+                                           FontSize="13"
+                                           FontWeight="Medium"
+                                           VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+
+                        <Border Width="1"
+                                Height="16"
+                                VerticalAlignment="Center"
+                                Background="{DynamicResource ModernSeparatorBrush}" />
+
+                        <TextBlock Text="服务器状态"
+                                   FontSize="15"
+                                   FontWeight="Bold"
+                                   Foreground="{DynamicResource ModernTextPrimaryBrush}"
+                                   VerticalAlignment="Center" />
+                    </StackPanel>
+
+                    <StackPanel Grid.Column="2"
+                                Orientation="Horizontal"
+                                Spacing="8"
+                                VerticalAlignment="Center">
+                        <Button x:Name="RefreshButton"
+                                Classes="modern-util-btn"
+                                Width="32"
+                                Height="32"
+                                CornerRadius="6"
+                                ToolTip.Tip="刷新服务器状态"
+                                Command="{Binding WorldStatus.RefreshCommand}">
+                            <materialIcons:MaterialIcon x:Name="RefreshIcon"
+                                                        Kind="Refresh"
+                                                        Width="15"
+                                                        Height="15"
+                                                        Foreground="{DynamicResource ModernTextSecondaryBrush}" />
+                        </Button>
+
+                        <Button x:Name="OpenInBrowserButton"
+                                Classes="modern-secondary"
+                                Height="32"
+                                MinHeight="32"
+                                CornerRadius="6"
+                                Padding="12,0"
+                                FontSize="12.5"
+                                ToolTip.Tip="{Binding WorldStatus.BrowserUrl}"
+                                Command="{Binding WorldStatus.OpenInBrowserCommand}">
+                            <StackPanel Orientation="Horizontal"
+                                        Spacing="6"
+                                        VerticalAlignment="Center">
+                                <materialIcons:MaterialIcon Kind="OpenInNew"
+                                                            Width="14"
+                                                            Height="14"
+                                                            VerticalAlignment="Center" />
+                                <TextBlock Text="在浏览器打开"
+                                           FontSize="12.5"
+                                           FontWeight="Medium"
+                                           VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <!-- 2. 主内容区：四列骨架屏 / 错误回退 / 四列大区状态矩阵 + 官网说明 -->
+            <Panel Grid.Row="1">
+                <!-- 状态 1：首次加载骨架屏（匹配 4 列大区结构） -->
+                <ScrollViewer IsVisible="{Binding WorldStatus.IsInitialLoading}"
+                              VerticalScrollBarVisibility="Disabled"
+                              HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel Margin="20,16,20,20" Spacing="14">
+                        <StackPanel Orientation="Horizontal"
+                                    Spacing="10"
+                                    VerticalAlignment="Center">
+                            <controls:ModernSpinner x:Name="InitialLoadingSpinner"
+                                                    Width="16"
+                                                    Height="16"
+                                                    StrokeThickness="2"
+                                                    Foreground="{DynamicResource ModernAccentBrush}"
+                                                    VerticalAlignment="Center" />
+                            <TextBlock Text="正在获取服务器实时状态..."
+                                       FontSize="12.5"
+                                       Foreground="{DynamicResource ModernTextMutedBrush}"
+                                       VerticalAlignment="Center" />
+                        </StackPanel>
+
+                        <UniformGrid Columns="4" Margin="-5,0">
+                            <Border Classes="modern-ws-group-card" Margin="5" Padding="12,11">
+                                <StackPanel Spacing="10">
+                                    <Border Height="15" Width="64" CornerRadius="4" HorizontalAlignment="Left" Background="{DynamicResource ModernSettingsInputHoverBgBrush}" />
+                                    <Border Height="1" Background="{DynamicResource ModernSeparatorBrush}" />
+                                    <Border Height="13" CornerRadius="4" Background="{DynamicResource ModernSettingsInputBgBrush}" />
+                                    <Border Height="13" CornerRadius="4" Background="{DynamicResource ModernSettingsInputBgBrush}" />
+                                    <Border Height="13" CornerRadius="4" Background="{DynamicResource ModernSettingsInputBgBrush}" />
+                                    <Border Height="13" CornerRadius="4" Background="{DynamicResource ModernSettingsInputBgBrush}" />
+                                    <Border Height="13" CornerRadius="4" Background="{DynamicResource ModernSettingsInputBgBrush}" />
+                                    <Border Height="13" CornerRadius="4" Background="{DynamicResource ModernSettingsInputBgBrush}" />
+                                </StackPanel>
+                            </Border>
+                            <Border Classes="modern-ws-group-card" Margin="5" Padding="12,11">
+                                <StackPanel Spacing="10">
+                                    <Border Height="15" Width="64" CornerRadius="4" HorizontalAlignment="Left" Background="{DynamicResource ModernSettingsInputHoverBgBrush}" />
+                                    <Border Height="1" Background="{DynamicResource ModernSeparatorBrush}" />
+                                    <Border Height="13" CornerRadius="4" Background="{DynamicResource ModernSettingsInputBgBrush}" />
+                                    <Border Height="13" CornerRadius="4" Background="{DynamicResource ModernSettingsInputBgBrush}" />
+                                    <Border Height="13" CornerRadius="4" Background="{DynamicResource ModernSettingsInputBgBrush}" />
+                                    <Border Height="13" CornerRadius="4" Background="{DynamicResource ModernSettingsInputBgBrush}" />
+                                    <Border Height="13" CornerRadius="4" Background="{DynamicResource ModernSettingsInputBgBrush}" />
+                                    <Border Height="13" CornerRadius="4" Background="{DynamicResource ModernSettingsInputBgBrush}" />
+                                </StackPanel>
+                            </Border>
+                            <Border Classes="modern-ws-group-card" Margin="5" Padding="12,11">
+                                <StackPanel Spacing="10">
+                                    <Border Height="15" Width="64" CornerRadius="4" HorizontalAlignment="Left" Background="{DynamicResource ModernSettingsInputHoverBgBrush}" />
+                                    <Border Height="1" Background="{DynamicResource ModernSeparatorBrush}" />
+                                    <Border Height="13" CornerRadius="4" Background="{DynamicResource ModernSettingsInputBgBrush}" />
+                                    <Border Height="13" CornerRadius="4" Background="{DynamicResource ModernSettingsInputBgBrush}" />
+                                    <Border Height="13" CornerRadius="4" Background="{DynamicResource ModernSettingsInputBgBrush}" />
+                                    <Border Height="13" CornerRadius="4" Background="{DynamicResource ModernSettingsInputBgBrush}" />
+                                    <Border Height="13" CornerRadius="4" Background="{DynamicResource ModernSettingsInputBgBrush}" />
+                                </StackPanel>
+                            </Border>
+                            <Border Classes="modern-ws-group-card" Margin="5" Padding="12,11">
+                                <StackPanel Spacing="10">
+                                    <Border Height="15" Width="64" CornerRadius="4" HorizontalAlignment="Left" Background="{DynamicResource ModernSettingsInputHoverBgBrush}" />
+                                    <Border Height="1" Background="{DynamicResource ModernSeparatorBrush}" />
+                                    <Border Height="13" CornerRadius="4" Background="{DynamicResource ModernSettingsInputBgBrush}" />
+                                    <Border Height="13" CornerRadius="4" Background="{DynamicResource ModernSettingsInputBgBrush}" />
+                                    <Border Height="13" CornerRadius="4" Background="{DynamicResource ModernSettingsInputBgBrush}" />
+                                    <Border Height="13" CornerRadius="4" Background="{DynamicResource ModernSettingsInputBgBrush}" />
+                                </StackPanel>
+                            </Border>
+                        </UniformGrid>
+                    </StackPanel>
+                </ScrollViewer>
+
+                <!-- 状态 2：加载失败回退 -->
+                <StackPanel IsVisible="{Binding WorldStatus.HasError}"
+                            MaxWidth="440"
+                            Margin="32"
+                            Spacing="12"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center">
+                    <materialIcons:MaterialIcon Kind="AlertCircleOutline"
+                                                Width="32"
+                                                Height="32"
+                                                Foreground="{DynamicResource ModernDialogWarningFgBrush}"
+                                                HorizontalAlignment="Center" />
+                    <TextBlock Text="无法获取服务器状态"
+                               FontSize="16"
+                               FontWeight="SemiBold"
+                               Foreground="{DynamicResource ModernTextPrimaryBrush}"
+                               HorizontalAlignment="Center" />
+                    <TextBlock Text="{Binding WorldStatus.ErrorMessage}"
+                               FontSize="13"
+                               LineHeight="20"
+                               Foreground="{DynamicResource ModernTextSecondaryBrush}"
+                               TextAlignment="Center"
+                               TextWrapping="Wrap" />
+                    <StackPanel Orientation="Horizontal"
+                                Spacing="10"
+                                Margin="0,6,0,0"
+                                HorizontalAlignment="Center">
+                        <Button Classes="modern-primary"
+                                Height="36"
+                                MinHeight="36"
+                                CornerRadius="6"
+                                Padding="18,0"
+                                Content="重新加载"
+                                Command="{Binding WorldStatus.RefreshCommand}" />
+                        <Button Classes="modern-secondary"
+                                Height="36"
+                                MinHeight="36"
+                                CornerRadius="6"
+                                Padding="14,0"
+                                Command="{Binding WorldStatus.OpenInBrowserCommand}">
+                            <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                <materialIcons:MaterialIcon Kind="OpenInNew" Width="14" Height="14" VerticalAlignment="Center" />
+                                <TextBlock Text="在浏览器打开" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+                </StackPanel>
+
+                <!-- 状态 3：实时服务器状态视图（整块支持跨列/跨段框选文本复制） -->
+                <ScrollViewer x:Name="ContentScrollViewer"
+                              IsVisible="{Binding WorldStatus.HasContent}"
+                              VerticalScrollBarVisibility="Auto"
+                              HorizontalScrollBarVisibility="Disabled">
+                    <Border x:Name="ContentSelectionHost"
+                            Background="Transparent"
+                            Focusable="True"
+                            Padding="20,14,20,22">
+                        <StackPanel x:Name="WorldStatusBodyRoot"
+                                    Container.Name="WorldStatusBody"
+                                    Container.Sizing="Width"
+                                    Spacing="14">
+                            <StackPanel.Styles>
+                                <ContainerQuery Name="WorldStatusBody" Query="max-width: 820">
+                                    <Style Selector="UniformGrid.modern-ws-groups-grid">
+                                        <Setter Property="Columns" Value="2" />
+                                    </Style>
+                                </ContainerQuery>
+                                <ContainerQuery Name="WorldStatusBody" Query="max-width: 480">
+                                    <Style Selector="UniformGrid.modern-ws-groups-grid">
+                                        <Setter Property="Columns" Value="1" />
+                                    </Style>
+                                </ContainerQuery>
+                            </StackPanel.Styles>
+
+                            <!-- 增量刷新失败提示条（保留已有快照不丢失） -->
+                            <Border IsVisible="{Binding WorldStatus.HasRefreshError}"
+                                    Padding="12,8"
+                                    CornerRadius="6"
+                                    Background="{DynamicResource ModernDialogWarningBgBrush}"
+                                    BorderBrush="{DynamicResource ModernDialogWarningBorderBrush}"
+                                    BorderThickness="1">
+                                <Grid ColumnDefinitions="Auto,*,Auto">
+                                    <materialIcons:MaterialIcon Grid.Column="0"
+                                                                Kind="AlertCircleOutline"
+                                                                Width="15"
+                                                                Height="15"
+                                                                Margin="0,0,8,0"
+                                                                Foreground="{DynamicResource ModernDialogWarningFgBrush}"
+                                                                VerticalAlignment="Center" />
+                                    <TextBlock Grid.Column="1"
+                                               Text="{Binding WorldStatus.RefreshErrorMessage}"
+                                               FontSize="12"
+                                               Foreground="{DynamicResource ModernTextPrimaryBrush}"
+                                               VerticalAlignment="Center"
+                                               TextTrimming="CharacterEllipsis" />
+                                    <Button Grid.Column="2"
+                                            Classes="modern-footer-link"
+                                            Content="重试"
+                                            Margin="8,0,0,0"
+                                            Command="{Binding WorldStatus.RefreshCommand}" />
+                                </Grid>
+                            </Border>
+
+                            <!-- 国际服全局服务状态条（仅 is.xivup.com 展示） -->
+                            <ItemsControl IsVisible="{Binding WorldStatus.HasGlobalServices}"
+                                          ItemsSource="{Binding WorldStatus.GlobalServices}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <WrapPanel Orientation="Horizontal" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="viewModel:WorldServiceBadgeViewModel"
+                                                  x:DataType="viewModel:WorldServiceBadgeViewModel">
+                                        <Border Margin="0,0,8,4"
+                                                Padding="10,5"
+                                                CornerRadius="6"
+                                                Background="{DynamicResource ModernSettingsInputBgBrush}"
+                                                BorderBrush="{DynamicResource ModernSettingsInputBorderBrush}"
+                                                BorderThickness="1"
+                                                ToolTip.Tip="{Binding StateToolTip}">
+                                            <StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center">
+                                                <Ellipse Classes="modern-ws-dot"
+                                                         Classes.online="{Binding IsOnline}"
+                                                         Classes.degraded="{Binding IsDegraded}"
+                                                         Classes.offline="{Binding IsOffline}" />
+                                                <SelectableTextBlock Text="{Binding Name}"
+                                                                     FontSize="12"
+                                                                     FontWeight="Medium"
+                                                                     Foreground="{DynamicResource ModernTextPrimaryBrush}"
+                                                                     SelectionBrush="{DynamicResource ModernSelectedBgBrush}"
+                                                                     Focusable="False" />
+                                                <SelectableTextBlock Text="{Binding DetailText}"
+                                                                     IsVisible="{Binding HasDetail}"
+                                                                     FontSize="11.5"
+                                                                     Foreground="{DynamicResource ModernTextMutedBrush}"
+                                                                     SelectionBrush="{DynamicResource ModernSelectedBgBrush}"
+                                                                     Focusable="False" />
+                                            </StackPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+
+                            <!-- 国际服即时通告条（仅存在维护或登录消息时展示） -->
+                            <Border IsVisible="{Binding WorldStatus.HasAnnouncements}"
+                                    Padding="14,10"
+                                    CornerRadius="8"
+                                    Background="{DynamicResource ModernDialogWarningBgBrush}"
+                                    BorderBrush="{DynamicResource ModernDialogWarningBorderBrush}"
+                                    BorderThickness="1">
+                                <ItemsControl ItemsSource="{Binding WorldStatus.Announcements}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate DataType="x:String">
+                                            <SelectableTextBlock Text="{Binding}"
+                                                                 FontSize="12.5"
+                                                                 LineHeight="19"
+                                                                 Foreground="{DynamicResource ModernTextPrimaryBrush}"
+                                                                 SelectionBrush="{DynamicResource ModernSelectedBgBrush}"
+                                                                 TextWrapping="Wrap"
+                                                                 Focusable="False" />
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </Border>
+
+                            <!-- 图标图例栏：运行/维护 | 特别优待/优待 | 转入/转出/创角 三组竖线分隔 -->
+                            <WrapPanel Orientation="Horizontal"
+                                       VerticalAlignment="Center">
+                                <!-- 组 1：运行 / 维护 -->
+                                <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                                    <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                                        <Ellipse Classes="modern-ws-dot online" />
+                                        <TextBlock Text="运行中" FontSize="11.5" Foreground="{DynamicResource ModernTextMutedBrush}" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                    <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                                        <Ellipse Classes="modern-ws-dot offline" />
+                                        <TextBlock Text="维护中" FontSize="11.5" Foreground="{DynamicResource ModernTextMutedBrush}" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </StackPanel>
+
+                                <Border Classes="modern-ws-legend-divider" />
+
+                                <!-- 组 2：特别优待 / 优待 -->
+                                <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                                    <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                                        <materialIcons:MaterialIcon Kind="Star"
+                                                                    Width="12.5"
+                                                                    Height="12.5"
+                                                                    Foreground="{DynamicResource ModernActivityUrgentBrush}"
+                                                                    VerticalAlignment="Center" />
+                                        <TextBlock Text="特别优待" FontSize="11.5" Foreground="{DynamicResource ModernTextMutedBrush}" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                    <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                                        <materialIcons:MaterialIcon Kind="StarOutline"
+                                                                    Width="12.5"
+                                                                    Height="12.5"
+                                                                    Foreground="{DynamicResource ModernDialogInfoFgBrush}"
+                                                                    VerticalAlignment="Center" />
+                                        <TextBlock Text="优待" FontSize="11.5" Foreground="{DynamicResource ModernTextMutedBrush}" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </StackPanel>
+
+                                <Border Classes="modern-ws-legend-divider" />
+
+                                <!-- 组 3：可转入 / 可转出 / 可创建新角色 / 不可创建新角色 -->
+                                <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                                    <StackPanel Orientation="Horizontal"
+                                                Spacing="4"
+                                                VerticalAlignment="Center"
+                                                IsVisible="{Binding WorldStatus.SupportsTransferFlags}">
+                                        <materialIcons:MaterialIcon Kind="LoginVariant"
+                                                                    Width="12.5"
+                                                                    Height="12.5"
+                                                                    Foreground="{DynamicResource ModernTextSecondaryBrush}"
+                                                                    VerticalAlignment="Center" />
+                                        <TextBlock Text="可转入" FontSize="11.5" Foreground="{DynamicResource ModernTextMutedBrush}" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                    <StackPanel Orientation="Horizontal"
+                                                Spacing="4"
+                                                VerticalAlignment="Center"
+                                                IsVisible="{Binding WorldStatus.SupportsTransferFlags}">
+                                        <materialIcons:MaterialIcon Kind="LogoutVariant"
+                                                                    Width="12.5"
+                                                                    Height="12.5"
+                                                                    Foreground="{DynamicResource ModernTextSecondaryBrush}"
+                                                                    VerticalAlignment="Center" />
+                                        <TextBlock Text="可转出" FontSize="11.5" Foreground="{DynamicResource ModernTextMutedBrush}" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                    <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                                        <materialIcons:MaterialIcon Kind="AccountPlusOutline"
+                                                                    Width="13"
+                                                                    Height="13"
+                                                                    Foreground="{DynamicResource ModernDialogSuccessFgBrush}"
+                                                                    VerticalAlignment="Center" />
+                                        <TextBlock Text="可创建新角色" FontSize="11.5" Foreground="{DynamicResource ModernTextMutedBrush}" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                    <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                                        <materialIcons:MaterialIcon Kind="AccountOffOutline"
+                                                                    Width="13"
+                                                                    Height="13"
+                                                                    Foreground="{DynamicResource ModernTextMutedBrush}"
+                                                                    Opacity="0.6"
+                                                                    VerticalAlignment="Center" />
+                                        <TextBlock Text="不可创建新角色" FontSize="11.5" Foreground="{DynamicResource ModernTextMutedBrush}" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </WrapPanel>
+
+                            <!-- 大区 4 列矩阵（默认宽度一行展示 4 个大区，缩窄自动折为 2 列 / 1 列） -->
+                            <ItemsControl ItemsSource="{Binding WorldStatus.Groups}"
+                                          Margin="-5,0">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <UniformGrid Classes="modern-ws-groups-grid" Columns="4" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="viewModel:WorldStatusGroupViewModel"
+                                                  x:DataType="viewModel:WorldStatusGroupViewModel">
+                                        <Border Classes="modern-ws-group-card" Margin="5">
+                                            <StackPanel Spacing="0">
+                                                <!-- 大区标题栏 -->
+                                                <Border Padding="12,10,10,9"
+                                                        BorderThickness="0,0,0,1"
+                                                        BorderBrush="{DynamicResource ModernSeparatorBrush}">
+                                                    <Grid ColumnDefinitions="*,Auto">
+                                                        <SelectableTextBlock Grid.Column="0"
+                                                                             Text="{Binding Name}"
+                                                                             FontSize="14"
+                                                                             FontWeight="Bold"
+                                                                             Foreground="{DynamicResource ModernTextPrimaryBrush}"
+                                                                             SelectionBrush="{DynamicResource ModernSelectedBgBrush}"
+                                                                             VerticalAlignment="Center"
+                                                                             TextTrimming="CharacterEllipsis"
+                                                                             Focusable="False" />
+
+                                                        <StackPanel Grid.Column="1"
+                                                                    Orientation="Horizontal"
+                                                                    Spacing="4"
+                                                                    VerticalAlignment="Center">
+                                                            <Border Classes="modern-ws-icon-slot"
+                                                                    IsVisible="{Binding HasMetricsToolTip}"
+                                                                    ToolTip.Tip="{Binding MetricsToolTip}">
+                                                                <materialIcons:MaterialIcon Kind="InformationOutline"
+                                                                                            Width="13.5"
+                                                                                            Height="13.5"
+                                                                                            Foreground="{DynamicResource ModernTextMutedBrush}" />
+                                                            </Border>
+                                                            <Border Classes="modern-ws-icon-slot"
+                                                                    IsVisible="{Binding HasQueueDelay}"
+                                                                    ToolTip.Tip="{Binding QueueDelayToolTip}">
+                                                                <materialIcons:MaterialIcon Kind="ClockOutline"
+                                                                                            Width="13.5"
+                                                                                            Height="13.5"
+                                                                                            Foreground="{DynamicResource ModernDialogWarningFgBrush}" />
+                                                            </Border>
+                                                        </StackPanel>
+                                                    </Grid>
+                                                </Border>
+
+                                                <!-- 大区下属服务器列表（纯图标 + ToolTip 表示各项状态，名称可框选复制） -->
+                                                <ItemsControl ItemsSource="{Binding Worlds}">
+                                                    <ItemsControl.ItemTemplate>
+                                                        <DataTemplate DataType="viewModel:WorldStatusRowViewModel"
+                                                                      x:DataType="viewModel:WorldStatusRowViewModel">
+                                                            <StackPanel Spacing="0">
+                                                                <Border Classes="modern-ws-row">
+                                                                    <Grid ColumnDefinitions="Auto,*,Auto">
+                                                                        <!-- 运行状态圆点 -->
+                                                                        <Border Grid.Column="0"
+                                                                                Background="Transparent"
+                                                                                Padding="0,4,8,4"
+                                                                                VerticalAlignment="Center"
+                                                                                ToolTip.Tip="{Binding StateToolTip}">
+                                                                            <Ellipse Classes="modern-ws-dot"
+                                                                                     Classes.online="{Binding IsOnline}"
+                                                                                     Classes.degraded="{Binding IsDegraded}"
+                                                                                     Classes.offline="{Binding IsOffline}" />
+                                                                        </Border>
+
+                                                                        <!-- 服务器名称 + 优待/特别优待/拥挤图标 -->
+                                                                        <StackPanel Grid.Column="1"
+                                                                                    Orientation="Horizontal"
+                                                                                    Spacing="5"
+                                                                                    VerticalAlignment="Center">
+                                                                            <SelectableTextBlock Classes="modern-ws-world-name"
+                                                                                                 Classes.offline="{Binding IsOffline}"
+                                                                                                 Text="{Binding Name}" />
+                                                                            <Border Classes="modern-ws-icon-slot"
+                                                                                    Width="16"
+                                                                                    Height="16"
+                                                                                    IsVisible="{Binding IsSpecialPreferred}"
+                                                                                    ToolTip.Tip="{Binding TierToolTip}">
+                                                                                <materialIcons:MaterialIcon Kind="Star"
+                                                                                                            Width="13"
+                                                                                                            Height="13"
+                                                                                                            Foreground="{DynamicResource ModernActivityUrgentBrush}" />
+                                                                            </Border>
+                                                                            <Border Classes="modern-ws-icon-slot"
+                                                                                    Width="16"
+                                                                                    Height="16"
+                                                                                    IsVisible="{Binding IsPreferred}"
+                                                                                    ToolTip.Tip="{Binding TierToolTip}">
+                                                                                <materialIcons:MaterialIcon Kind="StarOutline"
+                                                                                                            Width="13"
+                                                                                                            Height="13"
+                                                                                                            Foreground="{DynamicResource ModernDialogInfoFgBrush}" />
+                                                                            </Border>
+                                                                            <Border Classes="modern-ws-icon-slot"
+                                                                                    Width="16"
+                                                                                    Height="16"
+                                                                                    IsVisible="{Binding IsCongested}"
+                                                                                    ToolTip.Tip="{Binding TierToolTip}">
+                                                                                <materialIcons:MaterialIcon Kind="AlertCircleOutline"
+                                                                                                            Width="13"
+                                                                                                            Height="13"
+                                                                                                            Foreground="{DynamicResource ModernDialogErrorFgBrush}" />
+                                                                            </Border>
+                                                                        </StackPanel>
+
+                                                                        <!-- 右侧纯图标状态槽：转入 / 转出 / 创角 -->
+                                                                        <StackPanel Grid.Column="2"
+                                                                                    Orientation="Horizontal"
+                                                                                    Spacing="3"
+                                                                                    Margin="4,0,0,0"
+                                                                                    VerticalAlignment="Center">
+                                                                            <Border Classes="modern-ws-icon-slot"
+                                                                                    IsVisible="{Binding ShowTransferFlags}"
+                                                                                    ToolTip.Tip="{Binding TransferInToolTip}">
+                                                                                <materialIcons:MaterialIcon Classes="modern-ws-transfer-icon"
+                                                                                                            Classes.enabled="{Binding CanTransferIn}"
+                                                                                                            Kind="LoginVariant" />
+                                                                            </Border>
+                                                                            <Border Classes="modern-ws-icon-slot"
+                                                                                    IsVisible="{Binding ShowTransferFlags}"
+                                                                                    ToolTip.Tip="{Binding TransferOutToolTip}">
+                                                                                <materialIcons:MaterialIcon Classes="modern-ws-transfer-icon"
+                                                                                                            Classes.enabled="{Binding CanTransferOut}"
+                                                                                                            Kind="LogoutVariant" />
+                                                                            </Border>
+                                                                            <Border Classes="modern-ws-icon-slot"
+                                                                                    IsVisible="{Binding CanCreate}"
+                                                                                    ToolTip.Tip="{Binding CreationToolTip}">
+                                                                                <materialIcons:MaterialIcon Kind="AccountPlusOutline"
+                                                                                                            Width="14.5"
+                                                                                                            Height="14.5"
+                                                                                                            Foreground="{DynamicResource ModernDialogSuccessFgBrush}" />
+                                                                            </Border>
+                                                                            <Border Classes="modern-ws-icon-slot"
+                                                                                    IsVisible="{Binding CannotCreate}"
+                                                                                    ToolTip.Tip="{Binding CreationToolTip}">
+                                                                                <materialIcons:MaterialIcon Kind="AccountOffOutline"
+                                                                                                            Width="14.5"
+                                                                                                            Height="14.5"
+                                                                                                            Foreground="{DynamicResource ModernTextMutedBrush}"
+                                                                                                            Opacity="0.42" />
+                                                                            </Border>
+                                                                        </StackPanel>
+                                                                    </Grid>
+                                                                </Border>
+
+                                                                <Border Height="1"
+                                                                        Margin="11,0"
+                                                                        Opacity="0.5"
+                                                                        IsVisible="{Binding ShowBottomSeparator}"
+                                                                        Background="{DynamicResource ModernSeparatorBrush}" />
+                                                            </StackPanel>
+                                                        </DataTemplate>
+                                                    </ItemsControl.ItemTemplate>
+                                                </ItemsControl>
+                                            </StackPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+
+                            <!-- 官网原版底部注释（原样提取自官网页面，可框选复制） -->
+                            <ItemsControl IsVisible="{Binding WorldStatus.HasFootnotes}"
+                                          ItemsSource="{Binding WorldStatus.Footnotes}"
+                                          Margin="2,2,2,0">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="x:String">
+                                        <SelectableTextBlock Text="{Binding}"
+                                                             FontSize="12"
+                                                             LineHeight="20"
+                                                             Foreground="{DynamicResource ModernTextMutedBrush}"
+                                                             SelectionBrush="{DynamicResource ModernSelectedBgBrush}"
+                                                             TextWrapping="Wrap"
+                                                             Focusable="False"
+                                                             Margin="0,1" />
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+
+                            <!-- 官网原版奖励说明区块（原样提取自官网页面，可框选复制） -->
+                            <ItemsControl IsVisible="{Binding WorldStatus.HasPolicySections}"
+                                          ItemsSource="{Binding WorldStatus.PolicySections}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="game:WorldStatusPolicySection"
+                                                  x:DataType="game:WorldStatusPolicySection">
+                                        <Border Classes="modern-ws-group-card"
+                                                Margin="0,0,0,10"
+                                                Padding="16,13,16,14">
+                                            <StackPanel Spacing="4">
+                                                <SelectableTextBlock Text="{Binding Title}"
+                                                                     FontSize="14"
+                                                                     FontWeight="Bold"
+                                                                     Foreground="{DynamicResource ModernTextPrimaryBrush}"
+                                                                     SelectionBrush="{DynamicResource ModernSelectedBgBrush}"
+                                                                     Focusable="False"
+                                                                     Margin="0,0,0,4" />
+                                                <ItemsControl ItemsSource="{Binding Lines}">
+                                                    <ItemsControl.ItemTemplate>
+                                                        <DataTemplate DataType="game:WorldStatusPolicyLine"
+                                                                      x:DataType="game:WorldStatusPolicyLine">
+                                                            <SelectableTextBlock Classes="modern-ws-policy-line"
+                                                                                 Classes.subheading="{Binding IsSubheading}"
+                                                                                 Classes.highlighted="{Binding IsHighlighted}"
+                                                                                 Text="{Binding Text}" />
+                                                        </DataTemplate>
+                                                    </ItemsControl.ItemTemplate>
+                                                </ItemsControl>
+                                            </StackPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </Border>
+                </ScrollViewer>
+            </Panel>
+        </Grid>
+    </Panel>
+</UserControl>

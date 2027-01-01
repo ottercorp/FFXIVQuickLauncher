@@ -215,8 +215,9 @@
                         </Border.Transitions>
                     </Border>
 
-                    <!-- 复刻“开始游戏”下拉菜单蓝本：无硬边框毛玻璃弹层 + 8px 圆角 + 柔和阴影 -->
+                    <!-- 复刻“开始游戏”下拉菜单蓝本：无硬边框毛玻璃弹层 + 8px 圆角 + 柔和阴影（OverlayLayer 避免 Win32 透明窗圆角白边） -->
                     <Popup Name="PART_Popup"
+                           ShouldUseOverlayLayer="True"
                            WindowManagerAddShadowHint="False"
                            IsOpen="{TemplateBinding IsDropDownOpen, Mode=TwoWay}"
                            MaxHeight="{TemplateBinding MaxDropDownHeight}"

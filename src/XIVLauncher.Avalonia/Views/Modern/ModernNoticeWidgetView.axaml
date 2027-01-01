@@ -43,7 +43,7 @@
                                 VerticalAlignment="Center"
                                 ClipToBounds="True"
                                 Command="{Binding News.OpenCurrentNoticeCommand}"
-                                ToolTip.Tip="{Binding News.CurrentNoticeTitle}">
+                                behaviors:TruncationToolTipBehavior.TargetTextBlock="{Binding #NoticeCurrentText}">
                             <Panel x:Name="NoticeSlideViewport"
                                    ClipToBounds="True">
                                 <Grid x:Name="NoticeOutgoingPage"
@@ -151,7 +151,7 @@
                                 <Button Classes="modern-notice-list-item"
                                         Command="{Binding #NoticeWidgetRoot.((viewModel:MainWindowViewModel)DataContext).News.OpenNewsCommand}"
                                         CommandParameter="{Binding}"
-                                        ToolTip.Tip="{Binding Title}">
+                                        behaviors:TruncationToolTipBehavior.ShowWhenTrimmed="True">
                                     <Grid ColumnDefinitions="Auto,*" VerticalAlignment="Center" Opacity="0.9">
                                         <TextBlock Grid.Column="0"
                                                    Classes="modern-notice-date"

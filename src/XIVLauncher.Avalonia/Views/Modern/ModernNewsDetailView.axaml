@@ -1,0 +1,498 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
+             xmlns:behaviors="clr-namespace:XIVLauncher.Avalonia.Behaviors"
+             xmlns:controls="clr-namespace:XIVLauncher.Avalonia.Controls"
+             xmlns:viewModel="clr-namespace:XIVLauncher.Windows.ViewModel;assembly=XIVLauncher.AppCore"
+             mc:Ignorable="d"
+             x:Class="XIVLauncher.Avalonia.Views.Modern.ModernNewsDetailView"
+             x:Name="NewsDetailRoot"
+             x:DataType="viewModel:MainWindowViewModel"
+             Foreground="{DynamicResource ModernTextPrimaryBrush}">
+
+    <Panel>
+        <!-- 公告正文与图片共用右键毛玻璃菜单（挂载在非滚动根面板，避免滚动偏移错位） -->
+        <Popup x:Name="ArticleContextPopup"
+               ShouldUseOverlayLayer="True"
+               WindowManagerAddShadowHint="False"
+               PlacementTarget="{Binding #NewsDetailRoot}"
+               Placement="Pointer"
+               HorizontalOffset="-16"
+               VerticalOffset="-8"
+               IsLightDismissEnabled="True"
+               Opened="ArticleContextPopup_OnOpened"
+               Closed="ArticleContextPopup_OnClosed">
+            <Border Padding="16,8,16,24"
+                    Background="Transparent">
+                <Border MinWidth="184"
+                        behaviors:ModernMotionBehaviors.AnimatePopup="True"
+                        Background="Transparent"
+                        CornerRadius="8"
+                        BoxShadow="{DynamicResource ModernPopupShadow}"
+                        TextElement.Foreground="{DynamicResource ModernTextPrimaryBrush}">
+                    <controls:FrostedGlassPanel x:Name="ArticleContextGlass"
+                                                CornerRadius="8"
+                                                Padding="6"
+                                                BorderWidth="0"
+                                                TopHighlightOpacity="0"
+                                                BackdropImage="{DynamicResource ModernGlassBackdropImage}"
+                                                BackdropHost="{DynamicResource ModernGlassBackdropHost}"
+                                                IsDarkTheme="{DynamicResource ModernIsDarkTheme}"
+                                                TintBrush="{DynamicResource ModernSettingsPopupGlassTintBrush}">
+                        <StackPanel Spacing="2">
+                            <!-- 文本右键菜单组 -->
+                            <StackPanel x:Name="TextContextMenuGroup"
+                                        Spacing="2">
+                                <Button x:Name="ContextCopyButton"
+                                        Classes="modern-launch-menu-item"
+                                        Click="ContextCopyButton_OnClick">
+                                    <Grid ColumnDefinitions="Auto,*,Auto">
+                                        <materialIcons:MaterialIcon Grid.Column="0"
+                                                                    Kind="ContentCopy"
+                                                                    Width="15"
+                                                                    Height="15"
+                                                                    Margin="0,0,10,0"
+                                                                    Foreground="{DynamicResource ModernTextSecondaryBrush}"
+                                                                    VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="1"
+                                                   Text="复制"
+                                                   VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="2"
+                                                   Text="Ctrl+C"
+                                                   Margin="16,0,0,0"
+                                                   FontSize="11.5"
+                                                   Foreground="{DynamicResource ModernTextMutedBrush}"
+                                                   VerticalAlignment="Center" />
+                                    </Grid>
+                                </Button>
+
+                                <Button Classes="modern-launch-menu-item"
+                                        Click="ContextSelectAllButton_OnClick">
+                                    <Grid ColumnDefinitions="Auto,*,Auto">
+                                        <materialIcons:MaterialIcon Grid.Column="0"
+                                                                    Kind="SelectAll"
+                                                                    Width="15"
+                                                                    Height="15"
+                                                                    Margin="0,0,10,0"
+                                                                    Foreground="{DynamicResource ModernTextSecondaryBrush}"
+                                                                    VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="1"
+                                                   Text="全选"
+                                                   VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="2"
+                                                   Text="Ctrl+A"
+                                                   Margin="16,0,0,0"
+                                                   FontSize="11.5"
+                                                   Foreground="{DynamicResource ModernTextMutedBrush}"
+                                                   VerticalAlignment="Center" />
+                                    </Grid>
+                                </Button>
+
+                                <!-- 右键恰好落在行内超链接上时附带的快捷项 -->
+                                <StackPanel x:Name="InlineLinkContextSubGroup"
+                                            Spacing="2"
+                                            IsVisible="False">
+                                    <Border Height="1"
+                                            Margin="6,4"
+                                            Background="{DynamicResource ModernSeparatorBrush}" />
+
+                                    <Button Classes="modern-launch-menu-item"
+                                            Click="ContextCopyLinkButton_OnClick">
+                                        <Grid ColumnDefinitions="Auto,*">
+                                            <materialIcons:MaterialIcon Grid.Column="0"
+                                                                        Kind="LinkVariant"
+                                                                        Width="15"
+                                                                        Height="15"
+                                                                        Margin="0,0,10,0"
+                                                                        Foreground="{DynamicResource ModernTextSecondaryBrush}"
+                                                                        VerticalAlignment="Center" />
+                                            <TextBlock Grid.Column="1"
+                                                       Text="复制链接地址"
+                                                       VerticalAlignment="Center" />
+                                        </Grid>
+                                    </Button>
+
+                                    <Button Classes="modern-launch-menu-item"
+                                            Click="ContextOpenLinkInBrowserButton_OnClick">
+                                        <Grid ColumnDefinitions="Auto,*">
+                                            <materialIcons:MaterialIcon Grid.Column="0"
+                                                                        Kind="OpenInNew"
+                                                                        Width="15"
+                                                                        Height="15"
+                                                                        Margin="0,0,10,0"
+                                                                        Foreground="{DynamicResource ModernTextSecondaryBrush}"
+                                                                        VerticalAlignment="Center" />
+                                            <TextBlock Grid.Column="1"
+                                                       Text="在浏览器打开链接"
+                                                       VerticalAlignment="Center" />
+                                        </Grid>
+                                    </Button>
+                                </StackPanel>
+                            </StackPanel>
+
+                            <!-- 图片右键菜单组 -->
+                            <StackPanel x:Name="ImageContextMenuGroup"
+                                        Spacing="2"
+                                        IsVisible="False">
+                                <Button x:Name="ContextCopyImageButton"
+                                        Classes="modern-launch-menu-item"
+                                        Click="ContextCopyImageButton_OnClick">
+                                    <Grid ColumnDefinitions="Auto,*">
+                                        <materialIcons:MaterialIcon Grid.Column="0"
+                                                                    Kind="ContentCopy"
+                                                                    Width="15"
+                                                                    Height="15"
+                                                                    Margin="0,0,10,0"
+                                                                    Foreground="{DynamicResource ModernTextSecondaryBrush}"
+                                                                    VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="1"
+                                                   Text="复制图片"
+                                                   VerticalAlignment="Center" />
+                                    </Grid>
+                                </Button>
+
+                                <Button x:Name="ContextOpenImageButton"
+                                        Classes="modern-launch-menu-item"
+                                        Click="ContextOpenImageInBrowserButton_OnClick">
+                                    <Grid ColumnDefinitions="Auto,*">
+                                        <materialIcons:MaterialIcon Grid.Column="0"
+                                                                    Kind="OpenInNew"
+                                                                    Width="15"
+                                                                    Height="15"
+                                                                    Margin="0,0,10,0"
+                                                                    Foreground="{DynamicResource ModernTextSecondaryBrush}"
+                                                                    VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="1"
+                                                   Text="在浏览器打开原图"
+                                                   VerticalAlignment="Center" />
+                                    </Grid>
+                                </Button>
+                            </StackPanel>
+                        </StackPanel>
+                    </controls:FrostedGlassPanel>
+                </Border>
+            </Border>
+        </Popup>
+
+        <!-- 主阅读布局：顶部克制操作栏 + 下方居中排版阅读画布 -->
+        <Grid RowDefinitions="Auto,*">
+            <!-- 顶部操作栏（固定在阅读区上方，滚动正文时不丢失返回与浏览器打开入口） -->
+            <Border Grid.Row="0"
+                    Height="52"
+                    Padding="18,0,18,0"
+                    BorderThickness="0,0,0,1"
+                    BorderBrush="{DynamicResource ModernSeparatorBrush}">
+                <Grid ColumnDefinitions="Auto,*,Auto">
+                    <!-- 左侧返回按钮（支持返回上一篇文内跳转或回到主页/公告动态） -->
+                    <Button x:Name="DetailBackButton"
+                            Grid.Column="0"
+                            Classes="modern-news-back-btn"
+                            VerticalAlignment="Center"
+                            Click="BackButton_OnClick">
+                        <StackPanel Orientation="Horizontal"
+                                    Spacing="6"
+                                    VerticalAlignment="Center">
+                            <materialIcons:MaterialIcon Kind="ArrowLeft"
+                                                        Width="15"
+                                                        Height="15"
+                                                        VerticalAlignment="Center" />
+                            <TextBlock Text="{Binding NewsDetail.BackButtonText}"
+                                       FontSize="13"
+                                       FontWeight="Medium"
+                                       VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+
+                    <!-- 右侧工具操作组：重新加载 + 复制链接 + 在浏览器打开 -->
+                    <StackPanel Grid.Column="2"
+                                Orientation="Horizontal"
+                                Spacing="6"
+                                VerticalAlignment="Center">
+                        <Button x:Name="DetailRefreshButton"
+                                Classes="modern-util-btn"
+                                Width="32"
+                                Height="32"
+                                CornerRadius="6"
+                                ToolTip.Tip="重新加载公告"
+                                Command="{Binding NewsDetail.RefreshCommand}">
+                            <materialIcons:MaterialIcon x:Name="DetailRefreshIcon"
+                                                        Kind="Refresh"
+                                                        Width="15"
+                                                        Height="15"
+                                                        Foreground="{DynamicResource ModernTextSecondaryBrush}" />
+                        </Button>
+
+                        <Button x:Name="CopyLinkButton"
+                                Classes="modern-util-btn"
+                                Width="32"
+                                Height="32"
+                                CornerRadius="6"
+                                ToolTip.Tip="复制官网链接"
+                                Click="CopyLinkButton_OnClick">
+                            <materialIcons:MaterialIcon x:Name="CopyLinkIcon"
+                                                        Kind="LinkVariant"
+                                                        Width="15"
+                                                        Height="15"
+                                                        Foreground="{DynamicResource ModernTextSecondaryBrush}" />
+                        </Button>
+
+                        <Button x:Name="OpenInBrowserButton"
+                                Classes="modern-secondary"
+                                Height="32"
+                                MinHeight="32"
+                                CornerRadius="6"
+                                Padding="12,0"
+                                FontSize="12.5"
+                                ToolTip.Tip="{Binding NewsDetail.CanonicalUrl}"
+                                Command="{Binding NewsDetail.OpenInBrowserCommand}">
+                            <StackPanel Orientation="Horizontal"
+                                        Spacing="6"
+                                        VerticalAlignment="Center">
+                                <materialIcons:MaterialIcon Kind="OpenInNew"
+                                                            Width="14"
+                                                            Height="14"
+                                                            VerticalAlignment="Center" />
+                                <TextBlock Text="在浏览器打开"
+                                           FontSize="12.5"
+                                           FontWeight="Medium"
+                                           VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <!-- 正文内容区：完整覆盖加载骨架、错误回退、空内容提示、原生排版阅读视图与右下角悬浮回到顶部按钮 -->
+            <Panel Grid.Row="1">
+                <!-- 状态 1：加载中骨架屏（与真实排版对齐，避免空白闪烁） -->
+                <ScrollViewer IsVisible="{Binding NewsDetail.IsLoading}"
+                              VerticalScrollBarVisibility="Disabled"
+                              HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel MaxWidth="780"
+                                Margin="38,28,38,32"
+                                Spacing="0"
+                                HorizontalAlignment="Stretch">
+                        <TextBlock Text="{Binding NewsDetail.Title}"
+                                   FontSize="22"
+                                   FontWeight="Bold"
+                                   LineHeight="31"
+                                   Foreground="{DynamicResource ModernTextPrimaryBrush}"
+                                   TextWrapping="Wrap"
+                                   Opacity="0.88" />
+
+                        <Border Width="124"
+                                Height="16"
+                                Margin="0,12,0,0"
+                                CornerRadius="4"
+                                HorizontalAlignment="Left"
+                                Background="{DynamicResource ModernSettingsInputBgBrush}" />
+
+                        <Border Height="1"
+                                Margin="0,18,0,22"
+                                Background="{DynamicResource ModernSeparatorBrush}" />
+
+                        <!-- 正文骨架行 -->
+                        <StackPanel Spacing="12">
+                            <Border Height="14"
+                                    CornerRadius="4"
+                                    HorizontalAlignment="Stretch"
+                                    Background="{DynamicResource ModernSettingsInputBgBrush}" />
+                            <Border Height="14"
+                                    Width="560"
+                                    CornerRadius="4"
+                                    HorizontalAlignment="Left"
+                                    Background="{DynamicResource ModernSettingsInputBgBrush}" />
+                            <Border Height="14"
+                                    Width="480"
+                                    CornerRadius="4"
+                                    HorizontalAlignment="Left"
+                                    Background="{DynamicResource ModernSettingsInputBgBrush}" />
+                            <Border Height="170"
+                                    Margin="0,8,0,6"
+                                    CornerRadius="8"
+                                    HorizontalAlignment="Stretch"
+                                    Background="{DynamicResource ModernSettingsInputBgBrush}">
+                                <StackPanel HorizontalAlignment="Center"
+                                            VerticalAlignment="Center"
+                                            Spacing="10">
+                                    <controls:ModernSpinner x:Name="ArticleLoadingSpinner"
+                                                            Width="22"
+                                                            Height="22"
+                                                            StrokeThickness="2.2"
+                                                            Foreground="{DynamicResource ModernAccentBrush}"
+                                                            HorizontalAlignment="Center" />
+                                    <TextBlock Text="正在获取官网公告正文..."
+                                               FontSize="12.5"
+                                               Foreground="{DynamicResource ModernTextMutedBrush}"
+                                               HorizontalAlignment="Center" />
+                                </StackPanel>
+                            </Border>
+                            <Border Height="14"
+                                    Width="420"
+                                    CornerRadius="4"
+                                    HorizontalAlignment="Left"
+                                    Background="{DynamicResource ModernSettingsInputBgBrush}" />
+                        </StackPanel>
+                    </StackPanel>
+                </ScrollViewer>
+
+                <!-- 状态 2：加载失败 -->
+                <StackPanel IsVisible="{Binding NewsDetail.HasError}"
+                            MaxWidth="440"
+                            Margin="32"
+                            Spacing="12"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center">
+                    <materialIcons:MaterialIcon Kind="AlertCircleOutline"
+                                                Width="32"
+                                                Height="32"
+                                                Foreground="{DynamicResource ModernDialogWarningFgBrush}"
+                                                HorizontalAlignment="Center" />
+                    <TextBlock Text="无法加载公告内容"
+                               FontSize="16"
+                               FontWeight="SemiBold"
+                               Foreground="{DynamicResource ModernTextPrimaryBrush}"
+                               HorizontalAlignment="Center" />
+                    <TextBlock Text="{Binding NewsDetail.ErrorMessage}"
+                               FontSize="13"
+                               LineHeight="20"
+                               Foreground="{DynamicResource ModernTextSecondaryBrush}"
+                               TextAlignment="Center"
+                               TextWrapping="Wrap" />
+                    <StackPanel Orientation="Horizontal"
+                                Spacing="10"
+                                Margin="0,6,0,0"
+                                HorizontalAlignment="Center">
+                        <Button Classes="modern-primary"
+                                Height="36"
+                                MinHeight="36"
+                                CornerRadius="6"
+                                Padding="18,0"
+                                Content="重新加载"
+                                Command="{Binding NewsDetail.RefreshCommand}" />
+                        <Button Classes="modern-secondary"
+                                Height="36"
+                                MinHeight="36"
+                                CornerRadius="6"
+                                Padding="14,0"
+                                Command="{Binding NewsDetail.OpenInBrowserCommand}">
+                            <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                <materialIcons:MaterialIcon Kind="OpenInNew" Width="14" Height="14" VerticalAlignment="Center" />
+                                <TextBlock Text="在浏览器打开" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+                </StackPanel>
+
+                <!-- 状态 3：内容为空或无原生可渲染文本 -->
+                <StackPanel IsVisible="{Binding NewsDetail.ShowEmptyFallback}"
+                            MaxWidth="440"
+                            Margin="32"
+                            Spacing="10"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center">
+                    <materialIcons:MaterialIcon Kind="FileDocumentOutline"
+                                                Width="30"
+                                                Height="30"
+                                                Foreground="{DynamicResource ModernTextMutedBrush}"
+                                                HorizontalAlignment="Center" />
+                    <TextBlock Text="该公告暂无可内嵌展示的正文内容"
+                               FontSize="15.5"
+                               FontWeight="SemiBold"
+                               Foreground="{DynamicResource ModernTextPrimaryBrush}"
+                               HorizontalAlignment="Center" />
+                    <TextBlock Text="公告可能仅包含动态专题组件，建议直接在浏览器中查看完整页面。"
+                               FontSize="13"
+                               LineHeight="20"
+                               Foreground="{DynamicResource ModernTextSecondaryBrush}"
+                               TextAlignment="Center"
+                               TextWrapping="Wrap" />
+                    <Button Classes="modern-primary"
+                            Height="36"
+                            MinHeight="36"
+                            CornerRadius="6"
+                            Padding="18,0"
+                            Margin="0,6,0,0"
+                            HorizontalAlignment="Center"
+                            Command="{Binding NewsDetail.OpenInBrowserCommand}">
+                        <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                            <materialIcons:MaterialIcon Kind="OpenInNew" Width="14" Height="14" VerticalAlignment="Center" />
+                            <TextBlock Text="在浏览器打开" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+
+                <!-- 状态 4：原生排版文章正文（整块区域支持跨行/跨段选字与文本/图片右键菜单） -->
+                <ScrollViewer x:Name="ArticleScrollViewer"
+                              IsVisible="{Binding NewsDetail.HasContent}"
+                              VerticalScrollBarVisibility="Auto"
+                              HorizontalScrollBarVisibility="Disabled"
+                              ScrollChanged="ArticleScrollViewer_OnScrollChanged">
+                    <Border x:Name="ArticleSelectionHost"
+                            Background="Transparent"
+                            Focusable="True"
+                            Padding="38,26,38,44">
+                        <StackPanel MaxWidth="780"
+                                    Spacing="0"
+                                    HorizontalAlignment="Stretch">
+                            <!-- 主标题（参与跨段选字，无多余分类标签） -->
+                            <SelectableTextBlock x:Name="ArticleTitleText"
+                                                 Text="{Binding NewsDetail.Title}"
+                                                 FontSize="22"
+                                                 FontWeight="Bold"
+                                                 LineHeight="31"
+                                                 Foreground="{DynamicResource ModernTextPrimaryBrush}"
+                                                 SelectionBrush="{DynamicResource ModernSelectedBgBrush}"
+                                                 TextWrapping="Wrap" />
+
+                            <!-- 发布时间 -->
+                            <StackPanel Orientation="Horizontal"
+                                        Spacing="5"
+                                        Margin="0,10,0,0"
+                                        VerticalAlignment="Center"
+                                        IsVisible="{Binding NewsDetail.FormattedPublishDate, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                                <materialIcons:MaterialIcon Kind="ClockOutline"
+                                                            Width="13"
+                                                            Height="13"
+                                                            Foreground="{DynamicResource ModernTextMutedBrush}"
+                                                            VerticalAlignment="Center" />
+                                <TextBlock Text="{Binding NewsDetail.FormattedPublishDate}"
+                                           FontSize="12"
+                                           Foreground="{DynamicResource ModernTextMutedBrush}"
+                                           VerticalAlignment="Center" />
+                            </StackPanel>
+
+                            <!-- 标题与正文分割细线 -->
+                            <Border Height="1"
+                                    Margin="0,18,0,22"
+                                    Background="{DynamicResource ModernSeparatorBrush}" />
+
+                            <!-- 原生 Avalonia 渲染的正文内容容器 -->
+                            <ContentControl x:Name="ArticleBodyHost" />
+                        </StackPanel>
+                    </Border>
+                </ScrollViewer>
+
+                <!-- 右下角悬浮圆形“回到顶部”图标按钮（只要页面不在顶部即常显） -->
+                <Button x:Name="ScrollToTopButton"
+                        Classes="modern-news-scroll-top-btn"
+                        HorizontalAlignment="Right"
+                        VerticalAlignment="Bottom"
+                        Margin="0,0,22,22"
+                        ZIndex="10"
+                        IsVisible="False"
+                        Opacity="0"
+                        ToolTip.Tip="回到顶部"
+                        Click="ScrollToTopButton_OnClick">
+                    <materialIcons:MaterialIcon Kind="ArrowUp"
+                                                Width="18"
+                                                Height="18"
+                                                HorizontalAlignment="Center"
+                                                VerticalAlignment="Center" />
+                </Button>
+            </Panel>
+        </Grid>
+    </Panel>
+</UserControl>
