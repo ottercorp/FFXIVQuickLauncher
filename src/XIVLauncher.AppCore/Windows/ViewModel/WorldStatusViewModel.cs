@@ -340,7 +340,7 @@ namespace XIVLauncher.Windows.ViewModel
                     ApplySnapshot(language, snapshot);
                 });
             }
-            catch (OperationCanceledException)
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
                 // 新的刷新或关闭视图主动取消
             }

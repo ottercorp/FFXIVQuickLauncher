@@ -380,7 +380,7 @@ namespace XIVLauncher.Windows.ViewModel
                     ApplyLoadedArticle(request, detail, document);
                 }).ConfigureAwait(false);
             }
-            catch (OperationCanceledException)
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
                 // 用户切换文章或退出详情页导致的预期取消
             }
@@ -399,7 +399,7 @@ namespace XIVLauncher.Windows.ViewModel
                     HasContent = false;
                     ShowEmptyFallback = false;
                     HasError = true;
-                    ErrorMessage = string.IsNullOrWhiteSpace(ex.Message)
+                    ErrorMessage = ex is TaskCanceledException || string.IsNullOrWhiteSpace(ex.Message)
                         ? "无法读取公告正文，请检查网络或点击右上角在浏览器中打开。"
                         : ex.Message;
                 }).ConfigureAwait(false);

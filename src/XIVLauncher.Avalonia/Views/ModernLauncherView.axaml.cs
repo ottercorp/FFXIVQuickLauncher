@@ -1079,10 +1079,13 @@ namespace XIVLauncher.Avalonia.Views
             if (_currentPage == ModernSubPage.Inject && page != ModernSubPage.Inject && Model?.IsInjectMode == true)
                 Model.SwitchCard(MainWindowViewModel.LoginCard.MainPage);
 
-            if (_currentPage == ModernSubPage.NewsDetail && page != ModernSubPage.NewsDetail)
+            // 服务器状态页临时覆盖新闻详情，只有离开文章时才取消加载。
+            var previousPage = _currentPage == ModernSubPage.WorldStatus ? _worldStatusReturnPage : _currentPage;
+            if (previousPage == ModernSubPage.NewsDetail && page != ModernSubPage.NewsDetail)
             {
                 _newsDetailView?.DismissTransientPopupsImmediate();
-                _boundViewModel?.NewsDetail.CancelPendingLoad();
+                if (page != ModernSubPage.WorldStatus)
+                    _boundViewModel?.NewsDetail.CancelPendingLoad();
             }
 
             if (_currentPage == ModernSubPage.WorldStatus && page != ModernSubPage.WorldStatus)
@@ -1125,6 +1128,7 @@ namespace XIVLauncher.Avalonia.Views
             else if (showInject)
             {
                 EnsureInjectPageView();
+                Model?.SwitchCard(MainWindowViewModel.LoginCard.InjectMode);
             }
             else if (showSettings)
             {
@@ -1678,7 +1682,6 @@ namespace XIVLauncher.Avalonia.Views
             }
 
             ApplyActivePage(ModernSubPage.Inject);
-            Model.SwitchCard(MainWindowViewModel.LoginCard.InjectMode);
         }
 
         private void TitleWorldStatusButton_OnClick(object? sender, RoutedEventArgs e)
