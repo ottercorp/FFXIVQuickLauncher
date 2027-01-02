@@ -299,9 +299,11 @@ namespace XIVLauncher.Windows
         {
             Process.Start(new ProcessStartInfo($"{App.REPO_URL}/issues/new?assignees=octocat&labels=bug%2Ctriage&template=bugreport.yml") { UseShellExecute = true });
         }
-        private void PackTroubleshooting_OnClick(object sender, RoutedEventArgs e)
+        private async void PackTroubleshooting_OnClick(object sender, RoutedEventArgs e)
         {
-            PackGenerator.PackAndShowMessage();
+            PackTroubleshooting.IsEnabled = false;
+            await PackGenerator.PackAndShowMessageAsync();
+            PackTroubleshooting.IsEnabled = true;
         }
         public enum ExitOnCloseModes
         {

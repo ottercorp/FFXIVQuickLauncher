@@ -466,7 +466,7 @@ namespace XIVLauncher.Windows
             Process.Start(new ProcessStartInfo(Path.Combine(Paths.ResourcesPath, "LICENSE.txt")) { UseShellExecute = true });
         }
 
-        private void Logo_OnMouseUp(object sender, MouseButtonEventArgs e)
+        private async void Logo_OnMouseUp(object sender, MouseButtonEventArgs e)
         {
 #if DEBUG
             var result = MessageBox.Show("Yes: FTS\nNo: Save troubleshooting\nCancel: Cancel", "XIVLauncher Expert Debugging Interface", MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
@@ -481,7 +481,7 @@ namespace XIVLauncher.Windows
                     this.ReloadSettings();
                     break;
                 case MessageBoxResult.No:
-                    PackGenerator.PackAndShowMessage();
+                    await PackGenerator.PackAndShowMessageAsync();
                     break;
                 case MessageBoxResult.Cancel:
                     return;
@@ -490,8 +490,8 @@ namespace XIVLauncher.Windows
             if (_hasTriggeredLogo)
                 return;
 
-            Process.Start("explorer.exe", $"/select, \"{PackGenerator.SavePack()}\"");
             _hasTriggeredLogo = true;
+            await PackGenerator.PackAndShowMessageAsync();
 #endif
         }
 

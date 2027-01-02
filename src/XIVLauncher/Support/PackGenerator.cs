@@ -3,7 +3,9 @@ using System.Diagnostics;
 using System.IO;
 using System.IO.Compression;
 using System.Text;
+using System.Threading.Tasks;
 using System.Windows;
+using Serilog;
 using XIVLauncher.Common;
 using ZipArchive = System.IO.Compression.ZipArchive;
 
@@ -52,13 +54,22 @@ namespace XIVLauncher.Support
             }
         }
 
-        public static void PackAndShowMessage()
+        public static async Task PackAndShowMessageAsync()
         {
-            var packFullName = SavePack();
-            // Use "explorer.exe" to open the folder and select the file
-            Process.Start("explorer.exe", $"/select,\"{Path.GetFullPath(packFullName)}\"");
-            var message = $"日志文件已打包: {packFullName}";
-            MessageBox.Show(message, "Troubleshooting", MessageBoxButton.OK, MessageBoxImage.Information);
+            try
+            {
+                // The integrity check downloads and hashes files, keep it off the UI thread
+                var packFullName = await Task.Run(SavePack);
+                // Use "explorer.exe" to open the folder and select the file
+                Process.Start("explorer.exe", $"/select,\"{Path.GetFullPath(packFullName)}\"");
+                var message = $"日志文件已打包: {packFullName}";
+                MessageBox.Show(message, "Troubleshooting", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            catch (Exception ex)
+            {
+                Log.Error(ex, "Could not save troubleshooting pack");
+                MessageBox.Show($"日志打包失败: {ex.Message}", "Troubleshooting", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
         }
     }
 }

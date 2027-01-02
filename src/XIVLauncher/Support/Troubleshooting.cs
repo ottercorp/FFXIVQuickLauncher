@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using System.Text;
+using System.Threading.Tasks;
 using Newtonsoft.Json;
 using Serilog;
 using XIVLauncher.Common;
@@ -63,7 +64,8 @@ namespace XIVLauncher.Support
                 }
                 else
                 {
-                    var result = IntegrityCheck.CompareIntegrityAsync(null, gamePath, true).Result;
+                    // Run without the caller's SynchronizationContext, blocking on this from the UI thread would deadlock otherwise
+                    var result = Task.Run(() => IntegrityCheck.CompareIntegrityAsync(null, gamePath, true)).Result;
 
                     integrity = result.compareResult switch
                     {
