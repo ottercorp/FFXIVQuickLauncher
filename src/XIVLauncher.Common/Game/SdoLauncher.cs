@@ -193,7 +193,17 @@ namespace XIVLauncher.Common.Game
             account = string.IsNullOrEmpty(account) ? newAccount : account;
             string? autoLoginSessionKey = null;
             if (autoLogin)
-                (tgt, autoLoginSessionKey) = await AccountGroupLogin(tgt, sndaId, AutoLoginKeepDays);
+            {
+                try
+                {
+                    (tgt, autoLoginSessionKey) = await AccountGroupLogin(tgt, sndaId, AutoLoginKeepDays);
+                }
+                catch (SdoLoginException ex) when (ex.ErrorCode == SdoLoginException.DAOYU_LOGIN_REQUIRED)
+                {
+                    // 扫码本身已经成功，只是服务端不给该账号签发快速登录凭据，继续用扫码得到的tgt登录
+                    Log.Warning("accountGroupLogin被拒绝({ErrorCode})，本次登录不保存快速登录凭据", ex.ErrorCode);
+                }
+            }
 
             if (dcTraveler != null)
             {

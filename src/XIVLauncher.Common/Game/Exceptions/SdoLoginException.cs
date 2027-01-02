@@ -33,6 +33,9 @@ public enum SdoLoginCustomExpectionCode
 [Serializable]
 public class SdoLoginException : Exception
 {
+    /// <summary>请您使用叨鱼APP扫码或一键方式登录，在这里留个底（魔法常量！）判断是不是只是不让快速登陆。</summary>
+    public const int DAOYU_LOGIN_REQUIRED = -10386010;
+
     public int ErrorCode;
     //public string OauthErrorResult { get; private set; }
     public bool RemoveAutoLoginSessionKey;
